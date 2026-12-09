@@ -1,0 +1,15 @@
+{
+  "_comentario": "Empregos. dias: 0=domingo ... 6=sábado. Horas em número (6.5 = 6h30). Dinheiro em centavos.",
+  "padaria": {
+    "lugar": "Padaria Pão Quente",
+    "cargo": "Balconista",
+    "chefe": "Dona Fátima",
+    "dias": [1, 2, 3, 4, 5, 6],
+    "inicio": 6,
+    "fim": 10,
+    "diaria": 1500,
+    "bonusPorFregues": 50,
+    "toleranciaMin": 15,
+    "advertenciasParaDemissao": 3
+  }
+}

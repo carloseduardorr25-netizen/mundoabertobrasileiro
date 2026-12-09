@@ -25,6 +25,7 @@ export interface WorldInfo {
   shopFronts: { id: PlaceId; front: ShopFront }[];
   /** Centro (x) do lote da bodega, frente em z = -9. */
   bodegaX: number;
+  padariaX: number;
   spawn: THREE.Vector3;
   /** Áreas com nome, para mostrar onde o jogador está. */
   zones: { name: string; minX: number; maxX: number; minZ: number; maxZ: number }[];
@@ -107,8 +108,15 @@ export function buildVilaVerde(b: Builder): WorldInfo {
   ];
   const shopFronts: { id: PlaceId; front: ShopFront }[] = [];
   let sx = -50;
+  let padariaX = 0;
   for (const s of shops) {
     const f: Frame = { x: sx + s.w / 2, z: -14, rotY: 0 };
+    // a padaria tem interior e emprego: construída à parte (Padaria.ts)
+    if (s.id === 'padaria') {
+      padariaX = sx + s.w / 2;
+      sx += s.w + 0.4;
+      continue;
+    }
     shopFronts.push({ id: s.id, front: b.shop({ frame: f, w: s.w, d: 10, color: s.color, name: s.name, sub: s.sub, signBg: s.bg, signFg: s.fg }) });
     sx += s.w + 0.4;
   }
@@ -289,10 +297,12 @@ export function buildVilaVerde(b: Builder): WorldInfo {
   return {
     shopFronts,
     bodegaX,
+    padariaX,
     spawn: new THREE.Vector3(-5.2, highH + 1.2, 14),
     zones: [
       { name: 'Sua casa (alugada)', minX: -16.5, maxX: -6.5, minZ: 13, maxZ: 27.3 },
       { name: 'Bodega do Seu Zé', minX: bodegaX - 4, maxX: bodegaX + 4, minZ: -19, maxZ: -9 },
+      { name: 'Padaria Pão Quente', minX: padariaX - 5, maxX: padariaX + 5, minZ: -19, maxZ: -9 },
       { name: 'Avenida principal', minX: -130, maxX: 130, minZ: -20, maxZ: 9 },
       { name: 'Praça', minX: 20, maxX: 44, minZ: 9, maxZ: 27 },
       { name: 'Rua do Calçamento', minX: -17, maxX: 17, minZ: 9, maxZ: 105 },

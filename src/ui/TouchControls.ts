@@ -32,7 +32,8 @@ export class TouchControls {
       <div class="stick"><div class="stick-knob"></div></div>
       <button class="tbtn tbtn-jump" aria-label="Pular">PULAR</button>
       <button class="tbtn tbtn-a1 hidden" aria-label="Ação"></button>
-      <button class="tbtn tbtn-a2 hidden" aria-label="Ação 2"></button>`;
+      <button class="tbtn tbtn-a2 hidden" aria-label="Ação 2"></button>
+      <button class="tbtn tbtn-bag" aria-label="Sacola">SACOLA</button>`;
     document.body.appendChild(root);
     this.stick = root.querySelector('.stick')!;
     this.knob = root.querySelector('.stick-knob')!;
@@ -50,6 +51,7 @@ export class TouchControls {
     this.button(root.querySelector('.tbtn-jump')!, 'Space');
     this.button(this.action1, 'KeyE');
     this.button(this.action2, 'KeyR');
+    this.button(root.querySelector('.tbtn-bag')!, 'KeyI');
   }
 
   private button(el: HTMLElement, code: string): void {

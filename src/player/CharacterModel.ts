@@ -30,6 +30,9 @@ export const OUTFITS: Outfit[] = [
   { name: 'Sem camisa (calor!)', shirt: '#b07a52', stripe: '#b07a52', shorts: '#2f4f86', cap: null, shirtless: true },
 ];
 
+/** Uniforme de quem trabalha na padaria (camisa branca e touca). */
+export const UNIFORME_PADARIA: Outfit = { name: 'Uniforme da padaria', shirt: '#f7f7f2', stripe: '#c62828', shorts: '#2f2f2f', cap: '#ffffff', sandal: '#1d1d1d' };
+
 /**
  * Boneco simples em blocos, usado pelo jogador e pelos NPCs. A origem fica
  * nos pés; frente para +z.
@@ -94,7 +97,11 @@ export class CharacterModel {
     this.setOutfit(look.outfit);
   }
 
+  /** Roupa que está vestindo agora. */
+  outfit!: Outfit;
+
   setOutfit(o: Outfit): void {
+    this.outfit = o;
     const skin = this.skin.color;
     this.shirt.color.set(o.shirtless ? skin : new THREE.Color(o.shirt));
     this.sleeve.color.copy(o.shirtless || o.name === 'Regata branca' ? skin : new THREE.Color(o.shirt));
@@ -104,6 +111,15 @@ export class CharacterModel {
     for (const p of this.capParts) p.visible = !!o.cap;
     this.hairPart.visible = !o.cap;
     if (o.cap) this.capMat.color.set(o.cap);
+  }
+
+  /** Passos (balança braços e pernas). */
+  walk(t: number): void {
+    const s = Math.sin(t * 8) * 0.55;
+    this.legL.rotation.x = s;
+    this.legR.rotation.x = -s;
+    this.armL.rotation.x = -s * 0.7;
+    this.armR.rotation.x = s * 0.7;
   }
 
   /** Pose parada (braços soltos, pernas retas). */

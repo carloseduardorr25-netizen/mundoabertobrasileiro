@@ -1,7 +1,7 @@
 # Mundo Aberto Brasileiro: Vila Verde
 
 Jogo de mundo aberto num bairro fictício de periferia de Fortaleza em 2004.
-Fase atual: **protótipo em HTML** (greybox), etapa 4 concluída. Funciona no computador e no celular.
+Fase atual: **protótipo em HTML** (greybox), etapa 5 concluída. Funciona no computador e no celular.
 
 - [Pesquisa e plano do jogo](docs/PLANO-DO-JOGO.md)
 
@@ -50,6 +50,20 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique na te
   comprar com dinheiro ou **no fiado** (anotado no caderno, limite de R$ 30), pagar o fiado e conversar.
   Abre seg a sáb 6h–21h e dom 7h–12h; fechada, a porta de aço desce e dá para bater na porta.
   Se você estiver dentro na hora de fechar, ele avisa e espera você sair.
+  Também tem: freezer de picolé (a tampa abre), caderno de fiado para conferir a dívida,
+  rádio no forró e ventilador de teto. Fiado com mais de 7 dias sem pagar: Seu Zé não vende mais fiado até quitar.
+- **Sacola** (tecla I ou botão SACOLA): mostra o que você comprou; dá para comer e beber.
+- **Cozinhar em casa**: com fogo aceso, a panela faz cuscuz (flocão), cuscuz com ovo,
+  café passado (café + açúcar) e baião de dois (arroz + feijão). Esqueceu no fogo? Queima.
+- **Orelhão** da praça: com cartão telefônico (da bodega) dá para ligar para a mãe e para o primo.
+- **Primeiro emprego: Padaria Pão Quente.** Peça emprego à Dona Fátima. Balconista de segunda a sábado,
+  das 6h às 10h, R$ 15 por dia + R$ 0,50 por freguês bem atendido.
+  - Bata o ponto no relógio do fundo (veste o uniforme). Fregueses chegam e fazem fila com pedidos
+    ("5 pães franceses e 1 café com leite"). Pegue no cesto, na bandeja, no bolo, na máquina de café e
+    na geladeira, e entregue. Errou? Lixeira. Demorou? O freguês vai embora.
+  - No fim do turno, bata o ponto de saída e receba. Atraso, falta, sair mais cedo, largar o posto ou
+    deixar muito freguês ir embora dá advertência; 3 advertências = demissão.
+  - Com emprego, a cama acorda você às 5h.
 - **Lojas com horário**: as outras lojas da avenida abrem e fecham sozinhas pelo horário
   (portas de aço sobem e descem, o fundo acende). Os horários ficam em `src/data/estabelecimentos.json`.
 - **Dinheiro**: começa com R$ 37,50; o HUD mostra o dinheiro e quanto deve no fiado.
@@ -65,6 +79,6 @@ src/world     montagem do cenário e texturas desenhadas em código
 src/player    personagem (poses sentado/deitado) e câmera
 src/interaction  sistema de interação e objetos usáveis da casa
 src/economy   carteira, fiado e horários de funcionamento
-src/data      dados editáveis (horários, produtos e falas da bodega)
+src/data      dados editáveis (horários, produtos, itens, receitas, empregos, falas)
 src/ui        HUD, painel de compra e estilos
 ```

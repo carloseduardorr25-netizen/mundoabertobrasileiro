@@ -1,0 +1,33 @@
+{
+  "_comentario": "Padaria Pão Quente: o que se vende no caixa (centavos) e o que o balconista serve no turno.",
+  "produtos": [
+    { "id": "pao", "nome": "Pão francês (5 unid.)", "preco": 75 },
+    { "id": "paodoce", "nome": "Pão doce", "preco": 50 },
+    { "id": "bolo", "nome": "Fatia de bolo de milho", "preco": 100 },
+    { "id": "cafe_leite", "nome": "Café com leite (copo)", "preco": 60 },
+    { "id": "tapioca", "nome": "Tapioca com queijo", "preco": 150 },
+    { "id": "leite", "nome": "Leite (saco 1L)", "preco": 120 }
+  ],
+  "balcao": {
+    "pao": { "nome": "pão francês", "plural": "pães franceses", "preco": 15 },
+    "paodoce": { "nome": "pão doce", "plural": "pães doces", "preco": 50 },
+    "bolo": { "nome": "fatia de bolo", "plural": "fatias de bolo", "preco": 100 },
+    "cafe": { "nome": "café com leite", "plural": "cafés com leite", "preco": 60 },
+    "leite": { "nome": "saco de leite", "plural": "sacos de leite", "preco": 120 }
+  },
+  "fregueses": ["Dona Maria", "Seu Raimundo", "Toinho", "Dona Francisca", "Chiquinho", "Neide", "Seu Valdir", "Cleide", "Dona Socorro", "Zezinho", "Seu Expedito", "Lúcia", "Galego", "Dona Rita"],
+  "falas": {
+    "feliz": ["Brigado, meu filho!", "Valeu, macho!", "Deus lhe pague!", "Pão quentinho, bom demais!", "Até amanhã!"],
+    "errado": ["Ôxe, não foi isso que eu pedi não!", "Tá doido, é? Eu pedi outra coisa!", "Presta atenção, menino!"],
+    "bravo": ["Demora da peste! Vou na outra padaria.", "Vou-me embora, tô com pressa!", "Arre, que atendimento lento!"]
+  },
+  "dona": {
+    "nome": "Dona Fátima",
+    "falas": [
+      "O pão sai às 5h30, macho, fresquinho!",
+      "Aqui é a melhor tapioca da Vila Verde, pode perguntar.",
+      "Meu menino tá estudando de noite no supletivo, sabia?",
+      "Freguês é que nem pão: se demorar, esfria."
+    ]
+  }
+}

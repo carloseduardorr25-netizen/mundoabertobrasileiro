@@ -1,0 +1,33 @@
+{
+  "_comentario": "Itens que cabem na sacola. tipo: comida, bebida, ingrediente (vai no fogão de casa) ou outro. 'usar' é o texto do botão; 'fala' aparece ao usar.",
+  "itens": {
+    "pao": { "nome": "Pão francês (5 unid.)", "tipo": "comida", "usar": "Comer", "fala": "Pão quentinho... ô coisa boa!" },
+    "flocao": { "nome": "Flocão de milho", "tipo": "ingrediente", "dica": "Faz cuscuz no fogão de casa." },
+    "ovos": { "nome": "Ovos (meia dúzia)", "tipo": "ingrediente", "dica": "Vai junto no cuscuz." },
+    "cafe": { "nome": "Café 250g", "tipo": "ingrediente", "dica": "Passa café no fogão (com açúcar)." },
+    "acucar": { "nome": "Açúcar 1kg", "tipo": "ingrediente", "dica": "Para o café." },
+    "arroz": { "nome": "Arroz 1kg", "tipo": "ingrediente", "dica": "Com feijão vira baião de dois." },
+    "feijao": { "nome": "Feijão 1kg", "tipo": "ingrediente", "dica": "Com arroz vira baião de dois." },
+    "manteiga": { "nome": "Manteiga 200g", "tipo": "comida", "usar": "Passar no pão", "precisa": "pao", "fala": "Pão com manteiga, café da manhã de rei." },
+    "refri": { "nome": "Guaraná Tupã 2L", "tipo": "bebida", "usar": "Beber", "fala": "Geladinho! Matou a sede." },
+    "bolacha": { "nome": "Bolacha recheada", "tipo": "comida", "usar": "Comer", "fala": "Comeu o pacote todo, né?" },
+    "rapadura": { "nome": "Rapadura", "tipo": "comida", "usar": "Comer", "fala": "Rapadura é doce mas não é mole não." },
+    "picole": { "nome": "Picolé de cajá", "tipo": "comida", "usar": "Chupar", "fala": "Que alívio nesse calor!" },
+    "cartao": { "nome": "Cartão de orelhão", "tipo": "outro", "dica": "Use no orelhão da praça (20 unidades)." },
+    "paodoce": { "nome": "Pão doce", "tipo": "comida", "usar": "Comer", "fala": "Pão doce com coco, uma delícia." },
+    "bolo": { "nome": "Fatia de bolo de milho", "tipo": "comida", "usar": "Comer", "fala": "Bolo de milho igual ao da vó." },
+    "cafe_leite": { "nome": "Café com leite", "tipo": "bebida", "usar": "Beber", "fala": "Café com leite pra acordar." },
+    "tapioca": { "nome": "Tapioca com queijo", "tipo": "comida", "usar": "Comer", "fala": "Tapioca com queijo coalho, coisa de cearense!" },
+    "leite": { "nome": "Leite (saco 1L)", "tipo": "bebida", "usar": "Beber", "fala": "Bebeu o leite do saquinho." },
+    "cuscuz": { "nome": "Cuscuz", "tipo": "comida", "usar": "Comer", "fala": "Cuscuz feito em casa, sustança!" },
+    "cuscuz_ovo": { "nome": "Cuscuz com ovo", "tipo": "comida", "usar": "Comer", "fala": "Cuscuz com ovo, o melhor café da manhã do mundo." },
+    "cafe_pronto": { "nome": "Café passado (copo)", "tipo": "bebida", "usar": "Tomar um copo", "fala": "Cafezinho passado na hora.", "doses": 4 },
+    "baiao": { "nome": "Baião de dois", "tipo": "comida", "usar": "Comer", "fala": "Baião de dois! Agora sim, almoço de verdade." }
+  },
+  "receitas": [
+    { "id": "baiao", "usa": ["arroz", "feijao"], "minutos": 40 },
+    { "id": "cuscuz_ovo", "usa": ["flocao", "ovos"], "minutos": 20 },
+    { "id": "cuscuz", "usa": ["flocao"], "minutos": 15 },
+    { "id": "cafe_pronto", "usa": ["cafe", "acucar"], "minutos": 10 }
+  ]
+}

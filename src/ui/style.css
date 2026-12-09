@@ -110,6 +110,10 @@ body.touch .date, body.touch .rent { font-size: 11px; }
 .panel button:disabled { opacity: .35; cursor: default; }
 .panel-bag { padding: 8px 12px; font-size: 13px; color: #4a3f28; border-top: 1px dashed #c9bd94; }
 .panel-foot { display: flex; gap: 8px; justify-content: flex-end; padding: 8px 12px 12px; }
+.panel .row.nofiado { grid-template-columns: minmax(0, 1fr) auto auto; }
+.panel .row .hint { font-size: 12px; color: #7a6a48; font-style: italic; max-width: 190px; text-align: right; }
+.panel .row.empty { display: block; padding: 14px 6px; color: #7a6a48; }
+.tbtn-bag { left: max(14px, env(safe-area-inset-left)); top: 96px; width: 78px; height: 40px; border-radius: 10px; font-size: 12px; }
 .panel-foot .leave { background: #6b5a3a; border-color: #6b5a3a; }
 @media (max-height: 500px) {
   .panel-status, .panel .row { font-size: 13px; }
@@ -117,3 +121,19 @@ body.touch .date, body.touch .rent { font-size: 11px; }
   .panel button { min-height: 34px; padding: 4px 8px; font-size: 12px; }
   .panel-head { padding: 2px 10px; }
 }
+
+/* emprego */
+.job { font-size: 13px; color: #9fd3ff; margin-top: 2px; }
+.hud-work { left: 50%; top: 10px; transform: translateX(-50%); width: min(92vw, 520px); padding: 8px 12px; border-radius: 8px;
+  background: rgba(20, 14, 6, .78); border: 2px solid #f2d07b; color: #fff; display: none; font-size: 14px; }
+.hud-work.show { display: block; }
+.work-head { font-size: 12px; font-weight: 900; color: #f2d07b; letter-spacing: .4px; }
+.work-line { margin-top: 3px; }
+.work-bar { height: 6px; background: rgba(255,255,255,.2); border-radius: 3px; margin-top: 4px; overflow: hidden; }
+.work-bar div { height: 100%; background: #6fd46b; transition: width .3s; }
+.work-bar div.low { background: #ff6b5b; }
+body.touch .hud-work { font-size: 12px; top: 6px; padding: 6px 10px; }
+body.working .hud-toast { top: 32%; }
+body.touch .hud-work { width: min(50vw, 440px); }
+body.touch.working .hud-top-left .title, body.touch.working .hud-top-left .subtitle { display: none; }
+body.touch.working .tbtn-bag { top: 48px; }

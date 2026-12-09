@@ -7,6 +7,7 @@ import type { AudioManager } from '../core/Audio';
 import type { Hud } from '../ui/Hud';
 import type { GameClock } from '../core/GameClock';
 import type { Outfit } from '../player/CharacterModel';
+import type { Wallet } from '../economy/Wallet';
 
 /** Tudo que um objeto usável precisa para funcionar. */
 export interface PropCtx {
@@ -16,6 +17,9 @@ export interface PropCtx {
   audio: AudioManager;
   hud: Hud;
   clock: GameClock;
+  wallet: Wallet;
+  /** Hora de acordar quando dorme à noite (com emprego cedo, 5h). */
+  wakeHour?: () => number;
 }
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -167,7 +171,7 @@ export function bedLike(
         { label: 'Levantar', run: () => ctx.player.standUp() },
         {
           // de noite dorme até as 6h; de dia é só um cochilo de 2 horas
-          label: sleepLabel(ctx.clock),
+          label: sleepLabel(ctx),
           run: () => sleep(ctx),
         },
       ];
@@ -180,14 +184,14 @@ function isNight(clock: GameClock): boolean {
   return h >= 19 || h < 5;
 }
 
-function sleepLabel(clock: GameClock): string {
-  return isNight(clock) ? 'Dormir até as 6h' : 'Cochilar 2 horas';
+function sleepLabel(ctx: PropCtx): string {
+  return isNight(ctx.clock) ? `Dormir até as ${ctx.wakeHour?.() ?? 6}h` : 'Cochilar 2 horas';
 }
 
 function sleep(ctx: PropCtx): void {
   const night = isNight(ctx.clock);
   ctx.hud.fade('Zzz...', () => {
-    if (night) ctx.clock.advanceTo(6);
+    if (night) ctx.clock.advanceTo(ctx.wakeHour?.() ?? 6);
     else ctx.clock.advance(120);
     ctx.hud.toast(
       night
@@ -737,7 +741,8 @@ export function shower(ctx: PropCtx, head: THREE.Vector3, floorY: number): void 
 }
 
 /** Fogão de 4 bocas com chama azul. */
-export function stove(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
+/** Fogão de 4 bocas. Devolve quantas bocas estão acesas e onde fica a panela. */
+export function stove(ctx: PropCtx, pos: THREE.Vector3, yaw: number): { lit: () => number; pan: THREE.Mesh } {
   const f = { x: pos.x, z: pos.z, rotY: yaw };
   const white = ctx.b.mat('#efeee8', { roughness: 0.35 });
   ctx.b.box([0.6, 0.85, 0.6], [0, pos.y + 0.425, 0], white, { frame: f });
@@ -766,7 +771,7 @@ export function stove(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
   }
   // panela na boca da frente
   const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.12, 16), ctx.b.mat('#9aa0a6', { metalness: 0.7, roughness: 0.3 }));
-  pan.position.copy(burners[2]).add(v(0, 0.1, 0));
+  pan.position.copy(burners[0]).add(v(0, 0.1, 0));
   ctx.b.scene.add(pan);
   const glow = new THREE.PointLight('#6f9bff', 0, 2.5, 2);
   glow.position.copy(pos).add(v(0, 1.05, 0));
@@ -811,6 +816,7 @@ export function stove(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
     if (!lit) return;
     for (const fl of flames) if (fl.visible) fl.scale.set(1, 0.8 + Math.random() * 0.5, 1);
   });
+  return { lit: () => lit, pan };
 }
 
 /** Geladeira: abre a porta, luz acende dentro, dá para beber água gelada. */

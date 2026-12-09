@@ -412,4 +412,6 @@ Cada etapa termina com algo **jogável e testável no navegador**.
 - [x] Etapa 2: casa cearense totalmente funcional + controles de toque para celular
 - [x] Etapa 3: relógio (1 dia = 48 min), calendário a partir de seg 01/03/2004, dia e noite de Fortaleza, postes, janelas acesas, grilos, dormir adianta o tempo, contagem do aluguel
 - [x] Etapa 4: bodega do Seu Zé com horário, compra e fiado; lojas da avenida abrem e fecham pelo horário; dinheiro no HUD; guarda-roupa com troca de roupa; noite mais clara
-- [ ] Etapa 5: primeiro emprego
+- [x] Etapa 4.1: bodega mais completa (freezer, caderno, fiado com prazo, rádio, ventilador), sacola, cozinhar em casa, orelhão
+- [x] Etapa 5: emprego de balconista na Padaria Pão Quente (contratação, ponto, uniforme, fila de fregueses com pedidos, diária + bônus, advertências e demissão)
+- [ ] Etapa 6: necessidades e economia (fome, sede, energia, higiene, calor, conta de luz, pagar o aluguel)

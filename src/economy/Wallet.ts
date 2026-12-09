@@ -7,6 +7,8 @@ export class Wallet {
   cents = 3750;
   /** Dívidas de fiado por estabelecimento (centavos). */
   debts = new Map<string, number>();
+  /** Dia do jogo em que cada fiado começou (para cobrar atraso). */
+  debtSince = new Map<string, number>();
   /** Itens: id -> quantidade. */
   items = new Map<string, number>();
   private listeners: (() => void)[] = [];
@@ -38,7 +40,8 @@ export class Wallet {
     return this.debts.get(place) ?? 0;
   }
 
-  addDebt(place: string, cents: number): void {
+  addDebt(place: string, cents: number, day = 0): void {
+    if (!this.debt(place)) this.debtSince.set(place, day);
     this.debts.set(place, this.debt(place) + cents);
     this.changed();
   }
@@ -49,6 +52,7 @@ export class Wallet {
     if (amount <= 0) return 0;
     this.cents -= amount;
     this.debts.set(place, this.debt(place) - amount);
+    if (!this.debt(place)) this.debtSince.delete(place);
     this.changed();
     return amount;
   }
@@ -56,6 +60,19 @@ export class Wallet {
   addItem(id: string, n = 1): void {
     this.items.set(id, (this.items.get(id) ?? 0) + n);
     this.changed();
+  }
+
+  /** Tira um item da sacola. Devolve false se não tinha. */
+  removeItem(id: string, n = 1): boolean {
+    if (this.count(id) < n) return false;
+    this.items.set(id, this.count(id) - n);
+    this.changed();
+    return true;
+  }
+
+  /** Total devido somando todos os lugares. */
+  totalDebt(): number {
+    return [...this.debts.values()].reduce((a, c) => a + c, 0);
   }
 
   count(id: string): number {

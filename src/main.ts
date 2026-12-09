@@ -15,6 +15,10 @@ import { TouchControls, isTouchDevice } from './ui/TouchControls';
 import { ShopPanel } from './ui/ShopPanel';
 import { Wallet, brl } from './economy/Wallet';
 import { buildBodega } from './world/Bodega';
+import { buildPadaria } from './world/Padaria';
+import { Job } from './economy/Jobs';
+import { BagPanel } from './ui/BagPanel';
+import { payphone } from './interaction/payphone';
 import { Places } from './world/Places';
 
 async function start(): Promise<void> {
@@ -56,9 +60,14 @@ async function start(): Promise<void> {
   const ix = new Interactions(physics, () => player.collider);
   const wallet = new Wallet();
   const panel = new ShopPanel();
+  const bag = new BagPanel(wallet);
+  const job = new Job('padaria');
+  const anyPanel = () => panel.isOpen || bag.isOpen;
   const ctx = {
     wallet,
     panel,
+    job,
+    wakeHour: () => (job.hired ? 5 : 6),
     b: builder,
     ix,
     audio,
@@ -69,10 +78,13 @@ async function start(): Promise<void> {
     },
   };
   const house = buildPlayerHouse(builder, ctx);
-  const bodega = buildBodega(builder, ctx, info.bodegaX);
+  const bodega = buildBodega(ctx, info.bodegaX);
+  const padaria = buildPadaria(ctx, info.padariaX);
+  payphone(ctx, new THREE.Vector3(22, 1.45, 7.95));
+  job.onEvent((msg) => hud.toast(msg, 6));
   const places = new Places(info.shopFronts);
   const showMoney = () => {
-    const d = [...wallet.debts.values()].reduce((a, c) => a + c, 0);
+    const d = wallet.totalDebt();
     hud.setMoney(brl(wallet.cents), d > 0 ? `Fiado: ${brl(d)}` : null);
   };
   wallet.onChange(showMoney);
@@ -95,10 +107,10 @@ async function start(): Promise<void> {
   let wasLocked = false;
   document.addEventListener('pointerlockchange', () => {
     if (input.pointerLocked) wasLocked = true;
-    else if (wasLocked && started && !panel.isOpen) hud.setPaused(true);
+    else if (wasLocked && started && !anyPanel()) hud.setPaused(true);
   });
   renderer.domElement.addEventListener('click', () => {
-    if (started && !touch && !input.pointerLocked && !panel.isOpen) input.lockPointer(renderer.domElement);
+    if (started && !touch && !input.pointerLocked && !anyPanel()) input.lockPointer(renderer.domElement);
   });
 
   window.addEventListener('resize', () => {
@@ -123,13 +135,17 @@ async function start(): Promise<void> {
 
     // ações (E / R ou botões de toque)
     // (com o painel de compra aberto o jogo não anda)
-    if (!panel.isOpen) {
+    if (!anyPanel()) {
       if (input.justPressed('KeyE')) ix.trigger(0);
       if (input.justPressed('KeyR')) ix.trigger(1);
-      if (wasPanel && !touch) input.lockPointer(renderer.domElement);
-    } else if (input.justPressed('Escape')) panel.close();
-    if (panel.isOpen && !wasPanel && document.pointerLockElement) document.exitPointerLock();
-    wasPanel = panel.isOpen;
+      if (input.justPressed('KeyI') && started) bag.open((_id, msg) => hud.toast(msg));
+      if (wasPanel && !touch && !anyPanel()) input.lockPointer(renderer.domElement);
+    } else if (input.justPressed('Escape') || (bag.isOpen && input.justPressed('KeyI'))) {
+      panel.close();
+      bag.close();
+    }
+    if (anyPanel() && !wasPanel && document.pointerLockElement) document.exitPointerLock();
+    wasPanel = anyPanel();
 
     // relógio (segurar T acelera 40x, para testar)
     clock.speed = input.isDown('KeyT') ? 40 : 1;
@@ -137,7 +153,7 @@ async function start(): Promise<void> {
 
     acc += dt;
     while (acc >= Physics.STEP) {
-      if (!panel.isOpen) player.update(Physics.STEP, input, cam.yaw);
+      if (!anyPanel()) player.update(Physics.STEP, input, cam.yaw);
       physics.step();
       acc -= Physics.STEP;
     }
@@ -160,6 +176,8 @@ async function start(): Promise<void> {
     dayNight.update(clock, p, camera.position);
     const rent = clock.rentText();
     hud.setClock(clock.timeText(), clock.dateText(), rent.text, rent.late, clock.speed > 1);
+    job.update(clock);
+    hud.setJob(job.hired ? `Padaria: ${job.nextShiftText(clock).toLowerCase()}` : null);
 
     const zone = info.zones.find((z) => p.x >= z.minX && p.x <= z.maxX && p.z >= z.minZ && p.z <= z.maxZ);
     hud.setZone(zone ? zone.name : 'Vila Verde');
@@ -180,7 +198,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, ix, input, hud, clock, dayNight, wallet, panel, places, bodega };
+  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria };
 }
 
 start().catch((err) => {

@@ -14,11 +14,11 @@ export class Hud {
       ? ''
       : `<div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> andar · <kbd>Shift</kbd> correr ·
           <kbd>Espaço</kbd> pular · <kbd>E</kbd>/<kbd>R</kbd> usar · mouse girar câmera ·
-          <kbd>Z</kbd><kbd>C</kbd> girar sem mouse · rodinha zoom · segure <kbd>T</kbd> acelerar o tempo</div>`;
+          <kbd>Z</kbd><kbd>C</kbd> girar sem mouse · rodinha zoom · <kbd>I</kbd> sacola · segure <kbd>T</kbd> acelerar o tempo</div>`;
     const html = `
       <div class="hud hud-top-left">
         <div class="title">VILA VERDE</div>
-        <div class="subtitle">Fortaleza, 2004 · protótipo (etapa 4)</div>
+        <div class="subtitle">Fortaleza, 2004 · protótipo (etapa 5)</div>
         <div class="zone" id="hud-zone"></div>
       </div>
       <div class="hud hud-top-right">
@@ -27,9 +27,11 @@ export class Hud {
         <div class="money" id="hud-money">R$ 37,50</div>
         <div class="fiado" id="hud-fiado"></div>
         <div class="rent" id="hud-rent"></div>
+        <div class="job" id="hud-job"></div>
       </div>
       <div class="hud hud-prompt" id="hud-prompt"></div>
       <div class="hud hud-toast" id="hud-toast"></div>
+      <div class="hud hud-work" id="hud-work"></div>
       <div class="hud hud-bottom-left">
         ${keys}
         <div class="debug" id="hud-debug"></div>
@@ -39,8 +41,8 @@ export class Hud {
         <div class="overlay-box">
           <h1>VILA VERDE</h1>
           <p>Você acabou de ficar desempregado e o aluguel de <b>R$ 150</b> vence em <b>7 dias</b>.</p>
-          <p>Por enquanto: explore a sua casa. Tudo funciona: luz, TV, rádio, ventilador,
-            fogão, geladeira, filtro, chuveiro, privada, pia, rede, cama e portas.</p>
+          <p>Sua casa funciona toda (luz, TV, rádio, fogão, chuveiro, rede...). Na avenida tem a
+            <b>bodega do Seu Zé</b> (compra e fiado) e a <b>Padaria Pão Quente</b>: peça emprego à Dona Fátima.</p>
           <p class="start">${touch ? 'Toque para começar' : 'Clique para jogar'}</p>
         </div>
       </div>`;
@@ -116,11 +118,47 @@ export class Hud {
     this.prompt.classList.add('show');
   }
 
-  toast(text: string): void {
+  /** Mensagem rápida no alto da tela. `seconds`: quanto tempo fica. */
+  toast(text: string, seconds = 3.2): void {
     this.toastEl.textContent = text;
     this.toastEl.classList.add('show');
     clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), 3200);
+    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), seconds * 1000);
+  }
+
+  private workKey = '';
+  /** Cartão do trabalho (pedido do freguês, o que está na mão). null esconde. */
+  setWork(lines: string[] | null, patience: number | null): void {
+    const el = document.getElementById('hud-work')!;
+    const key = lines ? lines.join('|') + (patience === null ? '' : Math.round(patience * 50)) : '';
+    if (key === this.workKey) return;
+    this.workKey = key;
+    el.classList.toggle('show', !!lines);
+    document.body.classList.toggle('working', !!lines);
+    el.replaceChildren();
+    if (!lines) return;
+    lines.forEach((l, i) => {
+      const d = document.createElement('div');
+      d.className = i === 0 ? 'work-head' : 'work-line';
+      d.textContent = l;
+      el.appendChild(d);
+      if (i === 1 && patience !== null) {
+        const bar = document.createElement('div');
+        bar.className = 'work-bar';
+        const fill = document.createElement('div');
+        fill.style.width = `${Math.round(patience * 100)}%`;
+        fill.className = patience < 0.3 ? 'low' : '';
+        bar.appendChild(fill);
+        el.appendChild(bar);
+      }
+    });
+  }
+
+  /** Linha do emprego (próximo turno). */
+  setJob(text: string | null): void {
+    const el = document.getElementById('hud-job')!;
+    const t = text ?? '';
+    if (el.textContent !== t) el.textContent = t;
   }
 
   /** Escurece a tela, mostra um texto e volta. */

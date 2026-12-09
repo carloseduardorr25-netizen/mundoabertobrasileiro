@@ -27,6 +27,7 @@ import {
   type PropCtx,
 } from '../interaction/props';
 import { OUTFITS } from '../player/CharacterModel';
+import { cooking } from '../interaction/cooking';
 import type { Action } from '../interaction/Interaction';
 
 /**
@@ -204,7 +205,8 @@ export function buildPlayerHouse(b: Builder, ctx: PropCtx): { spawn: THREE.Vecto
   }
 
   // ================= COZINHA =================
-  stove(ctx, v(-16.05, F, 14.0), Math.PI / 2);
+  const fogao = stove(ctx, v(-16.05, F, 14.0), Math.PI / 2);
+  cooking(ctx, fogao);
   b.cylinder(0.17, 0.5, [-16.1, F + 0.25, 13.45], b.mat('#3a66b8', { roughness: 0.5 }));
   // bancada com pia
   b.box([0.6, 0.88, 1.6], [-16.05, F + 0.44, 16.2], b.mat('#e9e4d8'));

@@ -90,6 +90,12 @@ export class GameClock {
     return `${WEEKDAYS[this.weekday]} ${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/2004`;
   }
 
+  /** Data curta de um dia absoluto do jogo: "02/03". */
+  dateOf(absDay: number): string {
+    const { day, month } = this.date(absDay - this.day);
+    return `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}`;
+  }
+
   weekdayName(): string {
     return WEEKDAYS_FULL[this.weekday];
   }
