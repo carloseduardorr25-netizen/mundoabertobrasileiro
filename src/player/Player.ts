@@ -14,6 +14,20 @@ const RADIUS = 0.32;
 /** Distância do centro da cápsula até os pés. */
 export const FOOT_OFFSET = HALF_HEIGHT + RADIUS;
 
+/** Onde e como o personagem senta ou deita. */
+export interface PoseAnchor {
+  kind: 'sit' | 'lie';
+  /** sit: centro do assento (altura do assento); lie: centro da superfície. */
+  pos: THREE.Vector3;
+  /** sit: para onde o personagem olha; lie: a cabeça fica na direção (-sen, -cos). */
+  yaw: number;
+  /** Onde ficar de pé ao levantar (pés). */
+  exit: THREE.Vector3;
+  /** Balanço extra (rede). */
+  sway?: () => THREE.Vector3;
+  onExit?: () => void;
+}
+
 /**
  * Personagem do jogador: cápsula com controlador cinemático do Rapier
  * (sobe degraus de até 35 cm, gruda no chão ao descer, não escala paredes)
@@ -26,6 +40,8 @@ export class Player {
 
   readonly root = new THREE.Group();
   private model = new THREE.Group();
+  /** Sentado ou deitado em algum lugar (null = em pé). */
+  anchor: PoseAnchor | null = null;
   private legL!: THREE.Object3D;
   private legR!: THREE.Object3D;
   private armL!: THREE.Object3D;
@@ -58,6 +74,7 @@ export class Player {
     this.controller.setMinSlopeSlideAngle((35 * Math.PI) / 180);
     this.controller.setApplyImpulsesToDynamicBodies(true);
 
+    this.model.rotation.order = 'YXZ';
     this.buildModel();
     this.root.add(this.model);
     scene.add(this.root);
@@ -116,18 +133,27 @@ export class Player {
    * câmera olha.
    */
   update(dt: number, input: Input, camYaw: number): void {
-    const fwd = input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']);
-    const side = input.axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']);
-    this.running = input.isDown('ShiftLeft') || input.isDown('ShiftRight');
-    const target = this.running ? RUN_SPEED : WALK_SPEED;
+    const mv = input.move();
+    if (this.anchor) {
+      // qualquer movimento ou pulo faz levantar
+      if (Math.hypot(mv.x, mv.y) > 0.3 || input.justPressed('Space')) this.standUp();
+      return;
+    }
+    const fwd = mv.y;
+    const side = mv.x;
+    const amount = Math.min(1, Math.hypot(fwd, side));
+    this.running = mv.run;
+    const target = (this.running ? RUN_SPEED : WALK_SPEED) * (amount < 0.95 ? Math.max(0.35, amount) : 1);
 
     // direção relativa à câmera
     const dir = new THREE.Vector3();
-    if (fwd || side) {
+    if (amount > 0.05) {
       const sin = Math.sin(camYaw);
       const cos = Math.cos(camYaw);
       // câmera olha para -z quando yaw = 0
-      dir.set(-sin * fwd + cos * side, 0, -cos * fwd - sin * side).normalize();
+      dir.set(-sin * fwd + cos * side, 0, -cos * fwd - sin * side);
+      if (dir.lengthSq() < 1e-4) dir.set(0, 0, 0);
+      else dir.normalize();
       const want = Math.atan2(dir.x, dir.z);
       let diff = want - this.facing;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
@@ -175,6 +201,10 @@ export class Player {
 
   /** Copia a posição da física para o boneco. */
   syncVisual(alpha: number): void {
+    if (this.anchor) {
+      this.poseVisual(this.anchor);
+      return;
+    }
     const p = this.body.translation();
     const target = new THREE.Vector3(p.x, p.y - FOOT_OFFSET, p.z);
     // suaviza a subida de degraus
@@ -183,6 +213,64 @@ export class Player {
     }
     this.root.position.copy(target);
     this.model.rotation.y = this.facing;
+  }
+
+  private poseVisual(a: PoseAnchor): void {
+    const sway = a.sway ? a.sway() : new THREE.Vector3();
+    if (a.kind === 'sit') {
+      const back = new THREE.Vector3(Math.sin(a.yaw), 0, Math.cos(a.yaw)).multiplyScalar(-0.12);
+      this.root.position.set(a.pos.x + back.x, a.pos.y - 0.68, a.pos.z + back.z).add(sway);
+      this.model.rotation.set(0, a.yaw, 0);
+      this.legL.rotation.x = this.legR.rotation.x = -Math.PI / 2;
+      this.armL.rotation.x = this.armR.rotation.x = -0.35;
+    } else {
+      const head = new THREE.Vector3(-Math.sin(a.yaw), 0, -Math.cos(a.yaw));
+      this.root.position.copy(a.pos).addScaledVector(head, -0.95).add(sway);
+      this.root.position.y = a.pos.y + 0.15 + sway.y;
+      this.model.rotation.set(-Math.PI / 2, a.yaw, 0);
+      this.legL.rotation.x = this.legR.rotation.x = 0;
+      this.armL.rotation.x = this.armR.rotation.x = -0.15;
+    }
+  }
+
+  /** Senta ou deita. */
+  takePose(a: PoseAnchor): void {
+    if (this.anchor) this.standUp();
+    this.anchor = a;
+    this.speed = 0;
+    this.vy = 0;
+    this.collider.setEnabled(false);
+    const c = a.pos.clone().add(new THREE.Vector3(0, FOOT_OFFSET, 0));
+    this.body.setTranslation({ x: c.x, y: c.y, z: c.z }, true);
+    this.body.setNextKinematicTranslation({ x: c.x, y: c.y, z: c.z });
+    if (a.kind === 'sit') this.facing = a.yaw;
+  }
+
+  standUp(): void {
+    const a = this.anchor;
+    if (!a) return;
+    this.anchor = null;
+    this.model.rotation.set(0, this.facing, 0);
+    this.legL.rotation.x = this.legR.rotation.x = 0;
+    this.armL.rotation.x = this.armR.rotation.x = 0;
+    this.collider.setEnabled(true);
+    this.teleport(a.exit.clone().add(new THREE.Vector3(0, FOOT_OFFSET + 0.05, 0)));
+    this.root.position.copy(a.exit);
+    a.onExit?.();
+  }
+
+  /** Ponto que a câmera acompanha. */
+  cameraTarget(): THREE.Vector3 {
+    if (this.anchor) {
+      return this.anchor.pos.clone().add(new THREE.Vector3(0, this.anchor.kind === 'sit' ? 0.55 : 0.4, 0));
+    }
+    return this.root.position.clone().add(new THREE.Vector3(0, 1.1, 0));
+  }
+
+  /** Pés do personagem (para o sistema de interação). */
+  feet(): THREE.Vector3 {
+    if (this.anchor) return this.anchor.pos.clone().setY(this.anchor.pos.y - 0.45);
+    return this.root.position.clone();
   }
 
   get position(): THREE.Vector3 {

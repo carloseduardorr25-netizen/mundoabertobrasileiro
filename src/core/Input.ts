@@ -1,32 +1,34 @@
 /**
- * Teclado e mouse. Guarda as teclas pressionadas e o movimento do mouse
- * acumulado desde o último quadro.
+ * Entrada do jogador: teclado, mouse e controles de toque (celular).
+ * Os controles de toque escrevem aqui as mesmas "teclas" e movimentos,
+ * então o resto do jogo não precisa saber de onde veio o comando.
  */
 export class Input {
   private keys = new Set<string>();
+  private pressed = new Set<string>();
   private mouseDX = 0;
   private mouseDY = 0;
   private wheel = 0;
+  private virtualMove = { x: 0, y: 0, run: false };
   pointerLocked = false;
 
   constructor(canvas: HTMLElement) {
     window.addEventListener('keydown', (e) => {
+      if (!e.repeat) this.pressed.add(e.code);
       this.keys.add(e.code);
-      if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
     window.addEventListener('blur', () => this.keys.clear());
 
-    canvas.addEventListener('click', () => {
-      if (!this.pointerLocked) canvas.requestPointerLock?.();
-    });
     document.addEventListener('pointerlockchange', () => {
       this.pointerLocked = document.pointerLockElement === canvas;
     });
     document.addEventListener('mousemove', (e) => {
-      if (!this.pointerLocked) return;
-      this.mouseDX += e.movementX;
-      this.mouseDY += e.movementY;
+      // com o mouse preso, todo movimento gira a câmera; sem ele, só arrastando
+      if (this.pointerLocked || (e.buttons & 1 && e.target === canvas)) {
+        this.addLook(e.movementX, e.movementY);
+      }
     });
     canvas.addEventListener(
       'wheel',
@@ -38,11 +40,50 @@ export class Input {
     );
   }
 
+  /** Tenta prender o mouse (só funciona a partir de um clique). */
+  lockPointer(canvas: HTMLElement): void {
+    try {
+      const r = canvas.requestPointerLock?.() as unknown;
+      if (r instanceof Promise) r.catch(() => {});
+    } catch {
+      /* o navegador recusou: segue com arrastar para girar */
+    }
+  }
+
   isDown(code: string): boolean {
     return this.keys.has(code);
   }
 
-  /** Eixo de -1 a 1 a partir de duas teclas (ou duas alternativas). */
+  /** Verdadeiro só no quadro em que a tecla foi apertada. */
+  justPressed(code: string): boolean {
+    return this.pressed.has(code);
+  }
+
+  /** Chamado no fim de cada quadro. */
+  endFrame(): void {
+    this.pressed.clear();
+  }
+
+  // ---- usados pelos controles de toque ----
+  press(code: string): void {
+    this.keys.add(code);
+    this.pressed.add(code);
+  }
+  release(code: string): void {
+    this.keys.delete(code);
+  }
+  setVirtualMove(x: number, y: number, run: boolean): void {
+    this.virtualMove = { x, y, run };
+  }
+  addLook(dx: number, dy: number): void {
+    this.mouseDX += dx;
+    this.mouseDY += dy;
+  }
+  addZoom(steps: number): void {
+    this.wheel += steps;
+  }
+
+  /** Eixo de -1 a 1 a partir de duas listas de teclas. */
   axis(neg: string[], pos: string[]): number {
     let v = 0;
     if (neg.some((k) => this.keys.has(k))) v -= 1;
@@ -50,7 +91,20 @@ export class Input {
     return v;
   }
 
-  /** Lê e zera o movimento do mouse acumulado. */
+  /** Movimento desejado: x = lado (direita +), y = frente (+), de -1 a 1. */
+  move(): { x: number; y: number; run: boolean } {
+    let x = this.axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']) + this.virtualMove.x;
+    let y = this.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']) + this.virtualMove.y;
+    const len = Math.hypot(x, y);
+    if (len > 1) {
+      x /= len;
+      y /= len;
+    }
+    const run = this.isDown('ShiftLeft') || this.isDown('ShiftRight') || this.virtualMove.run;
+    return { x, y, run };
+  }
+
+  /** Lê e zera o giro de câmera acumulado. */
   consumeMouse(): { dx: number; dy: number; wheel: number } {
     const out = { dx: this.mouseDX, dy: this.mouseDY, wheel: this.wheel };
     this.mouseDX = 0;

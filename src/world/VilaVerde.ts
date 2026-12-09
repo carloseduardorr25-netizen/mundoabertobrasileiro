@@ -127,9 +127,10 @@ export function buildVilaVerde(b: Builder): WorldInfo {
   const houseW = 7;
   let i = 0;
   for (let z = 13; z + houseW / 2 < 9 + ruaLen; z += houseW + 0.3) {
-    // oeste (frente para leste = rotY +90°)
+    // oeste (frente para leste = rotY +90°). Os dois primeiros lotes são a casa do jogador.
+    const playerLot = z < 27;
     const fw: Frame = { x: -6.5 - 5, z: z + houseW / 2, rotY: Math.PI / 2 };
-    b.house({
+    if (!playerLot) b.house({
       frame: fw,
       w: houseW,
       d: 10,
@@ -140,9 +141,11 @@ export function buildVilaVerde(b: Builder): WorldInfo {
     });
     // degraus de 0,15 m descendo da calçada alta para a rua
     const stepZ = z + houseW / 2 - houseW / 4;
-    b.box([0.9, 0.15, 1.4], [-3.55, 0.075, stepZ], b.mat('#b5ae9f'));
-    b.box([0.45, 0.3, 1.4], [-3.775, 0.15, stepZ], b.mat('#b5ae9f'));
-    // cadeiras na calçada em algumas casas
+    if (!playerLot) {
+      b.box([0.9, 0.15, 1.4], [-3.55, 0.075, stepZ], b.mat('#b5ae9f'));
+      b.box([0.45, 0.3, 1.4], [-3.775, 0.15, stepZ], b.mat('#b5ae9f'));
+    }
+    // cadeiras na calçada em algumas casas (e na do jogador)
     if (i % 3 === 1) {
       b.plasticChair(-5.4, highH, z + 1.5, Math.PI / 2, '#2c63b8');
       b.plasticChair(-5.4, highH, z + 2.4, Math.PI / 2 + 0.3, '#d23a2e');
@@ -161,8 +164,6 @@ export function buildVilaVerde(b: Builder): WorldInfo {
     i++;
   }
 
-  // casa do jogador (alugada): primeira à esquerda. Mural com propaganda.
-  b.plane(3, 0.75, [-6.47, 2.95, 16.5], muralTexture('#7fbf8e', 'ALUGA-SE • TRATAR AQUI', '#1f4fa3'), { x: 0, z: 0, rotY: 0 }, Math.PI / 2);
 
   // ---------- casa com escada externa para a laje (teste de escada) ----------
   {
@@ -283,6 +284,7 @@ export function buildVilaVerde(b: Builder): WorldInfo {
   return {
     spawn: new THREE.Vector3(-5.2, highH + 1.2, 14),
     zones: [
+      { name: 'Sua casa (alugada)', minX: -16.5, maxX: -6.5, minZ: 13, maxZ: 27.3 },
       { name: 'Avenida principal', minX: -130, maxX: 130, minZ: -20, maxZ: 9 },
       { name: 'Praça', minX: 20, maxX: 44, minZ: 9, maxZ: 27 },
       { name: 'Rua do Calçamento', minX: -17, maxX: 17, minZ: 9, maxZ: 105 },

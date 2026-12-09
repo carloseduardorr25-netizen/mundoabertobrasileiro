@@ -1,0 +1,245 @@
+import * as THREE from 'three';
+
+/**
+ * Sons gerados no próprio código (sem arquivos): água, ventilador, chuvisco
+ * da TV, rádio tocando um forrozinho, descarga, clique de interruptor.
+ * Volume cai com a distância do jogador. O navegador só libera o som depois
+ * de um toque ou clique, por isso `unlock()`.
+ */
+export type LoopKind = 'water' | 'shower' | 'fan' | 'static' | 'tv' | 'flame' | 'radio';
+
+export class LoopSound {
+  gain = 0;
+  node: GainNode | null = null;
+  constructor(
+    public kind: LoopKind,
+    public pos: THREE.Vector3,
+    public volume: number,
+    public range: number,
+  ) {}
+}
+
+export class AudioManager {
+  ctx: AudioContext | null = null;
+  private master!: GainNode;
+  private buffers = new Map<LoopKind, AudioBuffer>();
+  private loops: LoopSound[] = [];
+  private listener = new THREE.Vector3();
+
+  constructor() {
+    const unlock = () => this.unlock();
+    for (const ev of ['pointerdown', 'touchstart', 'keydown']) {
+      window.addEventListener(ev, unlock, { once: false, passive: true });
+    }
+  }
+
+  unlock(): void {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      return;
+    }
+    try {
+      this.ctx = new AudioContext();
+    } catch {
+      return;
+    }
+    this.master = this.ctx.createGain();
+    this.master.gain.value = 0.8;
+    this.master.connect(this.ctx.destination);
+    for (const l of this.loops) this.startLoop(l);
+  }
+
+  /** Cria um som contínuo parado (volume 0). Use `setOn` para ligar. */
+  loop(kind: LoopKind, pos: THREE.Vector3, volume = 0.5, range = 10): LoopSound {
+    const l = new LoopSound(kind, pos.clone(), volume, range);
+    this.loops.push(l);
+    if (this.ctx) this.startLoop(l);
+    return l;
+  }
+
+  setOn(l: LoopSound, on: boolean, volume?: number): void {
+    if (volume !== undefined) l.volume = volume;
+    l.gain = on ? 1 : 0;
+  }
+
+  /** Som curto. */
+  oneShot(kind: 'click' | 'flush' | 'door' | 'ignite' | 'drink', pos: THREE.Vector3): void {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const att = this.attenuation(pos, 14);
+    if (att <= 0) return;
+    const t = ctx.currentTime;
+    const g = ctx.createGain();
+    g.connect(this.master);
+    if (kind === 'click') {
+      const o = ctx.createOscillator();
+      o.type = 'square';
+      o.frequency.value = 1800;
+      g.gain.setValueAtTime(0.15 * att, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+      o.connect(g);
+      o.start(t);
+      o.stop(t + 0.05);
+      return;
+    }
+    if (kind === 'door') {
+      const o = ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(140, t);
+      o.frequency.exponentialRampToValueAtTime(60, t + 0.15);
+      g.gain.setValueAtTime(0.35 * att, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+      o.connect(g);
+      o.start(t);
+      o.stop(t + 0.22);
+      return;
+    }
+    if (kind === 'drink') {
+      for (let i = 0; i < 3; i++) {
+        const o = ctx.createOscillator();
+        const gg = ctx.createGain();
+        o.frequency.setValueAtTime(300, t + i * 0.28);
+        o.frequency.exponentialRampToValueAtTime(140, t + i * 0.28 + 0.12);
+        gg.gain.setValueAtTime(0.0001, t);
+        gg.gain.setValueAtTime(0.25 * att, t + i * 0.28);
+        gg.gain.exponentialRampToValueAtTime(0.001, t + i * 0.28 + 0.15);
+        o.connect(gg).connect(this.master);
+        o.start(t + i * 0.28);
+        o.stop(t + i * 0.28 + 0.2);
+      }
+      return;
+    }
+    // descarga e acendedor: ruído filtrado
+    const src = ctx.createBufferSource();
+    src.buffer = this.buffer('water');
+    const f = ctx.createBiquadFilter();
+    const dur = kind === 'flush' ? 2.4 : 0.25;
+    f.type = kind === 'flush' ? 'lowpass' : 'highpass';
+    f.frequency.value = kind === 'flush' ? 900 : 3000;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime((kind === 'flush' ? 0.7 : 0.25) * att, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(f).connect(g);
+    src.start(t);
+    src.stop(t + dur + 0.1);
+  }
+
+  update(listener: THREE.Vector3): void {
+    this.listener.copy(listener);
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (const l of this.loops) {
+      if (!l.node) continue;
+      const target = l.gain * l.volume * this.attenuation(l.pos, l.range);
+      l.node.gain.setTargetAtTime(target, t, 0.08);
+    }
+  }
+
+  private attenuation(pos: THREE.Vector3, range: number): number {
+    const d = pos.distanceTo(this.listener);
+    return Math.max(0, 1 - d / range) ** 1.5;
+  }
+
+  private startLoop(l: LoopSound): void {
+    const ctx = this.ctx!;
+    const src = ctx.createBufferSource();
+    src.buffer = this.buffer(l.kind);
+    src.loop = true;
+    const g = ctx.createGain();
+    g.gain.value = 0;
+    let last: AudioNode = src;
+    const filter = (type: BiquadFilterType, freq: number, q = 0.7) => {
+      const f = ctx.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = freq;
+      f.Q.value = q;
+      last.connect(f);
+      last = f;
+    };
+    if (l.kind === 'water') filter('bandpass', 1400, 0.6);
+    if (l.kind === 'shower') filter('highpass', 900);
+    if (l.kind === 'fan') filter('lowpass', 380);
+    if (l.kind === 'tv') filter('bandpass', 900, 1.2);
+    if (l.kind === 'flame') filter('lowpass', 500);
+    last.connect(g).connect(this.master);
+    src.start(ctx.currentTime + Math.random() * 0.1);
+    l.node = g;
+  }
+
+  private buffer(kind: LoopKind): AudioBuffer {
+    const key: LoopKind = kind === 'radio' ? 'radio' : kind === 'fan' ? 'fan' : 'water';
+    let b = this.buffers.get(key);
+    if (b) return b;
+    const ctx = this.ctx!;
+    const rate = ctx.sampleRate;
+    if (key === 'radio') {
+      b = this.forro(ctx);
+    } else if (key === 'fan') {
+      // ruído marrom (grave) com leve pulsação das pás
+      const len = rate * 2;
+      b = ctx.createBuffer(1, len, rate);
+      const d = b.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < len; i++) {
+        last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02;
+        d[i] = last * 3.5 * (0.85 + 0.15 * Math.sin((i / rate) * Math.PI * 2 * 12));
+      }
+    } else {
+      const len = rate * 2;
+      b = ctx.createBuffer(1, len, rate);
+      const d = b.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    }
+    this.buffers.set(key, b);
+    return b;
+  }
+
+  /**
+   * Um forrozinho de rádio AM sintetizado: zabumba, triângulo e uma
+   * "sanfona" (onda dente-de-serra). Toca em loop.
+   */
+  private forro(ctx: AudioContext): AudioBuffer {
+    const rate = 22050;
+    const bpm = 118;
+    const eighth = 60 / bpm / 2;
+    const bars = 4;
+    const len = Math.floor(eighth * 8 * bars * rate);
+    const b = ctx.createBuffer(1, len, rate);
+    const d = b.getChannelData(0);
+    const add = (start: number, dur: number, fn: (t: number) => number) => {
+      const s0 = Math.floor(start * rate);
+      const n = Math.floor(dur * rate);
+      for (let i = 0; i < n && s0 + i < len; i++) d[s0 + i] += fn(i / rate);
+    };
+    for (let bar = 0; bar < bars; bar++) {
+      const t0 = bar * eighth * 8;
+      // baião: zabumba no 1, no "e" do 2 e no 4 (aprox.)
+      for (const e of [0, 3, 4, 7]) {
+        const strong = e === 0 || e === 4;
+        add(t0 + e * eighth, 0.3, (t) => Math.sin(2 * Math.PI * (strong ? 70 : 95) * t * (1 - t)) * Math.exp(-t * 14) * (strong ? 0.8 : 0.45));
+      }
+      // triângulo em semicolcheias, aberto no contratempo
+      for (let s = 0; s < 16; s++) {
+        const open = s % 4 === 2;
+        add(t0 + s * (eighth / 2), 0.12, (t) => (Math.sin(2 * Math.PI * 4200 * t) + 0.5 * Math.sin(2 * Math.PI * 6100 * t)) * Math.exp(-t * (open ? 25 : 60)) * 0.09);
+      }
+    }
+    // sanfona: escala mixolídia de Sol
+    const notes = [392, 440, 494, 523, 587, 659, 698, 784];
+    const melody = [4, 4, 5, 4, 3, 2, 1, 2, 3, 3, 4, 3, 2, 1, 0, 1, 4, 4, 5, 7, 6, 5, 4, 3, 2, 3, 4, 2, 1, 0, 0, -1];
+    melody.forEach((n, i) => {
+      if (n < 0) return;
+      const f = notes[n];
+      add(i * eighth, eighth * 0.95, (t) => {
+        const vib = 1 + 0.006 * Math.sin(2 * Math.PI * 6 * t);
+        const ph = (f * vib * t) % 1;
+        const ph2 = (f * 1.004 * t) % 1;
+        const env = Math.min(1, t * 60) * Math.exp(-t * 2);
+        return ((ph * 2 - 1) + (ph2 * 2 - 1)) * 0.07 * env;
+      });
+    });
+    // chiado de rádio
+    for (let i = 0; i < len; i++) d[i] = Math.tanh(d[i] * 1.4) + (Math.random() * 2 - 1) * 0.012;
+    return b;
+  }
+}

@@ -212,3 +212,145 @@ export function muralTexture(base: string, text: string, color: string): THREE.T
     return toTexture(c);
   });
 }
+
+/** Piso de "caquinho" vermelho: cacos de cerâmica com rejunte claro. */
+export function caquinhoTexture(repeat: [number, number]): THREE.Texture {
+  const [c, ctx] = canvas(256, 256);
+  ctx.fillStyle = '#d8cfc0';
+  ctx.fillRect(0, 0, 256, 256);
+  const r = rng(21);
+  const reds = ['#a8382b', '#b8432f', '#9a3226', '#c25a3c', '#8f2e24'];
+  for (let i = 0; i < 260; i++) {
+    const x = r() * 256;
+    const y = r() * 256;
+    const s = 8 + r() * 14;
+    ctx.fillStyle = r() < 0.08 ? (r() < 0.5 ? '#e8d9b5' : '#2f2b28') : reds[Math.floor(r() * reds.length)];
+    ctx.beginPath();
+    const n = 4 + Math.floor(r() * 3);
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + r() * 0.6;
+      const rr = s * (0.6 + r() * 0.5);
+      const px = x + Math.cos(a) * rr;
+      const py = y + Math.sin(a) * rr;
+      if (k === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+  return toTexture(c, repeat);
+}
+
+/** Lajota de cerâmica bege (cozinha). */
+export function ceramicTexture(repeat: [number, number]): THREE.Texture {
+  const [c, ctx] = canvas(128, 128);
+  ctx.fillStyle = '#9b9286';
+  ctx.fillRect(0, 0, 128, 128);
+  for (let y = 0; y < 2; y++) {
+    for (let x = 0; x < 2; x++) {
+      ctx.fillStyle = (x + y) % 2 ? '#e3d6bd' : '#d9cbb0';
+      ctx.fillRect(x * 64 + 1.5, y * 64 + 1.5, 61, 61);
+    }
+  }
+  speckle(ctx, 128, 128, 300, ['rgba(120,100,70,0.25)'], 22, 2);
+  return toTexture(c, repeat);
+}
+
+/** Azulejo branco com faixa decorada (banheiro e cozinha anos 80/90). */
+export function azulejoTexture(repeat: [number, number], accent = '#3f78b5'): THREE.Texture {
+  const [c, ctx] = canvas(128, 128);
+  ctx.fillStyle = '#b8bcbc';
+  ctx.fillRect(0, 0, 128, 128);
+  for (let y = 0; y < 8; y++) {
+    for (let x = 0; x < 8; x++) {
+      ctx.fillStyle = '#f2f4f2';
+      ctx.fillRect(x * 16 + 1, y * 16 + 1, 14, 14);
+    }
+  }
+  ctx.fillStyle = accent;
+  for (let x = 0; x < 8; x++) {
+    ctx.beginPath();
+    ctx.arc(x * 16 + 8, 8 + 16 * 3, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  return toTexture(c, repeat);
+}
+
+/** Parede interna caiada, com azulejo até a metade opcional. */
+export function interiorWallTexture(color: string, tiles = false): THREE.Texture {
+  return cached(`int${color}${tiles}`, () => {
+    const [c, ctx] = canvas(256, 256);
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, 256, 256);
+    speckle(ctx, 256, 256, 1500, ['rgba(0,0,0,0.04)', 'rgba(255,255,255,0.06)'], 23, 2);
+    if (tiles) {
+      const top = 256 * 0.45;
+      for (let y = top; y < 256; y += 12) {
+        for (let x = 0; x < 256; x += 12) {
+          ctx.fillStyle = '#c9cfcf';
+          ctx.fillRect(x, y, 12, 12);
+          ctx.fillStyle = '#eef2f1';
+          ctx.fillRect(x + 1, y + 1, 10, 10);
+        }
+      }
+      ctx.fillStyle = '#3f78b5';
+      ctx.fillRect(0, top, 256, 5);
+    } else {
+      // rodapé
+      ctx.fillStyle = 'rgba(90,70,50,0.35)';
+      ctx.fillRect(0, 244, 256, 12);
+    }
+    return toTexture(c);
+  });
+}
+
+/** Calendário de mercantil pendurado na parede. */
+export function calendarTexture(): THREE.Texture {
+  return cached('calendar', () => {
+    const [c, ctx] = canvas(128, 192);
+    ctx.fillStyle = '#fbf6e8';
+    ctx.fillRect(0, 0, 128, 192);
+    ctx.fillStyle = '#c62828';
+    ctx.fillRect(0, 0, 128, 70);
+    ctx.fillStyle = '#ffd21f';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 15px Arial';
+    ctx.fillText('MERCANTIL', 64, 26);
+    ctx.fillText('SÃO JOSÉ', 64, 44);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 12px Arial';
+    ctx.fillText('VILA VERDE • 2004', 64, 62);
+    ctx.fillStyle = '#222';
+    ctx.font = 'bold 14px Arial';
+    ctx.fillText('MARÇO', 64, 88);
+    ctx.font = '10px Arial';
+    for (let d = 1; d <= 31; d++) {
+      const i = d + 0; // março/2004 começa na segunda
+      const col = i % 7;
+      const row = Math.floor(i / 7);
+      ctx.fillStyle = col === 0 ? '#c62828' : '#333';
+      ctx.fillText(String(d), 12 + col * 17, 106 + row * 16);
+    }
+    return toTexture(c);
+  });
+}
+
+/** Quadro / pôster simples. */
+export function posterTexture(title: string, bg: string, fg: string): THREE.Texture {
+  return cached(`poster${title}`, () => {
+    const [c, ctx] = canvas(128, 176);
+    const g = ctx.createLinearGradient(0, 0, 0, 176);
+    g.addColorStop(0, bg);
+    g.addColorStop(1, '#111');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 176);
+    ctx.fillStyle = fg;
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 18px Impact, Arial';
+    title.split('\n').forEach((line, i) => ctx.fillText(line, 64, 120 + i * 22, 120));
+    ctx.beginPath();
+    ctx.arc(64, 60, 30, 0, Math.PI * 2);
+    ctx.fill();
+    return toTexture(c);
+  });
+}

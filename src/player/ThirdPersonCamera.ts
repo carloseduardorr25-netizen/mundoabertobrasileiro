@@ -27,8 +27,8 @@ export class ThirdPersonCamera {
     const sens = 0.0024;
     this.yaw -= dx * sens;
     this.pitch -= dy * sens;
-    // setas Q/E também giram (útil sem mouse)
-    this.yaw += input.axis(['KeyE'], ['KeyQ']) * dt * 2.2;
+    // Z/C também giram (útil sem mouse)
+    this.yaw += input.axis(['KeyC'], ['KeyZ']) * dt * 2.2;
     this.pitch = THREE.MathUtils.clamp(this.pitch, -1.2, 0.6);
     this.wanted = THREE.MathUtils.clamp(this.wanted + wheel * 0.6, 2, 9);
     this.distance += (this.wanted - this.distance) * Math.min(1, dt * 8);

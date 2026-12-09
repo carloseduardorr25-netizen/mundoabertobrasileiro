@@ -32,6 +32,8 @@ Um mundo aberto em terceira pessoa, num **bairro de periferia de Fortaleza em 20
 | Velocidade do tempo | **1 dia do jogo = 48 minutos reais** |
 | Armas | **Sim, com armas de fogo** |
 | Morte | **Cutscene da ambulância resgatando o personagem e ele saindo do hospital** |
+| Plataformas | **Navegador no computador e no celular** (controles de toque desde o protótipo) |
+| Aluguel | **R$ 150,00**, primeiro vencimento em **7 dias do jogo** |
 | Premissa | **Desempregado, precisa pagar o aluguel e crescer na vida**; quatro caminhos com histórias próprias (seção 7.12) |
 
 ---
@@ -401,11 +403,11 @@ Cada etapa termina com algo **jogável e testável no navegador**.
 ## 11. Decisões ainda em aberto
 
 1. **Roteiro** de cada um dos quatro caminhos (pode ser escrito em paralelo com a programação).
-2. **Valor do aluguel** e prazo do primeiro pagamento (sugestão: R$ 150, em 7 dias do jogo).
 
 ## 12. Andamento
 
 - [x] Pesquisa e plano
 - [x] Etapa 0: base do projeto (Vite + TypeScript + Three.js + Rapier)
 - [x] Etapa 1: personagem em terceira pessoa (andar, correr, pular, subir calçada e escada) num trecho greybox da Vila Verde
-- [ ] Etapa 2: casa cearense totalmente funcional
+- [x] Etapa 2: casa cearense totalmente funcional + controles de toque para celular
+- [ ] Etapa 3: relógio, dia e noite
