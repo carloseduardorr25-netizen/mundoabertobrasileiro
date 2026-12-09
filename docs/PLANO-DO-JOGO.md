@@ -416,4 +416,5 @@ Cada etapa termina com algo **jogável e testável no navegador**.
 - [x] Etapa 5: emprego de balconista na Padaria Pão Quente (contratação, ponto, uniforme, fila de fregueses com pedidos, diária + bônus, advertências e demissão)
 - [x] Etapa 5.1: padaria toda funcional (banquinhos, prateleira, vitrine, forno com fornada, geladeira, pia, ventiladores)
 - [x] Etapa 6: necessidades (fome, sede, energia, higiene, calor, diversão), desmaio, medidor de luz, conta de luz e corte, aluguel com multa e despejo, Dona Socorro, assentos da rua
-- [ ] Etapa 7: veículos (bicicleta e carro, semáforo)
+- [x] Etapa 7: veículos (bicicleta e Fusca), terrenos (asfalto, calçamento, areia, calçada), semáforo com linha de parada, trânsito na avenida que para no vermelho
+- [ ] Etapa 8: NPCs (moradores com rotina)

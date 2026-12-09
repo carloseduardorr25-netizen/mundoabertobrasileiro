@@ -149,3 +149,14 @@ body.touch.working .tbtn-bag { top: 48px; }
 body.touch .hud-needs { left: max(14px, env(safe-area-inset-left)); top: 146px; bottom: auto; grid-template-columns: 1fr; gap: 3px; width: 128px; }
 body.touch.working .hud-needs { top: 96px; }
 body.touch .need { font-size: 10px; }
+
+/* veículo */
+.hud-vehicle { right: 16px; bottom: 16px; text-align: right; display: none; padding: 6px 12px; border-radius: 10px;
+  background: rgba(10, 12, 16, .62); border: 2px solid rgba(255,255,255,.25); min-width: 150px; }
+body.driving .hud-vehicle { display: block; }
+.veh-speed { font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 2px 3px #000; }
+.veh-line { font-size: 12px; font-weight: 700; color: #d9e6f2; }
+.veh-line.alert { color: #ff6b5b; animation: needblink 1s infinite; }
+body.touch .hud-vehicle { right: auto; left: 50%; transform: translateX(-50%); bottom: auto; top: 6px; min-width: 120px; text-align: center; padding: 3px 10px; }
+body.touch .veh-speed { font-size: 20px; }
+body.touch.driving .hud-top-left .title, body.touch.driving .hud-top-left .subtitle { display: none; }

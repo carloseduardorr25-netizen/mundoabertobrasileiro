@@ -14,11 +14,12 @@ export class Hud {
       ? ''
       : `<div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> andar · <kbd>Shift</kbd> correr ·
           <kbd>Espaço</kbd> pular · <kbd>E</kbd>/<kbd>R</kbd> usar · mouse girar câmera ·
-          <kbd>Z</kbd><kbd>C</kbd> girar sem mouse · rodinha zoom · <kbd>I</kbd> sacola · segure <kbd>T</kbd> acelerar o tempo</div>`;
+          <kbd>Z</kbd><kbd>C</kbd> girar sem mouse · rodinha zoom · <kbd>I</kbd> sacola · segure <kbd>T</kbd> acelerar o tempo<br>
+          no veículo: <kbd>W</kbd>/<kbd>S</kbd> acelera/freia/ré · <kbd>A</kbd><kbd>D</kbd> vira · <kbd>Espaço</kbd> freio de mão · <kbd>E</kbd> sai · <kbd>R</kbd> buzina</div>`;
     const html = `
       <div class="hud hud-top-left">
         <div class="title">VILA VERDE</div>
-        <div class="subtitle">Fortaleza, 2004 · protótipo (etapa 6)</div>
+        <div class="subtitle">Fortaleza, 2004 · protótipo (etapa 7)</div>
         <div class="zone" id="hud-zone"></div>
       </div>
       <div class="hud hud-top-right">
@@ -34,6 +35,7 @@ export class Hud {
       <div class="hud hud-toast" id="hud-toast"></div>
       <div class="hud hud-work" id="hud-work"></div>
       <div class="hud hud-needs" id="hud-needs"></div>
+      <div class="hud hud-vehicle" id="hud-vehicle"></div>
       <div class="hud hud-bottom-left">
         ${keys}
         <div class="debug" id="hud-debug"></div>
@@ -45,6 +47,7 @@ export class Hud {
           <p>Você acabou de ficar desempregado e o aluguel de <b>R$ 150</b> vence em <b>7 dias</b>.</p>
           <p>Sua casa funciona toda (luz, TV, rádio, fogão, chuveiro, rede...). Na avenida tem a
             <b>bodega do Seu Zé</b> (compra e fiado) e a <b>Padaria Pão Quente</b>: peça emprego à Dona Fátima.</p>
+          <p>Sua <b>bicicleta</b> está na calçada e o primo Joca deixou o <b>Fusca</b> dele na rua. Respeite o semáforo da avenida!</p>
           <p class="start">${touch ? 'Toque para começar' : 'Clique para jogar'}</p>
         </div>
       </div>`;
@@ -186,6 +189,18 @@ export class Hud {
     const el = document.getElementById('hud-bill')!;
     const t = text ?? '';
     if (el.textContent !== t) el.textContent = t;
+  }
+
+  /** Painel do veículo (velocímetro, chão, sinal), ou null a pé. */
+  setVehicle(speed: string | null, lines: string[] = [], alert = false): void {
+    const el = document.getElementById('hud-vehicle')!;
+    document.body.classList.toggle('driving', speed !== null);
+    if (speed === null) {
+      if (el.innerHTML) el.innerHTML = '';
+      return;
+    }
+    const html = `<div class="veh-speed">${speed}</div>${lines.map((l, i) => `<div class="veh-line${alert && i === lines.length - 1 ? ' alert' : ''}">${l}</div>`).join('')}`;
+    if (el.innerHTML !== html) el.innerHTML = html;
   }
 
   /** Linha do emprego (próximo turno). */

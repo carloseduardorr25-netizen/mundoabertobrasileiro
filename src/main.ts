@@ -24,6 +24,9 @@ import { Household, PowerMeter } from './economy/Household';
 import { buildSocorro } from './world/Neighbors';
 import { seat } from './interaction/props';
 import { Places } from './world/Places';
+import { Garage, Vehicle } from './vehicles/Vehicle';
+import { Traffic } from './vehicles/Traffic';
+import { terrainAt } from './world/Terrain';
 
 async function start(): Promise<void> {
   const loading = document.createElement('div');
@@ -122,6 +125,11 @@ async function start(): Promise<void> {
       });
     }
   });
+  // veículos: sua bicicleta na calçada e o fusca do primo Joca na rua
+  const garage = new Garage();
+  const bike = garage.add(new Vehicle(ctx, { kind: 'bike', name: 'Sua bicicleta', color: '#1f5fbf', pos: new THREE.Vector3(-5.0, 0.45, 19.0), heading: 0 }));
+  const car = garage.add(new Vehicle(ctx, { kind: 'car', name: 'Fusca do primo Joca', color: '#c8262b', pos: new THREE.Vector3(2.4, 0, 31), heading: Math.PI }));
+  const traffic = new Traffic(ctx, garage);
   const places = new Places(info.shopFronts);
   const showMoney = () => {
     const d = wallet.totalDebt();
@@ -196,13 +204,24 @@ async function start(): Promise<void> {
 
     acc += dt;
     while (acc >= Physics.STEP) {
-      if (!anyPanel()) player.update(Physics.STEP, input, cam.yaw);
+      if (!anyPanel()) {
+        player.update(Physics.STEP, input, cam.yaw);
+        garage.step(Physics.STEP, input, needs.speedFactor());
+      }
       physics.step();
       acc -= Physics.STEP;
     }
-    if (player.position.y < -10) player.teleport(info.spawn);
+    if (player.position.y < -10 && !player.anchor) player.teleport(info.spawn);
 
+    garage.syncVisual(dt);
+    traffic.update(anyPanel() ? 0 : dt);
     player.syncVisual(Math.min(1, dt * 20));
+    // dirigindo: câmera atrás do veículo, mais longe no carro
+    const drv = garage.driving;
+    cam.follow = drv && Math.abs(drv.speed) > 0.5 && drv.speed > -0.5 ? drv.heading + Math.PI : null;
+    cam.minDistance = drv ? (drv.kind === 'car' ? 6.8 : 4.6) : 0;
+    cam.ignore = drv ? drv.collider : null;
+    touchUi?.setDriving(!!drv);
     ix.update(dt, player.feet(), player.facing);
     places.update(dt, clock);
     cam.update(dt, input, player.cameraTarget());
@@ -231,7 +250,19 @@ async function start(): Promise<void> {
     });
     meter.update(hours);
     household.update(clock);
-    player.speedMul = needs.speedFactor();
+    player.speedMul = needs.speedFactor() * terrainAt(p.x, p.z).walk;
+    // pedalar cansa e dá sede; dar uma volta de carro distrai
+    if (drv && Math.abs(drv.speed) > 1) {
+      if (drv.kind === 'bike') {
+        needs.add('energia', -7 * hours);
+        needs.add('sede', -5 * hours);
+        needs.add('diversao', 4 * hours);
+      } else needs.add('diversao', 6 * hours);
+    }
+    if (drv) {
+      const ahead = traffic.ahead();
+      hud.setVehicle(`${Math.round(drv.kmh())} km/h`, [`${drv.kind === 'car' ? 'Fusca' : 'Bicicleta'} · ${drv.terrain.nome}`, ...(ahead ? [ahead] : [])], !!ahead && ahead.includes('VERMELHO'));
+    } else hud.setVehicle(null);
     hud.setNeeds(needOrder.map((id) => ({ id, label: NEED_LABELS[id], value: needs.get(id), inverse: id === 'calor' })));
     house.frontDoor.blockedMsg = household.evicted && !inHouse(player.feet()) ? 'Tem um cadeado na porta! Dona Socorro só tira quando você pagar o aluguel atrasado.' : null;
     if (house.frontDoor.blockedMsg && house.frontDoor.open) house.frontDoor.close();
@@ -260,7 +291,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house };
+  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, traffic };
 }
 
 start().catch((err) => {

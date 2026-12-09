@@ -19,11 +19,28 @@ export class LoopSound {
   ) {}
 }
 
+/** Motor de veículo: dente-de-serra grave filtrado; a rotação muda a altura. */
+export class EngineSound {
+  pos = new THREE.Vector3();
+  /** 0 = marcha lenta, 1 = rotação máxima. */
+  rpm = 0;
+  on = false;
+  osc: OscillatorNode | null = null;
+  osc2: OscillatorNode | null = null;
+  gain: GainNode | null = null;
+  constructor(
+    public volume: number,
+    public range: number,
+    public base: number,
+  ) {}
+}
+
 export class AudioManager {
   ctx: AudioContext | null = null;
   private master!: GainNode;
   private buffers = new Map<LoopKind, AudioBuffer>();
   private loops: LoopSound[] = [];
+  private engines: EngineSound[] = [];
   private listener = new THREE.Vector3();
 
   constructor() {
@@ -47,6 +64,40 @@ export class AudioManager {
     this.master.gain.value = 0.8;
     this.master.connect(this.ctx.destination);
     for (const l of this.loops) this.startLoop(l);
+    for (const e of this.engines) this.startEngine(e);
+  }
+
+  /** Som de motor que acompanha um veículo (atualize pos, rpm e on). */
+  engine(volume = 0.25, range = 30, base = 42): EngineSound {
+    const e = new EngineSound(volume, range, base);
+    this.engines.push(e);
+    if (this.ctx) this.startEngine(e);
+    return e;
+  }
+
+  private startEngine(e: EngineSound): void {
+    const ctx = this.ctx!;
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.value = e.base;
+    const o2 = ctx.createOscillator();
+    o2.type = 'square';
+    o2.frequency.value = e.base * 0.5;
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 420;
+    const g = ctx.createGain();
+    g.gain.value = 0;
+    const g2 = ctx.createGain();
+    g2.gain.value = 0.5;
+    o.connect(f);
+    o2.connect(g2).connect(f);
+    f.connect(g).connect(this.master);
+    o.start();
+    o2.start();
+    e.osc = o;
+    e.osc2 = o2;
+    e.gain = g;
   }
 
   /** Cria um som contínuo parado (volume 0). Use `setOn` para ligar. */
@@ -63,14 +114,63 @@ export class AudioManager {
   }
 
   /** Som curto. */
-  oneShot(kind: 'click' | 'flush' | 'door' | 'ignite' | 'drink', pos: THREE.Vector3): void {
+  oneShot(kind: 'click' | 'flush' | 'door' | 'ignite' | 'drink' | 'horn' | 'horn2' | 'bell' | 'bump', pos: THREE.Vector3): void {
     if (!this.ctx) return;
     const ctx = this.ctx;
-    const att = this.attenuation(pos, 14);
+    const att = this.attenuation(pos, kind === 'horn' || kind === 'horn2' ? 45 : 14);
     if (att <= 0) return;
     const t = ctx.currentTime;
     const g = ctx.createGain();
     g.connect(this.master);
+    if (kind === 'horn' || kind === 'horn2') {
+      // buzina "fom-fom": duas notas juntas, rouca
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 1600;
+      f.connect(g);
+      const freqs = kind === 'horn' ? [392, 494] : [330, 415];
+      for (const fr of freqs) {
+        const o = ctx.createOscillator();
+        o.type = 'square';
+        o.frequency.value = fr;
+        o.connect(f);
+        o.start(t);
+        o.stop(t + 0.5);
+      }
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.22 * att, t + 0.02);
+      g.gain.setValueAtTime(0.22 * att, t + 0.4);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
+      return;
+    }
+    if (kind === 'bell') {
+      // campainha de bicicleta: "trim-trim"
+      for (let i = 0; i < 2; i++) {
+        const o = ctx.createOscillator();
+        const gg = ctx.createGain();
+        o.frequency.value = 2650;
+        const t0 = t + i * 0.16;
+        gg.gain.setValueAtTime(0.0001, t);
+        gg.gain.setValueAtTime(0.2 * att, t0);
+        gg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.3);
+        o.connect(gg).connect(this.master);
+        o.start(t0);
+        o.stop(t0 + 0.32);
+      }
+      return;
+    }
+    if (kind === 'bump') {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(90, t);
+      o.frequency.exponentialRampToValueAtTime(35, t + 0.25);
+      g.gain.setValueAtTime(0.6 * att, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+      o.connect(g);
+      o.start(t);
+      o.stop(t + 0.32);
+      return;
+    }
     if (kind === 'click') {
       const o = ctx.createOscillator();
       o.type = 'square';
@@ -132,6 +232,14 @@ export class AudioManager {
       if (!l.node) continue;
       const target = l.gain * l.volume * this.attenuation(l.pos, l.range);
       l.node.gain.setTargetAtTime(target, t, 0.08);
+    }
+    for (const e of this.engines) {
+      if (!e.gain || !e.osc || !e.osc2) continue;
+      const target = e.on ? e.volume * (0.55 + 0.45 * e.rpm) * this.attenuation(e.pos, e.range) : 0;
+      e.gain.gain.setTargetAtTime(target, t, 0.06);
+      const f = e.base * (1 + e.rpm * 2.4);
+      e.osc.frequency.setTargetAtTime(f, t, 0.08);
+      e.osc2.frequency.setTargetAtTime(f * 0.5, t, 0.08);
     }
   }
 

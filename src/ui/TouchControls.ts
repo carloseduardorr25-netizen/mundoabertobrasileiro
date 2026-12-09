@@ -73,6 +73,13 @@ export class TouchControls {
     el.addEventListener('touchcancel', up);
   }
 
+  /** No veículo o botão de pular vira freio de mão. */
+  setDriving(on: boolean): void {
+    const el = document.querySelector('.tbtn-jump')!;
+    const t = on ? 'FREIO' : 'PULAR';
+    if (el.textContent !== t) el.textContent = t;
+  }
+
   /** Mostra os nomes das ações disponíveis nos botões. */
   setActions(labels: string[]): void {
     for (const [btn, label] of [

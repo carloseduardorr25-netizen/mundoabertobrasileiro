@@ -290,7 +290,6 @@ export function buildVilaVerde(b: Builder): WorldInfo {
   ]) {
     b.coconutTree(tx, tz, 7 + (tx % 3), 0.7);
   }
-  b.parkedCar(2.8, 30, 0, '#c8262b');
   b.parkedCar(-2.6, 58, Math.PI, '#e8e3d6');
   b.parkedCar(-12, -4.5, Math.PI / 2, '#2a5aa8', 'kombi');
   b.parkedCar(18, 4.3, -Math.PI / 2, '#3b7a3a');

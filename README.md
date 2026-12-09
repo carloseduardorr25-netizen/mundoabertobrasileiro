@@ -1,7 +1,7 @@
 # Mundo Aberto Brasileiro: Vila Verde
 
 Jogo de mundo aberto num bairro fictício de periferia de Fortaleza em 2004.
-Fase atual: **protótipo em HTML** (greybox), etapa 6 concluída. Funciona no computador e no celular.
+Fase atual: **protótipo em HTML** (greybox), etapa 7 concluída. Funciona no computador e no celular.
 
 - [Pesquisa e plano do jogo](docs/PLANO-DO-JOGO.md)
 
@@ -29,6 +29,10 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique na te
 | Z / C | — | Girar a câmera sem mouse |
 | Rodinha | Pinça com dois dedos | Aproximar / afastar a câmera |
 | Segurar T | — | Acelerar o tempo 40x (para testar) |
+| W / S (no veículo) | Analógico para frente / para trás | Acelerar / frear e dar ré |
+| A / D (no veículo) | Analógico para os lados | Virar |
+| Espaço (no veículo) | Botão FREIO | Freio de mão |
+| E / R (no veículo) | Botões de ação | Sair / buzinar (ou campainha) |
 
 ## O que já tem
 
@@ -66,7 +70,7 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique na te
   - Com emprego, a cama acorda você às 5h.
   - A padaria toda funciona: banquinhos nas mesinhas (sentado dá para pedir café com leite ou abrir a sacola),
     prateleira de pacotes e vitrine de doces (paga no caixa), forno com fornada (o cesto de pão acaba!),
-    geladeira de leite que abre, pia para lavar as mãos, interruptor dos ventiladores. Sujo, a Dona Fátima não deixa trabalhar.
+    geladeira de bebidas para o freguês (leite, água, achocolatado, guaraná), pia para lavar as mãos, interruptor dos ventiladores. Sujo, a Dona Fátima não deixa trabalhar.
 - **Necessidades** (barras no canto): fome, sede, energia, higiene, calor e diversão.
   - Comida e bebida da sacola, água do filtro, água gelada e melancia da geladeira matam fome e sede.
   - Cama/rede repõem energia; chuveiro (entre debaixo dele) e pia limpam e refrescam.
@@ -79,6 +83,19 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique na te
   - Aluguel de R$ 150 por mês (o primeiro vence seg 08/03). Atrasou: multa de R$ 2 por dia; 10 dias de atraso: cadeado na porta.
   - Conta de luz: o medidor conta o que fica ligado na casa (o chuveiro elétrico pesa!). Leitura no dia 11/03 e a cada 30 dias,
     vence 7 dias depois; 10 dias de atraso: a Coelce corta a luz (religação R$ 5).
+- **Veículos** (etapa 7):
+  - **Sua bicicleta** na calçada da casa: pedala, freia, dá uma ré curtinha, tem campainha; desce da calçada alta
+    e sobe pelos degraus. Pedalar cansa e dá sede.
+  - **Fusca do primo Joca** na rua de calçamento: motor com som de marchas, buzina, ré, freio de mão,
+    faróis e lanternas acesos à noite, luz de freio. Sobe meio-fio baixo, mas não a calçada alta; bate em parede e poste.
+  - **Terrenos diferentes**: asfalto é liso e rápido; calçamento trepida e segura a velocidade;
+    areia derrapa e prende (até a pé você anda um pouco mais devagar); calçada é para ir devagar.
+  - **Semáforo** no cruzamento da avenida com a Rua do Calçamento, com linhas de parada. O HUD mostra a
+    velocidade, o chão e o sinal à frente. Parar e esperar abrir é reconhecido; avançar o vermelho é contado
+    (a polícia vai usar isso numa etapa futura).
+  - **Trânsito na avenida**: carros que param no vermelho, mantêm distância do da frente, diminuem na lombada,
+    param para você (a pé ou de veículo) e buzinam se você ficar no meio da pista.
+- Ao levantar de um assento encostado na parede, o personagem procura um lugar livre ao lado (não trava mais).
 - **Cadeiras e bancos da rua** (calçadas, praça, ponto de ônibus): dá para sentar em todos.
 - Bodega: rádio do Seu Zé (pede pra desligar), garrafão de água, sacos de arroz e feijão a granel, balança, interruptor do ventilador.
 - **Lojas com horário**: as outras lojas da avenida abrem e fecham sozinhas pelo horário
@@ -97,5 +114,6 @@ src/player    personagem (poses sentado/deitado) e câmera
 src/interaction  sistema de interação e objetos usáveis da casa
 src/economy   carteira, fiado e horários de funcionamento
 src/data      dados editáveis (horários, produtos, itens e efeitos, receitas, empregos, contas, falas)
+src/vehicles  bicicleta, carro, semáforo e trânsito da avenida
 src/ui        HUD, painel de compra e estilos
 ```

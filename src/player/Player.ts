@@ -27,6 +27,13 @@ export interface PoseAnchor {
   /** Balanço extra (rede). */
   sway?: () => THREE.Vector3;
   onExit?: () => void;
+  /** Dirigindo: andar não faz levantar (só a ação de sair). */
+  locked?: boolean;
+  /** Ângulo das pernas (pedalando) e dos braços (no guidão/volante). */
+  legs?: () => [number, number];
+  arms?: number;
+  /** Inclinação lateral (bicicleta na curva). */
+  roll?: () => number;
 }
 
 /**
@@ -106,7 +113,7 @@ export class Player {
     const mv = input.move();
     if (this.anchor) {
       // qualquer movimento ou pulo faz levantar
-      if (Math.hypot(mv.x, mv.y) > 0.3 || input.justPressed('Space')) this.standUp();
+      if (!this.anchor.locked && (Math.hypot(mv.x, mv.y) > 0.3 || input.justPressed('Space'))) this.standUp();
       return;
     }
     const fwd = mv.y;
@@ -190,9 +197,11 @@ export class Player {
     if (a.kind === 'sit') {
       const back = new THREE.Vector3(Math.sin(a.yaw), 0, Math.cos(a.yaw)).multiplyScalar(-0.12);
       this.root.position.set(a.pos.x + back.x, a.pos.y - 0.68, a.pos.z + back.z).add(sway);
-      this.model.rotation.set(0, a.yaw, 0);
-      this.legL.rotation.x = this.legR.rotation.x = -Math.PI / 2;
-      this.armL.rotation.x = this.armR.rotation.x = -0.35;
+      this.model.rotation.set(0, a.yaw, a.roll ? a.roll() : 0);
+      const [l, r] = a.legs ? a.legs() : [-Math.PI / 2, -Math.PI / 2];
+      this.legL.rotation.x = l;
+      this.legR.rotation.x = r;
+      this.armL.rotation.x = this.armR.rotation.x = a.arms ?? -0.35;
     } else {
       const head = new THREE.Vector3(-Math.sin(a.yaw), 0, -Math.cos(a.yaw));
       this.root.position.copy(a.pos).addScaledVector(head, -0.95).add(sway);
@@ -210,7 +219,9 @@ export class Player {
     this.speed = 0;
     this.vy = 0;
     this.collider.setEnabled(false);
-    const c = a.pos.clone().add(new THREE.Vector3(0, FOOT_OFFSET, 0));
+    // no veículo o corpo fica guardado bem abaixo do mapa: um colisor
+    // desativado ainda atrapalha o controlador do veículo
+    const c = a.locked ? new THREE.Vector3(a.pos.x, -60, a.pos.z) : a.pos.clone().add(new THREE.Vector3(0, FOOT_OFFSET, 0));
     this.body.setTranslation({ x: c.x, y: c.y, z: c.z }, true);
     this.body.setNextKinematicTranslation({ x: c.x, y: c.y, z: c.z });
     if (a.kind === 'sit') this.facing = a.yaw;
