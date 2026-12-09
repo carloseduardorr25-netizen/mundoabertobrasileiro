@@ -1,5 +1,6 @@
 import { brl, type Wallet } from '../economy/Wallet';
 import { ITEMS, itemName, usable, useItem } from '../economy/Items';
+import type { Needs } from '../economy/Needs';
 
 /**
  * Sacola: mostra o que o jogador carrega e deixa comer/beber.
@@ -10,7 +11,10 @@ export class BagPanel {
   isOpen = false;
   private onUse: ((id: string, msg: string) => void) | null = null;
 
-  constructor(private wallet: Wallet) {
+  constructor(
+    private wallet: Wallet,
+    private needs?: Needs,
+  ) {
     this.root = document.createElement('div');
     this.root.className = 'panel hidden';
     document.body.appendChild(this.root);
@@ -60,7 +64,7 @@ export class BagPanel {
       if (btn) {
         btn.textContent = ITEMS[id].usar!;
         btn.addEventListener('click', () => {
-          const msg = useItem(w, id);
+          const msg = useItem(w, id, this.needs);
           this.onUse?.(id, msg);
           this.render(msg);
         });

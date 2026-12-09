@@ -37,6 +37,10 @@ export class Builder {
   private boxGeo = new THREE.BoxGeometry(1, 1, 1);
   /** Lâmpadas dos postes (para o ciclo dia/noite acender). */
   streetLamps: THREE.Vector3[] = [];
+  /** Lugares para sentar na rua (cadeiras, bancos): viram interativos depois. */
+  seats: { name: string; pos: THREE.Vector3; yaw: number }[] = [];
+  /** Sombras de árvore (refrescam no calor). */
+  shades: { pos: THREE.Vector3; radius: number }[] = [];
   readonly lampMat = new THREE.MeshStandardMaterial({ color: '#e8d9a6', emissive: '#000000', roughness: 0.5 });
   /** Vidro das janelas das casas (acende à noite). */
   readonly windowMat = new THREE.MeshStandardMaterial({ color: '#2b3a44', roughness: 0.3, emissive: '#000000' });
@@ -316,6 +320,7 @@ export class Builder {
 
   /** Árvore de copa larga (castanhola / mangueira). */
   shadeTree(x: number, z: number, scale = 1): void {
+    this.shades.push({ pos: new THREE.Vector3(x, 0, z), radius: 3.2 * scale });
     this.cylinder(0.25 * scale, 2.6 * scale, [x, 1.3 * scale, z], this.mat('#6e5a43'), { segments: 7 });
     const crown = this.mat('#4f8f3c');
     const r = (n: number) => Math.sin(x * 12.9 + z * 78.2 + n) * 0.5 + 0.5;
@@ -352,6 +357,10 @@ export class Builder {
     this.box([0.15, 2.6, 0.15], [1.4, 1.3, -0.6], c, { frame: f });
     this.box([2.8, 0.1, 0.45], [0, 0.48, -0.45], c, { frame: f });
     this.box([3.0, 1.2, 0.08], [0, 1.6, -0.75], this.mat('#d9cf9f'), { frame: f });
+    for (const lx of [-0.9, 0, 0.9]) {
+      const [wx, wz] = this.toWorld(f, lx, -0.4);
+      this.seats.push({ name: 'Banco do ponto de ônibus', pos: new THREE.Vector3(wx, 0.57, wz), yaw: rotY });
+    }
   }
 
   /** Carro popular estacionado (só cenário por enquanto). */
@@ -398,5 +407,6 @@ export class Builder {
     ]) {
       this.box([0.04, 0.45, 0.04], [lx, y + 0.22, lz], m, { frame: f, collide: false });
     }
+    this.seats.push({ name: 'Cadeira de plástico', pos: new THREE.Vector3(x, y + 0.5, z), yaw: rotY });
   }
 }

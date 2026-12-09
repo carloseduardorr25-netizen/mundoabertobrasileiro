@@ -4,7 +4,7 @@ import type { PropCtx } from '../interaction/props';
 import { CharacterModel } from '../player/CharacterModel';
 import { brl } from '../economy/Wallet';
 import type { ShopPanel } from '../ui/ShopPanel';
-import { Storefront, ceilingFan, shelfProducts } from './Storefront';
+import { CeilingFan, Storefront, fanSwitch, quickBuy, shelfProducts } from './Storefront';
 import bodegaData from '../data/bodega.json';
 
 export interface ShopCtx extends PropCtx {
@@ -76,6 +76,25 @@ export function buildBodega(ctx: ShopCtx, cx: number): Storefront {
   b.box([0.42, 0.24, 0.16], [radioPos.x, radioPos.y, radioPos.z], b.mat('#5a3a22'), { collide: false });
   b.box([0.16, 0.16, 0.01], [radioPos.x - 0.1, radioPos.y, radioPos.z + 0.085], b.mat('#222'), { collide: false });
   const radioSound = ctx.audio.loop('radio', radioPos, 0.22, 9);
+  let radioWanted = true;
+  ctx.needs?.addSource('diversao', radioPos, 6, 6, () => s.open && radioWanted);
+  ctx.ix.add({
+    name: 'Rádio do Seu Zé',
+    pos: radioPos.clone().add(v(0, -0.5, 0.6)),
+    radius: 1.4,
+    actions: () =>
+      s.open
+        ? [
+            {
+              label: radioWanted ? 'Pedir pra baixar o rádio' : 'Pedir pra ligar o rádio',
+              run: () => {
+                radioWanted = !radioWanted;
+                ctx.hud.toast(radioWanted ? 'Seu Zé: "Agora sim, um forrozinho!"' : 'Seu Zé: "Tá certo, desligo. Mas o jogo de domingo eu escuto!"');
+              },
+            },
+          ]
+        : [],
+  });
 
   // sacos de arroz e feijão, garrafões
   for (let i = 0; i < 5; i++) {
@@ -83,6 +102,9 @@ export function buildBodega(ctx: ShopCtx, cx: number): Storefront {
   }
   b.physics.addStaticBox([0.6, 1.3, 0.45], [x0 + 0.6, F + 0.65, -10.2]);
   for (let i = 0; i < 3; i++) b.cylinder(0.14, 0.45, [x0 + 0.5 + i * 0.32, F + 0.23, -11.2], b.mat('#7fd0ff', { transparent: true, opacity: 0.7 }));
+  const prod = (id: string) => bodegaData.produtos.find((p) => p.id === id)!;
+  quickBuy(ctx, 'Sacos de arroz e feijão', v(x0 + 1.1, F + 0.9, -10.2), [{ ...prod('arroz'), label: 'Pesar 1 kg de arroz' }, { ...prod('feijao'), label: 'Pesar 1 kg de feijão' }], () => s.open, 'Seu Zé');
+  quickBuy(ctx, 'Água mineral', v(x0 + 1.0, F + 0.7, -11.4), [{ ...prod('agua'), label: 'Pegar uma água' }], () => s.open, 'Seu Zé');
 
   // ---------- freezer de picolé (a tampa abre) ----------
   const fz = v(x1 - 1.0, F, -10.4);
@@ -102,7 +124,26 @@ export function buildBodega(ctx: ShopCtx, cx: number): Storefront {
   let lidTimer = 0;
 
   // ventilador de teto
-  ceilingFan(ctx, v(cx, s.H - 0.4, -12), () => s.open);
+  const fan = new CeilingFan(ctx, v(cx, s.H - 0.4, -12), () => s.open);
+  fanSwitch(ctx, v(x0 + 0.11, F + 1.4, -12.6), Math.PI / 2, [fan], () => s.open);
+  // balança: dá para se pesar
+  ctx.ix.add({
+    name: 'Balança',
+    pos: v(cx + 1.3, F + 1.25, counterZ + 0.4),
+    radius: 1.2,
+    actions: () =>
+      s.open
+        ? [
+            {
+              label: 'Pedir pra se pesar',
+              run: () => {
+                const kg = 64 + Math.round(((ctx.needs?.fome ?? 60) - 50) / 12);
+                ctx.hud.toast(`Seu Zé: "Sobe aqui na balança grande... ${kg} quilos! Tá ${kg < 63 ? 'magrinho, come mais' : 'no ponto'}!"`);
+              },
+            },
+          ]
+        : [],
+  });
 
   // ---------- Seu Zé ----------
   const ze = new CharacterModel({
@@ -166,7 +207,9 @@ export function buildBodega(ctx: ShopCtx, cx: number): Storefront {
           label: 'Conversar',
           run: () => {
             const lines = bodegaData.falas;
-            ctx.hud.toast(`Seu Zé: "${lines[talk++ % lines.length]}"`);
+            const h = ctx.needs && ctx.needs.higiene < 25 ? ' ...Ôxe, que catinga! Vai tomar um banho, macho!' : '';
+            ctx.hud.toast(`Seu Zé: "${lines[talk++ % lines.length]}"${h}`);
+            ctx.needs?.add('diversao', 4);
           },
         },
       ];
@@ -243,8 +286,8 @@ export function buildBodega(ctx: ShopCtx, cx: number): Storefront {
     lidOpen += THREE.MathUtils.clamp((lidTimer > 0 ? 1 : 0) - lidOpen, -dt * 3, dt * 3);
     lid.rotation.x = -lidOpen * 1.2;
     // rádio
-    if (s.open !== radioOn) {
-      radioOn = s.open;
+    if ((s.open && radioWanted) !== radioOn) {
+      radioOn = s.open && radioWanted;
       ctx.audio.setOn(radioSound, radioOn);
     }
     // Seu Zé olha para o jogador quando ele chega perto

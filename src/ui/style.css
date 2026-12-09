@@ -137,3 +137,15 @@ body.working .hud-toast { top: 32%; }
 body.touch .hud-work { width: min(50vw, 440px); }
 body.touch.working .hud-top-left .title, body.touch.working .hud-top-left .subtitle { display: none; }
 body.touch.working .tbtn-bag { top: 48px; }
+
+/* necessidades */
+.hud-needs { left: 16px; bottom: 74px; display: grid; grid-template-columns: repeat(3, 118px); gap: 4px 10px; }
+.need { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; }
+.need span { width: 52px; text-shadow: 0 1px 2px #000; }
+.need-bar { flex: 1; height: 7px; background: rgba(0,0,0,.45); border-radius: 4px; overflow: hidden; border: 1px solid rgba(255,255,255,.25); }
+.need-bar div { height: 100%; transition: width .4s; }
+.need.bad span { color: #ff7b6b; animation: needblink 1s infinite; }
+@keyframes needblink { 50% { opacity: .35; } }
+body.touch .hud-needs { left: max(14px, env(safe-area-inset-left)); top: 146px; bottom: auto; grid-template-columns: 1fr; gap: 3px; width: 128px; }
+body.touch.working .hud-needs { top: 96px; }
+body.touch .need { font-size: 10px; }

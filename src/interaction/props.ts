@@ -8,6 +8,8 @@ import type { Hud } from '../ui/Hud';
 import type { GameClock } from '../core/GameClock';
 import type { Outfit } from '../player/CharacterModel';
 import type { Wallet } from '../economy/Wallet';
+import type { Needs } from '../economy/Needs';
+import type { PowerMeter } from '../economy/Household';
 
 /** Tudo que um objeto usável precisa para funcionar. */
 export interface PropCtx {
@@ -20,6 +22,19 @@ export interface PropCtx {
   wallet: Wallet;
   /** Hora de acordar quando dorme à noite (com emprego cedo, 5h). */
   wakeHour?: () => number;
+  needs?: Needs;
+  /** Medidor de luz da casa (conta de luz e corte). */
+  meter?: PowerMeter;
+  /** Abre a sacola (para comer sentado à mesa). */
+  openBag?: () => void;
+}
+
+/** Tem energia elétrica aqui? Se não, avisa. */
+export function hasPower(ctx: PropCtx, pos: THREE.Vector3): boolean {
+  if (!ctx.meter || ctx.meter.powered(pos)) return true;
+  ctx.hud.toast('Sem luz! A Coelce cortou a energia. Pague a conta com a Dona Socorro.');
+  ctx.audio.oneShot('click', pos);
+  return false;
 }
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -33,11 +48,12 @@ export class RoomLight {
   private lampMat: THREE.MeshStandardMaterial;
 
   constructor(
-    ctx: PropCtx,
-    pos: THREE.Vector3,
+    private ctx: PropCtx,
+    private pos: THREE.Vector3,
     color = '#f4f7ff',
     rotY = 0,
   ) {
+    ctx.meter?.add(40, pos, () => this.on, () => this.set(false));
     this.lampMat = new THREE.MeshStandardMaterial({ color: '#dfe3e6', emissive: '#000000', roughness: 0.4 });
     const tube = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.06, 0.1), this.lampMat);
     tube.position.copy(pos);
@@ -53,6 +69,7 @@ export class RoomLight {
   }
 
   set(on: boolean): void {
+    if (on && this.ctx.meter && !this.ctx.meter.powered(this.pos)) on = false;
     this.on = on;
     this.light.intensity = on ? 14 : 0;
     this.lampMat.emissive.set(on ? '#f4f7ff' : '#000000');
@@ -80,6 +97,7 @@ export function lightSwitch(ctx: PropCtx, pos: THREE.Vector3, normalYaw: number,
       {
         label: light.on ? 'Apagar a luz' : 'Acender a luz',
         run: () => {
+          if (!light.on && !hasPower(ctx, pos)) return;
           light.set(!light.on);
           key.rotation.x = light.on ? -0.35 : 0.35;
           ctx.audio.oneShot('click', pos);
@@ -111,7 +129,8 @@ export function seat(
     actions: () => {
       const seated = ctx.player.anchor?.pos === pos;
       if (!seated) return [{ label: verb, run: () => sitDown() }];
-      return [{ label: 'Levantar', run: () => ctx.player.standUp() }, ...extra()];
+      // as ações do assento vêm primeiro; andar também faz levantar
+      return [...extra(), { label: 'Levantar', run: () => ctx.player.standUp() }].slice(0, 2);
     },
   });
   const sitDown = () => {
@@ -210,6 +229,8 @@ function sleep(ctx: PropCtx): void {
 export class Door {
   open = false;
   locked = false;
+  /** Bloqueio de fora (ex.: cadeado do despejo). Mostra este texto ao tentar abrir. */
+  blockedMsg: string | null = null;
   private angle = 0;
   private target = 0;
   private pivot = new THREE.Group();
@@ -265,6 +286,7 @@ export class Door {
         const list: Action[] = [
           { label: this.open ? 'Fechar a porta' : 'Abrir a porta', run: () => this.toggle() },
         ];
+        if (this.blockedMsg && !this.open) return [{ label: 'Tentar abrir', run: () => this.toggle() }];
         if (opts.lockable && !this.open) {
           list.push({
             label: this.locked ? 'Destrancar' : 'Trancar',
@@ -285,7 +307,17 @@ export class Door {
     return this.hinge.clone().add(v(Math.cos(this.baseYaw) * along, 0, -Math.sin(this.baseYaw) * along));
   }
 
+  /** Fecha sem animação de jogador (usado pelo despejo). */
+  close(): void {
+    if (this.open) this.toggle();
+  }
+
   toggle(): void {
+    if (!this.open && this.blockedMsg) {
+      this.ctx.hud.toast(this.blockedMsg);
+      this.ctx.audio.oneShot('door', this.hinge);
+      return;
+    }
     if (!this.open && this.locked) {
       this.ctx.hud.toast('Está trancada.');
       this.ctx.audio.oneShot('door', this.hinge);
@@ -390,6 +422,8 @@ export class TubeTV {
       actions: () => this.actions(),
     });
     ctx.ix.onUpdate((dt) => this.update(dt));
+    ctx.meter?.add(80, pos, () => this.on, () => this.toggle());
+    ctx.needs?.addSource('diversao', pos, 5, 20, () => this.on);
   }
 
   /** Ações (também usadas pelo sofá, para mexer na TV sentado). */
@@ -400,6 +434,7 @@ export class TubeTV {
   }
 
   toggle(): void {
+    if (!this.on && !hasPower(this.ctx, this.glow.position)) return;
     this.on = !this.on;
     this.screenMat.map = this.on ? this.tex : null;
     this.screenMat.color.set(this.on ? '#ffffff' : '#0a0c0b');
@@ -561,6 +596,8 @@ export class StandFan {
     ctx.b.scene.add(this.head);
     ctx.b.physics.world.createCollider(ctx.b.physics.R.ColliderDesc.cylinder(0.6, 0.2).setTranslation(pos.x, pos.y + 0.6, pos.z));
     this.sound = ctx.audio.loop('fan', this.head.position, 0.5, 8);
+    ctx.meter?.add(60, pos, () => this.speed > 0, () => this.set(0));
+    for (const sp of [1, 2, 3]) ctx.needs?.addSource('calor', pos, 3.5, -(10 + sp * 8), () => this.speed === sp);
 
     ctx.ix.add({
       name: 'Ventilador',
@@ -570,7 +607,10 @@ export class StandFan {
         const list: Action[] = [
           {
             label: this.speed ? 'Desligar o ventilador' : 'Ligar o ventilador',
-            run: () => this.set(this.speed ? 0 : 1),
+            run: () => {
+              if (!this.speed && !hasPower(ctx, pos)) return;
+              this.set(this.speed ? 0 : 1);
+            },
           },
         ];
         if (this.speed) list.push({ label: `Velocidade ${(this.speed % 3) + 1}`, run: () => this.set((this.speed % 3) + 1) });
@@ -616,6 +656,13 @@ export function radio(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
   const sound = ctx.audio.loop('radio', pos, 0.55, 14);
   let on = false;
   const dispMat = display.material as THREE.MeshBasicMaterial;
+  const turnOff = () => {
+    on = false;
+    ctx.audio.setOn(sound, false);
+    dispMat.color.set('#102010');
+  };
+  ctx.meter?.add(20, pos, () => on, turnOff);
+  ctx.needs?.addSource('diversao', pos, 7, 10, () => on);
   ctx.ix.add({
     name: 'Som',
     pos: pos.clone().add(v(Math.sin(yaw) * 0.45, 0.1, Math.cos(yaw) * 0.45)),
@@ -624,6 +671,7 @@ export function radio(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
       {
         label: on ? 'Desligar o som' : 'Ligar o rádio',
         run: () => {
+          if (!on && !hasPower(ctx, pos)) return;
           on = !on;
           ctx.audio.setOn(sound, on);
           dispMat.color.set(on ? '#58ff6a' : '#102010');
@@ -659,17 +707,41 @@ export function faucet(ctx: PropCtx, spout: THREE.Vector3, yaw: number, name: st
     name,
     pos: spout.clone().add(v(Math.sin(yaw) * 0.45, 0, Math.cos(yaw) * 0.45)),
     radius: 1.1,
-    actions: () => [
-      {
-        label: open ? 'Fechar a torneira' : 'Abrir a torneira',
-        run: () => {
-          open = !open;
-          water.visible = open;
-          ctx.audio.setOn(sound, open);
-          handle.rotation.y += Math.PI / 2;
+    actions: () => {
+      const list: Action[] = [
+        {
+          label: open ? 'Fechar a torneira' : 'Abrir a torneira',
+          run: () => {
+            open = !open;
+            water.visible = open;
+            ctx.audio.setOn(sound, open);
+            handle.rotation.y += Math.PI / 2;
+          },
         },
-      },
-    ],
+      ];
+      if (open) {
+        const bath = name.toLowerCase().includes('banheiro');
+        list.push(
+          bath
+            ? {
+                label: 'Lavar o rosto',
+                run: () => {
+                  ctx.needs?.add('higiene', 12);
+                  ctx.needs?.add('calor', -10);
+                  ctx.hud.toast('Lavou o rosto. Que refresco!');
+                },
+              }
+            : {
+                label: 'Lavar as mãos',
+                run: () => {
+                  ctx.needs?.add('higiene', 6);
+                  ctx.hud.toast('Mãos lavadas.');
+                },
+              },
+        );
+      }
+      return list;
+    },
   });
   ctx.ix.onUpdate(() => {
     if (open) water.scale.x = water.scale.z = 0.85 + Math.random() * 0.3;
@@ -712,6 +784,26 @@ export function shower(ctx: PropCtx, head: THREE.Vector3, floorY: number): void 
   ctx.b.scene.add(drops);
   const sound = ctx.audio.loop('shower', head, 0.45, 9);
   let on = false;
+  // chuveiro elétrico: o vilão da conta de luz
+  ctx.meter?.add(4500, head, () => on, () => {
+    on = false;
+    drops.visible = false;
+    ctx.audio.setOn(sound, false);
+  });
+  const under = v(head.x, floorY, head.z);
+  ctx.needs?.addSource('higiene', under, 0.75, 480, () => on);
+  ctx.needs?.addSource('calor', under, 0.75, -70, () => on);
+  let cleanToast = false;
+  ctx.ix.onUpdate(() => {
+    if (!on || !ctx.needs) return;
+    const p = ctx.player.feet();
+    const close = Math.hypot(p.x - head.x, p.z - head.z) < 0.75;
+    if (close && ctx.needs.higiene >= 99 && !cleanToast) {
+      cleanToast = true;
+      ctx.hud.toast('Banho tomado! Limpinho e fresquinho. Desliga o chuveiro pra não gastar luz.');
+    }
+    if (!close) cleanToast = false;
+  });
   ctx.ix.add({
     name: 'Chuveiro',
     pos: v(head.x + 0.5, floorY + 1.0, head.z),
@@ -720,10 +812,11 @@ export function shower(ctx: PropCtx, head: THREE.Vector3, floorY: number): void 
       {
         label: on ? 'Desligar o chuveiro' : 'Ligar o chuveiro',
         run: () => {
+          if (!on && !hasPower(ctx, head)) return;
           on = !on;
           drops.visible = on;
           ctx.audio.setOn(sound, on);
-          if (on) ctx.hud.toast('Chuveiro ligado no "inverno". Cuidado com a conta de luz!');
+          if (on) ctx.hud.toast('Chuveiro ligado no "inverno". Entre debaixo dele. Cuidado com a conta de luz!');
         },
       },
     ],
@@ -860,31 +953,56 @@ export function fridge(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
 
   let open = false;
   let angle = 0;
+  let melancia = 4;
+  ctx.meter?.add(120, pos, () => true); // geladeira fica sempre ligada
+  const setOpen = (o: boolean) => {
+    open = o;
+    light.intensity = open ? 1.5 : 0;
+    ctx.audio.oneShot('door', pos);
+  };
+  const front = pos.clone().add(v(Math.sin(yaw) * 0.7, 1.0, Math.cos(yaw) * 0.7));
   ctx.ix.add({
     name: 'Geladeira',
-    pos: pos.clone().add(v(Math.sin(yaw) * 0.7, 1.0, Math.cos(yaw) * 0.7)),
+    pos: front,
     radius: 1.3,
     actions: () => {
+      // fechada: abrir. Aberta: beber água e comer melancia; fecha sozinha quando você se afasta
+      if (!open) {
+        return [
+          {
+            label: 'Abrir a geladeira',
+            run: () => {
+              setOpen(true);
+              ctx.hud.toast(melancia ? `Tem água gelada e ${melancia} ${melancia === 1 ? 'fatia' : 'fatias'} de melancia.` : 'Só tem água gelada. A melancia acabou.');
+            },
+          },
+        ];
+      }
       const list: Action[] = [
         {
-          label: open ? 'Fechar a geladeira' : 'Abrir a geladeira',
-          run: () => {
-            open = !open;
-            light.intensity = open ? 1.5 : 0;
-            ctx.audio.oneShot('door', pos);
-            if (open) ctx.hud.toast('Tem água gelada e meia melancia. O resto fica pra quando tiver dinheiro.');
-          },
-        },
-      ];
-      if (open) {
-        list.push({
           label: 'Beber água gelada',
           run: () => {
             ctx.audio.oneShot('drink', pos);
-            ctx.hud.toast('Ahh, água gelada! (Sede e fome chegam na etapa 6.)');
+            ctx.needs?.add('sede', 30);
+            ctx.needs?.add('calor', -10);
+            ctx.hud.toast('Ahh, água gelada!');
           },
-        });
-      }
+        },
+      ];
+      list.push(
+        melancia
+          ? {
+              label: `Comer melancia (${melancia})`,
+              run: () => {
+                melancia--;
+                ctx.needs?.add('fome', 10);
+                ctx.needs?.add('sede', 8);
+                ctx.needs?.add('calor', -8);
+                ctx.hud.toast('Fatia de melancia geladinha!');
+              },
+            }
+          : { label: 'Fechar a geladeira', run: () => setOpen(false) },
+      );
       return list;
     },
   });
@@ -892,6 +1010,10 @@ export function fridge(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
     const target = open ? -1.9 : 0;
     angle += THREE.MathUtils.clamp(target - angle, -dt * 4, dt * 4);
     pivot.rotation.y = yaw + angle;
+    if (open) {
+      const p = ctx.player.feet();
+      if (Math.hypot(p.x - front.x, p.z - front.z) > 2.2) setOpen(false);
+    }
   });
 }
 
@@ -919,7 +1041,8 @@ export function clayFilter(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void 
         label: 'Beber água do filtro',
         run: () => {
           ctx.audio.oneShot('drink', pos);
-          ctx.hud.toast('Água fresquinha do filtro de barro.');
+          ctx.needs?.add('sede', 35);
+          ctx.hud.toast(ctx.needs && ctx.needs.sede > 97 ? 'Água fresquinha do filtro. Sede matada!' : 'Água fresquinha do filtro de barro.');
         },
       },
     ],

@@ -2,19 +2,76 @@
   "_comentario": "Produtos da bodega com preços aproximados de 2004 (em centavos). Conferir depois.",
   "limiteFiado": 3000,
   "produtos": [
-    { "id": "pao", "nome": "Pão francês (5 unid.)", "preco": 75 },
-    { "id": "flocao", "nome": "Flocão de milho 500g (cuscuz)", "preco": 85 },
-    { "id": "ovos", "nome": "Ovos (meia dúzia)", "preco": 95 },
-    { "id": "cafe", "nome": "Café 250g", "preco": 240 },
-    { "id": "acucar", "nome": "Açúcar 1kg", "preco": 115 },
-    { "id": "arroz", "nome": "Arroz 1kg", "preco": 190 },
-    { "id": "feijao", "nome": "Feijão 1kg", "preco": 230 },
-    { "id": "manteiga", "nome": "Manteiga 200g", "preco": 210 },
-    { "id": "refri", "nome": "Guaraná Tupã 2L", "preco": 199 },
-    { "id": "bolacha", "nome": "Bolacha recheada", "preco": 90 },
-    { "id": "rapadura", "nome": "Rapadura", "preco": 50 },
-    { "id": "picole", "nome": "Picolé de cajá", "preco": 50 },
-    { "id": "cartao", "nome": "Cartão de orelhão (20 unid.)", "preco": 350 }
+    {
+      "id": "pao",
+      "nome": "Pão francês (5 unid.)",
+      "preco": 75
+    },
+    {
+      "id": "flocao",
+      "nome": "Flocão de milho 500g (cuscuz)",
+      "preco": 85
+    },
+    {
+      "id": "ovos",
+      "nome": "Ovos (meia dúzia)",
+      "preco": 95
+    },
+    {
+      "id": "cafe",
+      "nome": "Café 250g",
+      "preco": 240
+    },
+    {
+      "id": "acucar",
+      "nome": "Açúcar 1kg",
+      "preco": 115
+    },
+    {
+      "id": "arroz",
+      "nome": "Arroz 1kg",
+      "preco": 190
+    },
+    {
+      "id": "feijao",
+      "nome": "Feijão 1kg",
+      "preco": 230
+    },
+    {
+      "id": "manteiga",
+      "nome": "Manteiga 200g",
+      "preco": 210
+    },
+    {
+      "id": "agua",
+      "nome": "Água mineral 500ml",
+      "preco": 100
+    },
+    {
+      "id": "refri",
+      "nome": "Guaraná Tupã 2L",
+      "preco": 199
+    },
+    {
+      "id": "bolacha",
+      "nome": "Bolacha recheada",
+      "preco": 90
+    },
+    {
+      "id": "rapadura",
+      "nome": "Rapadura",
+      "preco": 50
+    },
+    {
+      "id": "picole",
+      "nome": "Picolé de cajá",
+      "preco": 50
+    },
+    {
+      "id": "cartao",
+      "nome": "Cartão de orelhão (20 unid.)",
+      "preco": 350
+    }
   ],
   "falas": [
     "Ôxe, macho, chegou cedo hoje!",

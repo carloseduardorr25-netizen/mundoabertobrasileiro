@@ -19,6 +19,10 @@ import { buildPadaria } from './world/Padaria';
 import { Job } from './economy/Jobs';
 import { BagPanel } from './ui/BagPanel';
 import { payphone } from './interaction/payphone';
+import { Needs, NEED_LABELS, type NeedId } from './economy/Needs';
+import { Household, PowerMeter } from './economy/Household';
+import { buildSocorro } from './world/Neighbors';
+import { seat } from './interaction/props';
 import { Places } from './world/Places';
 
 async function start(): Promise<void> {
@@ -60,7 +64,11 @@ async function start(): Promise<void> {
   const ix = new Interactions(physics, () => player.collider);
   const wallet = new Wallet();
   const panel = new ShopPanel();
-  const bag = new BagPanel(wallet);
+  const needs = new Needs();
+  const meter = new PowerMeter({ x0: -16.5, x1: -6.5, z0: 13, z1: 27.3 });
+  const household = new Household(meter);
+  const bag = new BagPanel(wallet, needs);
+  const openBag = () => bag.open((_id, msg) => hud.toast(msg));
   const job = new Job('padaria');
   const anyPanel = () => panel.isOpen || bag.isOpen;
   const ctx = {
@@ -68,6 +76,9 @@ async function start(): Promise<void> {
     panel,
     job,
     wakeHour: () => (job.hired ? 5 : 6),
+    needs,
+    meter,
+    openBag,
     b: builder,
     ix,
     audio,
@@ -82,6 +93,35 @@ async function start(): Promise<void> {
   const padaria = buildPadaria(ctx, info.padariaX);
   payphone(ctx, new THREE.Vector3(22, 1.45, 7.95));
   job.onEvent((msg) => hud.toast(msg, 6));
+  buildSocorro(ctx, household);
+  household.onEvent((msg) => hud.toast(msg, 7));
+  // cadeiras e bancos da rua: todos dá para sentar
+  for (const st of builder.seats) seat(ctx, st.name, st.pos, st.yaw, () => [], 'Sentar', 0.6);
+  // sombra das árvores refresca de dia
+  for (const sh of builder.shades) needs.addSource('calor', sh.pos, sh.radius, -18, () => clock.hour > 8 && clock.hour < 17);
+  const inHouse = (pp: THREE.Vector3) => meter.inside(pp);
+  needs.onEvent((ev) => {
+    if (ev.kind === 'warn') hud.toast(ev.text, 4);
+    else if (ev.kind === 'sleep') {
+      hud.fade('Você apagou de sono...', () => {
+        player.standUp();
+        clock.advance(180);
+        needs.add('energia', 35);
+        hud.toast('Você dormiu onde estava. Melhor dormir na cama da próxima vez!', 5);
+      });
+    } else if (ev.kind === 'faint') {
+      hud.fade('Você desmaiou...', () => {
+        player.standUp();
+        clock.advance(180);
+        needs.fome = Math.max(needs.fome, 35);
+        needs.sede = Math.max(needs.sede, 35);
+        needs.starving = 0;
+        const paid = wallet.pay(500);
+        if (!household.evicted) player.teleport(house.bed);
+        hud.toast(`Um vizinho te achou desmaiado e te levou pra casa${paid ? ' (e comprou soro na farmácia: R$ 5,00)' : ''}. Coma e beba água!`, 7);
+      });
+    }
+  });
   const places = new Places(info.shopFronts);
   const showMoney = () => {
     const d = wallet.totalDebt();
@@ -128,6 +168,9 @@ async function start(): Promise<void> {
   let fpsTime = 0;
   let fps = 0;
   let wasPanel = false;
+  let lastNeedMin = clock.minutes;
+  const INDOORS = new Set(['Sua casa (alugada)', 'Bodega do Seu Zé', 'Padaria Pão Quente']);
+  const needOrder: NeedId[] = ['fome', 'sede', 'energia', 'higiene', 'calor', 'diversao'];
 
   function frame(now: number): void {
     const dt = Math.min(0.1, (now - last) / 1000);
@@ -138,7 +181,7 @@ async function start(): Promise<void> {
     if (!anyPanel()) {
       if (input.justPressed('KeyE')) ix.trigger(0);
       if (input.justPressed('KeyR')) ix.trigger(1);
-      if (input.justPressed('KeyI') && started) bag.open((_id, msg) => hud.toast(msg));
+      if (input.justPressed('KeyI') && started) openBag();
       if (wasPanel && !touch && !anyPanel()) input.lockPointer(renderer.domElement);
     } else if (input.justPressed('Escape') || (bag.isOpen && input.justPressed('KeyI'))) {
       panel.close();
@@ -174,8 +217,27 @@ async function start(): Promise<void> {
 
     const p = player.root.position;
     dayNight.update(clock, p, camera.position);
-    const rent = clock.rentText();
+    // necessidades, luz e contas
+    const hours = Math.max(0, clock.minutes - lastNeedMin) / 60;
+    lastNeedMin = clock.minutes;
+    const zoneNow = info.zones.find((z) => p.x >= z.minX && p.x <= z.maxX && p.z >= z.minZ && p.z <= z.maxZ);
+    needs.update(hours, {
+      feet: player.feet(),
+      lying: player.anchor?.kind === 'lie',
+      sitting: player.anchor?.kind === 'sit',
+      indoors: !!zoneNow && INDOORS.has(zoneNow.name),
+      sun: Math.max(0, Math.sin((Math.PI * (clock.hour - 5.5)) / 12)),
+      working: job.onDuty,
+    });
+    meter.update(hours);
+    household.update(clock);
+    player.speedMul = needs.speedFactor();
+    hud.setNeeds(needOrder.map((id) => ({ id, label: NEED_LABELS[id], value: needs.get(id), inverse: id === 'calor' })));
+    house.frontDoor.blockedMsg = household.evicted && !inHouse(player.feet()) ? 'Tem um cadeado na porta! Dona Socorro só tira quando você pagar o aluguel atrasado.' : null;
+    if (house.frontDoor.blockedMsg && house.frontDoor.open) house.frontDoor.close();
+    const rent = household.rentText(clock);
     hud.setClock(clock.timeText(), clock.dateText(), rent.text, rent.late, clock.speed > 1);
+    hud.setBill(household.billText(clock));
     job.update(clock);
     hud.setJob(job.hired ? `Padaria: ${job.nextShiftText(clock).toLowerCase()}` : null);
 
@@ -198,7 +260,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria };
+  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house };
 }
 
 start().catch((err) => {

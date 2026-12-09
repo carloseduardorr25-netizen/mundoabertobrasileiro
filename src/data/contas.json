@@ -1,0 +1,5 @@
+{
+  "_comentario": "Contas da casa. Dinheiro em centavos, prazos em dias do jogo (dia 0 = seg 01/03/2004). Luz: preço aproximado da Coelce em 2004.",
+  "aluguel": { "valor": 15000, "primeiroVencimento": 7, "cicloDias": 30, "multaPorDia": 200, "diasParaDespejo": 10 },
+  "luz": { "primeiraLeitura": 10, "cicloDias": 30, "prazoDias": 7, "taxaMinima": 500, "precoKwh": 45, "diasParaCorte": 10, "religacao": 500 }
+}

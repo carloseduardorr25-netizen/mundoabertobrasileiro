@@ -251,6 +251,7 @@ export function buildVilaVerde(b: Builder): WorldInfo {
     b.box([2, 0.1, 0.5], [bx, 0.6, bz], b.mat('#9a8f7f'));
     b.box([0.3, 0.45, 0.4], [bx - 0.8, 0.375, bz], b.mat('#9a8f7f'));
     b.box([0.3, 0.45, 0.4], [bx + 0.8, 0.375, bz], b.mat('#9a8f7f'));
+    for (const dx of [-0.5, 0.5]) b.seats.push({ name: 'Banco da praça', pos: new THREE.Vector3(bx + dx, 0.69, bz), yaw: 0 });
   }
   b.payphone(22, 8.2, Math.PI);
   b.busStop(52, 8.3, Math.PI);

@@ -1,33 +1,276 @@
 {
-  "_comentario": "Itens que cabem na sacola. tipo: comida, bebida, ingrediente (vai no fogão de casa) ou outro. 'usar' é o texto do botão; 'fala' aparece ao usar.",
+  "_comentario": "Itens que cabem na sacola. tipo: comida, bebida, ingrediente (vai no fogão de casa) ou outro. 'usar' é o texto do botão; 'fala' aparece ao usar. 'efeito' soma pontos nas necessidades (fome, sede, energia, higiene, calor, diversao) ao usar.",
   "itens": {
-    "pao": { "nome": "Pão francês (5 unid.)", "tipo": "comida", "usar": "Comer", "fala": "Pão quentinho... ô coisa boa!" },
-    "flocao": { "nome": "Flocão de milho", "tipo": "ingrediente", "dica": "Faz cuscuz no fogão de casa." },
-    "ovos": { "nome": "Ovos (meia dúzia)", "tipo": "ingrediente", "dica": "Vai junto no cuscuz." },
-    "cafe": { "nome": "Café 250g", "tipo": "ingrediente", "dica": "Passa café no fogão (com açúcar)." },
-    "acucar": { "nome": "Açúcar 1kg", "tipo": "ingrediente", "dica": "Para o café." },
-    "arroz": { "nome": "Arroz 1kg", "tipo": "ingrediente", "dica": "Com feijão vira baião de dois." },
-    "feijao": { "nome": "Feijão 1kg", "tipo": "ingrediente", "dica": "Com arroz vira baião de dois." },
-    "manteiga": { "nome": "Manteiga 200g", "tipo": "comida", "usar": "Passar no pão", "precisa": "pao", "fala": "Pão com manteiga, café da manhã de rei." },
-    "refri": { "nome": "Guaraná Tupã 2L", "tipo": "bebida", "usar": "Beber", "fala": "Geladinho! Matou a sede." },
-    "bolacha": { "nome": "Bolacha recheada", "tipo": "comida", "usar": "Comer", "fala": "Comeu o pacote todo, né?" },
-    "rapadura": { "nome": "Rapadura", "tipo": "comida", "usar": "Comer", "fala": "Rapadura é doce mas não é mole não." },
-    "picole": { "nome": "Picolé de cajá", "tipo": "comida", "usar": "Chupar", "fala": "Que alívio nesse calor!" },
-    "cartao": { "nome": "Cartão de orelhão", "tipo": "outro", "dica": "Use no orelhão da praça (20 unidades)." },
-    "paodoce": { "nome": "Pão doce", "tipo": "comida", "usar": "Comer", "fala": "Pão doce com coco, uma delícia." },
-    "bolo": { "nome": "Fatia de bolo de milho", "tipo": "comida", "usar": "Comer", "fala": "Bolo de milho igual ao da vó." },
-    "cafe_leite": { "nome": "Café com leite", "tipo": "bebida", "usar": "Beber", "fala": "Café com leite pra acordar." },
-    "tapioca": { "nome": "Tapioca com queijo", "tipo": "comida", "usar": "Comer", "fala": "Tapioca com queijo coalho, coisa de cearense!" },
-    "leite": { "nome": "Leite (saco 1L)", "tipo": "bebida", "usar": "Beber", "fala": "Bebeu o leite do saquinho." },
-    "cuscuz": { "nome": "Cuscuz", "tipo": "comida", "usar": "Comer", "fala": "Cuscuz feito em casa, sustança!" },
-    "cuscuz_ovo": { "nome": "Cuscuz com ovo", "tipo": "comida", "usar": "Comer", "fala": "Cuscuz com ovo, o melhor café da manhã do mundo." },
-    "cafe_pronto": { "nome": "Café passado (copo)", "tipo": "bebida", "usar": "Tomar um copo", "fala": "Cafezinho passado na hora.", "doses": 4 },
-    "baiao": { "nome": "Baião de dois", "tipo": "comida", "usar": "Comer", "fala": "Baião de dois! Agora sim, almoço de verdade." }
+    "pao": {
+      "nome": "Pão francês (5 unid.)",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Pão quentinho... ô coisa boa!",
+      "efeito": {
+        "fome": 25
+      }
+    },
+    "flocao": {
+      "nome": "Flocão de milho",
+      "tipo": "ingrediente",
+      "dica": "Faz cuscuz no fogão de casa."
+    },
+    "ovos": {
+      "nome": "Ovos (meia dúzia)",
+      "tipo": "ingrediente",
+      "dica": "Vai junto no cuscuz."
+    },
+    "cafe": {
+      "nome": "Café 250g",
+      "tipo": "ingrediente",
+      "dica": "Passa café no fogão (com açúcar)."
+    },
+    "acucar": {
+      "nome": "Açúcar 1kg",
+      "tipo": "ingrediente",
+      "dica": "Para o café."
+    },
+    "arroz": {
+      "nome": "Arroz 1kg",
+      "tipo": "ingrediente",
+      "dica": "Com feijão vira baião de dois."
+    },
+    "feijao": {
+      "nome": "Feijão 1kg",
+      "tipo": "ingrediente",
+      "dica": "Com arroz vira baião de dois."
+    },
+    "manteiga": {
+      "nome": "Manteiga 200g",
+      "tipo": "comida",
+      "usar": "Passar no pão",
+      "precisa": "pao",
+      "fala": "Pão com manteiga, café da manhã de rei.",
+      "efeito": {
+        "fome": 30
+      }
+    },
+    "refri": {
+      "nome": "Guaraná Tupã 2L",
+      "tipo": "bebida",
+      "usar": "Beber",
+      "fala": "Geladinho! Matou a sede.",
+      "efeito": {
+        "sede": 40,
+        "calor": -8,
+        "energia": 4
+      }
+    },
+    "bolacha": {
+      "nome": "Bolacha recheada",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Comeu o pacote todo, né?",
+      "efeito": {
+        "fome": 15,
+        "diversao": 3
+      }
+    },
+    "rapadura": {
+      "nome": "Rapadura",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Rapadura é doce mas não é mole não.",
+      "efeito": {
+        "fome": 12,
+        "energia": 5
+      }
+    },
+    "picole": {
+      "nome": "Picolé de cajá",
+      "tipo": "comida",
+      "usar": "Chupar",
+      "fala": "Que alívio nesse calor!",
+      "efeito": {
+        "calor": -25,
+        "sede": 8,
+        "diversao": 3
+      }
+    },
+    "cartao": {
+      "nome": "Cartão de orelhão",
+      "tipo": "outro",
+      "dica": "Use no orelhão da praça (20 unidades)."
+    },
+    "paodoce": {
+      "nome": "Pão doce",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Pão doce com coco, uma delícia.",
+      "efeito": {
+        "fome": 18
+      }
+    },
+    "bolo": {
+      "nome": "Fatia de bolo de milho",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Bolo de milho igual ao da vó.",
+      "efeito": {
+        "fome": 20
+      }
+    },
+    "cafe_leite": {
+      "nome": "Café com leite",
+      "tipo": "bebida",
+      "usar": "Beber",
+      "fala": "Café com leite pra acordar.",
+      "efeito": {
+        "energia": 15,
+        "sede": 10,
+        "fome": 5
+      }
+    },
+    "tapioca": {
+      "nome": "Tapioca com queijo",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Tapioca com queijo coalho, coisa de cearense!",
+      "efeito": {
+        "fome": 35
+      }
+    },
+    "leite": {
+      "nome": "Leite (saco 1L)",
+      "tipo": "bebida",
+      "usar": "Beber",
+      "fala": "Bebeu o leite do saquinho.",
+      "efeito": {
+        "sede": 25,
+        "fome": 8
+      }
+    },
+    "cuscuz": {
+      "nome": "Cuscuz",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Cuscuz feito em casa, sustança!",
+      "efeito": {
+        "fome": 40
+      }
+    },
+    "cuscuz_ovo": {
+      "nome": "Cuscuz com ovo",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Cuscuz com ovo, o melhor café da manhã do mundo.",
+      "efeito": {
+        "fome": 55
+      }
+    },
+    "cafe_pronto": {
+      "nome": "Café passado (copo)",
+      "tipo": "bebida",
+      "usar": "Tomar um copo",
+      "fala": "Cafezinho passado na hora.",
+      "doses": 4,
+      "efeito": {
+        "energia": 18,
+        "sede": 5
+      }
+    },
+    "baiao": {
+      "nome": "Baião de dois",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Baião de dois! Agora sim, almoço de verdade.",
+      "efeito": {
+        "fome": 65,
+        "energia": 5
+      }
+    },
+    "agua": {
+      "nome": "Garrafa d’água 500ml",
+      "tipo": "bebida",
+      "usar": "Beber",
+      "fala": "Água mineral geladinha.",
+      "efeito": {
+        "sede": 35,
+        "calor": -5
+      }
+    },
+    "biscoito": {
+      "nome": "Biscoito cream cracker",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Cream cracker, o clássico.",
+      "efeito": {
+        "fome": 18
+      }
+    },
+    "achocolatado": {
+      "nome": "Achocolatado de caixinha",
+      "tipo": "bebida",
+      "usar": "Beber",
+      "fala": "Achocolatado gelado, coisa de criança... e de adulto.",
+      "efeito": {
+        "sede": 20,
+        "fome": 8,
+        "diversao": 3
+      }
+    },
+    "bolo_choc": {
+      "nome": "Fatia de bolo de chocolate",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Bolo de chocolate com cobertura. Vale cada centavo.",
+      "efeito": {
+        "fome": 22,
+        "diversao": 4
+      }
+    },
+    "pudim": {
+      "nome": "Fatia de pudim",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Pudim de leite, o melhor da padaria!",
+      "efeito": {
+        "fome": 18,
+        "diversao": 5
+      }
+    },
+    "sabonete": {
+      "nome": "Sabonete",
+      "tipo": "outro",
+      "dica": "Usado no banho (o chuveiro de casa já tem um)."
+    }
   },
   "receitas": [
-    { "id": "baiao", "usa": ["arroz", "feijao"], "minutos": 40 },
-    { "id": "cuscuz_ovo", "usa": ["flocao", "ovos"], "minutos": 20 },
-    { "id": "cuscuz", "usa": ["flocao"], "minutos": 15 },
-    { "id": "cafe_pronto", "usa": ["cafe", "acucar"], "minutos": 10 }
+    {
+      "id": "baiao",
+      "usa": [
+        "arroz",
+        "feijao"
+      ],
+      "minutos": 40
+    },
+    {
+      "id": "cuscuz_ovo",
+      "usa": [
+        "flocao",
+        "ovos"
+      ],
+      "minutos": 20
+    },
+    {
+      "id": "cuscuz",
+      "usa": [
+        "flocao"
+      ],
+      "minutos": 15
+    },
+    {
+      "id": "cafe_pronto",
+      "usa": [
+        "cafe",
+        "acucar"
+      ],
+      "minutos": 10
+    }
   ]
 }

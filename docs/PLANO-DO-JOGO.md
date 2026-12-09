@@ -414,4 +414,6 @@ Cada etapa termina com algo **jogável e testável no navegador**.
 - [x] Etapa 4: bodega do Seu Zé com horário, compra e fiado; lojas da avenida abrem e fecham pelo horário; dinheiro no HUD; guarda-roupa com troca de roupa; noite mais clara
 - [x] Etapa 4.1: bodega mais completa (freezer, caderno, fiado com prazo, rádio, ventilador), sacola, cozinhar em casa, orelhão
 - [x] Etapa 5: emprego de balconista na Padaria Pão Quente (contratação, ponto, uniforme, fila de fregueses com pedidos, diária + bônus, advertências e demissão)
-- [ ] Etapa 6: necessidades e economia (fome, sede, energia, higiene, calor, conta de luz, pagar o aluguel)
+- [x] Etapa 5.1: padaria toda funcional (banquinhos, prateleira, vitrine, forno com fornada, geladeira, pia, ventiladores)
+- [x] Etapa 6: necessidades (fome, sede, energia, higiene, calor, diversão), desmaio, medidor de luz, conta de luz e corte, aluguel com multa e despejo, Dona Socorro, assentos da rua
+- [ ] Etapa 7: veículos (bicicleta e carro, semáforo)

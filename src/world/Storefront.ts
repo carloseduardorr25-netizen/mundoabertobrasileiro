@@ -188,38 +188,101 @@ export function shelfProducts(
   b.scene.add(inst);
 }
 
-/** Ventilador de teto girando (com som), ligado enquanto a loja está aberta. */
-export function ceilingFan(ctx: PropCtx, pos: THREE.Vector3, on: () => boolean): void {
-  const b = ctx.b;
-  const g = new THREE.Group();
-  g.position.copy(pos);
-  const metal = b.mat('#d9d6cc', { roughness: 0.4 });
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.35, 6), metal);
-  rod.position.y = 0.17;
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.12, 12), metal);
-  g.add(rod, hub);
-  const blades = new THREE.Group();
-  for (let i = 0; i < 3; i++) {
-    const bl = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.015, 0.13), b.mat('#8a5a35'));
-    bl.position.x = 0.36;
-    const arm = new THREE.Group();
-    arm.rotation.y = (i * Math.PI * 2) / 3;
-    arm.add(bl);
-    blades.add(arm);
-  }
-  blades.position.y = -0.04;
-  g.add(blades);
-  b.scene.add(g);
-  const sound = ctx.audio.loop('fan', pos, 0.12, 5);
-  let speed = 0;
-  let wasOn = false;
-  ctx.ix.onUpdate((dt) => {
-    const o = on();
-    speed += THREE.MathUtils.clamp((o ? 9 : 0) - speed, -dt * 3, dt * 3);
-    blades.rotation.y += speed * dt;
-    if (o !== wasOn) {
-      ctx.audio.setOn(sound, o);
-      wasOn = o;
+/** Ventilador de teto. Gira enquanto a loja está aberta e o interruptor ligado. */
+export class CeilingFan {
+  enabled = true;
+  private speed = 0;
+  private wasOn = false;
+
+  constructor(ctx: PropCtx, pos: THREE.Vector3, power: () => boolean) {
+    const b = ctx.b;
+    const g = new THREE.Group();
+    g.position.copy(pos);
+    const metal = b.mat('#d9d6cc', { roughness: 0.4 });
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.35, 6), metal);
+    rod.position.y = 0.17;
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.12, 12), metal);
+    g.add(rod, hub);
+    const blades = new THREE.Group();
+    for (let i = 0; i < 3; i++) {
+      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.015, 0.13), b.mat('#8a5a35'));
+      bl.position.x = 0.36;
+      const arm = new THREE.Group();
+      arm.rotation.y = (i * Math.PI * 2) / 3;
+      arm.add(bl);
+      blades.add(arm);
     }
+    blades.position.y = -0.04;
+    g.add(blades);
+    b.scene.add(g);
+    const sound = ctx.audio.loop('fan', pos, 0.12, 5);
+    const floor = new THREE.Vector3(pos.x, 0.16, pos.z);
+    ctx.needs?.addSource('calor', floor, 3.5, -25, () => this.speed > 4);
+    ctx.ix.onUpdate((dt) => {
+      const o = power() && this.enabled;
+      this.speed += THREE.MathUtils.clamp((o ? 9 : 0) - this.speed, -dt * 3, dt * 3);
+      blades.rotation.y += this.speed * dt;
+      if (o !== this.wasOn) {
+        ctx.audio.setOn(sound, o);
+        this.wasOn = o;
+      }
+    });
+  }
+}
+
+/** Interruptor de parede dos ventiladores de teto de uma loja. */
+export function fanSwitch(ctx: PropCtx, pos: THREE.Vector3, normalYaw: number, fans: CeilingFan[], power: () => boolean): void {
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.02), ctx.b.mat('#f3f0e6'));
+  plate.position.copy(pos);
+  plate.rotation.y = normalYaw;
+  ctx.b.scene.add(plate);
+  ctx.ix.add({
+    name: 'Interruptor dos ventiladores',
+    pos: pos.clone().add(new THREE.Vector3(Math.sin(normalYaw) * 0.3, 0, Math.cos(normalYaw) * 0.3)),
+    radius: 1.2,
+    actions: () =>
+      power()
+        ? [
+            {
+              label: fans[0].enabled ? 'Desligar os ventiladores' : 'Ligar os ventiladores',
+              run: () => {
+                const on = !fans[0].enabled;
+                for (const f of fans) f.enabled = on;
+                ctx.audio.oneShot('click', pos);
+              },
+            },
+          ]
+        : [],
+  });
+}
+
+/** Compra rápida direto no objeto (garrafão, saco, freezer...). Paga na hora. */
+export function quickBuy(
+  ctx: PropCtx,
+  name: string,
+  pos: THREE.Vector3,
+  items: { id: string; nome: string; preco: number; label?: string }[],
+  open: () => boolean,
+  seller: string,
+): void {
+  ctx.ix.add({
+    name,
+    pos,
+    radius: 1.2,
+    actions: () =>
+      open()
+        ? items.slice(0, 2).map((it) => ({
+            label: `${it.label ?? `Comprar ${it.nome}`} (R$ ${(it.preco / 100).toFixed(2).replace('.', ',')})`,
+            run: () => {
+              if (!ctx.wallet.pay(it.preco)) {
+                ctx.hud.toast(`${seller}: "Tá faltando dinheiro, macho."`);
+                return;
+              }
+              ctx.wallet.addItem(it.id);
+              ctx.audio.oneShot('click', pos);
+              ctx.hud.toast(`Você comprou ${it.nome}. Tá na sacola.`);
+            },
+          }))
+        : [],
   });
 }

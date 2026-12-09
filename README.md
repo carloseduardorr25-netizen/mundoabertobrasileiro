@@ -1,7 +1,7 @@
 # Mundo Aberto Brasileiro: Vila Verde
 
 Jogo de mundo aberto num bairro fictício de periferia de Fortaleza em 2004.
-Fase atual: **protótipo em HTML** (greybox), etapa 5 concluída. Funciona no computador e no celular.
+Fase atual: **protótipo em HTML** (greybox), etapa 6 concluída. Funciona no computador e no celular.
 
 - [Pesquisa e plano do jogo](docs/PLANO-DO-JOGO.md)
 
@@ -64,6 +64,23 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique na te
   - No fim do turno, bata o ponto de saída e receba. Atraso, falta, sair mais cedo, largar o posto ou
     deixar muito freguês ir embora dá advertência; 3 advertências = demissão.
   - Com emprego, a cama acorda você às 5h.
+  - A padaria toda funciona: banquinhos nas mesinhas (sentado dá para pedir café com leite ou abrir a sacola),
+    prateleira de pacotes e vitrine de doces (paga no caixa), forno com fornada (o cesto de pão acaba!),
+    geladeira de leite que abre, pia para lavar as mãos, interruptor dos ventiladores. Sujo, a Dona Fátima não deixa trabalhar.
+- **Necessidades** (barras no canto): fome, sede, energia, higiene, calor e diversão.
+  - Comida e bebida da sacola, água do filtro, água gelada e melancia da geladeira matam fome e sede.
+  - Cama/rede repõem energia; chuveiro (entre debaixo dele) e pia limpam e refrescam.
+  - Ventilador, sombra de árvore, ventilador de teto das lojas e picolé aliviam o calor.
+  - TV, rádio, conversar e ligar do orelhão dão diversão.
+  - Com fome, sede ou sono você fica mais lento; fome ou sede zerada por muito tempo = desmaio;
+    energia zerada = apaga onde estiver.
+- **Contas da casa** com a **Dona Socorro** (a dona da casa, vizinha do lado; fica na calçada de manhã e no fim
+  da tarde, e atende na janela até as 22h):
+  - Aluguel de R$ 150 por mês (o primeiro vence seg 08/03). Atrasou: multa de R$ 2 por dia; 10 dias de atraso: cadeado na porta.
+  - Conta de luz: o medidor conta o que fica ligado na casa (o chuveiro elétrico pesa!). Leitura no dia 11/03 e a cada 30 dias,
+    vence 7 dias depois; 10 dias de atraso: a Coelce corta a luz (religação R$ 5).
+- **Cadeiras e bancos da rua** (calçadas, praça, ponto de ônibus): dá para sentar em todos.
+- Bodega: rádio do Seu Zé (pede pra desligar), garrafão de água, sacos de arroz e feijão a granel, balança, interruptor do ventilador.
 - **Lojas com horário**: as outras lojas da avenida abrem e fecham sozinhas pelo horário
   (portas de aço sobem e descem, o fundo acende). Os horários ficam em `src/data/estabelecimentos.json`.
 - **Dinheiro**: começa com R$ 37,50; o HUD mostra o dinheiro e quanto deve no fiado.
@@ -79,6 +96,6 @@ src/world     montagem do cenário e texturas desenhadas em código
 src/player    personagem (poses sentado/deitado) e câmera
 src/interaction  sistema de interação e objetos usáveis da casa
 src/economy   carteira, fiado e horários de funcionamento
-src/data      dados editáveis (horários, produtos, itens, receitas, empregos, falas)
+src/data      dados editáveis (horários, produtos, itens e efeitos, receitas, empregos, contas, falas)
 src/ui        HUD, painel de compra e estilos
 ```

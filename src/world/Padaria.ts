@@ -4,7 +4,8 @@ import type { Action } from '../interaction/Interaction';
 import { CharacterModel, OUTFITS, UNIFORME_PADARIA, type Outfit } from '../player/CharacterModel';
 import { brl } from '../economy/Wallet';
 import type { Job } from '../economy/Jobs';
-import { Storefront, ceilingFan, shelfProducts } from './Storefront';
+import { CeilingFan, Storefront, fanSwitch, shelfProducts } from './Storefront';
+import { seat } from '../interaction/props';
 import { greeting, type ShopCtx } from './Bodega';
 import padaria from '../data/padaria.json';
 
@@ -111,12 +112,17 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
   };
   // cesto de pão francês (cheio de pãezinhos)
   b.box([0.7, 0.18, 0.45], [st.pao.x, F + 1.04, benchZ], b.mat('#b5813c'), { collide: false });
+  const breadMeshes: THREE.Mesh[] = [];
   for (let i = 0; i < 14; i++) {
     const p = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), b.mat('#d9973f'));
     p.scale.set(1.5, 0.8, 1);
     p.position.set(st.pao.x - 0.25 + (i % 5) * 0.12, F + 1.15 + Math.floor(i / 10) * 0.05, benchZ - 0.12 + (Math.floor(i / 5) % 3) * 0.12);
     b.scene.add(p);
+    breadMeshes.push(p);
   }
+  const FORNADA = 40;
+  let breadStock = FORNADA;
+  const showBread = () => breadMeshes.forEach((m, i) => (m.visible = i < Math.ceil((breadStock / FORNADA) * breadMeshes.length)));
   // bandeja de pão doce
   b.box([0.6, 0.03, 0.4], [st.paodoce.x, F + 0.97, benchZ], b.mat('#9aa0a6', { metalness: 0.5 }), { collide: false });
   for (let i = 0; i < 6; i++) b.box([0.14, 0.07, 0.12], [st.paodoce.x - 0.2 + (i % 3) * 0.2, F + 1.02, benchZ - 0.08 + Math.floor(i / 3) * 0.16], b.mat('#e6b35a'), { collide: false });
@@ -132,12 +138,42 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
   b.scene.add(cup);
   // forno grande no canto
   b.box([1.6, 1.8, 1.3], [x0 + 1.0, F + 0.9, zb + 0.85], b.mat('#7d8085', { metalness: 0.4, roughness: 0.4 }));
-  b.box([1.0, 0.5, 0.02], [x0 + 1.0, F + 1.1, zb + 1.51], b.mat('#ff9b3d', { emissive: '#ff6a00' }), { collide: false });
+  const ovenGlass = new THREE.MeshStandardMaterial({ color: '#3a2a1a', emissive: '#000000' });
+  b.box([1.0, 0.5, 0.02], [x0 + 1.0, F + 1.1, zb + 1.51], ovenGlass, { collide: false });
+  const ovenPos = v(x0 + 1.0, F + 1.1, zb + 1.9);
+  let baking = -1; // minutos que faltam (-1 = vazio)
+  let ovenOn = false;
+  const ovenSound = ctx.audio.loop('flame', ovenPos, 0.15, 5);
   // geladeira de leite (vertical, de vidro)
   const fridgePos = v(x1 - 0.55, F, -16.2);
   b.box([0.7, 1.9, 0.8], [fridgePos.x, F + 0.95, fridgePos.z], b.mat('#e9ecef', { roughness: 0.3 }));
-  b.box([0.02, 1.6, 0.6], [fridgePos.x - 0.36, F + 1.0, fridgePos.z], new THREE.MeshStandardMaterial({ color: '#bfe3ff', emissive: '#2a4f6a', transparent: true, opacity: 0.6 }), { collide: false, shadow: false });
+  const fridgeDoor = new THREE.Group();
+  fridgeDoor.position.set(fridgePos.x - 0.36, F + 1.0, fridgePos.z - 0.3);
+  const glassDoor = new THREE.Mesh(new THREE.BoxGeometry(0.02, 1.6, 0.6), new THREE.MeshStandardMaterial({ color: '#bfe3ff', emissive: '#2a4f6a', transparent: true, opacity: 0.6 }));
+  glassDoor.position.z = 0.3;
+  fridgeDoor.add(glassDoor);
+  b.scene.add(fridgeDoor);
+  let fridgeOpen = 0;
   for (let i = 0; i < 8; i++) b.box([0.05, 0.22, 0.14], [fridgePos.x - 0.3, F + 0.5 + Math.floor(i / 4) * 0.5, fridgePos.z - 0.22 + (i % 4) * 0.15], b.mat('#f4f7ff'), { collide: false, shadow: false });
+  // pia dos funcionários (lavar as mãos)
+  const sinkPos = v(x1 - 1.0, F + 1.0, benchZ);
+  b.box([0.5, 0.06, 0.4], [sinkPos.x, F + 0.97, benchZ], b.mat('#cfd3d6', { metalness: 0.6 }), { collide: false });
+  b.cylinder(0.015, 0.25, [sinkPos.x, F + 1.1, benchZ - 0.15], b.mat('#c9ccd0', { metalness: 0.8 }), { collide: false });
+  ctx.ix.add({
+    name: 'Pia',
+    pos: sinkPos.clone().add(v(0, 0, 0.35)),
+    radius: 1.0,
+    actions: () => [
+      {
+        label: 'Lavar as mãos',
+        run: () => {
+          ctx.needs?.add('higiene', 6);
+          ctx.audio.oneShot('drink', sinkPos);
+          ctx.hud.toast('Mãos lavadas. Dona Fátima aprova!', 2);
+        },
+      },
+    ],
+  });
   // lixeira
   const binPos = v(x1 - 0.5, F, -14.4);
   b.cylinder(0.2, 0.55, [binPos.x, F + 0.28, binPos.z], b.mat('#2f7d32'));
@@ -154,15 +190,63 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
   ]) {
     b.cylinder(0.4, 0.04, [tx, F + 0.75, tz], b.mat('#f4f4f0'), { collide: false });
     b.cylinder(0.05, 0.73, [tx, F + 0.37, tz], b.mat('#9aa0a6'));
-    for (const dx of [-0.55, 0.55]) b.cylinder(0.18, 0.45, [tx + dx, F + 0.22, tz], b.mat('#c62828'));
+    for (const dx of [-0.55, 0.55]) {
+      b.cylinder(0.18, 0.45, [tx + dx, F + 0.22, tz], b.mat('#c62828'));
+      seat(ctx, 'Banquinho', v(tx + dx, F + 0.49, tz), dx < 0 ? Math.PI / 2 : -Math.PI / 2, () => tableActions(), 'Sentar', -0.6);
+    }
   }
   // prateleira de pacotes (biscoito, café, leite em pó) na parede direita
   b.box([0.4, 1.9, 2.6], [x1 - 0.4, F + 0.95, -10.9], b.mat('#8a5a35'), { collide: true });
   for (const y of [0.48, 0.98, 1.48]) b.box([0.42, 0.03, 2.6], [x1 - 0.72, F + y, -10.9], b.mat('#6b4a2e'), { collide: false });
   shelfProducts(b, -12.1, -9.7, x1 - 0.78, [F + 0.5, F + 1.0, F + 1.5], ['#e0443a', '#f2c12e', '#2c63b8', '#f4efe2', '#8a4b2a'], 11, true);
 
-  ceilingFan(ctx, v(cx - 1.5, s.H - 0.4, -11.2), () => s.open);
-  ceilingFan(ctx, v(cx + 1.5, s.H - 0.4, -16.2), () => s.open);
+  const fans = [new CeilingFan(ctx, v(cx - 1.5, s.H - 0.4, -11.2), () => s.open), new CeilingFan(ctx, v(cx + 1.5, s.H - 0.4, -16.2), () => s.open)];
+  fanSwitch(ctx, v(x0 + 0.11, F + 1.4, -13.9), Math.PI / 2, fans, () => s.open);
+
+  const names = Object.fromEntries([...padaria.produtos, ...padaria.prateleira, ...padaria.vitrine].map((p) => [p.id, p.nome]));
+  const openPanel = (title: string, products: { id: string; nome: string; preco: number }[], hello: string) =>
+    ctx.panel.open({
+      title,
+      seller: 'Dona Fátima',
+      greeting: hello,
+      placeId: 'padaria',
+      products,
+      wallet: ctx.wallet,
+      fiadoLimit: 0,
+      names,
+      onBuy: () => ctx.audio.oneShot('click', fatima.group.position),
+    });
+  ctx.ix.add({
+    name: 'Prateleira (pague no caixa)',
+    pos: v(x1 - 1.1, F + 1.1, -10.9),
+    radius: 1.3,
+    actions: () => (s.open && !job.onDuty ? [{ label: 'Pegar produtos', run: () => openPanel('PRATELEIRA', padaria.prateleira, 'Pega o que quiser aí e paga aqui no caixa, viu?') }] : []),
+  });
+  ctx.ix.add({
+    name: 'Vitrine de doces',
+    pos: v(x0 + 2.6, F + 1.25, counterZ + 0.5),
+    radius: 1.3,
+    actions: () => (s.open && !job.onDuty ? [{ label: 'Escolher um doce', run: () => openPanel('VITRINE DE DOCES', padaria.vitrine, 'O pudim saiu agorinha, tá uma beleza!') }] : []),
+  });
+  // sentado na mesinha: pedir um café que a Dona Fátima traz, ou comer o que tem na sacola
+  const tableActions = () => {
+    if (!s.open) return [{ label: 'Abrir a sacola', run: () => ctx.openBag?.() }];
+    return [
+      {
+        label: 'Pedir café com leite (R$ 0,60)',
+        run: () => {
+          if (!ctx.wallet.pay(60)) return ctx.hud.toast('Dona Fátima: "Sem dinheiro não dá, meu filho."');
+          ctx.needs?.add('energia', 15);
+          ctx.needs?.add('sede', 10);
+          ctx.needs?.add('fome', 5);
+          ctx.needs?.add('diversao', 3);
+          ctx.audio.oneShot('drink', ctx.player.feet());
+          ctx.hud.toast('Dona Fátima trouxe um café com leite na mesa. Quentinho!');
+        },
+      },
+      { label: 'Abrir a sacola', run: () => ctx.openBag?.() },
+    ];
+  };
 
   // ---------- Dona Fátima ----------
   const fatima = new CharacterModel({
@@ -232,6 +316,8 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
     prevOutfit = ctx.player.look.outfit;
     ctx.player.look.setOutfit(UNIFORME_PADARIA);
     hand.clear();
+    breadStock = FORNADA; // a fornada das 5h30 já saiu
+    showBread();
     spawnIn = 2;
     lastMin = ctx.clock.minutes;
     outside = 0;
@@ -295,7 +381,7 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
       ];
       list.push(
         job.hired
-          ? { label: 'Conversar', run: () => ctx.hud.toast(fatimaTalk(), 5) }
+          ? { label: 'Conversar', run: () => (ctx.hud.toast(fatimaTalk(), 5), ctx.needs?.add('diversao', 4)) }
           : { label: 'Pedir emprego', run: () => ctx.hud.toast(job.hire(ctx.clock), 8) },
       );
       return list;
@@ -315,7 +401,8 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
           {
             label: 'Bater o ponto (entrada)',
             run: () => {
-              const no = job.canClockIn(ctx.clock);
+              const dirty = ctx.needs && ctx.needs.higiene < 25 ? 'Dona Fátima: "Assim não, meu filho! Vai tomar um banho primeiro, padaria tem que ser limpinha."' : null;
+              const no = job.canClockIn(ctx.clock) ?? dirty;
               if (no) ctx.hud.toast(no);
               else startShift();
             },
@@ -352,10 +439,48 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
   const station = (name: string, pos: THREE.Vector3, acts: () => Action[]) =>
     ctx.ix.add({ name, pos, radius: 1.1, actions: () => (job.onDuty ? acts() : []) });
 
+  const takeBread = (n: number) => {
+    if (breadStock < n) {
+      ctx.hud.toast(breadStock ? `Só tem ${breadStock} no cesto.` : 'O cesto tá vazio! Bota uma fornada no forno.');
+      return;
+    }
+    const before = handCount();
+    take('pao', n, n === 1 ? '1 pão francês' : `${n} pães franceses`);
+    if (handCount() > before) {
+      breadStock -= n;
+      showBread();
+    }
+  };
   station('Cesto de pão francês', st.pao, () => [
-    { label: 'Pegar 1 pão', run: () => take('pao', 1, '1 pão francês') },
-    { label: 'Pegar 5 pães', run: () => take('pao', 5, '5 pães franceses') },
+    { label: `Pegar 1 pão (${breadStock})`, run: () => takeBread(1) },
+    { label: 'Pegar 5 pães', run: () => takeBread(5) },
   ]);
+  station('Forno', ovenPos, () => {
+    if (baking > 0) return [{ label: `Assando... ${Math.ceil(baking)} min`, run: () => ctx.hud.toast('A fornada tá assando. Enquanto isso, atende a fila!') }];
+    if (baking === 0)
+      return [
+        {
+          label: 'Tirar a fornada',
+          run: () => {
+            baking = -1;
+            breadStock += FORNADA;
+            showBread();
+            ctx.hud.toast(`Pão quentinho! O cesto tem ${breadStock} pães.`);
+            ctx.audio.oneShot('door', ovenPos);
+          },
+        },
+      ];
+    return [
+      {
+        label: 'Pôr uma fornada (15 min)',
+        run: () => {
+          baking = 15;
+          ctx.audio.oneShot('door', ovenPos);
+          ctx.hud.toast('Fornada no forno: 40 pães em 15 minutos (do jogo).');
+        },
+      },
+    ];
+  });
   station('Pão doce', st.paodoce, () => [{ label: 'Pegar pão doce', run: () => take('paodoce', 1, '1 pão doce') }]);
   station('Bolo de milho', st.bolo, () => [{ label: 'Cortar uma fatia', run: () => take('bolo', 1, '1 fatia de bolo') }]);
   station('Máquina de café', st.cafe, () =>
@@ -373,7 +498,15 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
           },
         ],
   );
-  station('Geladeira de leite', fridgePos.clone().add(v(-0.6, 1.1, 0)), () => [{ label: 'Pegar saco de leite', run: () => take('leite', 1, '1 saco de leite') }]);
+  station('Geladeira de leite', fridgePos.clone().add(v(-0.6, 1.1, 0)), () => [
+    {
+      label: 'Pegar saco de leite',
+      run: () => {
+        fridgeOpen = 1.5;
+        take('leite', 1, '1 saco de leite');
+      },
+    },
+  ]);
   station('Lixeira', binPos.clone().add(v(0, 0.7, 0)), () =>
     handCount() ? [{ label: 'Jogar fora o que tá na mão', run: () => (hand.clear(), ctx.hud.toast('Jogou fora. Mão vazia.', 2)) }] : [],
   );
@@ -412,6 +545,21 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
   ctx.ix.onUpdate((dt) => {
     const dm = Math.max(0, ctx.clock.minutes - lastMin);
     lastMin = ctx.clock.minutes;
+    // forno
+    if (baking > 0) {
+      baking = Math.max(0, baking - dm);
+      if (baking === 0) ctx.hud.toast('A fornada tá pronta! Tira do forno.');
+    }
+    const hot = baking >= 0;
+    ovenGlass.emissive.set(hot ? '#ff6a00' : '#000000');
+    ovenGlass.color.set(hot ? '#ff9b3d' : '#3a2a1a');
+    if (hot !== ovenOn) {
+      ovenOn = hot;
+      ctx.audio.setOn(ovenSound, hot);
+    }
+    // porta de vidro da geladeira
+    fridgeOpen = Math.max(0, fridgeOpen - dt);
+    fridgeDoor.rotation.y += ((fridgeOpen > 0 ? -1.3 : 0) - fridgeDoor.rotation.y) * Math.min(1, dt * 6);
     earlyConfirm = Math.max(0, earlyConfirm - dt);
     const feet = ctx.player.feet();
     const inside = s.inside(feet);

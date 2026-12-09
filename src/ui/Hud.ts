@@ -18,7 +18,7 @@ export class Hud {
     const html = `
       <div class="hud hud-top-left">
         <div class="title">VILA VERDE</div>
-        <div class="subtitle">Fortaleza, 2004 · protótipo (etapa 5)</div>
+        <div class="subtitle">Fortaleza, 2004 · protótipo (etapa 6)</div>
         <div class="zone" id="hud-zone"></div>
       </div>
       <div class="hud hud-top-right">
@@ -28,10 +28,12 @@ export class Hud {
         <div class="fiado" id="hud-fiado"></div>
         <div class="rent" id="hud-rent"></div>
         <div class="job" id="hud-job"></div>
+        <div class="job" id="hud-bill"></div>
       </div>
       <div class="hud hud-prompt" id="hud-prompt"></div>
       <div class="hud hud-toast" id="hud-toast"></div>
       <div class="hud hud-work" id="hud-work"></div>
+      <div class="hud hud-needs" id="hud-needs"></div>
       <div class="hud hud-bottom-left">
         ${keys}
         <div class="debug" id="hud-debug"></div>
@@ -152,6 +154,38 @@ export class Hud {
         el.appendChild(bar);
       }
     });
+  }
+
+  private needBars: Record<string, HTMLElement> = {};
+  /** Barras das necessidades. `inverse`: quanto maior, pior (calor). */
+  setNeeds(values: { id: string; label: string; value: number; inverse?: boolean }[]): void {
+    const root = document.getElementById('hud-needs')!;
+    for (const n of values) {
+      let fill = this.needBars[n.id];
+      if (!fill) {
+        const row = document.createElement('div');
+        row.className = 'need';
+        const lab = document.createElement('span');
+        lab.textContent = n.label;
+        const bar = document.createElement('div');
+        bar.className = 'need-bar';
+        fill = document.createElement('div');
+        bar.appendChild(fill);
+        row.append(lab, bar);
+        root.appendChild(row);
+        this.needBars[n.id] = fill;
+      }
+      const good = n.inverse ? 100 - n.value : n.value;
+      fill.style.width = `${Math.round(n.value)}%`;
+      fill.style.background = good < 20 ? '#ff5b4b' : good < 45 ? '#ffc23d' : n.inverse ? '#ff9b3d' : '#6fd46b';
+      fill.parentElement!.parentElement!.classList.toggle('bad', good < 20);
+    }
+  }
+
+  setBill(text: string | null): void {
+    const el = document.getElementById('hud-bill')!;
+    const t = text ?? '';
+    if (el.textContent !== t) el.textContent = t;
   }
 
   /** Linha do emprego (próximo turno). */

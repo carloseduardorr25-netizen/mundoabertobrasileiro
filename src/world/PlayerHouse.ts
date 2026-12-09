@@ -64,7 +64,7 @@ interface Opening {
   top?: number;
 }
 
-export function buildPlayerHouse(b: Builder, ctx: PropCtx): { spawn: THREE.Vector3 } {
+export function buildPlayerHouse(b: Builder, ctx: PropCtx): { spawn: THREE.Vector3; frontDoor: Door; bed: THREE.Vector3 } {
   const { x0, x1, z0, z1, midX, midZ, floor: F, wallH: H } = HOUSE;
 
   const ext = b.texMat(wallTexture('#7fbf8e'));
@@ -153,7 +153,7 @@ export function buildPlayerHouse(b: Builder, ctx: PropCtx): { spawn: THREE.Vecto
   b.plane(0.35, 0.22, [x1 + 0.01, F + 2.3, 17.5], posterTexture('47', '#1f4fa3', '#ffffff'), { x: 0, z: 0, rotY: 0 }, Math.PI / 2);
 
   // ---------- portas ----------
-  new Door(ctx, v(x1 - T / 2, F, 16.1), '+z', 0.95, '#6b3f22', 'Porta da rua', { lockable: true });
+  const frontDoor = new Door(ctx, v(x1 - T / 2, F, 16.1), '+z', 0.95, '#6b3f22', 'Porta da rua', { lockable: true });
   new Door(ctx, v(midX, F, 16.6), '+z', 0.95, '#a8794c', 'Porta da cozinha', { open: true });
   new Door(ctx, v(-8.6, F, midZ), '+x', 0.95, '#a8794c', 'Porta do quarto', { open: true });
   new Door(ctx, v(-13.8, F, midZ), '+x', 0.95, '#d9d4c7', 'Porta do banheiro', { open: true });
@@ -292,7 +292,7 @@ export function buildPlayerHouse(b: Builder, ctx: PropCtx): { spawn: THREE.Vecto
   }
   hammock(b, ctx, -11.12, -6.66, 22.4, F);
 
-  return { spawn: v(-9.2, F + 1.0, 15.6) };
+  return { spawn: v(-9.2, F + 1.0, 15.6), frontDoor, bed: v(-8.6, F + 1.0, 25.9) };
 }
 
 /** Rede de dormir listrada, presa nos armadores das paredes. Balança. */

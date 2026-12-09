@@ -52,6 +52,8 @@ export class Player {
   private walkPhase = 0;
   grounded = false;
   speed = 0;
+  /** Fraqueza (fome, sede, sono) deixa mais lento. */
+  speedMul = 1;
   running = false;
   /** Direção para onde o corpo olha (rad). */
   facing = 0;
@@ -109,7 +111,7 @@ export class Player {
     const side = mv.x;
     const amount = Math.min(1, Math.hypot(fwd, side));
     this.running = mv.run;
-    const target = (this.running ? RUN_SPEED : WALK_SPEED) * (amount < 0.95 ? Math.max(0.35, amount) : 1);
+    const target = (this.running ? RUN_SPEED : WALK_SPEED) * this.speedMul * (amount < 0.95 ? Math.max(0.35, amount) : 1);
 
     // direção relativa à câmera
     const dir = new THREE.Vector3();
