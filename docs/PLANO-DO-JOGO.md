@@ -1,7 +1,7 @@
 # Mundo Aberto Brasileiro: pesquisa e plano inicial
 
 > Documento de planejamento. Ainda não é o jogo: aqui ficam a pesquisa, as decisões e a ordem de construção.
-> Versão 0.2, dezembro de 2026. A pesquisa foi feita a partir de conhecimento geral, sem consulta à internet: datas e preços são aproximados e devem ser conferidos.
+> Versão 0.3, dezembro de 2026. A pesquisa foi feita a partir de conhecimento geral, sem consulta à internet: datas e preços são aproximados e devem ser conferidos.
 
 ---
 
@@ -28,6 +28,11 @@ Um mundo aberto em terceira pessoa, num **bairro de periferia de Fortaleza em 20
 | Personagem | **Criado pelo jogador** |
 | História | **Tem história principal, mas o jogo é livre**: o jogador faz missões quando quiser |
 | Interiores | **Lugares pequenos e abertos sem carregamento**; **lugares grandes ou fechados com transição** (ver seção 6) |
+| Nome do bairro | **Vila Verde** |
+| Velocidade do tempo | **1 dia do jogo = 48 minutos reais** |
+| Armas | **Sim, com armas de fogo** |
+| Morte | **Cutscene da ambulância resgatando o personagem e ele saindo do hospital** |
+| Premissa | **Desempregado, precisa pagar o aluguel e crescer na vida**; quatro caminhos com histórias próprias (seção 7.12) |
 
 ---
 
@@ -129,7 +134,7 @@ Tudo com **nome e desenho próprios**, inspirado na época, mas sem copiar:
 ## 5. O mapa inicial: o bairro
 
 ### Nome
-Bairro fictício, para ter liberdade e evitar retratar um lugar real de forma negativa. Sugestões: **"Vila Carnaúba"**, **"Jardim Jangada"**, **"Conjunto Sol Nascente"**. (Escolher depois.)
+Bairro fictício, para ter liberdade e evitar retratar um lugar real de forma negativa. **Vila Verde** (fictício).
 
 ### Tamanho
 Cerca de **400 m × 400 m** no começo (umas 4 × 4 quadras), para encher de detalhe e rodar bem no navegador.
@@ -282,10 +287,33 @@ Todo objeto declara **o que dá para fazer com ele** por um **tipo**:
 - Bodega com **fiado**: dá para comprar e pagar depois; dever demais estraga a reputação.
 
 ### 7.12 História (opcional, mas presente)
-- Uma **história principal em capítulos**, liberada por telefone, orelhão ou conversando com personagens importantes.
-- O jogador pode ignorar a história e só viver no bairro, voltando a ela quando quiser.
-- Sugestão de estrutura: as escolhas da história (caminho honesto ou do crime) mudam missões e finais.
-- O roteiro ainda precisa ser escrito: é uma etapa separada.
+
+**Premissa**: o personagem acabou de ficar **desempregado**, mora de aluguel numa casa simples na Vila Verde e o **aluguel está para vencer**. O primeiro objetivo é arrumar dinheiro para pagar; o objetivo maior é **crescer na vida**.
+
+O jogador escolhe (e pode misturar) **quatro caminhos**, cada um com sua história em capítulos:
+
+| Caminho | Como começa | Como cresce | Ápice |
+|---|---|---|---|
+| **Trabalho honesto** | Bico na padaria, na bodega ou de frentista | Promoções, empregos melhores, abrir o próprio negócio no bairro | Dono de comércio, casa própria |
+| **Gamer** | Fliperama e lan house: ganhar fichas, vencer os moleques do bairro | Campeonatos de lan house, trabalhar na lan, montar o próprio PC, depois abrir a própria lan house | Campeão da cidade, dono de lan house |
+| **Estudo** | Matrícula no supletivo noturno e no curso de informática | Concluir o ensino médio, cursos técnicos, vestibular | Aprovação na faculdade, emprego qualificado fora do bairro |
+| **Crime** | Pequenos furtos, receptação, invadir casa e loja fechada | Assaltos maiores, roubo de veículos, armas, rivais | Poder e dinheiro, mas ficha suja, polícia e inimigos |
+
+- Os caminhos **não se excluem**: dá para estudar à noite e trabalhar de dia, ou ser gamer e cometer crimes. Mas algumas escolhas fecham portas (ficha criminal fecha empregos; ser preso atrasa o estudo).
+- **Aluguel** é a pressão constante: atrasar gera cobrança do proprietário e, no limite, despejo.
+- Missões liberadas por telefone, orelhão ou conversando com personagens importantes de cada caminho.
+- O roteiro de cada caminho ainda precisa ser escrito.
+
+### 7.12.1 Morte e hospital
+- Quando a vida chega a zero: **cutscene curta** da **ambulância chegando**, o personagem sendo colocado na maca, e depois **ele saindo pela porta do hospital** (de dia ou de noite, conforme a hora).
+- O tempo avança algumas horas; o jogador perde parte do dinheiro (conta do hospital/remédios) e as armas que carregava.
+- O hospital fica **na borda do mapa** (só a fachada e a saída; o interior é só da cutscene).
+
+### 7.12.2 Armas de fogo
+- Compradas de forma ilegal no caminho do crime (não existe loja de armas no bairro).
+- Tiro em terceira pessoa com mira por cima do ombro; munição limitada.
+- Atirar faz barulho: testemunhas próximas chamam a polícia na hora e o nível de procurado sobe mais rápido.
+- Andar armado à vista assusta NPCs e chama a atenção da polícia.
 
 ### 7.13 Salvar o jogo
 - Salvar no navegador (armazenamento local) no protótipo; depois em arquivo.
@@ -372,10 +400,12 @@ Cada etapa termina com algo **jogável e testável no navegador**.
 
 ## 11. Decisões ainda em aberto
 
-1. **Nome do bairro** (Vila Carnaúba, Jardim Jangada, Conjunto Sol Nascente ou outro).
-2. **Velocidade do tempo**: 1 dia do jogo = 48 minutos reais está bom?
-3. **Premissa da história**: quem é o personagem e por que está no bairro? (O roteiro pode ser feito em paralelo com a programação.)
-4. **Armas**: o crime vai ter armas de fogo ou só furto, briga e fuga no começo? Isso muda bastante o trabalho e o tom.
-5. **Morte e ferimento**: o que acontece quando o personagem "morre" (acorda no posto de saúde e perde dinheiro, como no gênero)?
+1. **Roteiro** de cada um dos quatro caminhos (pode ser escrito em paralelo com a programação).
+2. **Valor do aluguel** e prazo do primeiro pagamento (sugestão: R$ 150, em 7 dias do jogo).
 
-**Próximo passo**: com o acesso ao GitHub funcionando, começar a **Etapa 0 e 1** (projeto abrindo no navegador e personagem andando) e logo depois a **Etapa 2** (a casa cearense totalmente funcional).
+## 12. Andamento
+
+- [x] Pesquisa e plano
+- [x] Etapa 0: base do projeto (Vite + TypeScript + Three.js + Rapier)
+- [x] Etapa 1: personagem em terceira pessoa (andar, correr, pular, subir calçada e escada) num trecho greybox da Vila Verde
+- [ ] Etapa 2: casa cearense totalmente funcional
