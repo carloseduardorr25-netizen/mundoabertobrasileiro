@@ -110,21 +110,6 @@
       "preco": 150
     },
     {
-      "id": "achocolatado",
-      "nome": "Achocolatado de caixinha",
-      "preco": 120
-    },
-    {
-      "id": "agua",
-      "nome": "Água mineral 500ml",
-      "preco": 100
-    },
-    {
-      "id": "refri",
-      "nome": "Guaraná Tupã 2L",
-      "preco": 210
-    },
-    {
       "id": "cafe",
       "nome": "Café 250g",
       "preco": 250
@@ -150,6 +135,28 @@
       "id": "paodoce",
       "nome": "Pão doce",
       "preco": 50
+    }
+  ],
+  "geladeira": [
+    {
+      "id": "leite",
+      "nome": "Leite (saco 1L)",
+      "preco": 120
+    },
+    {
+      "id": "achocolatado",
+      "nome": "Achocolatado de caixinha",
+      "preco": 120
+    },
+    {
+      "id": "agua",
+      "nome": "Água mineral 500ml",
+      "preco": 100
+    },
+    {
+      "id": "refri",
+      "nome": "Guaraná Tupã 2L",
+      "preco": 210
     }
   ]
 }

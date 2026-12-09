@@ -38,6 +38,7 @@ export class Player {
   readonly body: RAPIER.RigidBody;
   readonly collider: RAPIER.Collider;
   private controller: RAPIER.KinematicCharacterController;
+  private physics: Physics;
 
   readonly root = new THREE.Group();
   private model = new THREE.Group();
@@ -63,6 +64,7 @@ export class Player {
     scene: THREE.Scene,
     spawn: THREE.Vector3,
   ) {
+    this.physics = physics;
     const R = physics.R;
     const world = physics.world;
     this.body = world.createRigidBody(
@@ -221,10 +223,64 @@ export class Player {
     this.model.rotation.set(0, this.facing, 0);
     this.legL.rotation.x = this.legR.rotation.x = 0;
     this.armL.rotation.x = this.armR.rotation.x = 0;
+    const exit = this.safeExit(a);
     this.collider.setEnabled(true);
-    this.teleport(a.exit.clone().add(new THREE.Vector3(0, FOOT_OFFSET + 0.05, 0)));
-    this.root.position.copy(a.exit);
+    this.teleport(exit.clone().add(new THREE.Vector3(0, FOOT_OFFSET + 0.05, 0)));
+    this.root.position.copy(exit);
     a.onExit?.();
+  }
+
+  /** O corpo cabe neste ponto (pés)? */
+  fits(feet: THREE.Vector3): boolean {
+    const P = this.physics;
+    const shape = new P.R.Capsule(HALF_HEIGHT, RADIUS - 0.02);
+    let hit = false;
+    P.world.intersectionsWithShape(
+      { x: feet.x, y: feet.y + FOOT_OFFSET + 0.06, z: feet.z },
+      { x: 0, y: 0, z: 0, w: 1 },
+      shape,
+      (c) => {
+        if (c.handle === this.collider.handle) return true;
+        hit = true;
+        return false;
+      },
+      P.R.QueryFilterFlags.EXCLUDE_SENSORS,
+    );
+    return !hit;
+  }
+
+  /** Nada sólido entre dois pontos (altura da cintura)? */
+  private clearPath(from: THREE.Vector3, to: THREE.Vector3): boolean {
+    const P = this.physics;
+    const o = { x: from.x, y: to.y + 0.9, z: from.z };
+    const d = new THREE.Vector3(to.x - from.x, 0, to.z - from.z);
+    const len = d.length();
+    if (len < 1e-3) return true;
+    d.divideScalar(len);
+    const ray = new P.R.Ray(o, { x: d.x, y: 0, z: d.z });
+    const hit = P.world.castRay(ray, len + RADIUS, true, P.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.collider);
+    return !hit;
+  }
+
+  /**
+   * Onde levantar: a saída prevista se couber; senão o ponto livre mais
+   * perto em volta do assento (evita nascer dentro da parede).
+   */
+  private safeExit(a: PoseAnchor): THREE.Vector3 {
+    const ok = (p: THREE.Vector3) => this.fits(p) && this.clearPath(a.pos, p);
+    if (ok(a.exit)) return a.exit;
+    const base = new THREE.Vector3(a.exit.x - a.pos.x, 0, a.exit.z - a.pos.z);
+    const ang0 = base.lengthSq() > 1e-4 ? Math.atan2(base.x, base.z) : a.yaw;
+    for (const r of [0.6, 0.8, 1.0, 1.3]) {
+      for (let k = 0; k < 16; k++) {
+        // alterna lados a partir da direção original: 0, +1, -1, +2, -2...
+        const step = Math.ceil(k / 2) * (k % 2 ? 1 : -1);
+        const ang = ang0 + (step * Math.PI) / 8;
+        const p = new THREE.Vector3(a.pos.x + Math.sin(ang) * r, a.exit.y, a.pos.z + Math.cos(ang) * r);
+        if (ok(p)) return p;
+      }
+    }
+    return a.exit;
   }
 
   /** Ponto que a câmera acompanha. */

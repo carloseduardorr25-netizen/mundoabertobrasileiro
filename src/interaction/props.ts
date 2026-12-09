@@ -792,7 +792,7 @@ export function shower(ctx: PropCtx, head: THREE.Vector3, floorY: number): void 
   });
   const under = v(head.x, floorY, head.z);
   ctx.needs?.addSource('higiene', under, 0.75, 480, () => on);
-  ctx.needs?.addSource('calor', under, 0.75, -70, () => on);
+  ctx.needs?.addSource('calor', under, 0.75, -400, () => on, true);
   let cleanToast = false;
   ctx.ix.onUpdate(() => {
     if (!on || !ctx.needs) return;

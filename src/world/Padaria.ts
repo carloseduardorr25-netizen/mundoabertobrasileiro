@@ -203,7 +203,7 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
   const fans = [new CeilingFan(ctx, v(cx - 1.5, s.H - 0.4, -11.2), () => s.open), new CeilingFan(ctx, v(cx + 1.5, s.H - 0.4, -16.2), () => s.open)];
   fanSwitch(ctx, v(x0 + 0.11, F + 1.4, -13.9), Math.PI / 2, fans, () => s.open);
 
-  const names = Object.fromEntries([...padaria.produtos, ...padaria.prateleira, ...padaria.vitrine].map((p) => [p.id, p.nome]));
+  const names = Object.fromEntries([...padaria.produtos, ...padaria.prateleira, ...padaria.vitrine, ...padaria.geladeira].map((p) => [p.id, p.nome]));
   const openPanel = (title: string, products: { id: string; nome: string; preco: number }[], hello: string) =>
     ctx.panel.open({
       title,
@@ -216,6 +216,49 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
       names,
       onBuy: () => ctx.audio.oneShot('click', fatima.group.position),
     });
+  // geladeira de bebidas do freguês (porta de vidro), na parede direita
+  const coolerPos = v(x1 - 0.42, F, -12.85);
+  b.box([0.66, 1.8, 0.76], [coolerPos.x, F + 0.9, coolerPos.z], b.mat('#c62828', { roughness: 0.4 }));
+  b.plane(0.6, 0.2, [coolerPos.x - 0.34, F + 1.68, coolerPos.z], plaqueTexture(['GELADINHO'], '#c62828', '#ffffff'), undefined, -Math.PI / 2);
+  const coolerLight = b.mat('#eaf4ff', { emissive: '#bcd8ff' });
+  b.box([0.02, 1.2, 0.62], [coolerPos.x - 0.33, F + 0.95, coolerPos.z], coolerLight, { collide: false, shadow: false });
+  for (let i = 0; i < 12; i++) {
+    const col = ['#f4f7ff', '#2e7d32', '#6d4c41', '#1565c0'][i % 4];
+    b.box([0.08, 0.2, 0.08], [coolerPos.x - 0.22, F + 0.5 + Math.floor(i / 4) * 0.36, coolerPos.z - 0.22 + (i % 4) * 0.15], b.mat(col), { collide: false, shadow: false });
+  }
+  const coolerDoor = new THREE.Group();
+  coolerDoor.position.set(coolerPos.x - 0.35, F + 0.95, coolerPos.z + 0.36);
+  const coolerGlass = new THREE.Mesh(
+    new THREE.BoxGeometry(0.03, 1.5, 0.7),
+    new THREE.MeshStandardMaterial({ color: '#cfe8ff', transparent: true, opacity: 0.35, roughness: 0.05 }),
+  );
+  coolerGlass.position.z = -0.35;
+  coolerDoor.add(coolerGlass);
+  b.scene.add(coolerDoor);
+  let coolerOpen = false;
+  ctx.ix.add({
+    name: 'Geladeira de bebidas',
+    pos: v(coolerPos.x - 0.45, F + 1.1, coolerPos.z),
+    radius: 1.3,
+    actions: () => {
+      if (!s.open || job.onDuty) return [];
+      if (!coolerOpen)
+        return [
+          {
+            label: 'Abrir a geladeira',
+            run: () => {
+              coolerOpen = true;
+              ctx.audio.oneShot('click', coolerPos);
+              openPanel('GELADEIRA', padaria.geladeira, 'Tá tudo geladinho! Pega e paga aqui comigo.');
+            },
+          },
+        ];
+      return [
+        { label: 'Pegar bebida', run: () => openPanel('GELADEIRA', padaria.geladeira, 'Tá tudo geladinho! Pega e paga aqui comigo.') },
+        { label: 'Fechar a geladeira', run: () => ((coolerOpen = false), ctx.audio.oneShot('click', coolerPos)) },
+      ];
+    },
+  });
   ctx.ix.add({
     name: 'Prateleira (pague no caixa)',
     pos: v(x1 - 1.1, F + 1.1, -10.9),
@@ -560,6 +603,8 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
     // porta de vidro da geladeira
     fridgeOpen = Math.max(0, fridgeOpen - dt);
     fridgeDoor.rotation.y += ((fridgeOpen > 0 ? -1.3 : 0) - fridgeDoor.rotation.y) * Math.min(1, dt * 6);
+    if (coolerOpen && (ctx.player.feet().distanceTo(coolerPos) > 2.4 || !s.open)) coolerOpen = false;
+    coolerDoor.rotation.y += ((coolerOpen ? 1.4 : 0) - coolerDoor.rotation.y) * Math.min(1, dt * 6);
     earlyConfirm = Math.max(0, earlyConfirm - dt);
     const feet = ctx.player.feet();
     const inside = s.inside(feet);

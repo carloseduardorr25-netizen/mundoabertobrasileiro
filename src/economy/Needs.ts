@@ -20,6 +20,7 @@ interface Source {
   /** Pontos por hora do jogo (negativo diminui). */
   perHour: number;
   active: () => boolean;
+  direct?: boolean;
 }
 
 export interface NeedsContext {
@@ -51,8 +52,12 @@ export class Needs {
   private listeners: ((ev: NeedEvent) => void)[] = [];
   private flags = new Set<string>();
 
-  addSource(need: NeedId, pos: THREE.Vector3, radius: number, perHour: number, active: () => boolean): void {
-    this.sources.push({ need, pos, radius, perHour, active });
+  /**
+   * Fonte de necessidade numa área. Para "calor", `perHour` muda o alvo
+   * (ventilador, sombra); com `direct`, muda o calor direto (água do chuveiro).
+   */
+  addSource(need: NeedId, pos: THREE.Vector3, radius: number, perHour: number, active: () => boolean, direct = false): void {
+    this.sources.push({ need, pos, radius, perHour, active, direct });
   }
 
   onEvent(fn: (ev: NeedEvent) => void): void {
@@ -102,15 +107,21 @@ export class Needs {
     // calor: vai em direção a um "alvo" que depende do sol, da sombra e do vento
     let target = 25 + 55 * c.sun;
     if (c.indoors) target -= 15 * c.sun + 5;
+    let direct = 0;
     for (const s of this.sources) {
       if (!s.active()) continue;
       const d = Math.hypot(s.pos.x - c.feet.x, s.pos.z - c.feet.z);
       if (d > s.radius || Math.abs(s.pos.y - c.feet.y) > 3) continue;
-      if (s.need === 'calor') target += s.perHour; // ventilador: alvo mais fresco
-      else this.add(s.need, s.perHour * h);
+      if (s.need !== 'calor') this.add(s.need, s.perHour * h);
+      else if (s.direct) {
+        // água fria: refresca na hora e o corpo molhado demora a esquentar
+        direct += s.perHour * h;
+        target = Math.min(target, 10);
+      } else target += s.perHour; // ventilador: alvo mais fresco
     }
     target = THREE.MathUtils.clamp(target, 5, 95);
     this.calor += THREE.MathUtils.clamp(target - this.calor, -30 * h, 25 * h);
+    if (direct) this.add('calor', direct);
 
     if (this.fome <= 0 || this.sede <= 0) this.starving += h;
     else this.starving = 0;
