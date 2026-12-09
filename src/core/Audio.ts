@@ -6,7 +6,7 @@ import * as THREE from 'three';
  * Volume cai com a distância do jogador. O navegador só libera o som depois
  * de um toque ou clique, por isso `unlock()`.
  */
-export type LoopKind = 'water' | 'shower' | 'fan' | 'static' | 'tv' | 'flame' | 'radio';
+export type LoopKind = 'water' | 'shower' | 'fan' | 'static' | 'tv' | 'flame' | 'radio' | 'crickets';
 
 export class LoopSound {
   gain = 0;
@@ -167,13 +167,32 @@ export class AudioManager {
   }
 
   private buffer(kind: LoopKind): AudioBuffer {
-    const key: LoopKind = kind === 'radio' ? 'radio' : kind === 'fan' ? 'fan' : 'water';
+    const key: LoopKind = kind === 'radio' || kind === 'fan' || kind === 'crickets' ? kind : 'water';
     let b = this.buffers.get(key);
     if (b) return b;
     const ctx = this.ctx!;
     const rate = ctx.sampleRate;
     if (key === 'radio') {
       b = this.forro(ctx);
+    } else if (key === 'crickets') {
+      // grilos: trens de cricrilados em alturas diferentes, espalhados
+      const len = rate * 4;
+      b = ctx.createBuffer(1, len, rate);
+      const d = b.getChannelData(0);
+      for (let k = 0; k < 14; k++) {
+        const f = 3900 + Math.random() * 1400;
+        const start = Math.random() * 3.4;
+        const pulses = 3 + Math.floor(Math.random() * 4);
+        const amp = 0.05 + Math.random() * 0.08;
+        for (let p = 0; p < pulses; p++) {
+          const s0 = Math.floor((start + p * 0.045) * rate);
+          const n = Math.floor(0.03 * rate);
+          for (let i = 0; i < n && s0 + i < len; i++) {
+            const t = i / rate;
+            d[s0 + i] += Math.sin(2 * Math.PI * f * t) * Math.sin((Math.PI * i) / n) * amp;
+          }
+        }
+      }
     } else if (key === 'fan') {
       // ruído marrom (grave) com leve pulsação das pás
       const len = rate * 2;

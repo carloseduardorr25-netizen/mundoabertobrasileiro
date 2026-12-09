@@ -1,7 +1,7 @@
 # Mundo Aberto Brasileiro: Vila Verde
 
 Jogo de mundo aberto num bairro fictício de periferia de Fortaleza em 2004.
-Fase atual: **protótipo em HTML** (greybox), etapa 2 concluída. Funciona no computador e no celular.
+Fase atual: **protótipo em HTML** (greybox), etapa 3 concluída. Funciona no computador e no celular.
 
 - [Pesquisa e plano do jogo](docs/PLANO-DO-JOGO.md)
 
@@ -28,6 +28,7 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique na te
 | Mouse | Arrastar no lado direito | Girar a câmera |
 | Z / C | — | Girar a câmera sem mouse |
 | Rodinha | Pinça com dois dedos | Aproximar / afastar a câmera |
+| Segurar T | — | Acelerar o tempo 40x (para testar) |
 
 ## O que já tem
 
@@ -39,6 +40,11 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique na te
     ventilador com 3 velocidades;
   - fogão com 4 bocas, geladeira que abre (água gelada), filtro de barro, pias e chuveiro com água;
   - rede que balança e cama: deitar e cochilar.
+- **Relógio do jogo**: 1 dia = 48 minutos reais. Começa na segunda, 01/03/2004, às 7h30.
+  O aluguel de R$ 150 vence na segunda seguinte (08/03); o HUD avisa quando vence e quando atrasa.
+- **Dia e noite de Fortaleza**: sol nasce ~5h30 e se põe ~17h30, céu de entardecer, estrelas,
+  postes que acendem às 17h45, janelas das casas acesas à noite, grilos.
+- **Dormir** na cama ou na rede: à noite até as 6h; de dia, cochilo de 2 horas.
 - Sons gerados no próprio código (água, ventilador, TV, rádio, descarga, portas).
 - Trecho da Vila Verde: avenida com comércio, rua de calçamento com casas e calçada alta,
   rua de areia, campinho, praça, orelhão, ponto de ônibus, banca, postes e coqueiros.

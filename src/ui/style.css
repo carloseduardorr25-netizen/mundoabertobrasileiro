@@ -79,3 +79,9 @@ body.touch .hud-bottom-left { display: none; }
   .overlay-box p { font-size: 13px; margin: 4px 0; }
   .overlay-box .start { font-size: 16px; }
 }
+
+.date { font-size: 13px; opacity: .9; margin-bottom: 4px; }
+.rent { font-size: 13px; opacity: .9; }
+.rent.late { color: #ff6b5b; font-weight: bold; opacity: 1; }
+body.touch .clock { font-size: 20px; }
+body.touch .date, body.touch .rent { font-size: 11px; }

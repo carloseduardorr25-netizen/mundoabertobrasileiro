@@ -5,6 +5,7 @@ import type { Interactions, Action } from './Interaction';
 import type { Player, PoseAnchor } from '../player/Player';
 import type { AudioManager } from '../core/Audio';
 import type { Hud } from '../ui/Hud';
+import type { GameClock } from '../core/GameClock';
 
 /** Tudo que um objeto usável precisa para funcionar. */
 export interface PropCtx {
@@ -13,6 +14,7 @@ export interface PropCtx {
   player: Player;
   audio: AudioManager;
   hud: Hud;
+  clock: GameClock;
 }
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -163,14 +165,34 @@ export function bedLike(
       return [
         { label: 'Levantar', run: () => ctx.player.standUp() },
         {
-          label: 'Dormir',
-          run: () =>
-            ctx.hud.fade('Zzz...', () => {
-              ctx.hud.toast('Você tirou um cochilo. (O relógio do jogo chega na etapa 3.)');
-            }),
+          // de noite dorme até as 6h; de dia é só um cochilo de 2 horas
+          label: sleepLabel(ctx.clock),
+          run: () => sleep(ctx),
         },
       ];
     },
+  });
+}
+
+function isNight(clock: GameClock): boolean {
+  const h = clock.hour;
+  return h >= 19 || h < 5;
+}
+
+function sleepLabel(clock: GameClock): string {
+  return isNight(clock) ? 'Dormir até as 6h' : 'Cochilar 2 horas';
+}
+
+function sleep(ctx: PropCtx): void {
+  const night = isNight(ctx.clock);
+  ctx.hud.fade('Zzz...', () => {
+    if (night) ctx.clock.advanceTo(6);
+    else ctx.clock.advance(120);
+    ctx.hud.toast(
+      night
+        ? `Bom dia! Você acordou ${ctx.clock.weekdayName()}, às ${ctx.clock.timeText()}.`
+        : `Você cochilou e acordou às ${ctx.clock.timeText()}.`,
+    );
   });
 }
 

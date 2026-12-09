@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { Physics } from './core/Physics';
 import { Input } from './core/Input';
 import { AudioManager } from './core/Audio';
+import { GameClock } from './core/GameClock';
+import { DayNight } from './world/DayNight';
 import { Builder } from './world/Builder';
 import { buildVilaVerde } from './world/VilaVerde';
 import { buildPlayerHouse } from './world/PlayerHouse';
@@ -36,43 +37,14 @@ async function start(): Promise<void> {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(touch ? 68 : 62, window.innerWidth / window.innerHeight, 0.1, 600);
 
-  // ---------- céu e sol (tarde em Fortaleza, por volta das 15h) ----------
-  const sky = new Sky();
-  sky.scale.setScalar(4000);
-  const u = sky.material.uniforms;
-  u.turbidity.value = 4;
-  u.rayleigh.value = 1.6;
-  u.mieCoefficient.value = 0.004;
-  u.mieDirectionalG.value = 0.8;
-  scene.add(sky);
-  const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(45), THREE.MathUtils.degToRad(-100));
-  u.sunPosition.value.copy(sunDir);
-  scene.fog = new THREE.Fog('#cfe3ea', touch ? 70 : 90, touch ? 200 : 260);
-
-  const hemi = new THREE.HemisphereLight('#cfe8ff', '#c9a874', 1.1);
-  scene.add(hemi);
-  const sun = new THREE.DirectionalLight('#fff1d6', 2.6);
-  sun.castShadow = true;
-  const shadowRes = touch ? 1024 : 2048;
-  sun.shadow.mapSize.set(shadowRes, shadowRes);
-  const sc = sun.shadow.camera;
-  const span = touch ? 32 : 45;
-  sc.left = -span;
-  sc.right = span;
-  sc.top = span;
-  sc.bottom = -span;
-  sc.near = 1;
-  sc.far = 200;
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.04;
-  scene.add(sun, sun.target);
-
   // ---------- mundo, jogador, interação ----------
   const builder = new Builder(scene, physics);
   const info = buildVilaVerde(builder);
   const input = new Input(renderer.domElement);
   const hud = new Hud(touch);
   const audio = new AudioManager();
+  const clock = new GameClock();
+  const dayNight = new DayNight(scene, renderer, builder, audio, touch ? 1024 : 2048, touch ? 32 : 45);
 
   // o jogador é criado depois da casa (o spawn fica lá dentro), mas os objetos
   // da casa precisam de uma referência a ele: usamos um "atalho" preguiçoso
@@ -83,6 +55,7 @@ async function start(): Promise<void> {
     ix,
     audio,
     hud,
+    clock,
     get player() {
       return player;
     },
@@ -135,6 +108,10 @@ async function start(): Promise<void> {
     if (input.justPressed('KeyE')) ix.trigger(0);
     if (input.justPressed('KeyR')) ix.trigger(1);
 
+    // relógio (segurar T acelera 40x, para testar)
+    clock.speed = input.isDown('KeyT') ? 40 : 1;
+    clock.update(dt);
+
     acc += dt;
     while (acc >= Physics.STEP) {
       player.update(Physics.STEP, input, cam.yaw);
@@ -156,8 +133,9 @@ async function start(): Promise<void> {
     touchUi?.setActions(labels);
 
     const p = player.root.position;
-    sun.target.position.copy(p);
-    sun.position.copy(p).addScaledVector(sunDir, 100);
+    dayNight.update(clock, p, camera.position);
+    const rent = clock.rentText();
+    hud.setClock(clock.timeText(), clock.dateText(), rent.text, rent.late, clock.speed > 1);
 
     const zone = info.zones.find((z) => p.x >= z.minX && p.x <= z.maxX && p.z >= z.minZ && p.z <= z.maxZ);
     hud.setZone(zone ? zone.name : 'Vila Verde');
@@ -178,7 +156,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, ix, input, hud };
+  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, ix, input, hud, clock, dayNight };
 }
 
 start().catch((err) => {

@@ -25,6 +25,11 @@ const WORLD: Frame = { x: 0, z: 0, rotY: 0 };
 export class Builder {
   private mats = new Map<string, THREE.MeshStandardMaterial>();
   private boxGeo = new THREE.BoxGeometry(1, 1, 1);
+  /** Lâmpadas dos postes (para o ciclo dia/noite acender). */
+  streetLamps: THREE.Vector3[] = [];
+  readonly lampMat = new THREE.MeshStandardMaterial({ color: '#e8d9a6', emissive: '#000000', roughness: 0.5 });
+  /** Vidro das janelas das casas (acende à noite). */
+  readonly windowMat = new THREE.MeshStandardMaterial({ color: '#2b3a44', roughness: 0.3, emissive: '#000000' });
 
   constructor(
     public scene: THREE.Scene,
@@ -121,7 +126,7 @@ export class Builder {
 
   /** Janela com grade de ferro, colada na fachada (local z = face). */
   window(f: Frame, lx: number, ly: number, lz: number, w = 1.2, h = 1.0): void {
-    this.box([w, h, 0.06], [lx, ly, lz], this.mat('#2b3a44', { roughness: 0.3 }), { frame: f, collide: false, shadow: false });
+    this.box([w, h, 0.06], [lx, ly, lz], this.windowMat, { frame: f, collide: false, shadow: false });
     this.box([w + 0.16, 0.08, 0.16], [lx, ly - h / 2 - 0.04, lz + 0.05], this.mat('#d9d4c7'), { frame: f, collide: false });
     const bars = Math.round(w / 0.2);
     const grade = this.mat('#1d2a22', { metalness: 0.4, roughness: 0.6 });
@@ -215,7 +220,8 @@ export class Builder {
     const conc = this.mat('#a8a49b');
     this.cylinder(0.11, 8, [x, 4, z], conc, { radiusTop: 0.08, segments: 6 });
     this.box([0.08, 0.08, 1.4], [x, 7.2, z + armDir * 0.6], this.mat('#555'), { collide: false });
-    this.box([0.3, 0.12, 0.45], [x, 7.15, z + armDir * 1.3], this.mat('#e8d9a6', { emissive: '#3b3215' }), { collide: false });
+    this.box([0.3, 0.12, 0.45], [x, 7.15, z + armDir * 1.3], this.lampMat, { collide: false });
+    this.streetLamps.push(new THREE.Vector3(x, 7.05, z + armDir * 1.3));
     this.box([1.2, 0.1, 0.1], [x, 7.7, z], conc, { collide: false });
     return new THREE.Vector3(x, 7.75, z);
   }

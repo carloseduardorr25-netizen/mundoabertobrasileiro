@@ -14,16 +14,18 @@ export class Hud {
       ? ''
       : `<div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> andar · <kbd>Shift</kbd> correr ·
           <kbd>Espaço</kbd> pular · <kbd>E</kbd>/<kbd>R</kbd> usar · mouse girar câmera ·
-          <kbd>Z</kbd><kbd>C</kbd> girar sem mouse · rodinha zoom</div>`;
+          <kbd>Z</kbd><kbd>C</kbd> girar sem mouse · rodinha zoom · segure <kbd>T</kbd> acelerar o tempo</div>`;
     const html = `
       <div class="hud hud-top-left">
         <div class="title">VILA VERDE</div>
-        <div class="subtitle">Fortaleza, 2004 · protótipo (etapa 2)</div>
+        <div class="subtitle">Fortaleza, 2004 · protótipo (etapa 3)</div>
         <div class="zone" id="hud-zone"></div>
       </div>
       <div class="hud hud-top-right">
+        <div class="clock" id="hud-clock">07:30</div>
+        <div class="date" id="hud-date"></div>
         <div class="money">R$ 37,50</div>
-        <div class="subtitle">aluguel: R$ 150,00 vence em 7 dias</div>
+        <div class="rent" id="hud-rent"></div>
       </div>
       <div class="hud hud-prompt" id="hud-prompt"></div>
       <div class="hud hud-toast" id="hud-toast"></div>
@@ -56,6 +58,21 @@ export class Hud {
 
   onOverlayClick(fn: () => void): void {
     this.overlay.addEventListener('click', fn);
+  }
+
+  private clockEl?: HTMLElement;
+  private dateEl?: HTMLElement;
+  private rentEl?: HTMLElement;
+
+  setClock(time: string, date: string, rent: string, late: boolean, fast: boolean): void {
+    this.clockEl ??= document.getElementById('hud-clock')!;
+    this.dateEl ??= document.getElementById('hud-date')!;
+    this.rentEl ??= document.getElementById('hud-rent')!;
+    const t = fast ? `${time} ⏩` : time;
+    if (this.clockEl.textContent !== t) this.clockEl.textContent = t;
+    if (this.dateEl.textContent !== date) this.dateEl.textContent = date;
+    if (this.rentEl.textContent !== rent) this.rentEl.textContent = rent;
+    this.rentEl.classList.toggle('late', late);
   }
 
   setZone(name: string): void {
