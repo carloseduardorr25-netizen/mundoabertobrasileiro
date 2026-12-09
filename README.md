@@ -1,7 +1,7 @@
 # Mundo Aberto Brasileiro: Vila Verde
 
 Jogo de mundo aberto num bairro fictício de periferia de Fortaleza em 2004.
-Fase atual: **protótipo em HTML** (greybox), etapa 3 concluída. Funciona no computador e no celular.
+Fase atual: **protótipo em HTML** (greybox), etapa 4 concluída. Funciona no computador e no celular.
 
 - [Pesquisa e plano do jogo](docs/PLANO-DO-JOGO.md)
 
@@ -39,12 +39,20 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique na te
   - TV de tubo com 4 canais (novela, futebol, jornal, chuvisco), rádio tocando forró,
     ventilador com 3 velocidades;
   - fogão com 4 bocas, geladeira que abre (água gelada), filtro de barro, pias e chuveiro com água;
-  - rede que balança e cama: deitar e cochilar.
+  - rede que balança e cama: deitar e cochilar;
+  - guarda-roupa que abre (E) e troca a roupa do personagem (R).
 - **Relógio do jogo**: 1 dia = 48 minutos reais. Começa na segunda, 01/03/2004, às 7h30.
   O aluguel de R$ 150 vence na segunda seguinte (08/03); o HUD avisa quando vence e quando atrasa.
 - **Dia e noite de Fortaleza**: sol nasce ~5h30 e se põe ~17h30, céu de entardecer, estrelas,
   postes que acendem às 17h45, janelas das casas acesas à noite, grilos.
 - **Dormir** na cama ou na rede: à noite até as 6h; de dia, cochilo de 2 horas.
+- **Bodega do Seu Zé** (na avenida): entra andando, sem carregamento. Seu Zé atende no balcão:
+  comprar com dinheiro ou **no fiado** (anotado no caderno, limite de R$ 30), pagar o fiado e conversar.
+  Abre seg a sáb 6h–21h e dom 7h–12h; fechada, a porta de aço desce e dá para bater na porta.
+  Se você estiver dentro na hora de fechar, ele avisa e espera você sair.
+- **Lojas com horário**: as outras lojas da avenida abrem e fecham sozinhas pelo horário
+  (portas de aço sobem e descem, o fundo acende). Os horários ficam em `src/data/estabelecimentos.json`.
+- **Dinheiro**: começa com R$ 37,50; o HUD mostra o dinheiro e quanto deve no fiado.
 - Sons gerados no próprio código (água, ventilador, TV, rádio, descarga, portas).
 - Trecho da Vila Verde: avenida com comércio, rua de calçamento com casas e calçada alta,
   rua de areia, campinho, praça, orelhão, ponto de ônibus, banca, postes e coqueiros.
@@ -56,5 +64,7 @@ src/core      loop, física (Rapier), teclado e mouse
 src/world     montagem do cenário e texturas desenhadas em código
 src/player    personagem (poses sentado/deitado) e câmera
 src/interaction  sistema de interação e objetos usáveis da casa
-src/ui        HUD e estilos
+src/economy   carteira, fiado e horários de funcionamento
+src/data      dados editáveis (horários, produtos e falas da bodega)
+src/ui        HUD, painel de compra e estilos
 ```

@@ -411,4 +411,5 @@ Cada etapa termina com algo **jogável e testável no navegador**.
 - [x] Etapa 1: personagem em terceira pessoa (andar, correr, pular, subir calçada e escada) num trecho greybox da Vila Verde
 - [x] Etapa 2: casa cearense totalmente funcional + controles de toque para celular
 - [x] Etapa 3: relógio (1 dia = 48 min), calendário a partir de seg 01/03/2004, dia e noite de Fortaleza, postes, janelas acesas, grilos, dormir adianta o tempo, contagem do aluguel
-- [ ] Etapa 4: uma rua e uma bodega com horário de funcionamento
+- [x] Etapa 4: bodega do Seu Zé com horário, compra e fiado; lojas da avenida abrem e fecham pelo horário; dinheiro no HUD; guarda-roupa com troca de roupa; noite mais clara
+- [ ] Etapa 5: primeiro emprego

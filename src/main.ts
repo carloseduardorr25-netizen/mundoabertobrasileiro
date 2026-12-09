@@ -12,6 +12,10 @@ import { ThirdPersonCamera } from './player/ThirdPersonCamera';
 import { Interactions } from './interaction/Interaction';
 import { Hud } from './ui/Hud';
 import { TouchControls, isTouchDevice } from './ui/TouchControls';
+import { ShopPanel } from './ui/ShopPanel';
+import { Wallet, brl } from './economy/Wallet';
+import { buildBodega } from './world/Bodega';
+import { Places } from './world/Places';
 
 async function start(): Promise<void> {
   const loading = document.createElement('div');
@@ -50,7 +54,11 @@ async function start(): Promise<void> {
   // da casa precisam de uma referência a ele: usamos um "atalho" preguiçoso
   let player!: Player;
   const ix = new Interactions(physics, () => player.collider);
+  const wallet = new Wallet();
+  const panel = new ShopPanel();
   const ctx = {
+    wallet,
+    panel,
     b: builder,
     ix,
     audio,
@@ -61,6 +69,14 @@ async function start(): Promise<void> {
     },
   };
   const house = buildPlayerHouse(builder, ctx);
+  const bodega = buildBodega(builder, ctx, info.bodegaX);
+  const places = new Places(info.shopFronts);
+  const showMoney = () => {
+    const d = [...wallet.debts.values()].reduce((a, c) => a + c, 0);
+    hud.setMoney(brl(wallet.cents), d > 0 ? `Fiado: ${brl(d)}` : null);
+  };
+  wallet.onChange(showMoney);
+  showMoney();
   player = new Player(physics, scene, house.spawn);
   player.facing = Math.PI; // olhando para o sofá
   const cam = new ThirdPersonCamera(camera, physics, player.collider);
@@ -79,10 +95,10 @@ async function start(): Promise<void> {
   let wasLocked = false;
   document.addEventListener('pointerlockchange', () => {
     if (input.pointerLocked) wasLocked = true;
-    else if (wasLocked && started) hud.setPaused(true);
+    else if (wasLocked && started && !panel.isOpen) hud.setPaused(true);
   });
   renderer.domElement.addEventListener('click', () => {
-    if (started && !touch && !input.pointerLocked) input.lockPointer(renderer.domElement);
+    if (started && !touch && !input.pointerLocked && !panel.isOpen) input.lockPointer(renderer.domElement);
   });
 
   window.addEventListener('resize', () => {
@@ -99,14 +115,21 @@ async function start(): Promise<void> {
   let fpsFrames = 0;
   let fpsTime = 0;
   let fps = 0;
+  let wasPanel = false;
 
   function frame(now: number): void {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
 
     // ações (E / R ou botões de toque)
-    if (input.justPressed('KeyE')) ix.trigger(0);
-    if (input.justPressed('KeyR')) ix.trigger(1);
+    // (com o painel de compra aberto o jogo não anda)
+    if (!panel.isOpen) {
+      if (input.justPressed('KeyE')) ix.trigger(0);
+      if (input.justPressed('KeyR')) ix.trigger(1);
+      if (wasPanel && !touch) input.lockPointer(renderer.domElement);
+    } else if (input.justPressed('Escape')) panel.close();
+    if (panel.isOpen && !wasPanel && document.pointerLockElement) document.exitPointerLock();
+    wasPanel = panel.isOpen;
 
     // relógio (segurar T acelera 40x, para testar)
     clock.speed = input.isDown('KeyT') ? 40 : 1;
@@ -114,7 +137,7 @@ async function start(): Promise<void> {
 
     acc += dt;
     while (acc >= Physics.STEP) {
-      player.update(Physics.STEP, input, cam.yaw);
+      if (!panel.isOpen) player.update(Physics.STEP, input, cam.yaw);
       physics.step();
       acc -= Physics.STEP;
     }
@@ -122,6 +145,7 @@ async function start(): Promise<void> {
 
     player.syncVisual(Math.min(1, dt * 20));
     ix.update(dt, player.feet(), player.facing);
+    places.update(dt, clock);
     cam.update(dt, input, player.cameraTarget());
     // câmera colada no personagem (parede atrás): esconde o boneco para não tapar a visão
     player.root.visible = camera.position.distanceTo(player.cameraTarget()) > 0.9;
@@ -156,7 +180,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, ix, input, hud, clock, dayNight };
+  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, ix, input, hud, clock, dayNight, wallet, panel, places, bodega };
 }
 
 start().catch((err) => {

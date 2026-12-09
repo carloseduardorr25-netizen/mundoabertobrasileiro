@@ -354,3 +354,23 @@ export function posterTexture(title: string, bg: string, fg: string): THREE.Text
     return toTexture(c);
   });
 }
+
+/** Plaquinha com várias linhas de texto (horário de funcionamento etc.). */
+export function plaqueTexture(lines: string[], bg = '#f7f1d0', fg = '#1f2a1a'): THREE.Texture {
+  return cached(`plaque${lines.join('|')}${bg}`, () => {
+    const [c, ctx] = canvas(512, 64 + lines.length * 44);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.strokeStyle = fg;
+    ctx.lineWidth = 5;
+    ctx.strokeRect(5, 5, c.width - 10, c.height - 10);
+    ctx.fillStyle = fg;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    lines.forEach((l, i) => {
+      ctx.font = i === 0 ? 'bold 40px Arial Black, Arial' : 'bold 30px Arial';
+      ctx.fillText(l, 256, 40 + i * 44, 480);
+    });
+    return toTexture(c);
+  });
+}

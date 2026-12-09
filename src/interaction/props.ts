@@ -6,6 +6,7 @@ import type { Player, PoseAnchor } from '../player/Player';
 import type { AudioManager } from '../core/Audio';
 import type { Hud } from '../ui/Hud';
 import type { GameClock } from '../core/GameClock';
+import type { Outfit } from '../player/CharacterModel';
 
 /** Tudo que um objeto usável precisa para funcionar. */
 export interface PropCtx {
@@ -42,14 +43,14 @@ export class RoomLight {
     base.position.copy(pos).add(v(0, 0.04, 0));
     base.rotation.y = rotY;
     ctx.b.scene.add(base);
-    this.light = new THREE.PointLight(color, 0, 9, 1.4);
+    this.light = new THREE.PointLight(color, 0, 10, 1.3);
     this.light.position.copy(pos).add(v(0, -0.25, 0));
     ctx.b.scene.add(this.light);
   }
 
   set(on: boolean): void {
     this.on = on;
-    this.light.intensity = on ? 9 : 0;
+    this.light.intensity = on ? 14 : 0;
     this.lampMat.emissive.set(on ? '#f4f7ff' : '#000000');
     this.lampMat.emissiveIntensity = on ? 1.6 : 0;
   }
@@ -916,5 +917,99 @@ export function clayFilter(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void 
         },
       },
     ],
+  });
+}
+
+// ------------------------------------------------------------------ guarda-roupa
+
+/**
+ * Guarda-roupa de duas portas. Abre, mostra as roupas penduradas e deixa
+ * trocar de roupa. Frente voltada para `yaw`.
+ */
+export function wardrobe(ctx: PropCtx, pos: THREE.Vector3, yaw: number, outfits: Outfit[]): void {
+  const f = { x: pos.x, z: pos.z, rotY: yaw };
+  const wood = ctx.b.mat('#8a5d3b', { roughness: 0.75 });
+  const dark = ctx.b.mat('#3b2616');
+  const W = 1.4;
+  const H = 2.0;
+  const D = 0.6;
+  // caixa: fundo, laterais, topo, base (oca por dentro)
+  ctx.b.box([W, H, 0.04], [0, pos.y + H / 2, -D / 2 + 0.02], wood, { frame: f });
+  ctx.b.box([0.04, H, D], [-W / 2 + 0.02, pos.y + H / 2, 0], wood, { frame: f });
+  ctx.b.box([0.04, H, D], [W / 2 - 0.02, pos.y + H / 2, 0], wood, { frame: f });
+  ctx.b.box([W, 0.04, D], [0, pos.y + H - 0.02, 0], wood, { frame: f });
+  ctx.b.box([W, 0.1, D], [0, pos.y + 0.05, 0], wood, { frame: f });
+  ctx.b.box([W - 0.08, 1.9, 0.02], [0, pos.y + 1.0, -D / 2 + 0.05], dark, { frame: f, collide: false });
+  // colisor da frente (o personagem não entra no armário)
+  {
+    const [cx, cz] = ctx.b.toWorld(f, 0, D / 2 - 0.02);
+    ctx.b.physics.addStaticBox([W, H, 0.04], [cx, pos.y + H / 2, cz], yaw);
+  }
+  // cabide e roupas penduradas
+  ctx.b.box([W - 0.1, 0.02, 0.02], [0, pos.y + 1.75, 0], ctx.b.mat('#bbb', { metalness: 0.6 }), { frame: f, collide: false });
+  outfits.forEach((o, i) => {
+    const x = -W / 2 + 0.2 + i * ((W - 0.4) / Math.max(1, outfits.length - 1));
+    ctx.b.box([0.06, 0.75, 0.42], [x, pos.y + 1.35, 0], ctx.b.mat(o.shirtless ? '#e8e2d0' : o.shirt), { frame: f, collide: false });
+  });
+
+  // portas
+  const leaves: THREE.Group[] = [];
+  for (const side of [-1, 1]) {
+    const pivot = new THREE.Group();
+    const [hx, hz] = ctx.b.toWorld(f, side * (W / 2), D / 2);
+    pivot.position.set(hx, pos.y + 0.1, hz);
+    pivot.rotation.y = yaw;
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(W / 2 - 0.01, H - 0.12, 0.03), wood);
+    leaf.position.set(-side * (W / 4), (H - 0.12) / 2, 0.015);
+    leaf.castShadow = true;
+    const knob = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.12, 0.03), ctx.b.mat('#c9a646', { metalness: 0.7 }));
+    knob.position.set(-side * (W / 2 - 0.06), (H - 0.12) / 2, 0.04);
+    pivot.add(leaf, knob);
+    if (side > 0) {
+      // espelho na porta da direita
+      const mirror = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 1.2), ctx.b.mat('#cfe3ea', { metalness: 0.9, roughness: 0.05 }));
+      mirror.position.set(-W / 4, (H - 0.12) / 2 + 0.1, 0.032);
+      pivot.add(mirror);
+    }
+    ctx.b.scene.add(pivot);
+    leaves.push(pivot);
+  }
+
+  let open = false;
+  let angle = 0;
+  let current = 0;
+  ctx.ix.add({
+    name: 'Guarda-roupa',
+    pos: pos.clone().add(v(Math.sin(yaw) * 0.75, 1.0, Math.cos(yaw) * 0.75)),
+    radius: 1.3,
+    actions: () => {
+      const list: Action[] = [
+        {
+          label: open ? 'Fechar o guarda-roupa' : 'Abrir o guarda-roupa',
+          run: () => {
+            open = !open;
+            ctx.audio.oneShot('door', pos);
+          },
+        },
+      ];
+      if (open) {
+        const next = outfits[(current + 1) % outfits.length];
+        list.push({
+          label: `Vestir: ${next.name}`,
+          run: () => {
+            current = (current + 1) % outfits.length;
+            ctx.player.look.setOutfit(outfits[current]);
+            ctx.hud.toast(`Você vestiu: ${outfits[current].name}.`);
+          },
+        });
+      }
+      return list;
+    },
+  });
+  ctx.ix.onUpdate((dt) => {
+    const target = open ? 1.9 : 0;
+    angle += THREE.MathUtils.clamp(target - angle, -dt * 4, dt * 4);
+    leaves[0].rotation.y = yaw - angle;
+    leaves[1].rotation.y = yaw + angle;
   });
 }

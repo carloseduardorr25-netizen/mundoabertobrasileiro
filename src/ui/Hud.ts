@@ -18,13 +18,14 @@ export class Hud {
     const html = `
       <div class="hud hud-top-left">
         <div class="title">VILA VERDE</div>
-        <div class="subtitle">Fortaleza, 2004 · protótipo (etapa 3)</div>
+        <div class="subtitle">Fortaleza, 2004 · protótipo (etapa 4)</div>
         <div class="zone" id="hud-zone"></div>
       </div>
       <div class="hud hud-top-right">
         <div class="clock" id="hud-clock">07:30</div>
         <div class="date" id="hud-date"></div>
-        <div class="money">R$ 37,50</div>
+        <div class="money" id="hud-money">R$ 37,50</div>
+        <div class="fiado" id="hud-fiado"></div>
         <div class="rent" id="hud-rent"></div>
       </div>
       <div class="hud hud-prompt" id="hud-prompt"></div>
@@ -73,6 +74,14 @@ export class Hud {
     if (this.dateEl.textContent !== date) this.dateEl.textContent = date;
     if (this.rentEl.textContent !== rent) this.rentEl.textContent = rent;
     this.rentEl.classList.toggle('late', late);
+  }
+
+  /** Dinheiro no bolso e quanto deve no fiado. */
+  setMoney(money: string, fiado: string | null): void {
+    document.getElementById('hud-money')!.textContent = money;
+    const f = document.getElementById('hud-fiado')!;
+    f.textContent = fiado ?? '';
+    f.style.display = fiado ? '' : 'none';
   }
 
   setZone(name: string): void {

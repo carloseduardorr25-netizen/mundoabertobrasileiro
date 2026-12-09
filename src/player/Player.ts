@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Physics } from '../core/Physics';
 import type { Input } from '../core/Input';
+import { CharacterModel, OUTFITS } from './CharacterModel';
 
 const WALK_SPEED = 2.4; // m/s
 const RUN_SPEED = 6.0;
@@ -81,52 +82,17 @@ export class Player {
     this.syncVisual(1);
   }
 
-  /** Boneco simples: bermuda, camisa de time, boné e chinelo. */
   private buildModel(): void {
-    const skin = new THREE.MeshStandardMaterial({ color: '#b07a52', roughness: 0.7 });
-    const shirt = new THREE.MeshStandardMaterial({ color: '#1f8f3a', roughness: 0.8 });
-    const stripe = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8 });
-    const shorts = new THREE.MeshStandardMaterial({ color: '#2f4f86', roughness: 0.9 });
-    const cap = new THREE.MeshStandardMaterial({ color: '#d63a2f', roughness: 0.7 });
-    const sandal = new THREE.MeshStandardMaterial({ color: '#f2d21b', roughness: 0.6 });
-
-    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, parent: THREE.Object3D, x: number, y: number, z: number) => {
-      const m = new THREE.Mesh(geo, mat);
-      m.position.set(x, y, z);
-      m.castShadow = true;
-      parent.add(m);
-      return m;
-    };
-
-    // tronco (camisa) e faixa
-    add(new THREE.BoxGeometry(0.5, 0.6, 0.28), shirt, this.model, 0, 1.15, 0);
-    add(new THREE.BoxGeometry(0.51, 0.08, 0.29), stripe, this.model, 0, 1.2, 0);
-    add(new THREE.BoxGeometry(0.48, 0.22, 0.27), shorts, this.model, 0, 0.78, 0);
-    // cabeça (um pouco grande: estilo cartoon) e boné
-    add(new THREE.BoxGeometry(0.34, 0.36, 0.32), skin, this.model, 0, 1.68, 0);
-    add(new THREE.BoxGeometry(0.36, 0.12, 0.34), cap, this.model, 0, 1.88, 0);
-    add(new THREE.BoxGeometry(0.3, 0.04, 0.2), cap, this.model, 0, 1.83, 0.24);
-    // olhos (para saber para onde olha)
-    const eye = new THREE.MeshStandardMaterial({ color: '#1a1a1a' });
-    add(new THREE.BoxGeometry(0.05, 0.05, 0.02), eye, this.model, -0.08, 1.7, 0.165);
-    add(new THREE.BoxGeometry(0.05, 0.05, 0.02), eye, this.model, 0.08, 1.7, 0.165);
-
-    const limb = (x: number, y: number, len: number, w: number, mat: THREE.Material, foot?: THREE.Material) => {
-      const pivot = new THREE.Group();
-      pivot.position.set(x, y, 0);
-      add(new THREE.BoxGeometry(w, len, w), mat, pivot, 0, -len / 2, 0);
-      if (foot) add(new THREE.BoxGeometry(w + 0.02, 0.04, w + 0.14), foot, pivot, 0, -len, 0.05);
-      this.model.add(pivot);
-      return pivot;
-    };
-    this.legL = limb(-0.13, 0.7, 0.68, 0.17, skin, sandal);
-    this.legR = limb(0.13, 0.7, 0.68, 0.17, skin, sandal);
-    this.armL = limb(-0.32, 1.42, 0.6, 0.13, skin);
-    this.armR = limb(0.32, 1.42, 0.6, 0.13, skin);
-    // mangas
-    add(new THREE.BoxGeometry(0.16, 0.18, 0.16), shirt, this.armL, 0, -0.08, 0);
-    add(new THREE.BoxGeometry(0.16, 0.18, 0.16), shirt, this.armR, 0, -0.08, 0);
+    this.look = new CharacterModel({ skin: '#b07a52', hair: '#1f140c', outfit: OUTFITS[0] });
+    this.model.add(this.look.group);
+    this.legL = this.look.legL;
+    this.legR = this.look.legR;
+    this.armL = this.look.armL;
+    this.armR = this.look.armR;
   }
+
+  /** Aparência (para trocar de roupa). */
+  look!: CharacterModel;
 
   /**
    * Um passo de física. `camYaw` é o giro da câmera: frente = para onde a

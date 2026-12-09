@@ -1,0 +1,24 @@
+{
+  "_comentario": "Horários de funcionamento. dias: 0=domingo ... 6=sábado. Cada faixa é [abre, fecha] em horas; fechar depois da meia-noite usa número maior que 24 (ex.: 26 = 2h).",
+  "bodega": {
+    "nome": "Bodega do Seu Zé",
+    "horarios": [
+      { "dias": [1, 2, 3, 4, 5, 6], "faixas": [[6, 21]] },
+      { "dias": [0], "faixas": [[7, 12]] }
+    ]
+  },
+  "fliperama": { "nome": "Fliperama Turbo", "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[9, 22]] }] },
+  "bar": { "nome": "Bar do Chico", "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[16, 26]] }] },
+  "padaria": {
+    "nome": "Padaria Pão Quente",
+    "horarios": [
+      { "dias": [1, 2, 3, 4, 5, 6], "faixas": [[5.5, 20]] },
+      { "dias": [0], "faixas": [[6, 12]] }
+    ]
+  },
+  "lanhouse": { "nome": "Lan House Conecta", "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[9, 24]] }] },
+  "salao": { "nome": "Salão da Netinha", "horarios": [{ "dias": [2, 3, 4, 5, 6], "faixas": [[8, 19]] }] },
+  "farmacia": { "nome": "Farmácia Popular", "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[7, 23]] }] },
+  "restaurante": { "nome": "Restaurante Sabor", "horarios": [{ "dias": [1, 2, 3, 4, 5, 6, 0], "faixas": [[11, 15], [18, 22]] }] },
+  "locadora": { "nome": "Locadora Estrela", "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[9, 22]] }] }
+}

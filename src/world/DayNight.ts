@@ -110,8 +110,8 @@ export class DayNight {
       scene.add(m);
       this.pools.push(m);
     }
-    // e luz de verdade só nos 4 postes mais perto do jogador
-    for (let i = 0; i < 4; i++) {
+    // e luz de verdade só nos 6 postes mais perto do jogador
+    for (let i = 0; i < 6; i++) {
       const l = new THREE.PointLight(COLORS.lamp, 0, 10.5, 1.6);
       scene.add(l);
       this.lampLights.push(l);
@@ -142,7 +142,7 @@ export class DayNight {
     } else {
       // luar
       light.color.copy(COLORS.moon);
-      light.intensity = 0.6 * (1 - this.daylight);
+      light.intensity = 0.85 * (1 - this.daylight);
       light.position.copy(focus).add(new THREE.Vector3(-30, 80, 25));
       light.castShadow = false;
     }
@@ -150,12 +150,12 @@ export class DayNight {
 
     this.hemi.color.copy(COLORS.hemiSkyNight).lerp(COLORS.hemiSkyDay, this.daylight);
     this.hemi.groundColor.copy(COLORS.hemiGroundNight).lerp(COLORS.hemiGroundDay, this.daylight);
-    this.hemi.intensity = THREE.MathUtils.lerp(0.34, 1.1, this.daylight);
+    this.hemi.intensity = THREE.MathUtils.lerp(0.5, 1.1, this.daylight);
 
     const fog = this.scene.fog as THREE.Fog;
     fog.color.copy(COLORS.fogNight).lerp(COLORS.fogDay, this.daylight).lerp(COLORS.fogDusk, warm * 0.55);
     fog.near = THREE.MathUtils.lerp(30, 90, this.daylight);
-    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(0.72, 0.9, this.daylight);
+    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(0.82, 0.9, this.daylight);
     (this.stars.material as THREE.PointsMaterial).opacity = Math.max(0, 1 - this.daylight * 1.6);
     this.stars.position.copy(focus);
 
@@ -170,7 +170,7 @@ export class DayNight {
         const p = near[i];
         if (!p) return;
         l.position.copy(p);
-        l.intensity = 28;
+        l.intensity = 40;
       });
     } else {
       for (const l of this.lampLights) l.intensity = 0;
@@ -179,7 +179,7 @@ export class DayNight {
     // janelas das casas: acesas do anoitecer até meia-noite e meia, e das 4h30 até clarear
     const windowsOn = this.daylight < 0.5 && (h >= 17 || h < 0.5 || (h >= 4.5 && h < 7));
     this.builder.windowMat.emissive.copy(windowsOn ? COLORS.window : new THREE.Color(0));
-    this.builder.windowMat.emissiveIntensity = windowsOn ? 0.7 : 0;
+    this.builder.windowMat.emissiveIntensity = windowsOn ? 1.0 : 0;
 
     // grilos à noite
     this.crickets.pos.copy(listener);

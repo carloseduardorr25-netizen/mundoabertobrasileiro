@@ -2,6 +2,16 @@ import * as THREE from 'three';
 import type { Physics } from '../core/Physics';
 import { signTexture, steelDoorTexture, wallTexture } from './textures';
 
+/** Fachada de loja: porta de aço que sobe e desce conforme o horário. */
+export interface ShopFront {
+  door: THREE.Mesh;
+  doorHeight: number;
+  /** Fundo da loja (acende por dentro quando aberta). */
+  inside: THREE.MeshStandardMaterial;
+  /** 0 = fechada (porta embaixo), 1 = aberta (enrolada). */
+  open: number;
+}
+
 /** Posição e giro de um conjunto de peças (uma casa, uma loja...). */
 export interface Frame {
   x: number;
@@ -197,7 +207,7 @@ export class Builder {
     sub?: string;
     signBg: string;
     signFg: string;
-  }): void {
+  }): ShopFront {
     const { frame: f, w, d } = opts;
     const h = 3.6;
     // paredes: fundo e laterais; frente com vão da porta de aço
@@ -206,13 +216,22 @@ export class Builder {
     this.box([0.5, h, 0.5], [-w / 2 + 0.25, h / 2, d / 2 - 0.25], wall, { frame: f });
     this.box([0.5, h, 0.5], [w / 2 - 0.25, h / 2, d / 2 - 0.25], wall, { frame: f });
     this.box([w, 0.8, 0.5], [0, h - 0.4, d / 2 - 0.25], wall, { frame: f });
-    // porta de aço enrolada pela metade
-    this.box([w - 1, 1.4, 0.05], [0, h - 0.8 - 0.7, d / 2 - 0.4], this.texMat(steelDoorTexture()), { frame: f, collide: false });
+    // porta de aço de enrolar: a geometria tem o topo na origem para "descer" escalando
+    const doorGeo = new THREE.BoxGeometry(w - 1, 1, 0.05);
+    doorGeo.translate(0, -0.5, 0);
+    const door = new THREE.Mesh(doorGeo, this.texMat(steelDoorTexture()));
+    const [dx, dz] = this.toWorld(f, 0, d / 2 - 0.4);
+    door.position.set(dx, h - 0.8, dz);
+    door.rotation.y = f.rotY;
+    door.castShadow = true;
+    this.scene.add(door);
     this.cylinder(0.25, w - 1, [0, h - 0.65, d / 2 - 0.4], this.mat('#7d8085', { metalness: 0.5 }), { frame: f, collide: false }).rotation.z = Math.PI / 2;
-    this.box([w - 1, h - 0.8, 0.05], [0, (h - 0.8) / 2, d / 2 - 0.5], this.mat('#1a1712'), { frame: f, collide: false, shadow: false });
+    const inside = new THREE.MeshStandardMaterial({ color: '#1a1712', emissive: '#000000' });
+    this.box([w - 1, h - 0.8, 0.05], [0, (h - 0.8) / 2, d / 2 - 0.5], inside, { frame: f, collide: false, shadow: false });
     // letreiro
     this.plane(w - 0.4, (w - 0.4) / 4, [0, h + 0.7, d / 2 + 0.02], signTexture(opts.name, opts.signBg, opts.signFg, opts.sub), f);
     this.box([w - 0.2, (w - 0.4) / 4 + 0.2, 0.1], [0, h + 0.7, d / 2 - 0.04], this.mat('#333'), { frame: f, collide: false });
+    return { door, doorHeight: h - 0.8, inside, open: 0 };
   }
 
   /** Poste de concreto com luminária. Devolve a ponta onde passam os fios. */

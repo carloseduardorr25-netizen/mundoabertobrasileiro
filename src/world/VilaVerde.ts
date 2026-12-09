@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { Builder, type Frame } from './Builder';
+import { Builder, type Frame, type ShopFront } from './Builder';
+import type { PlaceId } from '../economy/Schedule';
 import {
   asphaltTexture,
   cobbleTexture,
@@ -21,6 +22,9 @@ import {
 const PAINT = ['#7fbf8e', '#5fb3c7', '#e89a9a', '#f0d26b', '#ef9d5a', '#b8d98c', '#9fc3e6', '#f4efe2'];
 
 export interface WorldInfo {
+  shopFronts: { id: PlaceId; front: ShopFront }[];
+  /** Centro (x) do lote da bodega, frente em z = -9. */
+  bodegaX: number;
   spawn: THREE.Vector3;
   /** Áreas com nome, para mostrar onde o jogador está. */
   zones: { name: string; minX: number; maxX: number; minZ: number; maxZ: number }[];
@@ -91,24 +95,25 @@ export function buildVilaVerde(b: Builder): WorldInfo {
   }
 
   // ---------- comércio do lado norte da avenida ----------
-  const shops: { name: string; sub?: string; color: string; bg: string; fg: string; w: number }[] = [
-    { name: 'FLIPERAMA TURBO', sub: 'FICHAS • SINUCA', color: '#3f6fb0', bg: '#111', fg: '#ffd21f', w: 9 },
-    { name: 'BAR DO CHICO', sub: 'CERVEJA GELADA • FORRÓ', color: '#d8473d', bg: '#f6e9c4', fg: '#b3261e', w: 8 },
-    { name: 'PADARIA PÃO QUENTE', sub: 'PÃO FRANCÊS • TAPIOCA • CAFÉ', color: '#f2d07b', bg: '#fff7df', fg: '#8a3b12', w: 10 },
-    { name: 'LAN HOUSE CONECTA', sub: 'INTERNET • JOGOS • R$ 1,50/H', color: '#8fc6e0', bg: '#0f2f66', fg: '#ffffff', w: 9 },
-    { name: 'SALÃO DA NETINHA', sub: 'CORTE • ESCOVA • LUZES', color: '#e6a3c4', bg: '#ffffff', fg: '#c2185b', w: 8 },
-    { name: 'FARMÁCIA POPULAR', color: '#f4efe2', bg: '#1e7a3b', fg: '#ffffff', w: 9 },
-    { name: 'RESTAURANTE SABOR', sub: 'SELF-SERVICE • PF • BAIÃO DE DOIS', color: '#e98d4f', bg: '#fff3d6', fg: '#2f6a1f', w: 11 },
-    { name: 'LOCADORA ESTRELA', sub: 'FITAS • DVD • LANÇAMENTOS', color: '#5d5aa8', bg: '#ffd400', fg: '#1d1a6b', w: 9 },
+  const shops: { id: PlaceId; name: string; sub?: string; color: string; bg: string; fg: string; w: number }[] = [
+    { id: 'fliperama', name: 'FLIPERAMA TURBO', sub: 'FICHAS • SINUCA', color: '#3f6fb0', bg: '#111', fg: '#ffd21f', w: 9 },
+    { id: 'bar', name: 'BAR DO CHICO', sub: 'CERVEJA GELADA • FORRÓ', color: '#d8473d', bg: '#f6e9c4', fg: '#b3261e', w: 8 },
+    { id: 'padaria', name: 'PADARIA PÃO QUENTE', sub: 'PÃO FRANCÊS • TAPIOCA • CAFÉ', color: '#f2d07b', bg: '#fff7df', fg: '#8a3b12', w: 10 },
+    { id: 'lanhouse', name: 'LAN HOUSE CONECTA', sub: 'INTERNET • JOGOS • R$ 1,50/H', color: '#8fc6e0', bg: '#0f2f66', fg: '#ffffff', w: 9 },
+    { id: 'salao', name: 'SALÃO DA NETINHA', sub: 'CORTE • ESCOVA • LUZES', color: '#e6a3c4', bg: '#ffffff', fg: '#c2185b', w: 8 },
+    { id: 'farmacia', name: 'FARMÁCIA POPULAR', color: '#f4efe2', bg: '#1e7a3b', fg: '#ffffff', w: 9 },
+    { id: 'restaurante', name: 'RESTAURANTE SABOR', sub: 'SELF-SERVICE • PF • BAIÃO DE DOIS', color: '#e98d4f', bg: '#fff3d6', fg: '#2f6a1f', w: 11 },
+    { id: 'locadora', name: 'LOCADORA ESTRELA', sub: 'FITAS • DVD • LANÇAMENTOS', color: '#5d5aa8', bg: '#ffd400', fg: '#1d1a6b', w: 9 },
   ];
+  const shopFronts: { id: PlaceId; front: ShopFront }[] = [];
   let sx = -50;
   for (const s of shops) {
     const f: Frame = { x: sx + s.w / 2, z: -14, rotY: 0 };
-    b.shop({ frame: f, w: s.w, d: 10, color: s.color, name: s.name, sub: s.sub, signBg: s.bg, signFg: s.fg });
+    shopFronts.push({ id: s.id, front: b.shop({ frame: f, w: s.w, d: 10, color: s.color, name: s.name, sub: s.sub, signBg: s.bg, signFg: s.fg }) });
     sx += s.w + 0.4;
   }
-  // bodega na esquina leste, mais simples
-  b.shop({ frame: { x: sx + 4.5, z: -14, rotY: 0 }, w: 8, d: 10, color: '#c9e6b5', name: 'BODEGA DO SEU ZÉ', sub: 'FIADO SÓ AMANHÃ', signBg: '#f7f1d0', signFg: '#2b5d12' });
+  // a bodega do Seu Zé (na esquina leste) é construída à parte, com interior: ver Bodega.ts
+  const bodegaX = sx + 4.5;
 
   // ---------- rua de calçamento (norte-sul), x de -4 a 4, z de 9 a 100 ----------
   const ruaLen = 92;
@@ -282,9 +287,12 @@ export function buildVilaVerde(b: Builder): WorldInfo {
   b.parkedCar(18, 4.3, -Math.PI / 2, '#3b7a3a');
 
   return {
+    shopFronts,
+    bodegaX,
     spawn: new THREE.Vector3(-5.2, highH + 1.2, 14),
     zones: [
       { name: 'Sua casa (alugada)', minX: -16.5, maxX: -6.5, minZ: 13, maxZ: 27.3 },
+      { name: 'Bodega do Seu Zé', minX: bodegaX - 4, maxX: bodegaX + 4, minZ: -19, maxZ: -9 },
       { name: 'Avenida principal', minX: -130, maxX: 130, minZ: -20, maxZ: 9 },
       { name: 'Praça', minX: 20, maxX: 44, minZ: 9, maxZ: 27 },
       { name: 'Rua do Calçamento', minX: -17, maxX: 17, minZ: 9, maxZ: 105 },

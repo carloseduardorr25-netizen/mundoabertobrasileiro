@@ -23,8 +23,10 @@ import {
   seat,
   shower,
   stove,
+  wardrobe,
   type PropCtx,
 } from '../interaction/props';
+import { OUTFITS } from '../player/CharacterModel';
 import type { Action } from '../interaction/Interaction';
 
 /**
@@ -282,9 +284,8 @@ export function buildPlayerHouse(b: Builder, ctx: PropCtx): { spawn: THREE.Vecto
     b.box([0.4, 0.12, 0.9], [-10.85, F + 0.56, 25.9], b.mat('#f2efe6'), { collide: false });
     b.box([0.08, 0.9, 1.4], [-11.08, F + 0.45, 25.9], wood);
     bedLike(ctx, 'Cama', v(-10.12, F + 0.52, 25.9), Math.PI / 2, v(-8.6, F, 25.9));
-    // guarda-roupa
-    b.box([1.4, 2.0, 0.6], [-7.5, F + 1.0, 26.85], wood);
-    b.box([0.02, 1.9, 0.02], [-7.5, F + 1.0, 26.54], b.mat('#3b2616'), { collide: false });
+    // guarda-roupa (abre e troca de roupa)
+    wardrobe(ctx, v(-7.5, F, 26.85), Math.PI, OUTFITS);
     b.plane(0.55, 0.75, [-9.5, F + 1.6, z1 - T - 0.01], posterTexture('FORRÓ\nBRASA VIVA', '#c2185b', '#ffd21f'), { x: 0, z: 0, rotY: 0 }, Math.PI);
   }
   hammock(b, ctx, -11.12, -6.66, 22.4, F);

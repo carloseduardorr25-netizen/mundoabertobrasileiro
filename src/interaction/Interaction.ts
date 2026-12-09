@@ -68,6 +68,7 @@ export class Interactions {
       if (dot < -0.3) continue;
       const score = dist - dot * 0.7;
       if (score >= bestScore) continue;
+      if (it.actions().length === 0) continue;
       if (!this.visible(chest, it.pos)) continue;
       best = it;
       bestScore = score;

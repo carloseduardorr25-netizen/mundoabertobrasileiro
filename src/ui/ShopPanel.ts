@@ -1,0 +1,123 @@
+import { brl, type Wallet } from '../economy/Wallet';
+
+export interface Product {
+  id: string;
+  nome: string;
+  preco: number;
+}
+
+/**
+ * Painel de compras (funciona com mouse e com toque). Cada produto pode ser
+ * pago na hora ou anotado no caderno de fiado, até o limite.
+ */
+export class ShopPanel {
+  private root: HTMLElement;
+  isOpen = false;
+  private onClose: (() => void) | null = null;
+
+  constructor() {
+    this.root = document.createElement('div');
+    this.root.className = 'panel hidden';
+    document.body.appendChild(this.root);
+    // não deixa o clique/toque "vazar" para o jogo
+    for (const ev of ['pointerdown', 'touchstart', 'touchmove', 'wheel']) {
+      this.root.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+    }
+  }
+
+  open(opts: {
+    title: string;
+    seller: string;
+    placeId: string;
+    products: Product[];
+    wallet: Wallet;
+    fiadoLimit: number;
+    names: Record<string, string>;
+    onBuy?: (p: Product, fiado: boolean) => void;
+    onClose?: () => void;
+  }): void {
+    this.isOpen = true;
+    this.onClose = opts.onClose ?? null;
+    let message = `${opts.seller}: "Diga, macho! Vai querer o quê?"`;
+    const render = () => {
+      const w = opts.wallet;
+      const debt = w.debt(opts.placeId);
+      const room = opts.fiadoLimit - debt;
+      const bag = [...w.items.entries()]
+        .filter(([, n]) => n > 0)
+        .map(([id, n]) => `${n}× ${opts.names[id] ?? id}`)
+        .join(', ');
+      this.root.innerHTML = `
+        <div class="panel-box">
+          <div class="panel-head">
+            <div class="panel-title"></div>
+            <button class="panel-close" aria-label="Fechar">✕</button>
+          </div>
+          <div class="panel-status">
+            <span>No bolso: <b class="ok">${brl(w.cents)}</b></span>
+            <span>Fiado: <b class="${debt ? 'bad' : ''}">${brl(debt)}</b> de ${brl(opts.fiadoLimit)}</span>
+          </div>
+          <div class="panel-msg"></div>
+          <div class="panel-list">
+            ${opts.products
+              .map(
+                (p, i) => `
+              <div class="row">
+                <span class="name"></span>
+                <span class="price">${brl(p.preco)}</span>
+                <button data-i="${i}" data-f="0" ${w.canPay(p.preco) ? '' : 'disabled'}>Comprar</button>
+                <button data-i="${i}" data-f="1" class="fiado" ${room >= p.preco ? '' : 'disabled'}>Fiado</button>
+              </div>`,
+              )
+              .join('')}
+          </div>
+          <div class="panel-bag"></div>
+          <div class="panel-foot">
+            <button class="pay" ${debt && w.cents ? '' : 'disabled'}>Pagar o fiado</button>
+            <button class="leave">Sair</button>
+          </div>
+        </div>`;
+      // textos vindos de dados entram como texto, nunca como HTML
+      this.root.querySelector('.panel-title')!.textContent = opts.title;
+      this.root.querySelector('.panel-msg')!.textContent = message;
+      this.root.querySelectorAll('.row .name').forEach((el, i) => (el.textContent = opts.products[i].nome));
+      this.root.querySelector('.panel-bag')!.textContent = bag ? `Na sacola: ${bag}` : 'Sacola vazia.';
+
+      this.root.querySelectorAll<HTMLButtonElement>('.row button').forEach((b) =>
+        b.addEventListener('click', () => {
+          const p = opts.products[Number(b.dataset.i)];
+          const fiado = b.dataset.f === '1';
+          if (fiado) {
+            w.addDebt(opts.placeId, p.preco);
+            message = `${opts.seller} anotou no caderno: ${p.nome} — ${brl(p.preco)}.`;
+          } else if (w.pay(p.preco)) {
+            message = `Você comprou ${p.nome} por ${brl(p.preco)}.`;
+          } else {
+            return;
+          }
+          w.addItem(p.id);
+          opts.onBuy?.(p, fiado);
+          render();
+        }),
+      );
+      this.root.querySelector('.pay')!.addEventListener('click', () => {
+        const paid = w.payDebt(opts.placeId);
+        message = paid
+          ? `Você pagou ${brl(paid)} do fiado. ${w.debt(opts.placeId) ? `Ainda deve ${brl(w.debt(opts.placeId))}.` : `${opts.seller}: "Tá quitado, macho!"`}`
+          : 'Sem dinheiro para pagar.';
+        render();
+      });
+      this.root.querySelector('.panel-close')!.addEventListener('click', () => this.close());
+      this.root.querySelector('.leave')!.addEventListener('click', () => this.close());
+    };
+    render();
+    this.root.classList.remove('hidden');
+  }
+
+  close(): void {
+    if (!this.isOpen) return;
+    this.isOpen = false;
+    this.root.classList.add('hidden');
+    this.onClose?.();
+  }
+}
