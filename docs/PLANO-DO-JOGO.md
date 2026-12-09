@@ -1,314 +1,381 @@
 # Mundo Aberto Brasileiro: pesquisa e plano inicial
 
 > Documento de planejamento. Ainda não é o jogo: aqui ficam a pesquisa, as decisões e a ordem de construção.
-> Versão 0.1, dezembro de 2026.
+> Versão 0.2, dezembro de 2026. A pesquisa foi feita a partir de conhecimento geral, sem consulta à internet: datas e preços são aproximados e devem ser conferidos.
 
 ---
 
 ## 1. Visão em uma frase
 
-Um mundo aberto em terceira pessoa (câmera no estilo dos clássicos do gênero do começo dos anos 2000), num **bairro brasileiro por volta de 2004**, onde **quase tudo é usável**: casas, lojas, móveis, interruptores, chuveiro. O jogador **trabalha, estuda, ganha dinheiro e vive a rotina** de um bairro que funciona sozinho, com horários, trânsito e moradores.
-
-**O diferencial não é o crime nem a ação; é a imersão na vida cotidiana.** Ação e perseguição podem existir, mas o centro do jogo é "viver" o bairro.
+Um mundo aberto em terceira pessoa, num **bairro de periferia de Fortaleza em 2004**, onde **quase tudo é usável**: casas, lojas, móveis, interruptores, chuveiro. O jogador cria o próprio personagem e escolhe o caminho: **trabalhar, estudar e subir na vida honestamente, entrar no crime, ou misturar as duas coisas**. Existe uma história principal, mas ela é opcional e o jogo é livre.
 
 ### Pilares (para decidir o que entra e o que fica de fora)
 
-1. **Tudo que parece usável, é usável.** Se tem interruptor, ele acende a luz. Se tem sofá, dá para sentar.
-2. **O bairro vive sem o jogador.** Escola abre e fecha, ônibus passa, padaria abre às 6h, bar enche à noite.
-3. **Nostalgia brasileira dos anos 2000.** Cada objeto deve fazer o jogador lembrar de algo real daquela época.
-4. **Progressão pela vida real.** Estudar libera empregos melhores, empregos dão dinheiro, dinheiro compra coisas (roupa, moto, móveis, casa).
+1. **Tudo que parece usável, é usável.** Se tem interruptor, ele acende a luz. Se tem rede, dá para deitar.
+2. **O bairro vive sem o jogador.** A padaria abre às 5h30, a escola fecha à noite, o povo bota cadeira na calçada quando o sol se põe.
+3. **Fortaleza 2004 de verdade.** Cada objeto, comida e fala deve fazer um cearense pensar "era exatamente assim".
+4. **Escolhas com consequência.** O crime dá dinheiro rápido, mas suja a ficha, fecha portas de emprego e traz a polícia. O caminho honesto é mais lento, mas abre outras oportunidades.
 
 ---
 
-## 2. Que ano escolher
+## 2. Decisões tomadas
 
-Sugiro fixar o jogo em **2004** (ou 2003 a 2005). É o auge do que as pessoas lembram como "anos 2000 no Brasil":
-
-| Elemento | Situação em 2004 |
+| Tema | Decisão |
 |---|---|
-| Internet | Discada ainda comum em casa; **lan house** no auge; Orkut lançado (2004), MSN Messenger |
-| Celular | Pré-pago, "tijolinho" com jogo da cobrinha, ficha/cartão para **orelhão** ainda muito usado |
-| Diversão | **Fliperama**, **locadora** (VHS migrando para DVD), PlayStation 2, videogame "de aluguel por hora" |
-| Dinheiro | Real; **salário mínimo de R$ 260** (maio de 2004). Era R$ 151 em 2000 e R$ 300 em 2005 |
-| Ruas | Kombi, Fusca ainda rodando, carros populares "1.0", moto de entregador, ônibus com cobrador |
-| Casa | TV de tubo, antena "espinha de peixe", filtro de barro, piso de caquinho vermelho, caixa d'água na laje |
-| Música e cultura | Rádio FM, CD pirata no camelô, pagode, axé, funk carioca começando a espalhar, novela das 8 |
-
-Ter um ano fixo ajuda a manter a coerência: nada de smartphone, nada de Pix, nada de carro moderno.
+| Ano | **2004** |
+| Lugar | **Bairro fictício de periferia de Fortaleza (CE)** |
+| Crime e polícia | **Sim**: crimes, nível de procurado, polícia, delegacia, ficha criminal |
+| Personagem | **Criado pelo jogador** |
+| História | **Tem história principal, mas o jogo é livre**: o jogador faz missões quando quiser |
+| Interiores | **Lugares pequenos e abertos sem carregamento**; **lugares grandes ou fechados com transição** (ver seção 6) |
 
 ---
 
-## 3. Direção de arte: "cartoon + realismo"
+## 3. Fortaleza em 2004: o que muda por causa do lugar
+
+### Clima e luz (isso afeta o sistema de tempo)
+- Fortaleza fica perto da linha do Equador: **o dia tem quase sempre 12 horas o ano todo**. O sol nasce por volta de **5h30** e se põe por volta de **17h30**. Não tem "verão com dia longo" nem inverno frio.
+- **Calor o ano inteiro** (perto de 30 °C de dia), com **vento constante vindo do mar** à tarde.
+- **Quadra chuvosa de fevereiro a maio**: chuvas fortes e rápidas, ruas alagando, lama nas ruas de areia. O resto do ano é seco e ensolarado.
+- Consequência no jogo: ventilador ligado o tempo todo, gente na sombra ao meio-dia, a rua enche **depois das 17h30**, quando refresca.
+
+### Como é o bairro
+- **Casas térreas coladas umas nas outras**, muitas com **calçada alta e degraus**, muro baixo ou grade direto na rua.
+- Fachadas **pintadas em cores fortes** (verde, azul, rosa, amarelo) ou só no reboco. Muitas casas em construção com tijolo aparente e vergalhão para cima ("para fazer o primeiro andar um dia").
+- Mistura de ruas: **avenida asfaltada**, ruas de **calçamento de pedra** (paralelepípedo tosco) e **ruas de areia** batida.
+- **Areia em todo lugar**: nas calçadas, nos cantos, no campinho.
+- Pode ter **canal ou lagoa** no limite do bairro (comum na periferia de Fortaleza), com mato e garças.
+- Coqueiros, cajueiros, mangueiras e castanholas (amendoeiras) fazendo sombra na rua.
+
+### Costumes que viram mecânica
+- **Cadeira na calçada à noite**: os moradores colocam cadeiras de fio plástico (as "cadeiras de macarrão") ou de balanço na calçada para conversar. É um ponto de encontro de NPCs e fonte de fofoca e missões.
+- **Rede de dormir**: muita gente dorme de rede, inclusive no lugar da cama. A casa tem **armadores (ganchos) nas paredes**. Deitar na rede é uma interação central.
+- **Bodega**: a mercearia de esquina, com caderno de fiado. Para supermercado o fortalezense diz **"mercantil"**.
+- **Carro de som e paredão**: carro anunciando promoção e festa; som alto no fim de semana.
+- **Forró** em todo lugar: rádio, bar, festa. Era a época do forró eletrônico com bandas grandes (no jogo, bandas inventadas).
+- **Festa junina** em junho: quadrilha na rua, bandeirinhas, fogueira, comidas de milho.
+- **Futebol**: rivalidade entre dois times da cidade (no jogo, **dois clubes fictícios**), camisa de time como roupa do dia a dia, jogo na TV do bar.
+- **Humor e fala cearense**: o jogo deve usar o jeito de falar local nos NPCs e textos, por exemplo "macho", "vixe", "oxe", "arre égua", "aperreado", "abestado", "mangar", "pirangueiro", "massa", "botar boneco", "caçar" (no sentido de procurar).
+
+### Transporte típico
+- **Ônibus** com cobrador e catraca, e **topiques** (vans de transporte alternativo), muito comuns em Fortaleza na época.
+- **Mototáxi** (o jogador pode trabalhar como mototaxista).
+- **Bicicleta**: muito usada na periferia; deve ser o primeiro veículo do jogador.
+- **Carroça com jumento** ou burro, ainda vista em bairros de periferia.
+- Carros populares velhos, Kombi, moto 125 cilindradas, caminhão de gás.
+
+### Comida (itens de loja, cozinha de casa e necessidades)
+- **Café da manhã**: cuscuz com ovo, tapioca, pão com manteiga, café com leite.
+- **Almoço**: baião de dois, feijão com arroz, carne de sol, galinha caipira, peixe frito.
+- **Rua e noite**: espetinho/churrasquinho, cachorro-quente, pastel, caldo de cana, milho cozido, sorvete de frutas regionais (cajá, graviola, tapioca).
+- **Bebidas**: suco de caju, cajuína, água de coco, refrigerante, cerveja (com marcas inventadas).
+- **Doces**: rapadura, cocada, paçoca, bombom de cupuaçu.
+- Tradição da **quinta-feira do caranguejo** na praia (um evento para o futuro, se o mapa crescer até a orla).
+
+### Moda de 2004 na periferia (criação de personagem)
+- Bermuda tactel ou jeans, camisa de time, regata, camisa de surfwear com estampa grande.
+- **Chinelo de dedo** no dia a dia, tênis caro como símbolo de status.
+- Boné, corrente prateada, relógio grande.
+- Cabelo: **"pintado de loiro"/luzes**, raspado com risquinho, moicano baixo; tranças; cabelo alisado; franja.
+- Uniforme escolar (camisa branca com brasão), farda de trabalho (padaria, mercantil, posto).
+
+---
+
+## 4. Direção de arte: "cartoon + realismo"
 
 ### O estilo
-- **Proporções levemente exageradas** (cabeças e mãos um pouco maiores, carros um pouco "fofos"), mas **materiais com aparência real** (reboco, azulejo, asfalto gasto).
+- **Proporções levemente exageradas** (cabeças e mãos um pouco maiores, carros um pouco "fofos"), mas **materiais com aparência real** (reboco, azulejo, areia, asfalto gasto).
 - **Formas simples e limpas**, poucos detalhes pequenos na geometria; o detalhe vem da **cor e da textura pintada à mão**.
-- Iluminação **quente e saturada**: sol forte, céu bem azul de dia, pôr do sol alaranjado, noite com **luz amarela de poste de sódio** e luz fria de lâmpada fluorescente dentro das casas.
-- Sombreamento suave com um leve contorno ou sombra "chapada" (toon), sem exagero.
+- Luz **forte e branca** ao meio-dia (sombra curta, quase em cima, por causa do Equador), **dourada e alaranjada às 17h**, e noite com **luz amarela dos postes** e luz fria de fluorescente dentro das casas.
+- Sombreamento suave com um leve toque de cartoon, sem exagero.
 
-### Paleta de cores do bairro
-- Muros: **verde-água, rosa-salmão, amarelo-claro, azul-piscina, branco encardido**.
-- Reboco sem pintura (cinza de chapisco), tijolo baiano aparente nas obras inacabadas.
-- Portões e grades: **ferro pintado de preto, verde-escuro ou marrom**, com ferrugem.
-- Telhados: telha de barro ou **telha de fibrocimento cinza** ondulada.
-- Comércio: fachadas com letreiros pintados à mão e cores fortes (vermelho, amarelo, azul).
+### Paleta
+- Céu azul forte e limpo; nuvens grandes na quadra chuvosa.
+- Muros: **verde, azul-piscina, rosa, amarelo, laranja**, com marcas de chuva e mofo na parte de baixo.
+- **Areia clara** no chão, verde forte das árvores, vermelho da telha de barro.
+- Comércio: letreiros pintados à mão, cores fortes, fundo branco com letras vermelhas e azuis.
 
-### Checklist de "cara de Brasil anos 2000" (detalhes de ambientação)
+### Checklist de ambientação
+
 **Rua**
-- Fiação elétrica emaranhada nos postes, "gatos" de luz, tênis pendurado no fio.
-- Orelhão (azul ou laranja), banca de jornal, ponto de ônibus de concreto.
-- Lombadas, buracos, calçada quebrada, meio-fio pintado de branco.
-- Muros com **pichação** e **propaganda pintada** ("Disk Gás", "Faz-se Unhas", candidato a vereador).
-- Barraca de camelô, carrinho de pipoca, vendedor de picolé com isopor.
-- Campinho de terra com trave de ferro, pipa presa no fio.
-- Cachorro vira-lata andando sozinho.
+- Fiação elétrica emaranhada, "gatos" de luz, pipa e tênis presos no fio.
+- **Orelhão**, banca de revista, ponto de ônibus, carrinho de picolé, carrinho de milho.
+- Muros com **pichação**, **propaganda pintada** ("Disk Gás", "Faz-se Unhas", "Vende-se este imóvel") e pintura de candidato a vereador.
+- Campinho de areia com trave de madeira ou ferro.
+- Cachorros e gatos soltos, galinha no quintal, jumento amarrado.
+- Lixo acumulado na esquina, entulho de obra, buraco com água na quadra chuvosa.
 
 **Casa**
-- Grade em todas as janelas, portão de garagem de correr, caco de vidro no muro.
-- Laje com **caixa d'água** e varal; "puxadinho" em cima.
-- Sala com sofá coberto por capa, rack com TV de tubo, **aparelho de som 3 em 1**, telefone fixo com capinha de crochê.
-- Cozinha com fogão de 4 bocas, **botijão de gás** ao lado, filtro de barro, calendário de mercado na parede.
-- Banheiro com azulejo até a metade, **chuveiro elétrico** com fios à mostra.
-- Quarto com ventilador, guarda-roupa de madeira, pôster na parede.
+- Grade nas janelas e portas, portão de ferro, caco de vidro no muro.
+- Laje com **caixa d'água**, varal, puxadinho.
+- Sala com sofá com capa, rack com **TV de tubo**, aparelho de som, ventilador, **rede armada**, quadro de santo ou foto de família.
+- Cozinha com fogão de 4 bocas, **botijão de gás**, filtro de barro, pote de barro com água fria.
+- Banheiro com azulejo até a metade e **chuveiro elétrico**.
+- Quintal com bacia, tanque de lavar roupa, pé de fruta.
 
 **Comércio**
-- Portas de aço de enrolar (fechadas à noite, com cadeado).
-- Balcão de vidro, prateleira de metal, caixa registradora, geladeira de refrigerante com marca inventada.
-- Cartazes escritos à mão: "Fiado só amanhã", "Promoção", preço em cartolina.
+- Portas de aço de enrolar, balcão de madeira ou vidro, prateleira de metal, freezer horizontal de sorvete.
+- Cartazes à mão: "Fiado só amanhã", "Hoje tem forró", preço em cartolina fluorescente.
 
-### Marcas, carros e nomes: cuidado legal
-Usar **marcas, logos e carros reais** pode gerar problema com direitos de imagem e marcas registradas. O caminho seguro é o mesmo que os jogos do gênero fazem:
-- **Marcas inventadas** com cara de época (ex.: refrigerante "Guaraná Tupã", "Cerveja Matuta"). Evitar paródias muito próximas de marcas reais.
-- **Carros inspirados** em silhuetas típicas (popular quadrado 1.0, perua tipo Kombi, besouro, sedã anos 80), mas com **desenho e nome próprios**.
-- Músicas e rádios: criar ou licenciar; não usar faixas reais sem licença.
+### Marcas, carros, times e bandas: cuidado legal
+Tudo com **nome e desenho próprios**, inspirado na época, mas sem copiar:
+- Marcas inventadas (ex.: "Guaraná Tupã", "Cerveja Matuta", "Cajuína Sol").
+- Carros com silhuetas típicas (popular quadrado 1.0, perua tipo Kombi, besouro, sedã anos 80), mas com desenho e nome próprios.
+- **Times de futebol fictícios** (dois rivais da cidade), **bandas de forró fictícias**, rádio fictícia.
+- Polícia com farda e viatura inspiradas, mas com identidade própria.
 
 ---
 
-## 4. O mapa inicial: um bairro
+## 5. O mapa inicial: o bairro
 
-### Tamanho sugerido
-Começar pequeno: cerca de **400 m x 400 m** (umas 4 x 4 quadras). É grande o bastante para dirigir e pequeno o bastante para encher de detalhes e rodar bem no navegador.
+### Nome
+Bairro fictício, para ter liberdade e evitar retratar um lugar real de forma negativa. Sugestões: **"Vila Carnaúba"**, **"Jardim Jangada"**, **"Conjunto Sol Nascente"**. (Escolher depois.)
 
-### Estrutura do bairro
+### Tamanho
+Cerca de **400 m × 400 m** no começo (umas 4 × 4 quadras), para encher de detalhe e rodar bem no navegador.
+
+### Estrutura
 ```
- ┌───────────────────────────────────────────────────────────┐
- │  Rua residencial         │  Rua residencial              │
- │  casas, campinho         │  casas, igreja                │
- ├──────────── AVENIDA PRINCIPAL (comércio, ônibus) ────────┤
- │  padaria, bar, salão,    │  shopping (pequeno), posto,   │
- │  fliperama, lan house    │  mercado, farmácia            │
- ├──────────── Rua secundária ──────────────────────────────┤
- │  ESCOLA + quadra         │  restaurante, locadora,       │
- │  praça com banca         │  oficina/borracharia          │
- └───────────────────────────────────────────────────────────┘
+ ┌────────────────────────────────────────────────────────────┐
+ │ Ruas de areia: casas,        │ Ruas de calçamento: casas,  │
+ │ campinho, bodega, igreja     │ barbearia, lan house        │
+ ├────────────── AVENIDA (asfalto, ônibus, topiques) ─────────┤
+ │ padaria, bar, restaurante,   │ SHOPPING (pequeno),         │
+ │ fliperama, farmácia          │ posto, mercantil            │
+ ├────────────── Rua de calçamento ───────────────────────────┤
+ │ ESCOLA + quadra, praça       │ DELEGACIA, posto de saúde,  │
+ │ com banca e espetinho        │ oficina/borracharia         │
+ ├──────────── canal / lagoa com mato (limite do mapa) ───────┤
 ```
-Uma **avenida comercial** cortando o bairro (com semáforo, ponto de ônibus e movimento) e **ruas residenciais** mais calmas em volta. É o desenho mais comum de bairro brasileiro e facilita o trânsito.
 
 ### Estabelecimentos
 
-Obrigatórios (pedidos):
+Horários ajustados para Fortaleza (o dia começa cedo e escurece às 17h30).
 
-| Lugar | Horário | Emprego possível | Interações principais |
-|---|---|---|---|
-| **Escola estadual** | 7h–12h, 13h–18h, 19h–22h (noturno/supletivo) | Servente, depois professor | Assistir aula, fazer prova, merenda, quadra |
-| **Shopping** (pequeno, 2 andares) | 10h–22h | Vendedor, segurança, praça de alimentação | Lojas de roupa, eletrônicos, cinema, escada rolante |
-| **Bar / boteco** | 16h–2h | Garçom, atendente de balcão | Sinuca, mesa de plástico, TV com futebol, cerveja |
-| **Cabeleireiro / salão** | 9h–19h, fechado domingo | Auxiliar, depois cabeleireiro (curso) | Mudar corte de cabelo do personagem |
-| **Fliperama** | 10h–22h | Atendente (troca de fichas) | Jogar minijogos nas máquinas com fichas |
-| **Restaurante** (self-service / PF) | 11h–15h, 18h–22h | Garçom, cozinheiro, lavador de pratos | Comer, pagar por quilo |
-
-Sugeridos (muito típicos da época):
-
-| Lugar | Por que vale a pena |
-|---|---|
-| **Padaria** | Abre cedo (6h), pão francês, cafezinho no balcão; emprego fácil de começar |
-| **Lan house** | Símbolo dos anos 2000; emprego, e minijogo de "computador" |
-| **Locadora de vídeo** | Alugar fita/DVD, devolver no prazo ou pagar multa |
-| **Mercadinho / mercado** | Comprar comida para cozinhar em casa; caixa como emprego |
-| **Banca de jornal** | Revistas, figurinhas, fichas de orelhão |
-| **Farmácia** | Itens de saúde; aberta até tarde |
-| **Posto de gasolina** | Abastecer; frentista como emprego; loja de conveniência 24h |
-| **Borracharia / oficina** | Consertar o carro; emprego de mecânico |
-| **Lotérica** | Apostar, pagar contas |
-| **Igreja** | Ponto de encontro de NPCs, horários de missa/culto |
-| **Escola de informática / autoescola** | Cursos que liberam empregos e a carteira de motorista |
-| **Pizzaria com entrega** | Emprego de motoboy (missão dirigindo) |
-| **Casas** (8 a 15) | Casa do jogador, casas de NPCs, uma à venda ou para alugar |
+| Lugar | Horário | Interior | Empregos | Interações principais |
+|---|---|---|---|---|
+| **Escola estadual** | 7h–11h30, 13h–17h30, 19h–22h (noturno) | Transição | Servente, porteiro | Aula, prova, merenda, quadra |
+| **Shopping** (pequeno, 2 andares) | 10h–22h | Transição | Vendedor, segurança, praça de alimentação | Lojas de roupa, som e eletrônicos, cinema |
+| **Bar / boteco** | 16h–2h | Sem carregamento | Garçom | Sinuca, dominó, forró, jogo na TV |
+| **Barbearia / salão** | 8h–19h, fecha domingo | Sem carregamento | Auxiliar, depois cabeleireiro (curso) | Mudar o cabelo do personagem |
+| **Fliperama** | 9h–22h | Sem carregamento | Atendente de fichas | Minijogos nas máquinas |
+| **Restaurante** (self-service / PF) | 11h–15h, 18h–22h | Sem carregamento | Garçom, cozinheiro, lavador | Comer, pagar por quilo |
+| **Padaria** | 5h30–20h | Sem carregamento | Balconista, padeiro | Pão, café, tapioca |
+| **Bodega** | 6h–21h | Sem carregamento | Balconista | Comprar fiado (caderno de dívida!) |
+| **Mercantil** | 7h–21h | Transição | Caixa, repositor | Carrinho de compras |
+| **Lan house** | 9h–0h | Sem carregamento | Atendente | Alugar PC por hora, minijogos |
+| **Locadora** | 9h–22h | Sem carregamento | Atendente | Alugar e devolver filmes |
+| **Banca de revista** | 6h–19h | Aberto | — | Revistas, figurinhas, fichas e cartões de orelhão |
+| **Farmácia** | 7h–23h | Sem carregamento | Balconista | Remédios (vida) |
+| **Posto de gasolina** | 24h | Aberto | Frentista | Abastecer, loja de conveniência |
+| **Oficina / borracharia** | 7h–18h | Aberto | Ajudante de mecânico | Consertar e tunar veículo |
+| **Igreja** | Missas e cultos em horários fixos | Sem carregamento | — | Ponto de encontro, evento de quermesse |
+| **Delegacia** | 24h | Transição | — | Onde o jogador vai parar se for preso; pagar fiança |
+| **Posto de saúde** | 7h–17h | Transição | — | Curar ferimentos (de noite, só hospital fora do mapa) |
+| **Autoescola / curso de informática** | 8h–21h | Sem carregamento | — | Cursos que liberam empregos e a carteira |
+| **Pizzaria / lanchonete com entrega** | 18h–0h | Sem carregamento | Entregador (moto) | Missão de entrega com tempo |
+| **Ponto de mototáxi** | 6h–0h | Aberto | Mototaxista | Transportar NPCs pelo bairro |
+| **Casas** (10 a 15) | — | Sem carregamento | — | Casa do jogador, de NPCs, uma para alugar |
+| **Barracas de rua** (espetinho, milho, caldo de cana) | À noite ou fim de semana | Aberto | Vendedor | Comer na rua |
 
 ---
 
-## 5. Sistemas do jogo
+## 6. Interiores: com ou sem carregamento
 
-Lista de tudo que foi pedido, organizado em sistemas. Cada sistema é independente, o que deixa testar um de cada vez.
+Regra combinada: **pequeno e aberto = sem carregamento; grande ou fechado = transição**.
 
-### 5.1 Tempo e calendário
-- Relógio do jogo: sugestão **1 dia do jogo = 48 minutos reais** (1 minuto real = 30 minutos do jogo).
-- Dias da semana (domingo é diferente: comércio fechado, feira, futebol).
-- Ciclo dia/noite com luz do sol, postes acendendo ao entardecer.
-- Talvez depois: chuva e calor (ventilador ligado, gente na sombra).
+| Sem carregamento (mesmo mundo) | Com transição (cena separada, tela rápida ou fade) |
+|---|---|
+| Todas as casas | Shopping |
+| Bodega, padaria, bar, barbearia, fliperama, lan house, locadora, farmácia, restaurante | Escola |
+| Lojas de rua, barracas, posto, oficina | Mercantil |
+|  | Delegacia (e cela) |
+|  | Posto de saúde |
+|  | Interiores das missões da história, quando forem grandes |
 
-### 5.2 Horários de funcionamento
-- Cada estabelecimento tem uma **tabela de horários** (arquivo de dados, não código).
-- Fechado = porta de aço baixada, luz apagada, sem atendente.
-- Lugares noturnos (bar, alguns trailers de lanche) abrem só no fim da tarde.
+Na prática técnica: as construções sem carregamento ficam no mapa, mas o interior só é processado quando o jogador chega perto. As com transição são cenas separadas carregadas na hora, com um fade preto de menos de 1 segundo quando possível.
 
-### 5.3 Interação com objetos (o coração do jogo)
-Um sistema único em que todo objeto declara **o que dá para fazer com ele**. Exemplos:
+---
+
+## 7. Sistemas do jogo
+
+### 7.1 Tempo e calendário
+- Sugestão: **1 dia do jogo = 48 minutos reais** (1 minuto real = 30 minutos do jogo).
+- Sol nasce às 5h30 e se põe às 17h30 (Fortaleza).
+- Dias da semana: domingo diferente (comércio fechado, futebol, igreja cheia, praia).
+- Estações: **quadra chuvosa (fev–mai)** com chuva e alagamento; resto do ano seco.
+- Datas especiais: festa junina, jogos do campeonato, eleição (2004 teve eleição municipal: carros de som e santinhos no chão em setembro e outubro).
+
+### 7.2 Horários de funcionamento
+- Cada lugar tem uma **tabela de horários em arquivo de dados**.
+- Fechado = porta de aço baixada, luz apagada, sem atendente. Pode ser arrombado (crime!).
+
+### 7.3 Interação com objetos (o coração do jogo)
+Todo objeto declara **o que dá para fazer com ele** por um **tipo**:
 
 | Objeto | Ações | Efeito |
 |---|---|---|
-| Interruptor | Ligar / desligar | Acende ou apaga as luzes do cômodo |
-| Cadeira, sofá, banco | Sentar / levantar | Personagem sentado; descansa um pouco |
-| Cama | Deitar / dormir | Dormir acelera o tempo e recupera energia |
-| Fogão | Acender boca / cozinhar | Chama aparece; cozinhar comida do mercado |
-| Chuveiro | Ligar / desligar | Água sai, vapor, higiene sobe; gasta luz |
+| Interruptor | Ligar / desligar | Luz do cômodo acende ou apaga; aumenta a conta de luz |
+| Cadeira, sofá, banco, cadeira de balanço | Sentar / levantar | Personagem sentado; descansa |
+| **Rede** | Deitar / balançar / dormir | Dormir acelera o tempo e recupera energia |
+| Cama | Deitar / dormir | Igual à rede |
+| Fogão | Acender boca / cozinhar | Chama aparece; cozinhar comida comprada |
+| Chuveiro | Ligar / desligar | Água sai, higiene sobe, gasta luz |
 | Vaso sanitário | Sentar / dar descarga | Necessidade fisiológica |
-| Pia / torneira | Abrir / fechar | Água escorrendo |
-| TV, rádio | Ligar / mudar canal / estação | Som e imagem |
-| Geladeira | Abrir / pegar | Ver e pegar comida guardada |
-| Porta, portão | Abrir / fechar / trancar | Chave necessária em algumas |
-| Telefone, orelhão | Ligar | Receber trabalhos, chamar NPCs |
+| Pia, torneira, tanque | Abrir / fechar | Água escorrendo; lavar roupa |
+| Ventilador | Ligar / mudar velocidade | Reduz o calor do personagem |
+| TV, rádio, som | Ligar / mudar canal ou estação | Som e imagem; novela e jogo de futebol em horários certos |
+| Geladeira, pote de barro | Abrir / pegar / beber | Comida e água |
+| Porta, portão, porta de aço | Abrir / fechar / trancar / arrombar | Chave necessária; arrombar é crime |
+| Telefone, orelhão | Ligar | Receber trabalhos e missões, chamar NPCs |
 
-Regra técnica: **interação definida por dados** (ex.: "este objeto é do tipo `assento`") para que adicionar 200 cadeiras não exija 200 programações.
+### 7.4 Criação de personagem
+- Corpo: tom de pele, altura, físico, rosto (formatos predefinidos combináveis).
+- Cabelo e barba (dá para mudar depois na barbearia).
+- Roupas iniciais simples; outras roupas compradas nas lojas e no shopping.
+- Nome e apelido (os NPCs usam o apelido).
+- Começo: o personagem chega ou já mora no bairro numa **casa simples alugada**, com pouco dinheiro.
 
-### 5.4 Personagem do jogador e necessidades
-- Necessidades simples: **fome, energia, higiene, diversão** (inspirado em simuladores de vida, mas leve).
-- Dinheiro na carteira; depois conta no banco.
-- Roupas e corte de cabelo trocáveis.
-- Habilidades que sobem com uso e estudo: **escolaridade, informática, direção, cozinha, atendimento**.
+### 7.5 Necessidades e habilidades
+- Necessidades: **fome, sede, energia, higiene, calor, diversão**.
+- Habilidades que sobem com uso e estudo: **escolaridade, informática, direção, cozinha, atendimento, mecânica, briga, pontaria, furtividade**.
 
-### 5.5 Trabalho
-- Cada emprego tem: **requisitos** (ex.: ensino médio, curso de informática, CNH), **horário de turno**, **salário por hora/dia** e **um minijogo** simples.
-  - Padaria: atender fila, entregar pedido certo.
+### 7.6 Trabalho
+- Cada emprego tem **requisitos** (escolaridade, curso, CNH, ficha limpa), **turno**, **salário** e **minijogo**.
+  - Padaria: atender a fila e entregar o pedido certo.
   - Frentista: abastecer e cobrar.
   - Lan house: liberar máquinas e cobrar por hora.
-  - Entregador de pizza: dirigir até o endereço dentro do tempo.
-  - Cabeleireiro: escolher o corte que o cliente pediu.
-- Faltar ou chegar atrasado pode gerar demissão.
+  - Entregador e mototaxista: dirigir até o destino dentro do tempo.
+  - Barbeiro: fazer o corte que o cliente pediu.
+- Faltar ou atrasar pode dar demissão. **Ficha criminal suja bloqueia alguns empregos**.
 
-### 5.6 Estudo
-- **Escola** (supletivo noturno): ir às aulas em dias e horários certos, fazer provas, concluir séries.
-- **Cursos**: informática, cabeleireiro, autoescola (CNH).
-- Estudo libera empregos melhores: é o "motor" da progressão.
+### 7.7 Estudo
+- **Escola noturna (supletivo)**: aulas em dias e horários certos, provas, conclusão das séries.
+- **Cursos**: informática, barbeiro/cabeleireiro, autoescola (CNH), mecânica.
+- Estudo libera empregos melhores.
 
-### 5.7 NPCs
-- Cada NPC tem **casa, emprego e rotina** (acorda, vai trabalhar, almoça, volta, vai ao bar...).
-- NPCs também usam os objetos (sentam no banco da praça, compram pão).
-- Reagem ao jogador (cumprimentam, reclamam, chamam a polícia).
-- Técnica: rotina por agenda + decisão por necessidade, com pouca IA "cara" quando estão longe do jogador.
+### 7.8 Crime e polícia
+- **Crimes possíveis**: furto em loja, assalto a pedestre, roubo de veículo, arrombar casa ou loja fechada, briga, vandalismo, dirigir sem carteira, fugir da polícia.
+- **Testemunhas**: um crime só vira problema se alguém vê ou se tem câmera (no shopping e no posto). NPCs ligam para a polícia de um orelhão ou telefone, o que dá um tempo para fugir.
+- **Nível de procurado** (de 1 a 5): vai de uma viatura procurando até cerco com várias viaturas. Diminui se o jogador se esconder.
+- **Ser pego**: vai para a **delegacia**, perde dinheiro (fiança) e itens, e ganha **ficha criminal**.
+- **Ficha criminal**: impede empregos que exigem ficha limpa, e os NPCs do bairro passam a desconfiar.
+- **Reputação no bairro**: crimes contra moradores baixam a reputação (preços mais altos, não vendem fiado, chamam a polícia mais rápido); ajudar o bairro sobe a reputação.
+- Cuidado de tom: o crime deve ter peso e consequência, sem glamourizar. Evitar retratar facções ou grupos reais.
 
-### 5.8 Veículos e trânsito
-- Carros, moto, ônibus, Kombi. Entrar, sair, dirigir, buzinar, farol, abastecer.
-- **Semáforos** com ciclo verde/amarelo/vermelho; NPCs respeitam (a maioria).
-- Placas de pare, faixa de pedestre, lombada.
-- Ônibus com rota fixa e pontos; o jogador pode pegar ônibus pagando passagem.
-- Carros dos NPCs seguem uma **rede de faixas** (grafo de ruas).
+### 7.9 NPCs
+- Cada NPC tem **casa, emprego, rotina e apelido**.
+- Rotina típica: acorda cedo, trabalha, almoça, cochila na rede, volta, **senta na calçada à noite**, vai ao bar ou à igreja.
+- Reagem ao jogador: cumprimentam, pedem favor, contam fofoca, se assustam com crime, chamam a polícia.
+- NPCs longe do jogador ficam "simulados no papel" (sem animação nem física) para não pesar.
 
-### 5.9 Economia
-- Preços aproximados da época, para dar sensação real: pão francês centavos, refrigerante lata cerca de R$ 1, passagem de ônibus perto de R$ 2, ficha de fliperama centavos, salário mínimo R$ 260.
-- Gastos: comida, conta de luz (chuveiro e luz acesa aumentam!), aluguel, gasolina.
+### 7.10 Veículos e trânsito
+- Bicicleta, moto, carro, Kombi, ônibus, topique, carroça.
+- Entrar, sair, dirigir, buzinar, farol, abastecer, quebrar e consertar.
+- **Semáforos** na avenida; placas de pare, lombadas e faixa de pedestre.
+- Ônibus e topiques com rotas e pontos: o jogador pode pagar a passagem.
+- Diferença de terreno: asfalto, calçamento (trepida) e areia (escorrega, atola na chuva).
 
-### 5.10 Salvar o jogo
-- Salvar tudo no navegador (armazenamento local); depois em arquivo.
+### 7.11 Economia
+- Preços aproximados de 2004 (conferir depois): salário mínimo **R$ 260**, passagem de ônibus perto de **R$ 1,50**, pão francês alguns centavos, refrigerante em lata perto de **R$ 1**, ficha de fliperama centavos.
+- Gastos: comida, aluguel, conta de luz e água, gás, gasolina, roupas.
+- Bodega com **fiado**: dá para comprar e pagar depois; dever demais estraga a reputação.
+
+### 7.12 História (opcional, mas presente)
+- Uma **história principal em capítulos**, liberada por telefone, orelhão ou conversando com personagens importantes.
+- O jogador pode ignorar a história e só viver no bairro, voltando a ela quando quiser.
+- Sugestão de estrutura: as escolhas da história (caminho honesto ou do crime) mudam missões e finais.
+- O roteiro ainda precisa ser escrito: é uma etapa separada.
+
+### 7.13 Salvar o jogo
+- Salvar no navegador (armazenamento local) no protótipo; depois em arquivo.
+- Sugestão: salvar só ao dormir em casa ou num ponto específico, além de um salvamento automático.
 
 ---
 
-## 6. Tecnologia para o protótipo em HTML
+## 8. Tecnologia para o protótipo em HTML
 
-### Recomendação
 | Parte | Escolha | Por quê |
 |---|---|---|
 | Linguagem | **TypeScript** | JavaScript com tipos: menos erro num projeto grande |
-| Ferramenta de build | **Vite** | Rápido, abre no navegador na hora |
-| 3D | **Three.js** | O motor 3D mais usado na web, muita documentação e exemplos |
-| Física | **Rapier** (versão web) | Física rápida, tem controlador de personagem e de veículo |
-| Caminhos dos NPCs | Grafo próprio + navmesh (ex.: biblioteca recast para web) | NPCs andando pelas calçadas e dentro das casas |
-| Interface (menus, HUD) | HTML/CSS por cima do 3D | Fácil de fazer e mudar |
-| Dados (lojas, horários, empregos, preços) | Arquivos **JSON** | Mudar o jogo sem mexer no código, e reaproveitar depois |
+| Build | **Vite** | Rápido, abre no navegador na hora |
+| 3D | **Three.js** | Motor 3D mais usado na web, com muita documentação |
+| Física | **Rapier** (versão web) | Rápida, com controlador de personagem e de veículo |
+| Caminhos dos NPCs | Grafo de ruas + navmesh | NPCs pelas calçadas e dentro das casas |
+| Interface | HTML/CSS por cima do 3D | Menus e HUD fáceis de mudar |
+| Dados | Arquivos **JSON** | Lojas, horários, empregos, preços e crimes sem mexer no código |
 
-Alternativa: **Babylon.js** (também muito bom, já vem com mais coisas prontas). Three.js é minha sugestão por ter mais material de estudo e comunidade.
+- O protótipo é **3D desde o começo**, mas em **"greybox"**: caixas e cores simples no lugar dos modelos. Os modelos entram depois.
+- Desempenho: objetos repetidos desenhados juntos (*instancing*), interiores só processados de perto, poucas luzes reais, NPCs distantes simplificados.
+- Futuro: o jogo final provavelmente vai para **Godot, Unity ou Unreal**. Por isso a lógica e os dados ficam separados do desenho na tela, e o protótipo vira a referência de como cada sistema deve funcionar.
 
-### Já em 3D desde o começo?
-Sim. Como a referência é câmera em terceira pessoa e os sistemas dependem de espaço 3D (sentar, interiores, trânsito), fazer em 2D e depois migrar daria retrabalho. O protótipo usa **"greybox"**: caixas, cilindros e cores simples no lugar de modelos. Os modelos 3D entram depois, trocando as caixas.
-
-### Cuidados com desempenho no navegador
-- Muitos objetos iguais (postes, cadeiras, árvores) desenhados de uma vez só (*instancing*).
-- Interiores só são processados quando o jogador está perto.
-- Luzes reais limitadas: luzes distantes viram só "brilho" barato.
-- NPCs e carros longe do jogador ficam simplificados.
-
-### E depois do protótipo?
-Para o jogo final com gráficos completos, o mais provável é migrar para um motor como **Godot**, **Unity** ou **Unreal**. Para facilitar isso:
-- A **lógica e os dados** (horários, empregos, preços, regras) ficam separados do desenho na tela.
-- Os arquivos JSON podem ser reaproveitados quase sem mudança.
-- O protótipo serve como **documento vivo**: mostra exatamente como cada sistema deve funcionar.
-
----
-
-## 7. Organização do código (proposta)
-
+### Organização do código
 ```
 mundoabertobrasileiro/
-├─ docs/                  documentos de design (este arquivo)
+├─ docs/                  documentos de design
 ├─ src/
-│  ├─ core/               loop do jogo, relógio, eventos, salvar
+│  ├─ core/               loop do jogo, relógio, eventos, salvar, cenas e transições
 │  ├─ world/              mapa, prédios, ruas, portas, cômodos
-│  ├─ interaction/        sistema de interação (assento, interruptor...)
-│  ├─ player/             controle, câmera, necessidades, habilidades
-│  ├─ npc/                rotinas, caminhos, comportamento
-│  ├─ vehicles/           carros, trânsito, semáforos, ônibus
-│  ├─ economy/            dinheiro, lojas, empregos, estudo
-│  └─ ui/                 HUD, menus, telefone, relógio
-├─ data/                  JSON: estabelecimentos, horários, empregos, itens, preços
+│  ├─ interaction/        sistema de interação (assento, rede, interruptor...)
+│  ├─ player/             criação, controle, câmera, necessidades, habilidades
+│  ├─ npc/                rotinas, caminhos, comportamento, testemunhas
+│  ├─ vehicles/           veículos, trânsito, semáforos, ônibus e topiques
+│  ├─ crime/              crimes, nível de procurado, polícia, ficha, reputação
+│  ├─ economy/            dinheiro, lojas, empregos, estudo, fiado
+│  ├─ story/              missões e capítulos da história
+│  └─ ui/                 HUD, menus, criação de personagem, telefone
+├─ data/                  JSON: lugares, horários, empregos, itens, preços, crimes
 └─ public/                modelos e sons (quando existirem)
 ```
 
 ---
 
-## 8. Plano de construção (etapas)
+## 9. Plano de construção (etapas)
 
 Cada etapa termina com algo **jogável e testável no navegador**.
 
 | Etapa | Entrega | Teste de "pronto" |
 |---|---|---|
 | **0. Base** | Projeto Vite + Three.js + Rapier, chão, céu | Abre no navegador sem erro |
-| **1. Personagem** | Andar, correr, pular, câmera em terceira pessoa | Andar pelo chão e subir uma escada |
-| **2. Uma casa completa** | Casa greybox com cômodos, porta, interruptor, sofá, cama, fogão, chuveiro, privada, TV | **Todas** as interações da seção 5.3 funcionando |
-| **3. Tempo** | Relógio, dia/noite, postes acendendo, dormir na cama acelera o tempo | Passar um dia inteiro e ver a luz mudar |
-| **4. Uma rua e uma loja** | Rua com calçada, padaria com horário, comprar pão | Padaria fechada às 3h, aberta às 7h |
+| **1. Personagem** | Andar, correr, pular, câmera em terceira pessoa | Andar pelo chão e subir os degraus de uma calçada alta |
+| **2. Uma casa completa** | Casa cearense greybox: porta, grade, interruptor, sofá, **rede**, fogão, chuveiro, privada, TV, ventilador | **Todas** as interações da seção 7.3 funcionando |
+| **3. Tempo** | Relógio, dia e noite de Fortaleza, postes acendendo, dormir acelera o tempo | Passar um dia inteiro e ver o sol se pôr às 17h30 |
+| **4. Uma rua e uma bodega** | Rua de calçamento, bodega com horário e fiado | Bodega fechada às 3h, aberta às 7h, compra fiado registrada |
 | **5. Primeiro emprego** | Trabalhar na padaria: turno, minijogo, salário | Trabalhar um turno e receber |
-| **6. Necessidades e economia** | Fome, energia, higiene; preços; conta de luz | Sobreviver 3 dias do jogo |
-| **7. Veículos** | Carro dirigível, entrar/sair, semáforo | Dirigir pela rua e parar no vermelho |
-| **8. NPCs** | 10 NPCs com casa, trabalho e rotina; trânsito simples | Seguir um NPC o dia todo e ver a rotina |
-| **9. Bairro completo (greybox)** | Todos os estabelecimentos da seção 4 | Visitar todos, com horários certos |
-| **10. Estudo** | Escola noturna e cursos liberando empregos | Concluir um curso e pegar emprego melhor |
-| **11. Lapidação** | Sons, HUD, salvar/carregar, ajustes | Jogar 1 hora sem travar nem perder progresso |
+| **6. Necessidades e economia** | Fome, sede, energia, higiene, calor; preços; conta de luz | Sobreviver 3 dias do jogo |
+| **7. Veículos** | Bicicleta e carro, semáforo, terrenos diferentes | Pedalar e dirigir; parar no vermelho |
+| **8. NPCs** | 10 NPCs com rotina (incluindo cadeira na calçada à noite) | Seguir um NPC o dia todo |
+| **9. Crime e polícia** | Furto, testemunhas, nível de procurado, viatura, delegacia, ficha | Cometer um crime, fugir ou ser preso, e ver o emprego ser negado |
+| **10. Criação de personagem** | Tela de criação, roupas, barbearia | Criar personagem e mudar o cabelo no jogo |
+| **11. Transições de interior** | Escola e mercantil como cenas separadas | Entrar e sair sem perder o estado do jogo |
+| **12. Bairro completo (greybox)** | Todos os lugares da seção 5 | Visitar todos, com horários certos |
+| **13. Estudo** | Escola noturna e cursos liberando empregos | Concluir um curso e pegar emprego melhor |
+| **14. Primeiro capítulo da história** | 3 a 5 missões de exemplo | Jogar o capítulo e voltar para o jogo livre |
+| **15. Lapidação** | Sons, HUD, salvar e carregar, ajustes | Jogar 1 hora sem travar nem perder progresso |
 
-Ordem pensada assim: **a casa (etapa 2) vem antes do mundo**, porque ela prova o pilar principal ("tudo é usável"). Se a casa estiver divertida, o resto é repetir o padrão em escala.
+**A casa (etapa 2) vem antes do resto do mundo**, porque prova o pilar principal: "tudo é usável".
 
 ---
 
-## 9. Riscos e como evitar
+## 10. Riscos e como evitar
 
 | Risco | Como evitar |
 |---|---|
-| Escopo grande demais (todo mundo aberto quer "tudo") | Bairro pequeno primeiro; cada etapa precisa ficar pronta antes da próxima |
-| Navegador ficar lento | Greybox, instancing, interiores carregados por perto, medir desempenho a cada etapa |
-| Interações repetitivas viram trabalho manual | Sistema de interação por dados (tipos de objeto), não código para cada um |
-| Problemas com marcas e carros reais | Tudo com nome e desenho próprios desde o início |
-| Rotina dos NPCs ficar pesada | NPCs longe do jogador só "simulados no papel" (sem animação nem física) |
+| Escopo grande demais | Bairro pequeno; cada etapa fica pronta antes da próxima |
+| Navegador lento | Greybox, instancing, interiores por proximidade, medir desempenho a cada etapa |
+| Interações repetitivas | Sistema de interação por tipos de objeto, definido em dados |
+| Marcas, times e bandas reais | Tudo inventado desde o início |
+| Retrato negativo ou estereotipado de Fortaleza | Bairro fictício, moradores com rotinas e personalidades variadas, crime com consequência e sem glamour; se possível, ouvir pessoas de Fortaleza durante o desenvolvimento |
+| Rotina dos NPCs pesada | Simulação simplificada para NPCs distantes |
 
 ---
 
-## 10. Decisões em aberto (precisamos combinar)
+## 11. Decisões ainda em aberto
 
-1. **Ano exato**: 2004 está bom, ou prefere outro?
-2. **Cidade/região**: bairro de qual tipo? Periferia de capital do Sudeste, subúrbio carioca, Nordeste, interior? Isso muda arquitetura, sotaque, comida e clima.
-3. **Crime e polícia**: vai ter (como no gênero de referência) ou o foco é só vida cotidiana?
-4. **Personagem**: o jogador cria o próprio personagem ou é um protagonista com história?
-5. **História/missões**: tem uma trama principal, ou é totalmente livre ("simulador de vida")?
-6. **Velocidade do tempo**: 1 dia do jogo = 48 minutos reais está bom?
-7. **Interiores**: entrar nos lugares sem tela de carregamento (mais imersivo, mais pesado) ou com transição rápida (mais leve)? Minha sugestão: sem carregamento para casas e lojas pequenas; o shopping pode ser uma área separada.
-8. **Português**: textos e vozes com gírias regionais?
+1. **Nome do bairro** (Vila Carnaúba, Jardim Jangada, Conjunto Sol Nascente ou outro).
+2. **Velocidade do tempo**: 1 dia do jogo = 48 minutos reais está bom?
+3. **Premissa da história**: quem é o personagem e por que está no bairro? (O roteiro pode ser feito em paralelo com a programação.)
+4. **Armas**: o crime vai ter armas de fogo ou só furto, briga e fuga no começo? Isso muda bastante o trabalho e o tom.
+5. **Morte e ferimento**: o que acontece quando o personagem "morre" (acorda no posto de saúde e perde dinheiro, como no gênero)?
 
-Quando essas respostas estiverem definidas, o próximo passo é a **Etapa 0 e 1** (base do projeto e personagem andando), seguida da **Etapa 2** (a casa totalmente funcional).
+**Próximo passo**: com o acesso ao GitHub funcionando, começar a **Etapa 0 e 1** (projeto abrindo no navegador e personagem andando) e logo depois a **Etapa 2** (a casa cearense totalmente funcional).
