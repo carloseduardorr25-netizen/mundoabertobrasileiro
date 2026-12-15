@@ -28,7 +28,8 @@ Um mundo aberto em terceira pessoa, num **bairro de periferia de Fortaleza em 20
 | Personagem | **Criado pelo jogador** |
 | História | **Tem história principal, mas o jogo é livre**: o jogador faz missões quando quiser |
 | Interiores | **Lugares pequenos e abertos sem carregamento**; **lugares grandes ou fechados com transição** (ver seção 6) |
-| Nome do bairro | **Vila Verde** |
+| Nome do jogo | **Bairro Real** |
+| Nome do bairro | **Vila Verde** (até o mapa novo; ver docs/PLANO-DO-MAPA.md) |
 | Velocidade do tempo | **1 dia do jogo = 48 minutos reais** |
 | Armas | **Sim, com armas de fogo** |
 | Morte | **Cutscene da ambulância resgatando o personagem e ele saindo do hospital** |

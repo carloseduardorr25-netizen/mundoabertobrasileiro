@@ -31,7 +31,7 @@ import { terrainAt } from './world/Terrain';
 async function start(): Promise<void> {
   const loading = document.createElement('div');
   loading.className = 'loading';
-  loading.textContent = 'Carregando a Vila Verde...';
+  loading.textContent = 'Carregando o Bairro Real...';
   document.body.appendChild(loading);
 
   const touch = isTouchDevice();

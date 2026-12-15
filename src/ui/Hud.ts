@@ -18,7 +18,7 @@ export class Hud {
           no veículo: <kbd>W</kbd>/<kbd>S</kbd> acelera/freia/ré · <kbd>A</kbd><kbd>D</kbd> vira · <kbd>Espaço</kbd> freio de mão · <kbd>E</kbd> sai · <kbd>R</kbd> buzina</div>`;
     const html = `
       <div class="hud hud-top-left">
-        <div class="title">VILA VERDE</div>
+        <div class="title">BAIRRO REAL</div>
         <div class="subtitle">Fortaleza, 2004 · protótipo (etapa 7)</div>
         <div class="zone" id="hud-zone"></div>
       </div>
@@ -43,7 +43,7 @@ export class Hud {
       <div class="fade" id="hud-fade"></div>
       <div class="overlay" id="hud-overlay">
         <div class="overlay-box">
-          <h1>VILA VERDE</h1>
+          <h1>BAIRRO REAL</h1>
           <p>Você acabou de ficar desempregado e o aluguel de <b>R$ 150</b> vence em <b>7 dias</b>.</p>
           <p>Sua casa funciona toda (luz, TV, rádio, fogão, chuveiro, rede...). Na avenida tem a
             <b>bodega do Seu Zé</b> (compra e fiado) e a <b>Padaria Pão Quente</b>: peça emprego à Dona Fátima.</p>

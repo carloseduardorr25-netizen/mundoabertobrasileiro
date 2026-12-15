@@ -1,4 +1,4 @@
-# Mundo Aberto Brasileiro: Vila Verde
+# Bairro Real
 
 Jogo de mundo aberto num bairro fictício de periferia de Fortaleza em 2004.
 Fase atual: **protótipo em HTML** (greybox), etapa 7 concluída. Funciona no computador e no celular.
