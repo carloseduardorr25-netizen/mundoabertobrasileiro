@@ -18,6 +18,8 @@ export const MODELS = {
   fusca: { url: 'models/fusca.gltf.json', length: 3.95, yaw: 0 },
   bicicleta: { url: 'models/bicicleta.gltf.json', length: 1.75, yaw: Math.PI / 2 },
   carroPopular: { url: 'models/carro_popular.gltf.json', length: 3.75, yaw: 0 },
+  // enviada pelo jogador; mantida na qualidade original (~50 mil triângulos)
+  moto: { url: 'models/moto_50cc.gltf.json', length: 1.85, yaw: -Math.PI / 2 },
 } satisfies Record<string, ModelSpec>;
 
 const loader = new GLTFLoader();

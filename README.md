@@ -88,6 +88,9 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique na te
     e sobe pelos degraus. Pedalar cansa e dá sede.
   - **Fusca do primo Joca** na rua de calçamento: motor com som de marchas, buzina, ré, freio de mão,
     faróis e lanternas acesos à noite, luz de freio. Sobe meio-fio baixo, mas não a calçada alta; bate em parede e poste.
+  - **Cinquentinha 50cc** parada na rua, perto da sua casa: motor de 50cc, buzina, inclina nas curvas,
+    chega a uns 50 km/h no asfalto, sobe meio-fio baixo (não a calçada alta) e sofre na areia.
+    Modelo 3D enviado pelo jogador, mantido na qualidade original (~50 mil triângulos).
   - **Terrenos diferentes**: asfalto é liso e rápido; calçamento trepida e segura a velocidade;
     areia derrapa e prende (até a pé você anda um pouco mais devagar); calçada é para ir devagar.
   - **Semáforo** no cruzamento da avenida com a Rua do Calçamento, com linhas de parada. O HUD mostra a

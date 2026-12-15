@@ -16,7 +16,9 @@ import { attachModel, MODELS } from './models';
  *
  * Eixos locais do veículo: +z = frente, +x = esquerda (lado do motorista).
  */
-export type VehicleKind = 'bike' | 'car';
+export type VehicleKind = 'bike' | 'car' | 'moto';
+/** Duas rodas (inclina na curva, desce pelo lado). */
+export const twoWheels = (k: VehicleKind) => k !== 'car';
 
 interface Spec {
   /** Meias-medidas do colisor (largura, altura, comprimento). */
@@ -36,6 +38,8 @@ interface Spec {
 
 const SPECS: Record<VehicleKind, Spec> = {
   bike: { half: [0.26, 0.5, 0.85], max: 8.5, reverse: 1.1, accel: 2.4, brake: 7, wheelBase: 1.05, steer: 0.45, seat: new THREE.Vector3(0, 0.98, -0.22), step: 0.36, wheelR: 0.33 },
+  // cinquentinha 50cc: uns 55 km/h no asfalto, sobe meio-fio, empurra para trás
+  moto: { half: [0.3, 0.55, 0.92], max: 15.5, reverse: 0.9, accel: 3.4, brake: 8.5, wheelBase: 1.22, steer: 0.5, seat: new THREE.Vector3(0, 0.76, -0.22), step: 0.3, wheelR: 0.28 },
   car: { half: [0.8, 0.6, 1.98], max: 17.5, reverse: 4.5, accel: 4.2, brake: 10, wheelBase: 2.45, steer: 0.62, seat: new THREE.Vector3(0.36, 0.5, -0.15), step: 0.2, wheelR: 0.31 },
 };
 
@@ -284,12 +288,16 @@ export class Vehicle {
       this.wheels = m.wheels;
       this.front = m.front;
       this.crank = m.crank;
-      attachModel(this.group, MODELS.bicicleta, [...this.group.children]);
+      attachModel(this.group, o.kind === 'moto' ? MODELS.moto : MODELS.bicicleta, [...this.group.children]);
+      if (o.kind === 'moto') {
+        this.crank = null;
+        this.engine = ctx.audio.engine(0.22, 28, 72);
+      }
     }
     ctx.b.scene.add(this.group);
     this.terrain = terrainAt(o.pos.x, o.pos.z);
 
-    const verb = o.kind === 'car' ? 'Entrar no carro' : 'Montar na bicicleta';
+    const verb = o.kind === 'car' ? 'Entrar no carro' : o.kind === 'moto' ? 'Subir na moto' : 'Montar na bicicleta';
     this.item = ctx.ix.add({
       name: o.name,
       pos: new THREE.Vector3(),
@@ -301,10 +309,15 @@ export class Vehicle {
                 { label: 'Sair do carro', run: () => this.leave() },
                 { label: 'Buzinar', run: () => this.horn() },
               ]
-            : [
-                { label: 'Descer da bicicleta', run: () => this.leave() },
-                { label: 'Tocar a campainha', run: () => this.horn() },
-              ];
+            : o.kind === 'moto'
+              ? [
+                  { label: 'Descer da moto', run: () => this.leave() },
+                  { label: 'Buzinar', run: () => this.horn() },
+                ]
+              : [
+                  { label: 'Descer da bicicleta', run: () => this.leave() },
+                  { label: 'Tocar a campainha', run: () => this.horn() },
+                ];
         }
         if (ctx.player.anchor) return [];
         return [{ label: verb, run: () => this.enter() }];
@@ -349,7 +362,7 @@ export class Vehicle {
   }
 
   horn(): void {
-    this.ctx.audio.oneShot(this.kind === 'car' ? 'horn' : 'bell', this.position);
+    this.ctx.audio.oneShot(this.kind === 'car' ? 'horn' : this.kind === 'moto' ? 'horn2' : 'bell', this.position);
   }
 
   enter(): void {
@@ -361,9 +374,9 @@ export class Vehicle {
       yaw: this.heading,
       exit: this.position,
       locked: true,
-      arms: this.kind === 'car' ? -1.0 : -1.15,
-      legs: this.kind === 'bike' ? () => [-0.75 + Math.sin(this.pedal) * 0.45, -0.75 - Math.sin(this.pedal) * 0.45] : () => [-1.35, -1.35],
-      roll: () => (this.kind === 'bike' ? this.lean() : 0),
+      arms: this.kind === 'car' ? -1.0 : this.kind === 'moto' ? -1.05 : -1.15,
+      legs: this.kind === 'bike' ? () => [-0.75 + Math.sin(this.pedal) * 0.45, -0.75 - Math.sin(this.pedal) * 0.45] : this.kind === 'moto' ? () => [-1.15, -1.15] : () => [-1.35, -1.35],
+      roll: () => (twoWheels(this.kind) ? this.lean() : 0),
       onExit: () => {
         this.driven = false;
         this.anchor = null;
@@ -382,7 +395,7 @@ export class Vehicle {
   leave(): void {
     const ctx = this.ctx;
     if (!this.driven || !this.anchor) return;
-    const limit = this.kind === 'car' ? 1.5 : 3;
+    const limit = this.kind === 'car' ? 1.5 : this.kind === 'moto' ? 2.5 : 3;
     if (Math.abs(this.speed) > limit) {
       ctx.hud.toast(this.kind === 'car' ? 'Pare o carro antes de sair! (segure S ou Espaço)' : 'Freia primeiro! (S ou Espaço)', 2.5);
       return;
@@ -430,6 +443,7 @@ export class Vehicle {
     if (idle) return;
 
     // velocidade ao longo da frente
+    // a moto sofre na areia e no calçamento como a bicicleta, mas não cansa
     const top = sp.max * (this.kind === 'car' ? t.car : t.bike) * (this.kind === 'bike' ? strength : 1);
     this.braking = false;
     if (throttle > 0.05) {
@@ -483,7 +497,7 @@ export class Vehicle {
           this.ctx.audio.oneShot('bump', pos);
           this.shakeT = 0.4;
           this.bumpCool = 0.6;
-          if (this.driven && impact > 7) this.ctx.hud.toast(this.kind === 'car' ? 'Pancada! Cuidado com o carro do Joca.' : 'Eita! Quase caiu da bicicleta.', 2);
+          if (this.driven && impact > 7) this.ctx.hud.toast(this.kind === 'car' ? 'Pancada! Cuidado com o carro do Joca.' : this.kind === 'moto' ? 'Eita! Quase cai da moto.' : 'Eita! Quase caiu da bicicleta.', 2);
         }
         this.speed *= Math.max(0, ratio);
         this.vel.multiplyScalar(Math.max(0, ratio));
@@ -556,8 +570,8 @@ export class Vehicle {
     const now = performance.now() / 1000;
     const jig = rough * 0.025 * Math.sin(now * 47) + (this.shakeT > 0 ? Math.sin(now * 60) * 0.04 * this.shakeT : 0);
     this.group.position.set(p.x, p.y + jig, p.z);
-    const parked = this.kind === 'bike' && !this.driven && Math.abs(this.speed) < 0.1;
-    this.group.rotation.set(rough * 0.012 * Math.sin(now * 31), this.heading, parked ? 0.14 : this.kind === 'bike' ? -this.lean() : rough * 0.015 * Math.sin(now * 23), 'YXZ');
+    const parked = twoWheels(this.kind) && !this.driven && Math.abs(this.speed) < 0.1;
+    this.group.rotation.set(rough * 0.012 * Math.sin(now * 31), this.heading, parked ? (this.kind === 'moto' ? 0.09 : 0.14) : twoWheels(this.kind) ? -this.lean() : rough * 0.015 * Math.sin(now * 23), 'YXZ');
     for (const w of this.wheels) w.rotation.x += (this.speed * dt) / this.spec.wheelR;
     for (const f of this.front) f.rotation.y = this.steer * (this.kind === 'bike' ? 0.8 : 1);
     if (this.crank) this.crank.rotation.x = this.pedal;

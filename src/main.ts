@@ -129,6 +129,7 @@ async function start(): Promise<void> {
   const garage = new Garage();
   const bike = garage.add(new Vehicle(ctx, { kind: 'bike', name: 'Sua bicicleta', color: '#1f5fbf', pos: new THREE.Vector3(-5.0, 0.45, 19.0), heading: 0 }));
   const car = garage.add(new Vehicle(ctx, { kind: 'car', name: 'Fusca do primo Joca', color: '#c8262b', pos: new THREE.Vector3(2.4, 0, 31), heading: Math.PI }));
+  const moto = garage.add(new Vehicle(ctx, { kind: 'moto', name: 'Cinquentinha 50cc', color: '#7a1414', pos: new THREE.Vector3(-2.6, 0, 24.5), heading: Math.PI }));
   const traffic = new Traffic(ctx, garage);
   const places = new Places(info.shopFronts);
   const showMoney = () => {
@@ -219,7 +220,7 @@ async function start(): Promise<void> {
     // dirigindo: câmera atrás do veículo, mais longe no carro
     const drv = garage.driving;
     cam.follow = drv && Math.abs(drv.speed) > 0.5 && drv.speed > -0.5 ? drv.heading + Math.PI : null;
-    cam.minDistance = drv ? (drv.kind === 'car' ? 6.8 : 4.6) : 0;
+    cam.minDistance = drv ? (drv.kind === 'car' ? 6.8 : drv.kind === 'moto' ? 5.0 : 4.6) : 0;
     cam.ignore = drv ? drv.collider : null;
     touchUi?.setDriving(!!drv);
     ix.update(dt, player.feet(), player.facing);
@@ -257,11 +258,11 @@ async function start(): Promise<void> {
         needs.add('energia', -7 * hours);
         needs.add('sede', -5 * hours);
         needs.add('diversao', 4 * hours);
-      } else needs.add('diversao', 6 * hours);
+      } else needs.add('diversao', (drv.kind === 'moto' ? 8 : 6) * hours);
     }
     if (drv) {
       const ahead = traffic.ahead();
-      hud.setVehicle(`${Math.round(drv.kmh())} km/h`, [`${drv.kind === 'car' ? 'Fusca' : 'Bicicleta'} · ${drv.terrain.nome}`, ...(ahead ? [ahead] : [])], !!ahead && ahead.includes('VERMELHO'));
+      hud.setVehicle(`${Math.round(drv.kmh())} km/h`, [`${drv.kind === 'car' ? 'Fusca' : drv.kind === 'moto' ? 'Moto 50cc' : 'Bicicleta'} · ${drv.terrain.nome}`, ...(ahead ? [ahead] : [])], !!ahead && ahead.includes('VERMELHO'));
     } else hud.setVehicle(null);
     hud.setNeeds(needOrder.map((id) => ({ id, label: NEED_LABELS[id], value: needs.get(id), inverse: id === 'calor' })));
     house.frontDoor.blockedMsg = household.evicted && !inHouse(player.feet()) ? 'Tem um cadeado na porta! Dona Socorro só tira quando você pagar o aluguel atrasado.' : null;
@@ -291,7 +292,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, traffic };
+  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic };
 }
 
 start().catch((err) => {
