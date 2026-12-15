@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plano do mapa Bairro Real</title>
+<meta name="claude:search" content="Plano completo do mapa de um jogo de mundo aberto num bairro brasileiro de 2004: uma cidade de 3 × 2 km traçada em escala real, com ruas, quarteirões, lotes, serviços, linhas de ônibus e relevo. Tem um mapa interativo com camadas que ligam e desligam, desenhos de fachada de cada região e o plano para montar o mapa em 3D. Parecido com um documento de level design ou um plano diretor urbano.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans+Condensed:wght@600;800&family=Fira+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1611);--ink:light-dark(#17211b,#e4ebe5);--mute:light-dark(#56635a,#a3b3a8);--line:light-dark(#dfe4de,#26352c);--card:light-dark(#f2f5f0,#142019);--mata:light-dark(#1b4a2b,#0f2c19);--mar:light-dark(#15699a,#6cbbe6);--telha:light-dark(#b8481a,#f0905f);--sol:#ffcf1a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Fira Sans',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Fira Sans Condensed','Arial Narrow',sans-serif;line-height:1.08;margin:0 0 .5em}
+h1{font-size:clamp(34px,5vw,52px);font-weight:800}
+h2{font-size:clamp(26px,3.4vw,36px);font-weight:800;max-width:30ch}
+h3{font-size:21px;font-weight:600;margin-top:1.6em}
+p,li,dd{max-width:70ch}
+a{color:var(--mar)}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--mata);color:#fff}
+.top a{color:#bfe6ff}
+.lead{font-size:18px;color:#d9eadc;margin:0 0 22px}
+.hero{display:grid;gap:28px}
+@media(min-width:1000px){.hero{grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);align-items:start}}
+.mapscroll{overflow-x:auto;border-radius:10px}
+.map{position:relative;min-width:680px}
+.map img{display:block;width:100%;height:auto}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.ov text{font:700 21px 'Fira Sans Condensed',sans-serif;fill:#fff;stroke:#000;stroke-width:5px;paint-order:stroke;stroke-linejoin:round}
+.tgs{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tg{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:22px;background:rgba(255,255,255,.12);cursor:pointer;font-size:15px}
+.tg input{width:18px;height:18px;accent-color:var(--sol)}
+.tg:focus-within{outline:2px solid var(--sol)}
+figcaption{font-size:14px;color:#cfe2d3;margin-top:8px;max-width:none}
+.concl{margin:0;padding:0;list-style:none;display:grid;gap:14px}
+.concl li{padding-left:16px;border-left:3px solid rgba(255,255,255,.25)}
+.concl b{display:block;font:600 19px/1.2 'Fira Sans Condensed',sans-serif;color:#fff;margin-bottom:2px}
+.concl li{color:#dcebdf}
+.dec{background:var(--card)}
+.cards{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.cards article{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:18px}
+.cards h3{margin-top:0}
+.rec{font-weight:600;color:var(--telha);margin:0 0 8px}
+.alt{color:var(--mute);margin:0}
+nav.scroll{display:flex;gap:6px;white-space:nowrap;padding:10px max(5vw,16px);border-bottom:1px solid var(--line)}
+nav.scroll a{flex:none;padding:10px 12px;border-radius:8px;text-decoration:none;color:var(--ink);background:var(--card);font-weight:600;font-size:15px}
+.cols{display:grid;gap:28px}
+@media(min-width:900px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+ul,ol{padding-left:1.2em}
+li{margin-bottom:8px}
+ol.abc{list-style:none;padding:0}
+ol.abc li{position:relative;padding-left:40px}
+ol.abc li::before{content:attr(data-k);position:absolute;left:0;top:1px;width:28px;height:28px;border-radius:6px;background:var(--sol);color:#111;font:800 17px/28px 'Fira Sans Condensed',sans-serif;text-align:center}
+.alt2{background:var(--card)}
+.rows{display:grid;gap:10px;margin:14px 0}
+.row{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:4px 14px;align-items:center}
+@media(max-width:640px){.row{grid-template-columns:minmax(0,1fr)}}
+.row .lb{font-size:15px;line-height:1.3}
+.row .lb small{display:block;color:var(--mute);font-size:13px}
+.bar{display:flex;align-items:center;gap:8px;font-size:14px;white-space:nowrap}
+.bar i{display:block;height:20px;border-radius:3px;background:var(--mute);opacity:.55;flex:none}
+.bar i.hi{background:var(--telha);opacity:1}
+.bar i.cx{background:var(--mar);opacity:.9}
+.kf{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));margin:22px 0}
+.kf div{border-top:3px solid var(--telha);padding-top:8px}
+.kf b{display:block;font:800 clamp(28px,3.4vw,38px)/1.05 'Fira Sans Condensed',sans-serif}
+.kf span{color:var(--mute);font-size:15px}
+.tv .bar{margin:1px 0}
+.tv .bar i.g{background:var(--mute);opacity:.45}
+.opt{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin-top:16px}
+.opt article{border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.opt article.best{border:2px solid var(--telha)}
+.opt h4{margin:0 0 6px;font:600 20px 'Fira Sans Condensed',sans-serif}
+.opt ul{margin:0}
+.xs-list{display:grid;gap:16px;margin-top:14px}
+.xs h4{margin:0;font:600 18px 'Fira Sans Condensed',sans-serif}
+.xs h4 span{color:var(--telha)}
+.xs .d{color:var(--mute);font-size:14px;margin:0 0 5px}
+.xs .bx{display:flex;height:24px;border-radius:3px;overflow:hidden;outline:1px solid var(--line)}
+.xs .bx i{display:block;height:100%;border-right:1px solid rgba(255,255,255,.55)}
+.xs .bx i:last-child{border-right:0}
+.xs .sg{font-size:14px;margin:5px 0 0;color:var(--ink)}
+.xs .sg span{white-space:nowrap}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--mute);font-size:14px}
+.note{color:var(--mute);font-size:14px}
+.chips{display:grid;gap:10px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));padding:0;list-style:none}
+.chips li{margin:0;padding:8px 0;border-bottom:1px solid var(--line)}
+.chips b{font-weight:600}
+.regs{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));margin-top:18px}
+.reg{background:var(--card);border-radius:12px;padding:18px}
+.reg header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.reg .n{flex:none;width:34px;height:34px;border-radius:50%;background:var(--c);color:#fff;font:800 18px/34px 'Fira Sans Condensed',sans-serif;text-align:center}
+.reg h3{margin:0;font-size:22px}
+.reg .tag{font-size:14px;color:#fff;background:var(--c);border-radius:4px;padding:1px 8px}
+.reg .size{margin:8px 0 6px;font-weight:600}
+.reg dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:15px;line-height:1.45}
+.reg dt{color:var(--mute)}
+.reg dd{margin:0}
+.steps{list-style:none;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.steps li{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0}
+.steps b{display:block;font:600 19px 'Fira Sans Condensed',sans-serif;margin-bottom:4px}
+#depois em{font-style:normal;color:var(--telha);font-weight:600}
+.pop{--c:#8a2a68}.med{--c:#274c8c}.rica{--c:#2f6e33}.cen{--c:#6a2f80}.pub{--c:#1f63b5}.ind{--c:#7a5320}.nat{--c:#16708a}.rur{--c:#6f6a12}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+
+.top .kf div{border-top-color:var(--sol)}
+.top .kf span{color:#cfe2d3}
+.hero2{display:grid;gap:16px 22px;grid-template-columns:minmax(0,1fr);grid-template-areas:"mp" "info" "ctl" "kf"}
+.hero2>.mp{grid-area:mp}.hero2>.info{grid-area:info}.hero2>.ctl{grid-area:ctl}.hero2>.kf{grid-area:kf}
+@media(min-width:1000px){.hero2{grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);grid-template-areas:"mp info" "mp kf" "ctl kf";grid-template-rows:auto 1fr auto;align-items:start}}
+@media(max-width:600px){.hero2>.mp{aspect-ratio:1/1}.hero2>.info{min-height:96px}}
+.ctl .tgs{margin-top:0}
+.cap{margin:10px 0 0;font-size:14px;color:#cfe2d3}
+.mp{position:relative;border-radius:10px;overflow:hidden;background:#8db27a;aspect-ratio:3/2;touch-action:none;user-select:none;-webkit-user-select:none}
+.mp svg{display:block;width:100%;height:100%;cursor:grab}
+.mp svg:active{cursor:grabbing}
+.mp .msg{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:600;text-shadow:0 1px 2px #000}
+.zm{position:absolute;right:10px;top:10px;display:grid;gap:6px}
+.zm button{width:44px;height:44px;border-radius:8px;border:0;background:#fff;color:#17211b;font:800 24px/1 'Fira Sans Condensed',sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer}
+.zm button:focus-visible,.pre button:focus-visible,.ver:focus-visible,.copiar:focus-visible{outline:3px solid var(--sol);outline-offset:2px}
+.pre{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pre button{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font:600 15px 'Fira Sans',sans-serif;cursor:pointer}
+.pre button[aria-pressed=true]{background:var(--sol);color:#111;border-color:var(--sol)}
+.info{background:rgba(255,255,255,.1);border-radius:10px;padding:14px 16px;min-height:120px}
+.info h3{margin:0 0 4px;font-size:22px;color:#fff}
+.info p{margin:0;color:#dcebdf}
+.info .k{color:var(--sol);font-weight:600}
+.side{display:grid;gap:18px}
+#mapa text{font-family:'Fira Sans Condensed','Arial Narrow',sans-serif;font-weight:800;paint-order:stroke;stroke-linejoin:round;pointer-events:none}
+.semreg #c-reg path{fill:#ece6d6}
+.semreg #c-rot .rr{display:none}
+.cards a.ir{display:inline-block;margin-top:6px;font-weight:600}
+.feito{margin:22px 0 0;padding:0;list-style:none;display:grid;gap:8px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.feito li{margin:0;padding-left:28px;position:relative}
+.feito li::before{content:'';position:absolute;left:4px;top:6px;width:11px;height:6px;border-left:3px solid var(--telha);border-bottom:3px solid var(--telha);transform:rotate(-45deg)}
+.pad{list-style:none;padding:0;display:grid;gap:10px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
+.pad li{margin:0;padding:10px 0;border-bottom:1px solid var(--line)}
+.pad b{display:block;font:600 19px 'Fira Sans Condensed',sans-serif}
+.pad .ver{display:flex;width:max-content;margin-top:8px}
+.ver{margin-top:6px;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--mar);background:transparent;color:var(--mar);font:600 15px 'Fira Sans',sans-serif;cursor:pointer}
+.grp{list-style:none;padding:0;display:grid;gap:12px 28px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
+.grp li{margin:0}
+.grp b{display:block;font:600 19px 'Fira Sans Condensed',sans-serif}
+.grp b span{color:var(--telha)}
+.lin{display:inline-block;min-width:44px;text-align:center;border-radius:4px;background:var(--c);color:#fff;font-weight:700;padding:1px 6px}
+.rules{display:grid;gap:12px;padding:0;list-style:none;counter-reset:r}
+.rules li{margin:0;padding:14px 16px;border:1px solid var(--line);border-radius:10px}
+.rules b{display:block;font:600 19px 'Fira Sans Condensed',sans-serif;margin-bottom:2px}
+.chips6{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 6px}
+.chips6 a{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:20px;background:var(--card);color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
+.r6{margin-top:30px;padding-top:6px;border-top:1px solid var(--line)}
+.r6 header{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.r6 h3{margin:16px 0 8px;font-size:26px}
+.r6 .tag{color:var(--mute);font-size:15px}
+.fx{overflow-x:auto;border-radius:8px;background:#bcd9ee}
+.fx img{display:block;width:100%;min-width:820px;height:auto}
+.r6c{display:grid;gap:12px 32px;margin-top:14px}
+@media(min-width:900px){.r6c{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}}
+.r6 dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px;font-size:15px;line-height:1.45;align-content:start}
+.r6 dt{color:var(--mute)}
+.r6 dd{margin:0}
+.cara{font-weight:600;margin:0 0 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sw{display:inline-flex;flex:none}
+.sw i{display:block;width:26px;height:26px;border:1px solid rgba(0,0,0,.15)}
+.sw i:first-child{border-radius:5px 0 0 5px}.sw i:last-child{border-radius:0 5px 5px 0}
+.r6 .xs{margin-bottom:10px}
+.comb{font-weight:600;color:var(--telha);margin:6px 0 0}
+.mats{display:grid;gap:8px 28px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.mats h4{margin:12px 0 6px;font:600 18px 'Fira Sans Condensed',sans-serif}
+.mat{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.mat li{margin:0;display:flex;align-items:center;gap:10px;font-size:15px}
+.mat i{flex:none;width:22px;height:22px;border-radius:4px;border:1px solid rgba(0,0,0,.18)}
+.codigo{position:relative}
+.codigo pre{background:var(--bg);border:1px solid var(--line);overflow-x:auto;border-radius:10px;padding:14px 16px;font-size:13px;line-height:1.45;margin:0}
+.copiar{position:absolute;right:8px;top:8px;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px 'Fira Sans',sans-serif;cursor:pointer}
+.ent{list-style:none;padding:0;margin:0;display:grid;gap:10px;counter-reset:e}
+.ent li{margin:0;display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.ent li::before{counter-increment:e;content:counter(e);grid-row:span 2;width:40px;height:40px;border-radius:50%;background:var(--mata);color:#fff;font:800 20px/40px 'Fira Sans Condensed',sans-serif;text-align:center}
+.ent li:first-child::before{background:var(--telha)}
+.ent b{font:600 19px 'Fira Sans Condensed',sans-serif}
+.ref{margin:0 calc(-1 * max(5vw,16px)) 34px;border-radius:0}
+.claro li{color:#dcebdf}
+small{color:var(--mute)}
+</style>
+</head>
+<body>
+
+<header class="band top" id="mapa-topo">
+<div class="wrap">
+<h1>Plano do mapa do Bairro Real</h1>
+<p class="lead">As 7 etapas estão prontas no papel. A cidade inteira está traçada em escala real, num terreno de 3,0 × 2,0 km, e cada um dos 5.659 lotes já tem a sua casa definida. Nada mudou no jogo ainda: falta a sua aprovação.</p>
+<div class="hero2">
+<div class="mp" id="mp">
+<svg id="mapa" viewBox="0 0 3000 2000" role="img" aria-label="Mapa da cidade inteira em escala, com regiões, ruas na largura real, lotes, serviços, ônibus e relevo"></svg>
+<p class="msg" id="msg">Carregando o mapa…</p>
+<div class="zm"><button type="button" id="z-mais" aria-label="Aproximar">+</button><button type="button" id="z-menos" aria-label="Afastar">−</button></div>
+</div>
+<div class="info" id="info" aria-live="polite"><h3>Toque no mapa</h3><p>O nome, o tipo e as medidas de cada rua, serviço ou região aparecem aqui.</p></div>
+<div class="ctl">
+<div class="tgs" id="tgs">
+<label class="tg"><input type="checkbox" id="t-regioes" checked> Regiões</label>
+<label class="tg"><input type="checkbox" id="t-lotes" checked> Lotes</label>
+<label class="tg"><input type="checkbox" id="t-servicos" checked> Serviços</label>
+<label class="tg"><input type="checkbox" id="t-onibus"> Ônibus</label>
+<label class="tg"><input type="checkbox" id="t-cruz"> Cruzamentos</label>
+<label class="tg"><input type="checkbox" id="t-relevo" checked> Relevo</label>
+<label class="tg"><input type="checkbox" id="t-blocos"> Blocos de 250 m</label>
+</div>
+<div class="pre" id="pre">
+<button type="button" data-vb="0 0 3000 2000" aria-pressed="true">Cidade inteira</button>
+<button type="button" data-vb="650 770 280 187">Começo do jogo</button>
+<button type="button" data-vb="1000 760 1000 667">Centro</button>
+<button type="button" data-vb="820 230 700 467">Vila do Morro</button>
+<button type="button" data-vb="1460 230 900 600">Bairro Alto</button>
+<button type="button" data-vb="330 380 520 347">Serra</button>
+</div>
+<p class="cap">Arraste para mover; use dois dedos ou a roda do mouse para aproximar. Toque numa rua, num ponto ou numa região para ver o que é. As ruas estão na largura real, e o retângulo tracejado é o trecho que já existe no jogo.</p>
+</div>
+<div class="kf">
+<div><b>60,6 km</b><span>de ruas, becos e trilhas</span></div>
+<div><b>5.659</b><span>lotes, cada um com sua casa</span></div>
+<div><b>140</b><span>serviços e marcos</span></div>
+<div><b>cerca de 19,7 mil</b><span>moradores</span></div>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band dec" id="aprovar">
+<div class="wrap">
+<h2>O que preciso de você: aprovar o plano para começar a construir</h2>
+<p>Se estiver tudo certo, começo pela primeira entrega da etapa 7: o terreno e todas as ruas da cidade, para você já rodar o mapa inteiro de carro e testar no celular. Se quiser mudar alguma coisa, é só dizer o quê; o programa que traça a cidade refaz tudo em segundos.</p>
+<div class="cards">
+<article><h3>O traçado</h3><p>60,6 km de ruas, 13 rotatórias e 26 semáforos. Todas as ruas se ligam; as únicas pontas são as duas trilhas que terminam nas cachoeiras.</p><a class="ir" href="#etapa4">Ver a etapa 4</a></article>
+<article><h3>O começo do jogo</h3><p>O trecho que já existe entra inteiro na Vila Nova, sem mudar de forma: a casa, a bodega, a padaria, as lojas da avenida e o campinho.</p><a class="ir" href="#prototipo">Ver onde entra</a></article>
+<article><h3>As fachadas</h3><p>Cada região com suas regras de casa, rua, poste e árvore. O programa conferiu 3.861 pares de vizinhos, e só 1 ficou fora da regra.</p><a class="ir" href="#etapa6">Ver a etapa 6</a></article>
+<article><h3>A ordem da construção</h3><p>8 entregas, todas jogáveis. A primeira é o terreno com todas as ruas, para testar o tamanho e o desempenho no celular.</p><a class="ir" href="#entregas">Ver as entregas</a></article>
+</div>
+<ul class="feito">
+<li>Mapa compacto, de 3,0 × 2,0 km, como você escolheu.</li>
+<li>O jogo começa na Vila Nova, a área pobre, e as construções que já existem servem de base para as casas populares.</li>
+<li>Nome do jogo: Bairro Real, já trocado no jogo.</li>
+<li>Entraram hospital (UPA), salão, fliperama, locadora, terminal de ônibus, lotérica, cemitério e igreja evangélica.</li>
+</ul>
+</div>
+</section>
+
+<nav class="scroll" aria-label="Seções">
+<a href="#mapa-topo">Mapa</a><a href="#aprovar">Aprovar</a><a href="#etapa4">Ruas e lotes</a><a href="#etapa5">Serviços</a><a href="#etapa6">Fachadas</a><a href="#etapa7">3D</a><a href="#analise">Etapa 1</a><a href="#escala">Etapa 2</a><a href="#regioes">Etapa 3</a>
+</nav>
+
+<section class="band" id="etapa4">
+<div class="wrap">
+<h2>Etapa 4: 60,6 km de ruas que levam a todo lugar, e 5.659 lotes no tamanho de cada bairro</h2>
+<div class="kf">
+<div><b>54,1 km</b><span>de rua para carro; o resto é calçadão, beco, escadaria e trilha</span></div>
+<div><b>254</b><span>quarteirões</span></div>
+<div><b>571</b><span>casas de fundo de quintal na Vila Nova e no Morro</span></div>
+<div><b>1 rede</b><span>1.016 cruzamentos e pontas, todos ligados</span></div>
+</div>
+<div class="cols">
+<div>
+<h3>Quilômetros de cada tipo de rua</h3>
+<p class="note">Em laranja, os tipos que já existem no jogo de hoje.</p>
+<div class="rows"><div class="row"><div class="lb">Rua residencial<small>12,0 m de largura</small></div><div class="bar"><i class="" style="width:calc((100% - 5em) * 1.000)"></i>10,0 km</div></div><div class="row"><div class="lb">Rua arborizada de alto padrão<small>15,0 m de largura</small></div><div class="bar"><i class="" style="width:calc((100% - 5em) * 0.674)"></i>6,7 km</div></div><div class="row"><div class="lb">Avenida de bairro<small>18,0 m de largura</small></div><div class="bar"><i class="hi" style="width:calc((100% - 5em) * 0.634)"></i>6,3 km</div></div><div class="row"><div class="lb">Anel viário<small>26,0 m de largura</small></div><div class="bar"><i class="" style="width:calc((100% - 5em) * 0.589)"></i>5,9 km</div></div><div class="row"><div class="lb">Via industrial<small>16,4 m de largura</small></div><div class="bar"><i class="" style="width:calc((100% - 5em) * 0.429)"></i>4,3 km</div></div><div class="row"><div class="lb">Ladeira do morro<small>5,3 m de largura</small></div><div class="bar"><i class="" style="width:calc((100% - 5em) * 0.387)"></i>3,9 km</div></div><div class="row"><div class="lb">Beco ou escadaria<small>2,5 m de largura</small></div><div class="bar"><i class="hi" style="width:calc((100% - 5em) * 0.352)"></i>3,5 km</div></div><div class="row"><div class="lb">Rua de conjunto<small>10,0 m de largura</small></div><div class="bar"><i class="" style="width:calc((100% - 5em) * 0.315)"></i>3,1 km</div></div><div class="row"><div class="lb">Rua popular estreita<small>7,5 m de largura</small></div><div class="bar"><i class="hi" style="width:calc((100% - 5em) * 0.281)"></i>2,8 km</div></div><div class="row"><div class="lb">Rua do Centro<small>16,0 m de largura</small></div><div class="bar"><i class="" style="width:calc((100% - 5em) * 0.266)"></i>2,7 km</div></div><div class="row"><div class="lb">Calçadão (só pedestres)<small>8,0 m de largura</small></div><div class="bar"><i class="" style="width:calc((100% - 5em) * 0.219)"></i>2,2 km</div></div><div class="row"><div class="lb">Avenida comercial<small>28,0 m de largura</small></div><div class="bar"><i class="" style="width:calc((100% - 5em) * 0.216)"></i>2,2 km</div></div><div class="row"><div class="lb">Rua de calçamento<small>13,0 m de largura</small></div><div class="bar"><i class="hi" style="width:calc((100% - 5em) * 0.170)"></i>1,7 km</div></div><div class="row"><div class="lb">Avenida da Lagoa<small>15,5 m de largura</small></div><div class="bar"><i class="" style="width:calc((100% - 5em) * 0.135)"></i>1,4 km</div></div><div class="row"><div class="lb">Estrada de terra<small>8,0 m de largura</small></div><div class="bar"><i class="" style="width:calc((100% - 5em) * 0.132)"></i>1,3 km</div></div><div class="row"><div class="lb">Estrada da serra<small>7,0 m de largura</small></div><div class="bar"><i class="" style="width:calc((100% - 5em) * 0.098)"></i>1,0 km</div></div><div class="row"><div class="lb">Av. Beira-Mar<small>30,6 m de largura</small></div><div class="bar"><i class="" style="width:calc((100% - 5em) * 0.085)"></i>0,8 km</div></div><div class="row"><div class="lb">Trilha<small>1,8 m de largura</small></div><div class="bar"><i class="" style="width:calc((100% - 5em) * 0.082)"></i>0,8 km</div></div></div>
+</div>
+<div>
+<h3>Cada região tem um desenho de rua</h3>
+<ul class="pad"><li><b>Vila Nova</b>Grade torta de quarteirões compridos, com ruas de areia, becos e casas de fundo no miolo. <button class="ver" data-vb="560 700 520 347" type="button">Ver no mapa</button></li><li><b>Vila do Morro</b>Ruas que seguem as curvas de nível, ligadas por becos, escadarias e ladeiras. <button class="ver" data-vb="820 230 700 467" type="button">Ver no mapa</button></li><li><b>Bairro Alto</b>Ruas em laço que saem e voltam para as avenidas, com um lago no meio de um dos laços. <button class="ver" data-vb="1460 230 900 600" type="button">Ver no mapa</button></li><li><b>Jardim das Flores</b>Anel em volta da praça das flores, com 6 ruas em raio. <button class="ver" data-vb="1900 560 560 373" type="button">Ver no mapa</button></li><li><b>Conjunto Esperança</b>Grade regular de conjunto habitacional, com quarteirões de 52 × 125 m. <button class="ver" data-vb="2150 900 600 400" type="button">Ver no mapa</button></li><li><b>Centro</b>Grade de quarteirões entre duas avenidas comerciais, com o Calçadão da Matriz. <button class="ver" data-vb="1000 760 1000 667" type="button">Ver no mapa</button></li><li><b>Bairro das Palmeiras</b>Ruas curvas num oval ao longo do riacho. <button class="ver" data-vb="300 1090 760 507" type="button">Ver no mapa</button></li><li><b>Serra do Mirante</b>Estrada de 850 m com 3 curvas fechadas até o mirante, e trilhas para as cachoeiras. <button class="ver" data-vb="330 380 520 347" type="button">Ver no mapa</button></li><li><b>Zona Rural</b>Três estradas de terra entre chácaras e roças. <button class="ver" data-vb="330 1380 800 533" type="button">Ver no mapa</button></li><li><b>Zona Industrial</b>Grade larga de vias para caminhão, com lotes de 70 × 85 m. <button class="ver" data-vb="1880 1200 800 533" type="button">Ver no mapa</button></li></ul>
+</div>
+</div>
+<h3 id="lotes4">Lotes do tamanho de cada bairro</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Região</th><th>Lotes</th><th>Frente × fundo típicos</th><th>Área típica</th></tr></thead><tbody><tr><td>Vila Nova</td><td>1.404 <small>(242 de fundo)</small></td><td>6,9 × 18,0 m</td><td>110 m²</td></tr><tr><td>Vila do Morro</td><td>1.706 <small>(329 de fundo)</small></td><td>6,9 × 14,1 m</td><td>74 m²</td></tr><tr><td>Conjunto Esperança</td><td>527</td><td>9,2 × 20,0 m</td><td>182 m²</td></tr><tr><td>Bairro Residencial</td><td>584</td><td>10,8 × 27,0 m</td><td>265 m²</td></tr><tr><td>Bairro das Palmeiras</td><td>472</td><td>11,7 × 21,9 m</td><td>238 m²</td></tr><tr><td>Centro</td><td>343</td><td>11,4 × 38,0 m</td><td>407 m²</td></tr><tr><td>Praia do Sol</td><td>88</td><td>12,6 × 20,2 m</td><td>238 m²</td></tr><tr><td>Bairro Alto</td><td>189</td><td>28,7 × 40,1 m</td><td>921 m²</td></tr><tr><td>Jardim das Flores</td><td>175</td><td>26,6 × 35,7 m</td><td>761 m²</td></tr><tr><td>Área Pública</td><td>64</td><td>64,5 × 53,4 m</td><td>3.353 m²</td></tr><tr><td>Distrito Industrial</td><td>23</td><td>71,3 × 70,0 m</td><td>4.060 m²</td></tr><tr><td>Zona Rural</td><td>38</td><td>76,2 × 67,2 m</td><td>3.931 m²</td></tr><tr><td>Zona Industrial</td><td>46</td><td>71,5 × 86,5 m</td><td>6.000 m²</td></tr></tbody></table></div>
+<p class="note">Os 158 miolos de quarteirão que sobram atrás dos lotes viram 91 quintais, 31 pátios, 18 bosques, 9 estacionamentos e 9 roças.</p>
+<div class="cols">
+<div>
+<h3>Cruzamentos</h3>
+<p>13 rotatórias nas avenidas, 26 semáforos no Centro e nas avenidas comerciais, e 26 cruzamentos com preferencial. No jogo, os semáforos trocam num ciclo mais curto e funcionam mesmo com o jogador longe, como você pediu.</p>
+</div>
+<div>
+<h3>Nenhuma rua sem saída</h3>
+<p>O programa confere a rede inteira: toda ponta solta ganha uma ligação com a rua mais próxima. Sobraram só as duas trilhas que terminam nas cachoeiras, de propósito, porque a cachoeira é o destino.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt2" id="etapa5">
+<div class="wrap">
+<h2>Etapa 5: 140 serviços perto de quem precisa, e 4 linhas de ônibus</h2>
+<div class="cols">
+<div>
+<h3>Quanto cada casa anda até o serviço</h3>
+<p class="note">Parte das casas que têm o serviço a até a distância indicada, em linha reta.</p>
+<div class="rows"><div class="row"><div class="lb">Bodega ou mercadinho<small>a até 400 m de casa</small></div><div class="bar"><i class="hi" style="width:calc((100% - 4em) * 0.99)"></i>99%</div></div><div class="row"><div class="lb">Padaria<small>a até 500 m de casa</small></div><div class="bar"><i class="hi" style="width:calc((100% - 4em) * 0.98)"></i>98%</div></div><div class="row"><div class="lb">Farmácia<small>a até 800 m de casa</small></div><div class="bar"><i class="hi" style="width:calc((100% - 4em) * 0.98)"></i>98%</div></div><div class="row"><div class="lb">Escola<small>a até 800 m de casa</small></div><div class="bar"><i class="hi" style="width:calc((100% - 4em) * 0.99)"></i>99%</div></div><div class="row"><div class="lb">Posto de saúde<small>a até 1.200 m de casa</small></div><div class="bar"><i class="hi" style="width:calc((100% - 4em) * 1.00)"></i>100%</div></div><div class="row"><div class="lb">Praça ou campo<small>a até 600 m de casa</small></div><div class="bar"><i class="hi" style="width:calc((100% - 4em) * 0.90)"></i>90%</div></div><div class="row"><div class="lb">Parada de ônibus<small>a até 400 m de casa</small></div><div class="bar"><i class="hi" style="width:calc((100% - 4em) * 0.98)"></i>98%</div></div></div>
+</div>
+<div>
+<h3>Os serviços</h3>
+<ul class="grp"><li><b>Comércio <span>82</span></b>16 bodegas e mercadinhos, 11 bares, 9 padarias, 7 salões, 5 farmácias, 3 lan houses, 3 restaurantes, 3 hotéis e pousadas, 2 supermercados, 2 lojas de roupa, 2 lojas de calçados, 2 lojas de variedades, 2 lojas de eletrônicos, 2 lotéricas, 2 sorveterias, 2 açougues, 2 lojas de material de construção, 2 pizzarias, 2 depósitos, 1 shopping, 1 papelaria, 1 feira livre</li><li><b>Serviços públicos e igrejas <span>26</span></b>6 escolas, 6 igrejas evangélicas, 3 praças, 3 igrejas católicas, 3 postos de saúde, 1 terminal de ônibus, 1 hospital (UPA), 1 delegacia, 1 bombeiros, 1 cemitério</li><li><b>Lazer <span>13</span></b>2 locadoras, 2 campos de futebol, 2 quadras, 2 cachoeiras, 1 fliperama, 1 palco da lagoa, 1 mirante, 1 pedalinhos, 1 píer</li><li><b>Carro e moto <span>9</span></b>3 borracharias, 3 postos de combustível, 3 oficinas</li><li><b>Trabalho pesado <span>7</span></b>6 fábricas, 1 casa de farinha</li><li><b>Marcos <span>3</span></b>1 casa do protagonista, 1 caixa d&#x27;água, 1 cruzeiro do morro</li></ul>
+</div>
+</div>
+<h3>Linhas de ônibus</h3>
+<div class="scroll"><table><thead><tr><th>Linha</th><th>Trajeto</th><th>Tamanho</th><th>Paradas</th><th>Volta</th></tr></thead><tbody><tr><td><span class="lin" style="--c:#d64545">101</span></td><td>Vila Nova / Centro / Praia</td><td>3,1 km</td><td>9</td><td>13 min</td></tr><tr><td><span class="lin" style="--c:#2f7fd1">202</span></td><td>Morro / Centro / Lagoa</td><td>2,5 km</td><td>7</td><td>10 min</td></tr><tr><td><span class="lin" style="--c:#2f9e5b">303</span></td><td>Esperança / Centro / Palmeiras</td><td>3,4 km</td><td>9</td><td>14 min</td></tr><tr><td><span class="lin" style="--c:#8a5cc7">400</span></td><td>Circular do Anel</td><td>8,8 km</td><td>24</td><td>36 min</td></tr></tbody></table></div>
+<p class="note">A 400 roda o anel viário e a Beira-Mar e passa pelas avenidas da Vila Nova, onde o jogo começa. Uma volta inteira leva 36 minutos reais, por isso o passageiro pode pular a viagem: a tela escurece, o relógio anda o tempo do trajeto e ele desce na parada escolhida.</p>
+<h3 id="prototipo">Onde o jogo atual entra</h3>
+<div class="cols">
+<div>
+<p>Tudo o que já existe vai para a Vila Nova sem mudar de forma. Cada ponto do jogo de hoje ganha 800 m no x e 853,4 m no z:</p>
+<p><b>x da cidade = x do jogo + 800 &nbsp;·&nbsp; z da cidade = z do jogo + 853,4</b></p>
+<p>A avenida de hoje vira um trecho reto da Av. Sete de Setembro, e a Rua do Calçamento vai até a Av. Quinze de Novembro, 84 m ao sul.</p>
+<button class="ver" type="button" data-vb="650 770 280 187">Ver no mapa</button>
+</div>
+<div class="scroll"><table><thead><tr><th>O que já existe</th><th>No jogo</th><th>Na cidade</th></tr></thead><tbody><tr><td>Avenida (Av. Sete de Setembro)</td><td>z = 0</td><td>Z = 853,4</td></tr><tr><td>Rua do Calçamento</td><td>x = 0</td><td>X = 800</td></tr><tr><td>Lojas da avenida, do fliperama à bodega</td><td>x de −50 a +42</td><td>X de 750 a 842</td></tr><tr><td>Casa do protagonista (esquina, lado oeste)</td><td>x −16,5 a −6,5</td><td>X 783,5 a 793,5</td></tr><tr><td>Campinho de areia (centro)</td><td>x = −70</td><td>X = 730</td></tr><tr><td>Semáforo da avenida com a Rua do Calçamento</td><td>(0, 0)</td><td>(800; 853,4)</td></tr></tbody></table></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="etapa6">
+<div class="wrap">
+<h2>Etapa 6: cada região com suas casas, seus materiais e suas árvores</h2>
+<p>Nenhuma casa é desenhada uma a uma, e nenhuma é cópia de outra com outra cor. Cada prédio sai de um sorteio com as regras da sua região, e o programa confere a casa do lado. Os desenhos abaixo saíram dessas regras, sem retoque.</p>
+<ol class="rules">
+<li><b>Escolhas independentes</b>Largura do lote, andares, telhado, uso do térreo, acabamento e cor de cada andar, janelas, grade, varanda, escada de fora, caixa d'água, antena, muro, portão, cobogó e pintura de muro.</li>
+<li><b>Regra do vizinho</b>No máximo 2 das 4 escolhas principais iguais às da casa ao lado, e nunca a mesma cor. Em 3.861 pares de vizinhos, só 1 ficou fora.</li>
+<li><b>Pesos de cada região</b>A mesma peça aparece com frequência diferente em cada lugar: laje em 55% das casas da Vila Nova e 65% do Morro; telhado de 4 águas em metade do Bairro Residencial.</li>
+<li><b>Idade</b>Casas velhas ganham sujeira de baixo para cima, reboco gasto e pichação; as novas saem limpas.</li>
+<li><b>Marcos feitos à mão</b>A igreja do morro, o shopping, o ferro-velho, o píer, a torre de antena, a caixa d'água da zona rural e os prédios do jogo atual não são sorteados.</li>
+</ol>
+<nav class="chips6" aria-label="Regiões"><a href="#r-vilanova">Vila Nova</a><a href="#r-morro">Vila do Morro</a><a href="#r-esperanca">Conjunto Esperança</a><a href="#r-residencial">Bairro Residencial</a><a href="#r-palmeiras">Bairro das Palmeiras</a><a href="#r-alto">Bairro Alto</a><a href="#r-jardim">Jardim das Flores</a><a href="#r-centro">Centro</a><a href="#r-praia">Praia do Sol</a><a href="#r-publica">Área Pública</a><a href="#r-lagoa">Lagoa da Messejana</a><a href="#r-rural">Zona Rural</a><a href="#r-distrito">Distrito Industrial</a><a href="#r-industrial">Zona Industrial</a><a href="#r-serra">Serra do Mirante</a></nav>
+<article class="r6" id="r-vilanova">
+<header><h3>Vila Nova</h3><span class="tag">Popular · onde o jogo começa</span></header>
+<div class="fx"><img src="fachadas/vilanova.svg" loading="lazy" alt="Frente de rua de exemplo em Vila Nova, desenhada com as regras da região" width="1840" height="342"></div>
+<div class="r6c">
+<div><p class="cara"><span class="sw"><i style="background:#8fd3c1"></i><i style="background:#f2b6c6"></i><i style="background:#f0d26b"></i><i style="background:#c2643d"></i><i style="background:#5fb3c7"></i></span>Verde-água, rosa, amarelo e tijolo; letreiros pintados à mão</p><div class="xs"><h4>Andares</h4><div class="bx"><i style="width:50.0%;background:#b8481a" title="1 andar 50%"></i><i style="width:35.0%;background:#e08a4f" title="2 andares 35%"></i><i style="width:12.0%;background:#f2c07a" title="3 andares 12%"></i><i style="width:3.0%;background:#9bb3a0" title="4 andares 3%"></i></div><p class="sg"><span>1 andar 50%</span> · <span>2 andares 35%</span> · <span>3 andares 12%</span> · <span>4 andares 3%</span></p></div><div class="xs"><h4>Telhado</h4><div class="bx"><i style="width:55.0%;background:#b8481a" title="laje 55%"></i><i style="width:25.0%;background:#e08a4f" title="telha de barro 25%"></i><i style="width:20.0%;background:#f2c07a" title="meia-água 20%"></i></div><p class="sg"><span>laje 55%</span> · <span>telha de barro 25%</span> · <span>meia-água 20%</span></p></div><div class="xs"><h4>Térreo</h4><div class="bx"><i style="width:60.0%;background:#b8481a" title="casa 60%"></i><i style="width:15.0%;background:#e08a4f" title="casa com garagem 15%"></i><i style="width:20.0%;background:#f2c07a" title="comércio 20%"></i><i style="width:5.0%;background:#9bb3a0" title="portão 5%"></i></div><p class="sg"><span>casa 60%</span> · <span>casa com garagem 15%</span> · <span>comércio 20%</span> · <span>portão 5%</span></p></div><div class="xs"><h4>Acabamento</h4><div class="bx"><i style="width:58.0%;background:#b8481a" title="pintado 58%"></i><i style="width:20.0%;background:#e08a4f" title="tijolo 20%"></i><i style="width:14.0%;background:#f2c07a" title="meio a meio 14%"></i><i style="width:8.0%;background:#9bb3a0" title="azulejo 8%"></i></div><p class="sg"><span>pintado 58%</span> · <span>tijolo 20%</span> · <span>meio a meio 14%</span> · <span>azulejo 8%</span></p></div><p class="note">Frente do lote: 5,0 a 8,0 m.</p><p class="comb">As escolhas principais dão mais de 14 milhões fachadas diferentes.</p></div>
+<dl><dt>Paredes</dt><dd>Reboco pintado em cores fortes, tijolo à mostra, meio a meio (térreo pintado e andar de tijolo) ou azulejo na frente; metade das casas com barrado escuro de sujeira</dd><dt>Telhados</dt><dd>Laje com caixa d&#x27;água azul, telha de barro ou meia-água de fibrocimento; 1 laje em cada 3 com ferro esperando o próximo andar</dd><dt>Rua</dt><dd>Paralelepípedo nas ruas principais (a Rua do Calçamento) e areia nas travessas</dd><dt>Calçada</dt><dd>Cada casa faz a sua: altura, piso e degrau diferentes (cimento, lajota vermelha, cerâmica)</dd><dt>Muros e portões</dt><dd>Casas coladas sem recuo; portão de ferro de correr pintado; grade em 85% das janelas; cobogó em algumas</dd><dt>Poste e fiação</dt><dd>Concreto a cada 34 m, fiação embolada, gatos, rolos de cabo, pipas e tênis pendurados no fio</dd><dt>Árvores</dt><dd>Castanhola, cajueiro, coqueiro e nim, uma árvore a cada 16 a 34 m</dd><dt>Na rua</dt><dd>Orelhão, lixeira, pinturas de muro (vereador, &quot;disk água e gás&quot;, aluga-se)</dd><dt>Carros</dt><dd>Fusca, Kombi, carro popular e muita moto</dd><dt>À noite</dt><dd>Luz laranja dos postes, janelas com luz de TV; bar e lan house abertos até tarde</dd></dl>
+</div>
+</article>
+<article class="r6" id="r-morro">
+<header><h3>Vila do Morro</h3><span class="tag">Popular · encosta</span></header>
+<div class="fx"><img src="fachadas/morro.svg" loading="lazy" alt="Frente de rua de exemplo em Vila do Morro, desenhada com as regras da região" width="1840" height="348"></div>
+<div class="r6c">
+<div><p class="cara"><span class="sw"><i style="background:#c2643d"></i><i style="background:#b9b3a6"></i><i style="background:#9fc3e6"></i><i style="background:#f0d26b"></i><i style="background:#3f78c9"></i></span>Laranja-tijolo e cinza-reboco, casas empilhadas</p><div class="xs"><h4>Andares</h4><div class="bx"><i style="width:35.0%;background:#b8481a" title="1 andar 35%"></i><i style="width:40.0%;background:#e08a4f" title="2 andares 40%"></i><i style="width:20.0%;background:#f2c07a" title="3 andares 20%"></i><i style="width:5.0%;background:#9bb3a0" title="4 andares 5%"></i></div><p class="sg"><span>1 andar 35%</span> · <span>2 andares 40%</span> · <span>3 andares 20%</span> · <span>4 andares 5%</span></p></div><div class="xs"><h4>Telhado</h4><div class="bx"><i style="width:65.0%;background:#b8481a" title="laje 65%"></i><i style="width:10.0%;background:#e08a4f" title="telha de barro 10%"></i><i style="width:25.0%;background:#f2c07a" title="meia-água 25%"></i></div><p class="sg"><span>laje 65%</span> · <span>telha de barro 10%</span> · <span>meia-água 25%</span></p></div><div class="xs"><h4>Térreo</h4><div class="bx"><i style="width:72.0%;background:#b8481a" title="casa 72%"></i><i style="width:15.0%;background:#e08a4f" title="comércio 15%"></i><i style="width:13.0%;background:#f2c07a" title="portão 13%"></i></div><p class="sg"><span>casa 72%</span> · <span>comércio 15%</span> · <span>portão 13%</span></p></div><div class="xs"><h4>Acabamento</h4><div class="bx"><i style="width:42.0%;background:#b8481a" title="pintado 42%"></i><i style="width:35.0%;background:#e08a4f" title="tijolo 35%"></i><i style="width:20.0%;background:#f2c07a" title="meio a meio 20%"></i><i style="width:3.0%;background:#9bb3a0" title="azulejo 3%"></i></div><p class="sg"><span>pintado 42%</span> · <span>tijolo 35%</span> · <span>meio a meio 20%</span> · <span>azulejo 3%</span></p></div><p class="note">Frente do lote: 4,5 a 7,5 m.</p><p class="comb">As escolhas principais dão mais de 10 milhões fachadas diferentes.</p></div>
+<dl><dt>Paredes</dt><dd>Tijolo à mostra em 1 de cada 3 casas, reboco pintado ou meio a meio; andares de cima quase sempre sem reboco</dd><dt>Telhados</dt><dd>Laje com varal e caixa d&#x27;água em 2 de cada 3 casas; o resto meia-água ou telha</dd><dt>Rua</dt><dd>Ladeira de cimento com frisos, becos de 1,5 a 3 m e escadarias</dd><dt>Calçada</dt><dd>Nenhuma: a porta dá direto no beco</dd><dt>Muros e portões</dt><dd>Quase sem muro; portões de ferro estreitos; escada por fora para o andar de cima</dd><dt>Poste e fiação</dt><dd>Concreto com fiação embolada e gatos</dd><dt>Árvores</dt><dd>Mangueiras e bananeiras nos quintais; plantas em lata</dd><dt>Na rua</dt><dd>Varal na laje, pipas e tênis no fio</dd><dt>Carros</dt><dd>Só moto (mototáxi)</dd><dt>À noite</dt><dd>Um mar de luzes amarelas na encosta</dd></dl>
+</div>
+</article>
+<article class="r6" id="r-esperanca">
+<header><h3>Conjunto Esperança</h3><span class="tag">Popular · conjunto habitacional</span></header>
+<div class="fx"><img src="fachadas/esperanca.svg" loading="lazy" alt="Frente de rua de exemplo em Conjunto Esperança, desenhada com as regras da região" width="1840" height="284"></div>
+<div class="r6c">
+<div><p class="cara"><span class="sw"><i style="background:#efe6d2"></i><i style="background:#c9a0dc"></i><i style="background:#5fb3c7"></i><i style="background:#e89a9a"></i><i style="background:#b8d98c"></i></span>A mesma planta de casa, nunca igual</p><div class="xs"><h4>Andares</h4><div class="bx"><i style="width:80.0%;background:#b8481a" title="1 andar 80%"></i><i style="width:20.0%;background:#e08a4f" title="2 andares 20%"></i></div><p class="sg"><span>1 andar 80%</span> · <span>2 andares 20%</span></p></div><div class="xs"><h4>Como o morador mudou</h4><div class="bx"><i style="width:20.0%;background:#b8481a" title="original 20%"></i><i style="width:30.0%;background:#e08a4f" title="só muro 30%"></i><i style="width:20.0%;background:#f2c07a" title="garagem 20%"></i><i style="width:15.0%;background:#9bb3a0" title="andar de cima 15%"></i><i style="width:15.0%;background:#5e7f8f" title="puxadinho com comércio 15%"></i></div><p class="sg"><span>original 20%</span> · <span>só muro 30%</span> · <span>garagem 20%</span> · <span>andar de cima 15%</span> · <span>puxadinho com comércio 15%</span></p></div><p class="note">Frente do lote: 9,0 m.</p><p class="comb">As escolhas principais dão 1.800 fachadas diferentes.</p></div>
+<dl><dt>Paredes</dt><dd>Casa-embrião de 6 × 7 m, bege; só 1 em cada 5 continua original</dd><dt>Telhados</dt><dd>Telha de barro; quem subiu um andar fez laje ou telhado novo</dd><dt>Rua</dt><dd>Asfalto velho com remendos, 10 m de largura</dd><dt>Calçada</dt><dd>Estreita, cada lote com piso próprio</dd><dt>Muros e portões</dt><dd>Cada morador fez o seu muro: altura, cor e grade diferentes; garagem que virou comércio</dd><dt>Poste e fiação</dt><dd>Concreto, fiação normal</dd><dt>Árvores</dt><dd>Nim, castanhola e cajueiro plantados pelos moradores</dd><dt>Na rua</dt><dd>Pipas, lixeira, pinturas de muro</dd><dt>Carros</dt><dd>Fusca, carro popular, moto</dd><dt>À noite</dt><dd>Luz laranja; a praça central iluminada</dd></dl>
+</div>
+</article>
+<article class="r6" id="r-residencial">
+<header><h3>Bairro Residencial</h3><span class="tag">Classe média</span></header>
+<div class="fx"><img src="fachadas/residencial.svg" loading="lazy" alt="Frente de rua de exemplo em Bairro Residencial, desenhada com as regras da região" width="1840" height="284"></div>
+<div class="r6c">
+<div><p class="cara"><span class="sw"><i style="background:#f3ead7"></i><i style="background:#f4e2c8"></i><i style="background:#e6efd8"></i><i style="background:#b5542f"></i><i style="background:#2f6b32"></i></span>Bege, salmão, verde-claro e telha de barro</p><div class="xs"><h4>Andares</h4><div class="bx"><i style="width:55.0%;background:#b8481a" title="1 andar 55%"></i><i style="width:45.0%;background:#e08a4f" title="2 andares 45%"></i></div><p class="sg"><span>1 andar 55%</span> · <span>2 andares 45%</span></p></div><div class="xs"><h4>Telhado</h4><div class="bx"><i style="width:50.0%;background:#b8481a" title="4 águas 50%"></i><i style="width:30.0%;background:#e08a4f" title="telha de barro 30%"></i><i style="width:20.0%;background:#f2c07a" title="platibanda 20%"></i></div><p class="sg"><span>4 águas 50%</span> · <span>telha de barro 30%</span> · <span>platibanda 20%</span></p></div><div class="xs"><h4>Acabamento</h4><div class="bx"><i style="width:65.0%;background:#b8481a" title="pintado 65%"></i><i style="width:20.0%;background:#e08a4f" title="pedra 20%"></i><i style="width:15.0%;background:#f2c07a" title="cobogó 15%"></i></div><p class="sg"><span>pintado 65%</span> · <span>pedra 20%</span> · <span>cobogó 15%</span></p></div><p class="note">Frente do lote: 10,0 a 12,0 m.</p><p class="comb">As escolhas principais dão mais de 12 mil fachadas diferentes.</p></div>
+<dl><dt>Paredes</dt><dd>Reboco liso em tons claros; pedra na fachada em 1 de cada 5; cobogó na varanda</dd><dt>Telhados</dt><dd>Telhado de 4 águas, de 2 águas ou platibanda reta</dd><dt>Rua</dt><dd>Asfalto de 12 m com quebra-molas e placa com o nome da rua</dd><dt>Calçada</dt><dd>Cimento com faixa de grama onde ficam as árvores</dd><dt>Muros e portões</dt><dd>Muro baixo com grade, muro de 2 m ou só grade; portão de garagem de correr ou basculante</dd><dt>Poste e fiação</dt><dd>Concreto com transformador</dd><dt>Árvores</dt><dd>Oitis e fícus a cada 10 a 16 m, jardim na frente</dd><dt>Na rua</dt><dd>Placa de rua, placa de quebra-molas</dd><dt>Carros</dt><dd>Gol, Uno, sedã</dd><dt>À noite</dt><dd>Luz amarelada, garagens fechadas, rua silenciosa</dd></dl>
+</div>
+</article>
+<article class="r6" id="r-palmeiras">
+<header><h3>Bairro das Palmeiras</h3><span class="tag">Classe média · mais novo</span></header>
+<div class="fx"><img src="fachadas/palmeiras.svg" loading="lazy" alt="Frente de rua de exemplo em Bairro das Palmeiras, desenhada com as regras da região" width="1840" height="284"></div>
+<div class="r6c">
+<div><p class="cara"><span class="sw"><i style="background:#f6f1e4"></i><i style="background:#dfe8f0"></i><i style="background:#e9dcc0"></i><i style="background:#b5542f"></i><i style="background:#5a9a45"></i></span>Cores claras, telha aparente e palmeiras em fila</p><div class="xs"><h4>Andares</h4><div class="bx"><i style="width:60.0%;background:#b8481a" title="1 andar 60%"></i><i style="width:40.0%;background:#e08a4f" title="2 andares 40%"></i></div><p class="sg"><span>1 andar 60%</span> · <span>2 andares 40%</span></p></div><div class="xs"><h4>Telhado</h4><div class="bx"><i style="width:45.0%;background:#b8481a" title="4 águas 45%"></i><i style="width:40.0%;background:#e08a4f" title="telha de barro 40%"></i><i style="width:15.0%;background:#f2c07a" title="platibanda 15%"></i></div><p class="sg"><span>4 águas 45%</span> · <span>telha de barro 40%</span> · <span>platibanda 15%</span></p></div><div class="xs"><h4>Acabamento</h4><div class="bx"><i style="width:75.0%;background:#b8481a" title="pintado 75%"></i><i style="width:15.0%;background:#e08a4f" title="pedra 15%"></i><i style="width:10.0%;background:#f2c07a" title="cobogó 10%"></i></div><p class="sg"><span>pintado 75%</span> · <span>pedra 15%</span> · <span>cobogó 10%</span></p></div><p class="note">Frente do lote: 10,0 a 12,5 m.</p><p class="comb">As escolhas principais dão mais de 12 mil fachadas diferentes.</p></div>
+<dl><dt>Paredes</dt><dd>Casas dos anos 90, reboco claro, sobrados geminados; pedra e cobogó em poucas</dd><dt>Telhados</dt><dd>4 águas ou 2 águas com telha aparente</dd><dt>Rua</dt><dd>Asfalto novo com faixa no meio</dd><dt>Calçada</dt><dd>Cimento com faixa de grama</dd><dt>Muros e portões</dt><dd>Muro com grade e portão de garagem</dd><dt>Poste e fiação</dt><dd>Concreto com fiação nova e arrumada</dd><dt>Árvores</dt><dd>Palmeiras em fila a cada 9 a 12 m; passeio ao longo do riacho</dd><dt>Na rua</dt><dd>Placa de rua</dd><dt>Carros</dt><dd>Carro popular, sedã</dd><dt>À noite</dt><dd>Luz amarelada, rua do riacho iluminada</dd></dl>
+</div>
+</article>
+<article class="r6" id="r-alto">
+<header><h3>Bairro Alto</h3><span class="tag">Rico</span></header>
+<div class="fx"><img src="fachadas/alto.svg" loading="lazy" alt="Frente de rua de exemplo em Bairro Alto, desenhada com as regras da região" width="2440" height="392"></div>
+<div class="r6c">
+<div><p class="cara"><span class="sw"><i style="background:#fbf8f2"></i><i style="background:#dcd6cc"></i><i style="background:#a87c52"></i><i style="background:#3d4d58"></i><i style="background:#f2c22e"></i></span>Branco, cinza, madeira e vidro escuro; rua silenciosa</p><div class="xs"><h4>Andares</h4><div class="bx"><i style="width:20.0%;background:#b8481a" title="1 andar 20%"></i><i style="width:60.0%;background:#e08a4f" title="2 andares 60%"></i><i style="width:20.0%;background:#f2c07a" title="3 andares 20%"></i></div><p class="sg"><span>1 andar 20%</span> · <span>2 andares 60%</span> · <span>3 andares 20%</span></p></div><div class="xs"><h4>Telhado</h4><div class="bx"><i style="width:45.0%;background:#b8481a" title="4 águas 45%"></i><i style="width:35.0%;background:#e08a4f" title="caixote 35%"></i><i style="width:20.0%;background:#f2c07a" title="neocolonial 20%"></i></div><p class="sg"><span>4 águas 45%</span> · <span>caixote 35%</span> · <span>neocolonial 20%</span></p></div><p class="note">Frente do lote: 20,0 a 30,0 m.</p><p class="comb">As escolhas principais dão mais de 3 mil fachadas diferentes.</p></div>
+<dl><dt>Paredes</dt><dd>Reboco liso claro, pedra, madeira no andar de cima e muito vidro</dd><dt>Telhados</dt><dd>4 águas grande, caixote moderno ou neocolonial com arcos</dd><dt>Rua</dt><dd>Asfalto novo, ruas curvas de 15 m em laços</dd><dt>Calçada</dt><dd>Larga, com grama</dd><dt>Muros e portões</dt><dd>Muro de 2,8 m com cerca elétrica, grade alta ou mureta com vidro; portão automático de 5 m; guaritas</dd><dt>Poste e fiação</dt><dd>Concreto com fiação organizada (3 fios)</dd><dt>Árvores</dt><dd>Palmeiras-imperiais, ipês amarelos e rosa, oitis e gramado</dd><dt>Na rua</dt><dd>Guarita de segurança</dd><dt>Carros</dt><dd>Caminhonete, sedã</dd><dt>À noite</dt><dd>Luz branca quente, jardins iluminados, rua vazia</dd></dl>
+</div>
+</article>
+<article class="r6" id="r-jardim">
+<header><h3>Jardim das Flores</h3><span class="tag">Rico · perto da praia</span></header>
+<div class="fx"><img src="fachadas/jardim.svg" loading="lazy" alt="Frente de rua de exemplo em Jardim das Flores, desenhada com as regras da região" width="2440" height="794"></div>
+<div class="r6c">
+<div><p class="cara"><span class="sw"><i style="background:#2f6b32"></i><i style="background:#fbf8f2"></i><i style="background:#f2c22e"></i><i style="background:#e68bb3"></i><i style="background:#efe7da"></i></span>Verde-escuro, branco e flores amarelas e rosa</p><div class="xs"><h4>Andares</h4><div class="bx"><i style="width:30.0%;background:#b8481a" title="1 andar 30%"></i><i style="width:55.0%;background:#e08a4f" title="2 andares 55%"></i><i style="width:15.0%;background:#f2c07a" title="3 andares 15%"></i></div><p class="sg"><span>1 andar 30%</span> · <span>2 andares 55%</span> · <span>3 andares 15%</span></p></div><div class="xs"><h4>Telhado</h4><div class="bx"><i style="width:50.0%;background:#b8481a" title="4 águas 50%"></i><i style="width:30.0%;background:#e08a4f" title="caixote 30%"></i><i style="width:20.0%;background:#f2c07a" title="neocolonial 20%"></i></div><p class="sg"><span>4 águas 50%</span> · <span>caixote 30%</span> · <span>neocolonial 20%</span></p></div><p class="note">Frente do lote: 20,0 a 28,0 m.</p><p class="comb">As escolhas principais dão mais de 3 mil fachadas diferentes.</p></div>
+<dl><dt>Paredes</dt><dd>Casarões dos anos 70 e 80 e prédios de 8 a 15 andares (1 lote em cada 4 perto da praia)</dd><dt>Telhados</dt><dd>4 águas, caixote ou neocolonial; prédios com caixa d&#x27;água no topo</dd><dt>Rua</dt><dd>Asfalto de 15 m</dd><dt>Calçada</dt><dd>Larga, com floreiras</dd><dt>Muros e portões</dt><dd>Muro alto com grade decorada; portaria de prédio</dd><dt>Poste e fiação</dt><dd>Concreto com fiação organizada</dd><dt>Árvores</dt><dd>Ipês amarelos e rosa e oitis; praça arborizada</dd><dt>Na rua</dt><dd>Placa de rua</dd><dt>Carros</dt><dd>Sedã, caminhonete</dd><dt>À noite</dt><dd>Janelas dos prédios acesas, praça com postes</dd></dl>
+</div>
+</article>
+<article class="r6" id="r-centro">
+<header><h3>Centro</h3><span class="tag">Comércio e serviços</span></header>
+<div class="fx"><img src="fachadas/centro.svg" loading="lazy" alt="Frente de rua de exemplo em Centro, desenhada com as regras da região" width="1840" height="492"></div>
+<div class="r6c">
+<div><p class="cara"><span class="sw"><i style="background:#c0392b"></i><i style="background:#1f6fb2"></i><i style="background:#d68910"></i><i style="background:#27864a"></i><i style="background:#e8d5a9"></i></span>Placas coloridas por todo lado</p><div class="xs"><h4>Tipo de prédio</h4><div class="bx"><i style="width:40.0%;background:#b8481a" title="loja térrea 40%"></i><i style="width:30.0%;background:#e08a4f" title="sobrado antigo 30%"></i><i style="width:30.0%;background:#f2c07a" title="prédio de 4 a 8 andares 30%"></i></div><p class="sg"><span>loja térrea 40%</span> · <span>sobrado antigo 30%</span> · <span>prédio de 4 a 8 andares 30%</span></p></div><p class="note">Frente do lote: 8,0 a 15,0 m.</p></div>
+<dl><dt>Paredes</dt><dd>Reboco pintado e pastilha; sobrados antigos com platibanda e frontão</dd><dt>Telhados</dt><dd>Loja térrea, sobrado antigo ou prédio de 4 a 8 andares</dd><dt>Rua</dt><dd>Asfalto com faixa amarela dupla, faixa de pedestre e semáforo; um calçadão</dd><dt>Calçada</dt><dd>Ladrilho hidráulico; sem muro, lojas abertas para a calçada</dd><dt>Muros e portões</dt><dd>Porta de enrolar ou vitrine, placas grandes e toldos</dd><dt>Poste e fiação</dt><dd>Concreto com muita fiação</dd><dt>Árvores</dt><dd>Pouco: fícus na praça da matriz</dd><dt>Na rua</dt><dd>Orelhão, banca de revista, camelô, ponto de ônibus, lixeira</dd><dt>Carros</dt><dd>Kombi de lotação, táxi, moto</dd><dt>À noite</dt><dd>Luz branca, letreiros acesos; quase tudo fecha às 19h</dd></dl>
+</div>
+</article>
+<article class="r6" id="r-praia">
+<header><h3>Praia do Sol</h3><span class="tag">Orla</span></header>
+<div class="fx"><img src="fachadas/praia.svg" loading="lazy" alt="Frente de rua de exemplo em Praia do Sol, desenhada com as regras da região" width="1840" height="304"></div>
+<div class="r6c">
+<div><p class="cara"><span class="sw"><i style="background:#5fa8c9"></i><i style="background:#e3d3a8"></i><i style="background:#ffffff"></i><i style="background:#f7d06b"></i><i style="background:#2b2b2b"></i></span>Azul do mar, areia e branco</p><div class="xs"><h4>Tipo de prédio</h4><div class="bx"><i style="width:45.0%;background:#b8481a" title="casa de veraneio 45%"></i><i style="width:35.0%;background:#e08a4f" title="pousada 35%"></i><i style="width:20.0%;background:#f2c07a" title="barraca 20%"></i></div><p class="sg"><span>casa de veraneio 45%</span> · <span>pousada 35%</span> · <span>barraca 20%</span></p></div><p class="note">Frente do lote: 10,0 a 16,0 m.</p></div>
+<dl><dt>Paredes</dt><dd>Casas de veraneio brancas ou coloridas e pousadas de 2 a 3 andares</dd><dt>Telhados</dt><dd>Telha de barro com beiral largo; barracas de palha ou lona</dd><dt>Rua</dt><dd>Avenida Beira-Mar em asfalto</dd><dt>Calçada</dt><dd>Calçadão de pedra portuguesa em ondas</dd><dt>Muros e portões</dt><dd>Mureta baixa; barracas abertas</dd><dt>Poste e fiação</dt><dd>Luminária ornamental de 2 globos, sem fios</dd><dt>Árvores</dt><dd>Coqueiros e castanholas; vegetação de duna</dd><dt>Na rua</dt><dd>Ponto de ônibus, lixeira, jangadas na areia</dd><dt>Carros</dt><dd>Buggy, carro popular</dd><dt>À noite</dt><dd>Calçadão iluminado e barracas com luz de festa</dd></dl>
+</div>
+</article>
+<article class="r6" id="r-publica">
+<header><h3>Área Pública</h3><span class="tag">Serviços e instituições</span></header>
+<div class="fx"><img src="fachadas/publica.svg" loading="lazy" alt="Frente de rua de exemplo em Área Pública, desenhada com as regras da região" width="2640" height="284"></div>
+<div class="r6c">
+<div><p class="cara"><span class="sw"><i style="background:#f4f2ec"></i><i style="background:#1f5fa0"></i><i style="background:#2e9e5b"></i><i style="background:#1f3f7a"></i><i style="background:#c0392b"></i></span>Prédios brancos com faixas coloridas e letreiros oficiais</p><div class="xs"><h4>Tipo de prédio</h4><div class="bx"><i style="width:50.0%;background:#b8481a" title="reparticao 50%"></i><i style="width:20.0%;background:#e08a4f" title="creche 20%"></i><i style="width:15.0%;background:#f2c07a" title="ginasio 15%"></i><i style="width:15.0%;background:#9bb3a0" title="igreja 15%"></i></div><p class="sg"><span>reparticao 50%</span> · <span>creche 20%</span> · <span>ginasio 15%</span> · <span>igreja 15%</span></p></div><p class="note">Frente do lote: 34,0 a 52,0 m.</p></div>
+<dl><dt>Paredes</dt><dd>Prédios brancos com faixa colorida de cada órgão (azul na escola, verde no posto, azul-escuro na delegacia, vermelho nos bombeiros)</dd><dt>Telhados</dt><dd>Laje com platibanda ou telha de barro</dd><dt>Rua</dt><dd>Asfalto com faixa de pedestre</dd><dt>Calçada</dt><dd>Cimento com meio-fio pintado de branco</dd><dt>Muros e portões</dt><dd>Grade verde, muro com pintura oficial, mastros de bandeira</dd><dt>Poste e fiação</dt><dd>Concreto, fiação normal</dd><dt>Árvores</dt><dd>Oitis e nim; praça cívica</dd><dt>Na rua</dt><dd>Mastro, ponto de ônibus, lixeira</dd><dt>Carros</dt><dd>Viatura, carro popular</dd><dt>À noite</dt><dd>Bem iluminada; delegacia e bombeiros acesos a noite toda</dd></dl>
+</div>
+</article>
+<article class="r6" id="r-lagoa">
+<header><h3>Lagoa da Messejana</h3><span class="tag">Lazer, pesca e eventos</span></header>
+<div class="fx"><img src="fachadas/lagoa.svg" loading="lazy" alt="Frente de rua de exemplo em Lagoa da Messejana, desenhada com as regras da região" width="1840" height="320"></div>
+<div class="r6c">
+<div><p class="cara"><span class="sw"><i style="background:#5fa8c9"></i><i style="background:#8a5a35"></i><i style="background:#2f6b5a"></i><i style="background:#c4b49a"></i><i style="background:#e4edf3"></i></span>Azul-esverdeado e madeira</p><div class="xs"><h4>Tipo de prédio</h4><div class="bx"><i style="width:45.0%;background:#b8481a" title="quiosque 45%"></i><i style="width:40.0%;background:#e08a4f" title="casa antiga 40%"></i><i style="width:15.0%;background:#f2c07a" title="palco 15%"></i></div><p class="sg"><span>quiosque 45%</span> · <span>casa antiga 40%</span> · <span>palco 15%</span></p></div><p class="note">Frente do lote: 12,0 a 20,0 m.</p></div>
+<dl><dt>Paredes</dt><dd>Quiosques de madeira e casas antigas da margem sul com azulejo e janelas de madeira</dd><dt>Telhados</dt><dd>Quiosques de telha em 4 águas; palco de treliça</dd><dt>Rua</dt><dd>Avenida da Lagoa em asfalto com ciclofaixa</dd><dt>Calçada</dt><dd>Calçadão de bloquete</dd><dt>Muros e portões</dt><dd>Sem muro do lado da água</dd><dt>Poste e fiação</dt><dd>Luminária ornamental</dd><dt>Árvores</dt><dd>Carnaúbas e coqueiros; aguapés na margem</dd><dt>Na rua</dt><dd>Lixeira, pedalinhos, píeres</dd><dt>Carros</dt><dd>Carro popular, moto</dd><dt>À noite</dt><dd>Quiosques acesos; palco nos fins de semana</dd></dl>
+</div>
+</article>
+<article class="r6" id="r-rural">
+<header><h3>Zona Rural</h3><span class="tag">Chácaras e produção</span></header>
+<div class="fx"><img src="fachadas/rural.svg" loading="lazy" alt="Frente de rua de exemplo em Zona Rural, desenhada com as regras da região" width="2440" height="316"></div>
+<div class="r6c">
+<div><p class="cara"><span class="sw"><i style="background:#b36b43"></i><i style="background:#f2efe6"></i><i style="background:#4f8a3d"></i><i style="background:#b5674a"></i><i style="background:#3f78c9"></i></span>Terra vermelha, verde e paredes caiadas</p><div class="xs"><h4>Tipo de prédio</h4><div class="bx"><i style="width:60.0%;background:#b8481a" title="casa de alpendre 60%"></i><i style="width:20.0%;background:#e08a4f" title="casa de farinha 20%"></i><i style="width:20.0%;background:#f2c07a" title="venda 20%"></i></div><p class="sg"><span>casa de alpendre 60%</span> · <span>casa de farinha 20%</span> · <span>venda 20%</span></p></div><p class="note">Frente do lote: 30,0 a 45,0 m.</p></div>
+<dl><dt>Paredes</dt><dd>Casas caiadas com barrado vermelho e janelas de madeira</dd><dt>Telhados</dt><dd>Telha de barro com alpendre</dd><dt>Rua</dt><dd>Estrada de terra (piçarra) com sulcos</dd><dt>Calçada</dt><dd>Nenhuma: mato na beira</dd><dt>Muros e portões</dt><dd>Cerca de estaca e arame; porteiras</dd><dt>Poste e fiação</dt><dd>Madeira a cada 45 m, 2 fios</dd><dt>Árvores</dt><dd>Cajueiros, mangueiras, carnaúbas e roças</dd><dt>Na rua</dt><dd>Porteira, caixa d&#x27;água elevada</dd><dt>Carros</dt><dd>Picape, carroça de burro</dd><dt>À noite</dt><dd>Escuro, poucas lâmpadas e céu estrelado</dd></dl>
+</div>
+</article>
+<article class="r6" id="r-distrito">
+<header><h3>Distrito Industrial</h3><span class="tag">Oficinas e depósitos</span></header>
+<div class="fx"><img src="fachadas/distrito.svg" loading="lazy" alt="Frente de rua de exemplo em Distrito Industrial, desenhada com as regras da região" width="2240" height="354"></div>
+<div class="r6c">
+<div><p class="cara"><span class="sw"><i style="background:#8e9399"></i><i style="background:#f1c40f"></i><i style="background:#c0392b"></i><i style="background:#6a6863"></i><i style="background:#cfc8b8"></i></span>Cinza e amarelo de sinalização</p><div class="xs"><h4>Tipo de prédio</h4><div class="bx"><i style="width:50.0%;background:#b8481a" title="oficina 50%"></i><i style="width:25.0%;background:#e08a4f" title="galpão 25%"></i><i style="width:25.0%;background:#f2c07a" title="ferro-velho (um só) 25%"></i></div><p class="sg"><span>oficina 50%</span> · <span>galpão 25%</span> · <span>ferro-velho (um só) 25%</span></p></div><p class="note">Frente do lote: 22,0 a 40,0 m.</p></div>
+<dl><dt>Paredes</dt><dd>Reboco gasto, chapa e muro pichado</dd><dt>Telhados</dt><dd>Fibrocimento e telha metálica</dd><dt>Rua</dt><dd>Asfalto remendado, buracos e manchas de óleo</dd><dt>Calçada</dt><dd>Quebrada</dd><dt>Muros e portões</dt><dd>Muro pichado, portão de chapa, pátios com sucata</dd><dt>Poste e fiação</dt><dd>Concreto, fiação normal</dd><dt>Árvores</dt><dd>Mato nos terrenos baldios</dd><dt>Na rua</dt><dd>Pilhas de pneus</dd><dt>Carros</dt><dd>Caminhão, picape</dd><dt>À noite</dt><dd>Luz laranja, oficinas fechadas</dd></dl>
+</div>
+</article>
+<article class="r6" id="r-industrial">
+<header><h3>Zona Industrial</h3><span class="tag">Fábricas e galpões</span></header>
+<div class="fx"><img src="fachadas/industrial.svg" loading="lazy" alt="Frente de rua de exemplo em Zona Industrial, desenhada com as regras da região" width="2640" height="354"></div>
+<div class="r6c">
+<div><p class="cara"><span class="sw"><i style="background:#9aa3a8"></i><i style="background:#14466e"></i><i style="background:#cfcac0"></i><i style="background:#a35a3c"></i><i style="background:#b3b0a8"></i></span>Cinza e azul de letreiro de fábrica</p><div class="xs"><h4>Tipo de prédio</h4><div class="bx"><i style="width:80.0%;background:#b8481a" title="galpão 80%"></i><i style="width:20.0%;background:#e08a4f" title="oficina 20%"></i></div><p class="sg"><span>galpão 80%</span> · <span>oficina 20%</span></p></div><p class="note">Frente do lote: 45,0 a 70,0 m.</p></div>
+<dl><dt>Paredes</dt><dd>Galpões de 45 a 70 m, chapa e muro de placa de concreto com arame farpado</dd><dt>Telhados</dt><dd>Telhado metálico em arco; chaminé em 2 de cada 5 galpões</dd><dt>Rua</dt><dd>Pavimento de concreto de 16,4 m</dd><dt>Calçada</dt><dd>Nenhuma ou só de um lado</dd><dt>Muros e portões</dt><dd>Muro de placa, guarita e balança</dd><dt>Poste e fiação</dt><dd>Poste de 12 m com refletor</dd><dt>Árvores</dt><dd>Cinturão de árvores separando dos bairros</dd><dt>Na rua</dt><dd>Caminhões parados</dd><dt>Carros</dt><dd>Caminhões</dd><dt>À noite</dt><dd>Refletores e turno da madrugada</dd></dl>
+</div>
+</article>
+<article class="r6" id="r-serra">
+<header><h3>Serra do Mirante</h3><span class="tag">Natural · mirante</span></header>
+<div class="fx"><img src="fachadas/serra.svg" loading="lazy" alt="Frente de rua de exemplo em Serra do Mirante, desenhada com as regras da região" width="2040" height="374"></div>
+<div class="r6c">
+<div><p class="cara"><span class="sw"><i style="background:#2f5d2a"></i><i style="background:#4a7d36"></i><i style="background:#8d8a83"></i><i style="background:#d8d4cc"></i><i style="background:#e74c3c"></i></span>Verde-escuro e rocha; à noite, a luz vermelha da antena</p><div class="xs"><h4>Tipo de prédio</h4><div class="bx"><i style="width:70.0%;background:#b8481a" title="mata 70%"></i><i style="width:15.0%;background:#e08a4f" title="barraca de lanche 15%"></i><i style="width:15.0%;background:#f2c07a" title="casa do vigia 15%"></i></div><p class="sg"><span>mata 70%</span> · <span>barraca de lanche 15%</span> · <span>casa do vigia 15%</span></p></div><p class="note">Frente do lote: 18,0 a 30,0 m.</p></div>
+<dl><dt>Paredes</dt><dd>Só a casa do vigia, a barraca de lanche, o mirante e a torre de antena</dd><dt>Telhados</dt><dd>Telha de barro e fibrocimento</dd><dt>Rua</dt><dd>Estrada estreita de asfalto velho com mureta e refletores vermelhos; trilhas de terra</dd><dt>Calçada</dt><dd>Nenhuma</dd><dt>Muros e portões</dt><dd>Mureta de concreto na beira da estrada</dd><dt>Poste e fiação</dt><dd>Madeira, 2 fios</dd><dt>Árvores</dt><dd>Mata fechada de vários verdes e pedras</dd><dt>Na rua</dt><dd>Mirante com guarda-corpo, cachoeira</dd><dt>Carros</dt><dd>Picape</dd><dt>À noite</dt><dd>Muito escuro; só a luz vermelha da antena</dd></dl>
+</div>
+</article>
+<h3>32 materiais para a cidade inteira</h3>
+<p>No 3D, a cor vai em cada peça, não na textura. Assim, poucos materiais pintam todas as casas, e o celular guarda poucas texturas.</p>
+<div class="mats"><div><h4>Paredes</h4><ul class="mat"><li><i style="background:#e9c46a"></i>Reboco pintado</li><li><i style="background:#b9b3a6"></i>Reboco sem pintura</li><li><i style="background:#c2643d"></i>Tijolo à mostra</li><li><i style="background:#e4edf3"></i>Azulejo de fachada</li><li><i style="background:#d6e3c4"></i>Pastilha</li><li><i style="background:#b9ab93"></i>Pedra de fachada</li><li><i style="background:#ebe4d4"></i>Cobogó</li><li><i style="background:#f2efe6"></i>Parede caiada</li><li><i style="background:#a87c52"></i>Madeira</li><li><i style="background:#cfcac0"></i>Muro de placa</li><li><i style="background:#7d848b"></i>Chapa de aço</li></ul></div><div><h4>Janelas, portas e grades</h4><ul class="mat"><li><i style="background:#a9cfe3"></i>Vidro</li><li><i style="background:#3d4d58"></i>Vidro escuro</li><li><i style="background:#5c6066"></i>Ferro pintado (grade, portão)</li><li><i style="background:#8e9399"></i>Porta de enrolar</li></ul></div><div><h4>Telhados</h4><ul class="mat"><li><i style="background:#b5542f"></i>Telha de barro</li><li><i style="background:#9a9a96"></i>Fibrocimento</li><li><i style="background:#d9d4c7"></i>Laje de concreto</li><li><i style="background:#9aa3a8"></i>Telha metálica</li></ul></div><div><h4>Pisos</h4><ul class="mat"><li><i style="background:#5d5d5d"></i>Asfalto</li><li><i style="background:#6a6863"></i>Asfalto remendado</li><li><i style="background:#8f8a80"></i>Paralelepípedo</li><li><i style="background:#a9a59c"></i>Cimento com frisos</li><li><i style="background:#b3b0a8"></i>Pavimento de concreto</li><li><i style="background:#b36b43"></i>Terra (piçarra)</li><li><i style="background:#e3d3a8"></i>Areia</li><li><i style="background:#2b2b2b"></i>Pedra portuguesa</li><li><i style="background:#c9c3b6"></i>Ladrilho hidráulico</li><li><i style="background:#c4b49a"></i>Bloquete</li><li><i style="background:#b8644a"></i>Lajota vermelha</li><li><i style="background:#8fbf6a"></i>Grama</li><li><i style="background:#5fa8c9"></i>Água</li></ul></div></div>
+</div>
+</section>
+
+<section class="band alt2" id="etapa7">
+<div class="wrap">
+<h2>Etapa 7: a cidade vira um arquivo que o jogo lê, em blocos de 250 m</h2>
+<div class="kf">
+<div><b>2,6 MB</b><span>cidade.json, ou 382 KB compactado</span></div>
+<div><b>236 KB</b><span>relevo.bin, a grade de alturas</span></div>
+<div><b>96 blocos</b><span>de 250 × 250 m; 62 têm construção</span></div>
+<div><b>8 entregas</b><span>todas jogáveis</span></div>
+</div>
+<h3>O que tem no arquivo</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Parte</th><th>Quantos</th><th>O que guarda</th></tr></thead><tbody><tr><td>Ruas</td><td>244 trechos</td><td>Nome, tipo, largura, mão, velocidade, piso e a altura de cada ponto</td></tr><tr><td>Cruzamentos</td><td>65</td><td>Rotatória, semáforo ou preferencial, com posição e raio</td></tr><tr><td>Quarteirões</td><td>254</td><td>Contorno de cada um</td></tr><tr><td>Lotes</td><td>5.659</td><td>Contorno, rua da frente, direção da rua, altura do chão e a ficha do prédio</td></tr><tr><td>Miolos de quarteirão</td><td>158</td><td>Quintais, pátios, bosques, estacionamentos e roças</td></tr><tr><td>Serviços</td><td>140</td><td>Nome, tipo, posição e os lotes que ocupam</td></tr><tr><td>Ônibus</td><td>4 linhas e 47 paradas</td><td>Trajeto e paradas de cada linha</td></tr><tr><td>Natureza</td><td>mar, praia, lagoa, ilha, 2 riachos, 2 cachoeiras, praças</td><td>Contornos e alturas</td></tr><tr><td>Regiões</td><td>15</td><td>Contorno, classe e cor</td></tr><tr><td>Materiais e kits</td><td>32 materiais, 15 kits de rua, 15 kits de prédio</td><td>As regras da etapa 6, para o jogo montar o que falta</td></tr><tr><td>Índice dos blocos</td><td>62 de 96 blocos</td><td>Quais lotes, ruas e serviços ficam em cada bloco de 250 m</td></tr><tr><td>Relevo (relevo.bin)</td><td>60.501 alturas</td><td>Grade de 10 m, de 4,0 m a 119,5 m</td></tr></tbody></table></div>
+<h3>Um lote como o jogo vai ler</h3>
+<p>Uma casa da Vila Nova, perto da Rua do Calçamento: 6,7 m de frente, sobrado com loja embaixo, telha de barro, laranja no térreo e rosa em cima, com grade e varanda. O jogo monta a casa a partir desta ficha; a semente decide os detalhes pequenos, como a posição das janelas.</p>
+<div class="codigo"><button class="copiar" type="button" id="copiar">Copiar</button><pre><code id="lote-ex">{
+  &quot;id&quot;: 1923,
+  &quot;quadra&quot;: 88,
+  &quot;regiao&quot;: &quot;vilanova&quot;,
+  &quot;via&quot;: &quot;vilanova_sul8_0&quot;,
+  &quot;frente&quot;: [878.5, 900.4],
+  &quot;dir&quot;: -0.008,
+  &quot;largura&quot;: 6.7,
+  &quot;fundo_m&quot;: 18.0,
+  &quot;y&quot;: 16.3,
+  &quot;contorno&quot;: [[860.5, 900.8], [878.5, 900.8], [878.4, 894.1], [860.4, 894.4]],
+  &quot;predio&quot;: {
+    &quot;classe&quot;: &quot;popular&quot;,
+    &quot;andares&quot;: 2,
+    &quot;telhado&quot;: &quot;colonial&quot;,
+    &quot;terreo&quot;: &quot;comercio&quot;,
+    &quot;acabamento&quot;: &quot;pintado&quot;,
+    &quot;cor&quot;: &quot;#ef9d5a&quot;,
+    &quot;cor2&quot;: &quot;#f2b6c6&quot;,
+    &quot;idade&quot;: &quot;ok&quot;,
+    &quot;extras&quot;: [&quot;grade&quot;, &quot;varanda&quot;],
+    &quot;semente&quot;: 2923
+  }
+}</code></pre></div>
+<div class="cols">
+<div>
+<h3>Como roda no celular</h3>
+<ul class="rules"><li><b>Blocos</b>O jogo carrega só os blocos a até 375 m do jogador (500 m no computador). O resto aparece como silhueta até a neblina.</li><li><b>Detalhe por distância</b>Perto (até 120 m): casa completa, com janelas, portões, muros e objetos. Médio (até 300 m): caixa pintada com a textura da fachada. Longe: o bloco inteiro num objeto só.</li><li><b>Peças repetidas</b>Árvores, postes, carros parados, caixas d&#x27;água e antenas são desenhados de uma vez por tipo, mesmo que sejam centenas.</li><li><b>Colisão</b>Só a até 150 m do jogador: as casas viram caixas e o chão vira uma grade de altura.</li><li><b>Limite no celular</b>Até 150 chamadas de desenho e 300 mil triângulos na tela, 2 texturas de 2048 px e sombra só no personagem e nos carros por perto.</li><li><b>Meta</b>30 quadros por segundo num celular intermediário e 60 no computador.</li></ul>
+</div>
+<div>
+<h3>Terreno, ruas e lotes no 3D</h3>
+<p>O relevo vem numa grade de 10 m, de 4,0 m na praia a 119,5 m no topo da serra. Na montagem:</p>
+<ul>
+<li>Toda rua fica plana de um lado ao outro, com rampa máxima por tipo: 6% nas avenidas e 18% na ladeira do morro.</li>
+<li>Cada lote vira um platô na altura da calçada, com muro de arrimo onde o terreno cai mais de 1 m.</li>
+<li>O programa confere os 6.213 contornos de lotes, quarteirões, regiões e serviços: nenhum se cruza, então o chão sai sem buracos.</li>
+<li>No morro, becos e escadarias vencem o desnível entre uma rua e outra.</li>
+<li>Os 140 serviços e as casas do jogo atual têm porta e interior. As outras casas são de fachada, inclusive as que têm loja sorteada no térreo: dão vida à rua, mas não abrem.</li>
+</ul>
+</div>
+</div>
+<h3 id="entregas">Ordem da construção: 8 entregas, e a primeira é a que você aprova agora</h3>
+<ol class="ent"><li><b>Terreno e ruas</b>O relevo e todas as ruas da cidade, com os blocos de 250 m e um minimapa. Teste: atravessar a cidade de carro no celular.</li><li><b>Lotes e casas simples</b>Todas as casas como caixas na altura e na cor certas, com árvores e postes.</li><li><b>O jogo atual na Vila Nova</b>Tudo o que já funciona (casa, bodega, padaria, lojas, carros e moto) na nova posição.</li><li><b>Fachadas</b>Casas completas de perto, com janelas, portas, portões, muros e telhados; silhuetas de longe.</li><li><b>Trânsito e ônibus</b>Rotatórias, semáforos de ciclo curto e as 4 linhas de ônibus, com a opção de pular a viagem.</li><li><b>Serviços e moradores</b>Portas, horários e trabalhos dos 140 serviços; moradores com rotina de cada região.</li><li><b>Natureza e noite</b>Mar, lagoa com ilha, riachos, cachoeiras e a estrada da serra; a luz de cada região à noite.</li><li><b>Marcos e acabamento</b>Os marcos feitos à mão (igreja do morro, shopping, ferro-velho, píer, antena) e o polimento final.</li></ol>
+<h3>O que você pediu antes e entra junto</h3>
+<ul>
+<li>Semáforos trocando mais rápido, sem precisar chegar perto: na entrega de trânsito.</li>
+<li>Padaria: um tutorial do trabalho e um jeito de descartar um pedido errado: na entrega de serviços.</li>
+<li>Os dois veículos em que não deu para entrar: vou investigar na entrega de trânsito. Quando puder, me diga quais eram.</li>
+</ul>
+</div>
+</section>
+
+<section class="band" id="analise">
+<div class="wrap">
+<div class="ref band top"><div class="hero"><figure style="margin:0">
+<div class="mapscroll">
+<div class="map">
+<img src="referencia.webp" width="1672" height="941" alt="Mapa ilustrado de referência do Bairro 2000, com 15 regiões, anel viário, praia a leste, lagoa ao sul e mata em volta">
+<svg id="ov" class="ov" viewBox="0 0 1672 941" role="img" aria-label="Regiões numeradas, problemas de escala marcados com letras e grade de 500 metros na escala proposta"></svg>
+</div>
+</div>
+<div class="tgs">
+<label class="tg"><input type="checkbox" id="t-reg" checked> Regiões</label>
+<label class="tg"><input type="checkbox" id="t-prob" checked> Problemas</label>
+<label class="tg"><input type="checkbox" id="t-grade" checked> Grade de 500 m</label>
+</div>
+<figcaption>A imagem que você enviou, com as 15 regiões numeradas (cor = classe), os problemas de escala em amarelo e uma grade de 500 m na escala proposta (1 px ≈ 1,74 m). O retângulo tracejado é o tamanho do jogo hoje. No celular, arraste o mapa para o lado.</figcaption>
+</figure>
+<ul class="concl claro">
+<li><b>Serve como planta de zoneamento</b>As 15 regiões, o anel viário fechado e as bordas naturais fazem sentido para uma cidade brasileira. Mantenho essa organização.</li>
+<li><b>Não está em escala</b>A barra de escala não é linear, e o tamanho da caixa (5,2 × 3,6 km) não bate com o desenho. Os quarteirões indicam uma cidade de cerca de 2,4 × 1,5 km.</li>
+<li><b>Proposta: tudo em tamanho real</b>Ruas, calçadas, lotes e prédios com medidas de verdade, num território de cerca de 3,0 × 2,0 km, com mata, serra e mar em volta. De carro, atravessa em cerca de 2,5 minutos.</li>
+<li><b>O jogo atual cabe em Vila Nova</b>O trecho que já existe (avenida, Rua do Calçamento, casa, bodega e padaria) entra no mapa sem ser refeito.</li>
+</ul></div></div>
+<h2>Etapa 1: a imagem é uma boa planta de zoneamento, mas não um desenho em escala</h2>
+<div class="cols">
+<div>
+<h3>O que ela acerta</h3>
+<ul>
+<li><b>Zoneamento de cidade brasileira de verdade.</b> Os ricos ficam perto da praia e da lagoa; os populares, perto da serra e das indústrias; o Centro, no meio; a indústria pesada, na borda, com saída para o anel.</li>
+<li><b>Nenhuma rua termina na borda.</b> Um anel viário fechado, avenidas e cerca de 10 rotatórias ligam tudo.</li>
+<li><b>Limites naturais em todos os lados.</b> Mata ao norte, oeste e sul; serra a noroeste; mar a leste; cachoeiras a oeste e ao sul.</li>
+<li><b>Tecidos urbanos diferentes.</b> Grade regular (Residencial, Centro), ruas curvas (Bairro Alto, Jardim das Flores), malha densa e irregular (Vila do Morro, Vila Nova), lotes enormes (indústrias) e chácaras.</li>
+<li><b>Catálogo completo na legenda:</b> 22 tipos de comércio, 10 serviços públicos e 3 padrões de casa, com 4 modelos cada.</li>
+</ul>
+</div>
+<div>
+<h3>Problemas encontrados (letras amarelas no mapa)</h3>
+<ol class="abc">
+<li data-k="A"><b>A barra de escala não é linear.</b> Os quatro trechos de 250 m têm cerca de 48 px cada; os dois de 500 m têm cerca de 55 px. Pela primeira parte, 1 km = 194 px; pela segunda, 1 km = 109 px.</li>
+<li data-k="B"><b>A caixa de informações não bate com o desenho.</b> Com 5,2 × 3,6 km, cada pixel teria 3,7 m: uma casa desenhada teria uns 55 m de frente, e uma rua residencial, uns 25 m de largura. A caixa também diz “6 bairros principais”, mas o mapa nomeia 7 áreas de moradia; e as “44 construções” são os tipos da legenda (22 + 10 + 12), não a quantidade de prédios.</li>
+<li data-k="C"><b>Campo e quadra do mesmo tamanho.</b> Os dois têm cerca de 87 × 47 px. No real, o campo tem uns 100 × 64 m, e a quadra, 40 × 20 m.</li>
+<li data-k="D"><b>Casas e prédios são ícones,</b> grandes demais para as ruas. Por isso medi pelos quarteirões (ruas + lotes), que se comportam como planta.</li>
+<li data-k="E"><b>A Vila do Morro não tem ruas.</b> Só aparecem telhados; para ser jogável, ela precisa de uma ladeira principal, becos e escadarias.</li>
+<li data-k="F"><b>Faltam lugares na legenda:</b> hospital, salão, fliperama, locadora, terminal de ônibus, lotérica e cemitério (decisão 4).</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt2" id="escala">
+<div class="wrap">
+<h2>Etapa 2: cerca de 1,74 m por pixel da imagem, e 1 m por unidade no jogo</h2>
+<p>Nenhuma medida da imagem pôde ser confirmada; tudo nesta etapa é <b>estimativa</b>, exceto o que está marcado “já no jogo”. Medi pelos elementos que se comportam como planta e comparei com medidas de bairros brasileiros.</p>
+<h3>Cada parte da imagem sugere um tamanho diferente</h3>
+<p class="note">Largura da área desenhada (1.430 px, sem a legenda), em km, conforme o que se usa de régua.</p>
+<div class="rows" id="evid"></div>
+<div class="kf">
+<div><b>1 px ≈ 1,74 m</b><span>leitura da imagem (estimativa)</span></div>
+<div><b>2,4 × 1,5 km</b><span>área urbana, dentro do anel (estimativa)</span></div>
+<div><b>3,0 × 2,0 km</b><span>território com mata, serra e mar (proposta)</span></div>
+<div><b>1 unidade = 1 m</b><span>dentro do jogo (já no jogo)</span></div>
+</div>
+
+<h3 id="tamanho">Compacto ou grande: quanto tempo leva para atravessar a cidade</h3>
+<p class="note">Atravessar a área urbana de oeste a leste (2,4 km no compacto, 5,2 km no grande), sem parar, nas velocidades medidas no jogo. 1 minuto real = 30 minutos no relógio do jogo.</p>
+<div class="rows tv" id="viagem"></div>
+<div class="opt">
+<article class="best"><h4>Compacto, cerca de 3,0 × 2,0 km (recomendado)</h4><ul>
+<li>Fiel ao desenho: cada região tem os quarteirões que a imagem mostra.</li>
+<li>Cerca de 6 mil construções (estimativa), quase todas sem interior.</li>
+<li>Leve o bastante para o celular, carregando por blocos.</li>
+<li>Pode crescer depois: a mata em volta do anel deixa espaço para regiões novas.</li></ul></article>
+<article><h4>Grande, 5,2 × 3,6 km</h4><ul>
+<li>O tamanho escrito na caixa da imagem.</li>
+<li>Cada região teria 3 a 4 vezes mais quarteirões do que o desenho mostra, o que puxa para a repetição.</li>
+<li>Cerca de 20 mil construções (estimativa).</li>
+<li>A pé, atravessar leva 18 horas do relógio do jogo.</li></ul></article>
+</div>
+
+<h3 id="ruas">Largura das ruas, em escala</h3>
+<p class="note">Todas as barras usam a mesma régua. Medidas em metros, estimadas a partir de padrões brasileiros (faixa de 3,0 a 3,7 m, calçada com faixa livre de no mínimo 1,20 m pela NBR 9050).</p>
+<div class="xs-list" id="ruas-lista"></div>
+
+<h3 id="lotes">Lotes e quarteirões</h3>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Tipo</th><th>Lote (frente × fundo)</th><th>Quarteirão</th><th>Construção</th></tr></thead>
+<tbody>
+<tr><td>Popular, autoconstrução (Vila Nova, Vila do Morro)</td><td>5–8 × 12–25 m (60–200 m²)</td><td>Irregular, 40–90 m</td><td>1 a 4 andares, coladas, sem recuo</td></tr>
+<tr><td>Conjunto habitacional (Conjunto Esperança)</td><td>8–10 × 20 m (160–200 m²)</td><td>100–120 × 40–45 m</td><td>Casa-embrião de 6 × 7 m, ampliada por cada morador</td></tr>
+<tr><td>Classe média (Residencial, Palmeiras)</td><td>10–12 × 25–30 m (250–360 m²)</td><td>100–120 × 50–60 m</td><td>1 ou 2 andares, recuo de 3–5 m, garagem</td></tr>
+<tr><td>Alto padrão (Bairro Alto, Jardim das Flores)</td><td>20–30 × 35–45 m (700–1.350 m²)</td><td>150–250 m, curvos</td><td>2 ou 3 andares, piscina; alguns prédios de 8–15 andares</td></tr>
+<tr><td>Centro</td><td>8–15 × 20–40 m</td><td>70–100 × 60–80 m</td><td>1 a 8 andares, térreo comercial</td></tr>
+<tr><td>Industrial</td><td>40–120 × 60–150 m</td><td>150–300 m</td><td>Galpões de 30–80 × 20–50 m, com 8–12 m de altura</td></tr>
+<tr><td>Rural (chácaras)</td><td>50 × 100 a 100 × 200 m (0,5–2 ha)</td><td>Sem quarteirão</td><td>Casa, casa de farinha, roça</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note">Equipamentos: campo de futebol 100 × 64 m; quadra poliesportiva 40 × 20 m; escola, terreno de uns 60 × 80 m; posto de saúde, uns 30 × 40 m; shopping de bairro, uns 120 × 80 m; praça, 50–100 m de lado. A Lei 6.766/1979 pede lote de no mínimo 125 m² com 5 m de frente em loteamentos; nas áreas de autoconstrução de 2004 isso nem sempre era respeitado, e o jogo pode mostrar isso.</p>
+
+<h3>Alturas e detalhes</h3>
+<ul class="chips">
+<li><b>Meio-fio:</b> 0,15 m (já no jogo)</li>
+<li><b>Calçada alta de rua popular:</b> 0,30–0,60 m, com degraus (o jogo usa 0,45 m)</li>
+<li><b>Degrau:</b> 0,17 m de altura × 0,30 m de piso</li>
+<li><b>Andar de casa:</b> 2,8–3,0 m; térreo comercial, 4,0–4,5 m</li>
+<li><b>Muro:</b> 1,5–2,0 m (popular), 2,0–2,2 m (médio), 2,5–3,0 m com cerca elétrica (rico)</li>
+<li><b>Portão de garagem:</b> 2,5–3,0 m de largura</li>
+<li><b>Poste:</b> 9–11 m de altura, a cada 30–40 m</li>
+<li><b>Faixa de pedestre:</b> 3–4 m de largura</li>
+<li><b>Faixa de rolamento:</b> 3,0–3,5 m (carro), 3,6–3,7 m (caminhão)</li>
+<li><b>Galpão:</b> 8–12 m de altura; prédio residencial, 3,0 m por andar</li>
+</ul>
+</div>
+</section>
+
+<section class="band" id="regioes">
+<div class="wrap">
+<h2>Etapa 3: 15 regiões, cada uma com rua, casa, muro, poste, árvore e comércio próprios</h2>
+<p>Os números são os do mapa. Os tamanhos são estimativas na escala proposta. “Cara” é a identidade visual: o que faz você saber onde está sem olhar o mapa.</p>
+<div class="regs">
+
+<article class="reg nat"><header><b class="n">1</b><h3>Serra do Mirante</h3><span class="tag">Natural · mirante</span></header>
+<p class="size">Cerca de 370 × 370 m; topo uns 90 m acima da cidade</p><dl>
+<dt>Ruas</dt><dd>Estrada sinuosa de subida (5,5 m, asfalto velho, mureta, sem calçada) e trilhas de terra</dd>
+<dt>Construções</dt><dd>Torre de antena listrada, mirante com guarda-corpo, barraca de lanche, casa do vigia</dd>
+<dt>Verde</dt><dd>Mata fechada, pedras, cachoeira na face oeste</dd>
+<dt>Cara</dt><dd>Verde-escuro e rocha; à noite, a luz vermelha da antena</dd>
+<dt>Marco</dt><dd>A antena, visível de todo o mapa</dd></dl></article>
+
+<article class="reg pop"><header><b class="n">2</b><h3>Vila do Morro</h3><span class="tag">Popular · encosta</span></header>
+<p class="size">Cerca de 760 × 320 m; de 10 a 45 m de altura</p><dl>
+<dt>Ruas</dt><dd>Uma ladeira principal em zigue-zague (rampa de até 18%), becos de 1,5–3 m e escadarias</dd>
+<dt>Construções</dt><dd>Casas de 2 a 4 andares empilhadas na encosta, tijolo à mostra, lajes com varal e caixa d'água, escadas por fora</dd>
+<dt>Muros e postes</dt><dd>Quase sem muro: a porta dá direto no beco; postes com fiação embolada e gatos</dd>
+<dt>Verde</dt><dd>Pouco: mangueiras, bananeiras, plantas em lata</dd>
+<dt>Comércio</dt><dd>Bodeguinhas, bar com sinuca, ponto de mototáxi, salão de garagem</dd>
+<dt>Serviços</dt><dd>Igreja no alto, associação de moradores, quadra de cimento</dd>
+<dt>Cara</dt><dd>Laranja-tijolo e cinza-reboco; à noite, um mar de luzes amarelas</dd>
+<dt>Marco</dt><dd>A escadaria principal com a igreja no topo</dd></dl></article>
+
+<article class="reg rica"><header><b class="n">3</b><h3>Bairro Alto</h3><span class="tag">Rico</span></header>
+<p class="size">Cerca de 760 × 330 m, com lago artificial</p><dl>
+<dt>Ruas</dt><dd>Arborizadas e curvas (15 m), em laços que voltam para as avenidas</dd>
+<dt>Construções</dt><dd>Casas grandes de 2 ou 3 andares em estilos misturados (moderno de vidro, colonial, neoclássico), piscina, garagem para 2 ou 3 carros</dd>
+<dt>Muros e postes</dt><dd>Muro de 2,5–3 m com cerca elétrica, guaritas, portão automático; fiação organizada</dd>
+<dt>Verde</dt><dd>Palmeiras-imperiais, ipês, gramados</dd>
+<dt>Comércio</dt><dd>Quase nenhum: delicatéssen e pet shop na borda</dd>
+<dt>Serviços</dt><dd>Clube social, segurança particular</dd>
+<dt>Cara</dt><dd>Branco, cinza, madeira e vidro escuro; ruas silenciosas</dd>
+<dt>Marco</dt><dd>O lago com as mansões em volta</dd></dl></article>
+
+<article class="reg nat"><header><b class="n">4</b><h3>Praia do Sol</h3><span class="tag">Orla</span></header>
+<p class="size">Cerca de 720 m de orla; areia com 50–80 m de largura</p><dl>
+<dt>Ruas</dt><dd>Avenida Beira-Mar (30,6 m) com ciclovia e calçadão; passagens de pedestre entre as barracas</dd>
+<dt>Construções</dt><dd>Barracas de praia, quiosques, pousadas, hotel de 4 a 6 andares, píer de madeira, posto de salva-vidas</dd>
+<dt>Verde</dt><dd>Coqueiros, castanholas, vegetação de duna</dd>
+<dt>Comércio</dt><dd>Barracas (peixe frito, caranguejo), sorveteria, feirinha de artesanato, hotel e pousadas</dd>
+<dt>Serviços</dt><dd>Salva-vidas, banheiros públicos, ponto de ônibus</dd>
+<dt>Cara</dt><dd>Azul do mar, areia e branco; jangadas na areia</dd>
+<dt>Marco</dt><dd>O píer</dd></dl></article>
+
+<article class="reg pop"><header><b class="n">5</b><h3>Vila Nova</h3><span class="tag">Popular · onde o jogo começa</span></header>
+<p class="size">Cerca de 660 × 340 m</p><dl>
+<dt>Ruas</dt><dd>A avenida de bairro (18 m) e a Rua do Calçamento (13 m) que já existem, mais ruas de areia estreitas</dd>
+<dt>Construções</dt><dd>Autoconstrução: casas coladas de 1 ou 2 andares com laje, reboco sem pintura ou cores fortes, puxadinhos, calçadas altas com degraus</dd>
+<dt>Muros e postes</dt><dd>Muro baixo ou grade, portões de ferro pintados, postes com fiação embolada</dd>
+<dt>Verde</dt><dd>Castanholas, cajueiros e coqueiros nos quintais</dd>
+<dt>Comércio</dt><dd>Bodega, padaria, bar, lan house, fliperama, salão, locadora, farmácia e restaurante (já no jogo); mercadinho e depósito de gás e água</dd>
+<dt>Serviços</dt><dd>Ponto de ônibus, campinho de areia, igreja evangélica, escola municipal</dd>
+<dt>Cara</dt><dd>Verde-água, rosa e amarelo; letreiros pintados à mão</dd>
+<dt>Marco</dt><dd>A avenida comercial que já está no jogo</dd></dl></article>
+
+<article class="reg med"><header><b class="n">6</b><h3>Bairro Residencial</h3><span class="tag">Classe média</span></header>
+<p class="size">Cerca de 850 × 250 m; grade de 7 × 4 quarteirões</p><dl>
+<dt>Ruas</dt><dd>Residenciais de 12 m, com quebra-molas e placa com nome</dd>
+<dt>Construções</dt><dd>Casas térreas e sobrados, telhado de 2 a 4 águas, varanda, garagem; alguns prédios de 3 ou 4 andares sem elevador</dd>
+<dt>Muros e postes</dt><dd>Muro de 2 m com grade e portão basculante; postes com transformador</dd>
+<dt>Verde</dt><dd>Oitis e fícus nas calçadas, jardim na frente</dd>
+<dt>Comércio</dt><dd>Mercadinho, padaria, açougue, farmácia, papelaria, pizzaria</dd>
+<dt>Serviços</dt><dd>Escola particular, praça com parquinho, pontos de ônibus</dd>
+<dt>Cara</dt><dd>Tons claros (bege, salmão, verde-claro) e telha de barro</dd>
+<dt>Marco</dt><dd>A praça com parquinho</dd></dl></article>
+
+<article class="reg rica"><header><b class="n">7</b><h3>Jardim das Flores</h3><span class="tag">Rico · perto da praia</span></header>
+<p class="size">Cerca de 450 × 380 m, com praça e lago</p><dl>
+<dt>Ruas</dt><dd>Arborizadas (15 m), calçadas largas com floreiras</dd>
+<dt>Construções</dt><dd>Casarões dos anos 70 e 80 e, como sugestão, alguns prédios residenciais de 8 a 15 andares com vista para o mar</dd>
+<dt>Muros e postes</dt><dd>Muro alto com grade decorada; portaria de prédio</dd>
+<dt>Verde</dt><dd>Ipês floridos, oitis, praça arborizada</dd>
+<dt>Comércio</dt><dd>Restaurante, sorveteria, lojas de roupa, floricultura</dd>
+<dt>Serviços</dt><dd>Escola particular grande, igreja, praça</dd>
+<dt>Cara</dt><dd>Verde-escuro, branco e flores amarelas e rosa</dd>
+<dt>Marco</dt><dd>Os prédios altos da beira-mar</dd></dl></article>
+
+<article class="reg cen"><header><b class="n">8</b><h3>Centro</h3><span class="tag">Comércio e serviços</span></header>
+<p class="size">Cerca de 970 × 220 m; duas fileiras de quarteirões entre duas avenidas</p><dl>
+<dt>Ruas</dt><dd>Avenidas comerciais (28 m) com semáforo, ruas de 14–18 m entre quarteirões e um calçadão só de pedestres</dd>
+<dt>Construções</dt><dd>Sobrados (loja embaixo, casa em cima), prédios de 3 a 8 andares, galerias, shopping de bairro com estacionamento</dd>
+<dt>Muros e postes</dt><dd>Sem muro: lojas abertas para a calçada, portas de enrolar, toldos, orelhões, bancas de revista</dd>
+<dt>Verde</dt><dd>Pouco: árvores na praça da matriz</dd>
+<dt>Comércio</dt><dd>Supermercado, roupas, calçados, eletrônicos, loja de 1,99, material de construção, restaurantes, banco e lotérica, shopping</dd>
+<dt>Serviços</dt><dd>Terminal de ônibus, igreja matriz, correios</dd>
+<dt>Cara</dt><dd>Placas coloridas por todo lado, camelôs, mototáxis</dd>
+<dt>Marco</dt><dd>O shopping</dd></dl></article>
+
+<article class="reg ind"><header><b class="n">9</b><h3>Distrito Industrial</h3><span class="tag">Oficinas e depósitos</span></header>
+<p class="size">Cerca de 640 × 240 m</p><dl>
+<dt>Ruas</dt><dd>Vias de caminhão (16 m), asfalto remendado, buracos e manchas de óleo</dd>
+<dt>Construções</dt><dd>Oficinas mecânicas, borracharia, ferro-velho, serralheria, depósito de material de construção, distribuidora de bebidas, transportadora, posto de combustível</dd>
+<dt>Muros e postes</dt><dd>Muros pichados, portões de chapa, pátios com sucata</dd>
+<dt>Verde</dt><dd>Mato nos terrenos baldios</dd>
+<dt>Cara</dt><dd>Cinza e amarelo de sinalização; letreiros de chapa pintada</dd>
+<dt>Marco</dt><dd>O ferro-velho</dd></dl></article>
+
+<article class="reg pub"><header><b class="n">10</b><h3>Área Pública</h3><span class="tag">Serviços e instituições</span></header>
+<p class="size">Cerca de 970 × 240 m, entre o Centro e a Lagoa</p><dl>
+<dt>Ruas</dt><dd>Coletoras de 18 m, com estacionamento e faixas de pedestre</dd>
+<dt>Construções</dt><dd>Escola estadual, posto de saúde, hospital ou UPA, delegacia, bombeiros, igreja, praça cívica, campo de futebol e quadra poliesportiva</dd>
+<dt>Muros e postes</dt><dd>Grades verdes, muros com pintura oficial, mastros de bandeira</dd>
+<dt>Verde</dt><dd>Praça arborizada</dd>
+<dt>Comércio</dt><dd>Lanchonetes e copiadoras perto da escola; feira livre aos domingos</dd>
+<dt>Cara</dt><dd>Prédios brancos com faixas coloridas e letreiros oficiais</dd>
+<dt>Marco</dt><dd>O campo de futebol</dd></dl></article>
+
+<article class="reg pop"><header><b class="n">11</b><h3>Conjunto Esperança</h3><span class="tag">Popular · conjunto habitacional</span></header>
+<p class="size">Cerca de 500 × 270 m, em grade regular</p><dl>
+<dt>Ruas</dt><dd>10 m (6 m de pista e 2 m de calçada de cada lado), com praça no meio</dd>
+<dt>Construções</dt><dd>Todas as casas nasceram iguais (casa-embrião de 6 × 7 m), mas cada morador mudou a sua: andar de cima, garagem que virou comércio, muro e cor diferentes</dd>
+<dt>Muros e postes</dt><dd>Muros e grades de todo tipo, nenhum igual ao vizinho</dd>
+<dt>Verde</dt><dd>Poucas árvores, plantadas pelos moradores</dd>
+<dt>Comércio</dt><dd>Mercadinho de garagem, salão, oficina de bicicleta, bar</dd>
+<dt>Serviços</dt><dd>Posto de saúde, escola, quadra, ponto de ônibus</dd>
+<dt>Cara</dt><dd>Cores vivas, letreiros pintados; a mesma planta de casa, mas nunca igual</dd>
+<dt>Marco</dt><dd>A praça central do conjunto</dd></dl></article>
+
+<article class="reg med"><header><b class="n">12</b><h3>Bairro das Palmeiras</h3><span class="tag">Classe média · mais novo</span></header>
+<p class="size">Cerca de 500 × 260 m, ao longo de um riacho canalizado</p><dl>
+<dt>Ruas</dt><dd>Ruas curvas de 12 m e uma avenida com canteiro de palmeiras</dd>
+<dt>Construções</dt><dd>Casas dos anos 90, sobrados geminados, pequenos condomínios de casas</dd>
+<dt>Muros e postes</dt><dd>Muro com grade e portão de garagem; fiação mais nova</dd>
+<dt>Verde</dt><dd>Palmeiras em fila, passeio ao longo do riacho</dd>
+<dt>Comércio</dt><dd>Farmácia, padaria, sorveteria</dd>
+<dt>Serviços</dt><dd>Escola, praça linear do riacho</dd>
+<dt>Cara</dt><dd>Cores claras e telha aparente</dd>
+<dt>Marco</dt><dd>O riacho com a ponte</dd></dl></article>
+
+<article class="reg nat"><header><b class="n">13</b><h3>Lagoa da Messejana</h3><span class="tag">Lazer, pesca e eventos</span></header>
+<p class="size">Espelho d'água de cerca de 780 × 240 m, com ilha e 4 ou 5 píeres</p><dl>
+<dt>Ruas</dt><dd>Avenida da Lagoa (15,5 m) com ciclofaixa e calçadão em volta da água</dd>
+<dt>Construções</dt><dd>Quiosques, barracas, palco de eventos, pesqueiros, aluguel de pedalinho, casas antigas na margem sul</dd>
+<dt>Verde</dt><dd>Carnaúbas, coqueiros, gramados, aguapés</dd>
+<dt>Comércio</dt><dd>Quiosques de comida, pedalinho, isca e material de pesca</dd>
+<dt>Serviços</dt><dd>Palco de eventos, ponto de ônibus</dd>
+<dt>Cara</dt><dd>Azul-esverdeado e madeira</dd>
+<dt>Marco</dt><dd>A ilha no meio da lagoa</dd></dl></article>
+
+<article class="reg rur"><header><b class="n">14</b><h3>Zona Rural</h3><span class="tag">Chácaras e produção</span></header>
+<p class="size">Cerca de 770 × 320 m</p><dl>
+<dt>Ruas</dt><dd>Estradas de terra de 8 m (piçarra, valas e cercas), porteiras, mata-burros</dd>
+<dt>Construções</dt><dd>Casas simples de alvenaria ou taipa, casa de farinha, caixa d'água elevada, galinheiro, curral</dd>
+<dt>Muros e postes</dt><dd>Cercas de arame e estaca; postes de madeira bem espaçados</dd>
+<dt>Verde</dt><dd>Roças de macaxeira, milho e feijão, cajueiros, bananeiras, açude pequeno</dd>
+<dt>Comércio</dt><dd>Venda de beira de estrada</dd>
+<dt>Cara</dt><dd>Terra vermelha, verde e paredes caiadas</dd>
+<dt>Marco</dt><dd>A caixa d'água</dd></dl></article>
+
+<article class="reg ind"><header><b class="n">15</b><h3>Zona Industrial</h3><span class="tag">Fábricas e galpões</span></header>
+<p class="size">Cerca de 630 × 500 m, ligada direto ao anel viário</p><dl>
+<dt>Ruas</dt><dd>Vias de caminhão (16,4 m) com curvas abertas; calçada só de um lado, ou nenhuma</dd>
+<dt>Construções</dt><dd>Fábrica com chaminé, silos e tanques, galpões de 30–80 m, pátio de caminhões, guarita, balança</dd>
+<dt>Muros e postes</dt><dd>Muros de placa de concreto com arame farpado; postes altos com refletor</dd>
+<dt>Verde</dt><dd>Cinturão de árvores separando dos bairros</dd>
+<dt>Comércio</dt><dd>Lanchonete de trabalhadores, borracharia de caminhão</dd>
+<dt>Cara</dt><dd>Cinza, azul industrial e ferrugem; luz alaranjada à noite</dd>
+<dt>Marco</dt><dd>A chaminé</dd></dl></article>
+
+<article class="reg nat"><header><b class="n" aria-hidden="true">+</b><h3>Bordas e ligações</h3><span class="tag">O mapa inteiro</span></header>
+<p class="size">Faixa de mata de 150–300 m em volta</p><dl>
+<dt>Limites</dt><dd>Mata ao norte, oeste e sul; serra a noroeste; mar a leste; cachoeiras a oeste e ao sul</dd>
+<dt>Vias</dt><dd>O anel viário fecha o mapa; avenidas leste–oeste e norte–sul cruzam pelo Centro; cerca de 10 rotatórias</dd>
+<dt>A pé e de bicicleta</dt><dd>Ciclovia na Beira-Mar e na Lagoa, trilhas na mata e na serra, becos e escadarias no Morro, atalhos entre quarteirões</dd></dl></article>
+</div>
+
+<h3>Regras para espalhar comércio e serviços</h3>
+<p class="note">Uma prévia da etapa 5, onde cada lugar ganha posição marcada.</p>
+<ul>
+<li>Bodega ou mercadinho, padaria, farmácia e bar a no máximo uns 400 m a pé de qualquer casa nos bairros populares e médios.</li>
+<li>Ponto de ônibus a cada 300–400 m nas avenidas; terminal no Centro.</li>
+<li>Cada dois bairros vizinhos dividem uma escola e um posto de saúde; hospital, delegacia e bombeiros ficam na Área Pública, com saída rápida para o anel.</li>
+<li>Comércio especializado (roupas, eletrônicos, banco, shopping) só no Centro, onde passam todas as linhas de ônibus.</li>
+<li>Oficinas, borracharias, postos e depósitos nas vias de caminhão e no anel.</li>
+<li>Vida noturna (barzinho, casa de shows) na Praia e no Centro; quase nenhum comércio no Bairro Alto.</li>
+</ul>
+</div>
+</section>
+
+<script>
+{
+const NS = 'http://www.w3.org/2000/svg';
+const COR = {pop:'#8a2a68',med:'#274c8c',rica:'#2f6e33',cen:'#6a2f80',pub:'#1f63b5',ind:'#7a5320',nat:'#16708a',rur:'#6f6a12'};
+const REG = [[1,'nat',88,220],[2,'pop',442,143],[3,'rica',842,134],[4,'nat',1274,196],[5,'pop',238,312],[6,'med',647,280],[7,'rica',1038,272],[8,'cen',676,405],[9,'ind',158,504],[10,'pub',674,556],[11,'pop',1161,520],[12,'med',230,628],[13,'nat',692,729],[14,'rur',216,767],[15,'ind',1123,751]];
+const PROB = [['A',372,893,[[10,884,348,51]]],['B',1414,722,[[1420,706,248,231]]],['C',982,470,[[858,486,99,57],[1007,491,97,56]]],['D',488,196,[[498,208,122,25]]],['E',612,84,[[440,56,300,62]]]];
+const fmt = (n) => n.toLocaleString('pt-BR', {maximumFractionDigits: 1});
+const PX = 287.4; // 500 m na escala proposta (1,74 m/px)
+
+let s = '<g id="g-grade" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-dasharray="10 8">';
+for (let k = 0; k <= 4; k++) { const x = 25 + k * PX; s += `<line x1="${x}" y1="40" x2="${x}" y2="900"/>`; }
+for (let k = 0; k <= 3; k++) { const y = 40 + k * PX; s += `<line x1="25" y1="${y}" x2="1415" y2="${y}"/>`; }
+s += '</g><g id="g-grade-t">';
+['0','500 m','1 km','1,5 km','2 km'].forEach((t, k) => { s += `<text x="${31 + k * PX}" y="32">${t}</text>`; });
+s += '<g transform="translate(1010 916)"><line x1="0" y1="0" x2="' + PX + '" y2="0" stroke="#000" stroke-width="9"/><line x1="0" y1="0" x2="' + PX + '" y2="0" stroke="#fff" stroke-width="5"/>';
+s += `<line x1="0" y1="-10" x2="0" y2="10" stroke="#fff" stroke-width="4"/><line x1="${PX/2}" y1="-8" x2="${PX/2}" y2="8" stroke="#fff" stroke-width="4"/><line x1="${PX}" y1="-10" x2="${PX}" y2="10" stroke="#fff" stroke-width="4"/>`;
+s += `<text x="0" y="-16" text-anchor="middle">0</text><text x="${PX/2}" y="-16" text-anchor="middle">250</text><text x="${PX}" y="-16" text-anchor="middle">500 m</text><text x="${PX/2}" y="-42" text-anchor="middle">escala proposta</text></g></g>`;
+s += '<g id="g-atual"><rect x="282" y="350" width="121" height="69" fill="rgba(255,255,255,.18)" stroke="#fff" stroke-width="3" stroke-dasharray="8 5"/><text x="342" y="446" text-anchor="middle">o jogo hoje: 210 × 120 m</text></g>';
+s += '<g id="g-prob">';
+for (const [k, x, y, rs] of PROB) {
+  for (const [rx, ry, w, h] of rs) s += `<rect x="${rx}" y="${ry}" width="${w}" height="${h}" rx="8" fill="none" stroke="#ffcf1a" stroke-width="4" stroke-dasharray="9 6"/>`;
+  s += `<g transform="translate(${x} ${y})"><rect x="-17" y="-17" width="34" height="34" rx="6" fill="#ffcf1a" stroke="#111" stroke-width="2.5"/><text y="9" text-anchor="middle" style="fill:#111;stroke:none;font-size:25px;font-weight:800">${k}</text></g>`;
+}
+s += '</g><g id="g-reg">';
+for (const [n, c, x, y] of REG) {
+  s += `<g transform="translate(${x} ${y})"><circle r="21" fill="${COR[c]}" stroke="#fff" stroke-width="3.5"/><text y="8" text-anchor="middle" style="stroke:none;font-size:${n > 9 ? 21 : 24}px;font-weight:800">${n}</text></g>`;
+}
+s += '</g>';
+document.getElementById('ov').innerHTML = s;
+
+const bind = (id, groups) => {
+  const el = document.getElementById(id);
+  el.addEventListener('change', () => groups.forEach((g) => { const n = document.getElementById(g); if (n) n.style.display = el.checked ? '' : 'none'; }));
+};
+bind('t-reg', ['g-reg']);
+bind('t-prob', ['g-prob']);
+bind('t-grade', ['g-grade', 'g-grade-t', 'g-atual']);
+
+// Etapa 2: cada régua dá um tamanho
+const EVID = [
+  ['Casas desenhadas', '8–12 m de frente · 0,67 m/px · são ícones', 0.96, ''],
+  ['Campo de futebol', '100 m · 1,1 m/px · também ícone', 1.6, ''],
+  ['Shopping', 'uns 120 m · 1,4 m/px', 2.0, ''],
+  ['Quarteirões e ruas', 'Bairro Residencial · 1,1–2,1 m/px, média 1,74 · a melhor pista', 2.5, 'hi'],
+  ['Caixa de informações', '“5,2 × 3,6 km” · 3,6 m/px', 5.2, 'cx'],
+  ['Barra de escala, 0–1 km', '5,2 m/px · barra não linear', 7.4, ''],
+  ['Barra de escala, 1–2 km', '9,2 m/px · barra não linear', 13.1, ''],
+];
+const maxE = 13.1;
+document.getElementById('evid').innerHTML = EVID.map(([a, b, km, cls]) =>
+  `<div class="row"><div class="lb">${a}<small>${b}</small></div><div class="bar"><i class="${cls}" style="width:calc((100% - 5em) * ${(km / maxE).toFixed(3)})"></i>${fmt(km)} km</div></div>`).join('');
+
+// tempo para atravessar: [modo, velocidade, compacto min, grande min]
+const VIA = [['A pé', '2,4 m/s', 16.667, 36.111], ['Correndo', '6 m/s', 6.667, 14.444], ['Bicicleta', '30 km/h', 4.8, 10.4], ['Moto 50cc', '50 km/h', 2.88, 6.24], ['Carro', '58 km/h', 2.483, 5.379]];
+const maxV = 36.1;
+const hJ = (m) => fmt(m / 2) + ' h no jogo';
+document.getElementById('viagem').innerHTML = VIA.map(([m, v, c, g]) =>
+  `<div class="row"><div class="lb">${m}<small>${v}</small></div><div><div class="bar"><i class="hi" style="width:calc((100% - 15em) * ${(c / maxV).toFixed(3)})"></i>compacto: ${fmt(c)} min · ${hJ(c)}</div><div class="bar"><i class="g" style="width:calc((100% - 15em) * ${(g / maxV).toFixed(3)})"></i>grande: ${fmt(g)} min · ${hJ(g)}</div></div></div>`).join('');
+
+// cortes de rua em escala
+const SEG = {calc:['calçada','#cfc8bb'], pista:['pista','#3f444a'], pedra:['calçamento','#8a7f72'], terra:['terra','#b2763f'], estac:['estacionamento','#6a7077'], cant:['canteiro','#5c9a4c'], arv:['árvores','#3d7d38'], cicl:['ciclovia','#c8463a'], acost:['acostamento','#90959b'], vala:['vala','#7c9b62'], calcadao:['calçadão','#e0b384'], esc:['beco ou escada','#a89f93']};
+const RUAS = [
+  ['Av. Beira-Mar', 'Praia do Sol · 50 km/h · depois do calçadão, 50–80 m de areia', [['calc',3],['estac',2.4],['pista',6.6,'2 faixas'],['cant',1.5],['pista',6.6,'2 faixas'],['cicl',2.5],['calcadao',8]]],
+  ['Avenida comercial', 'Centro · 50 km/h · semáforos', [['calc',4],['estac',2.4],['pista',6.6,'2 faixas'],['cant',2],['pista',6.6,'2 faixas'],['estac',2.4],['calc',4]]],
+  ['Anel viário', 'Contorna a cidade inteira · 60 km/h', [['calc',2.5],['acost',2],['pista',7,'2 faixas'],['cant',3],['pista',7,'2 faixas'],['acost',2],['calc',2.5]]],
+  ['Avenida de bairro', 'Igual à avenida que já está no jogo · 40 km/h', [['calc',3],['pista',12,'4 faixas'],['calc',3]]],
+  ['Via industrial', 'Caminhões · curvas com raio de 12–15 m', [['calc',1.5],['acost',3],['pista',7.4,'2 faixas'],['acost',3],['calc',1.5]]],
+  ['Avenida da Lagoa', 'Em volta da lagoa · 40 km/h', [['calc',2],['pista',7,'2 faixas'],['cicl',1.5],['calcadao',5]]],
+  ['Rua arborizada de alto padrão', 'Bairro Alto e Jardim das Flores · 30 km/h', [['calc',2.3],['arv',1.2],['pista',8],['arv',1.2],['calc',2.3]]],
+  ['Rua de calçamento', 'Igual à Rua do Calçamento do jogo · calçada alta de 0,45 m num dos lados', [['calc',2.5],['pedra',8],['calc',2.5]]],
+  ['Rua residencial', 'Classe média · 30 km/h · quebra-molas', [['calc',2.5],['pista',7],['calc',2.5]]],
+  ['Estrada de terra', 'Zona Rural · piçarra entre cercas', [['vala',1],['terra',6],['vala',1]]],
+  ['Rua popular estreita', 'Areia ou calçamento · calçada quase inexistente', [['calc',1],['terra',5.5],['calc',1]]],
+  ['Ladeira do morro', 'Vila do Morro · rampa de até 18%', [['pedra',4.5],['calc',0.8]]],
+  ['Beco ou escadaria', 'Vila do Morro · a pé, de bicicleta empurrada ou de moto', [['esc',2,'1,5 a 3 m']]],
+];
+const maxR = 30.6;
+document.getElementById('ruas-lista').innerHTML = RUAS.map(([n, d, sg]) => {
+  const tot = sg.reduce((a, x) => a + x[1], 0);
+  const bx = sg.map(([k, w]) => `<i style="width:${(w / tot * 100).toFixed(2)}%;background:${SEG[k][1]}" title="${SEG[k][0]} ${fmt(w)} m"></i>`).join('');
+  const tx = sg.map(([k, w, note]) => `<span>${SEG[k][0]} ${fmt(w)}${note ? ' (' + note + ')' : ''}</span>`).join(' · ');
+  return `<div class="xs"><h4>${n} <span>${fmt(tot)} m</span></h4><p class="d">${d}</p><div class="bx" style="width:${(tot / maxR * 100).toFixed(1)}%">${bx}</div><p class="sg">${tx}</p></div>`;
+}).join('');
+}
+</script>
+<script src="mapa.js"></script>
+</body>
+</html>

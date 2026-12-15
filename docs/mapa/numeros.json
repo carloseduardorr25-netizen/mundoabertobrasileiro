@@ -1,0 +1,412 @@
+{
+ "km_tipo": {
+  "rua_residencial": 9.99,
+  "rua_arborizada": 6.73,
+  "av_bairro": 6.33,
+  "anel": 5.88,
+  "via_industrial": 4.29,
+  "ladeira": 3.87,
+  "beco": 3.52,
+  "rua_conjunto": 3.15,
+  "rua_popular": 2.81,
+  "rua_centro": 2.66,
+  "calcadao": 2.19,
+  "av_comercial": 2.16,
+  "rua_calcamento": 1.7,
+  "av_lagoa": 1.35,
+  "estrada_terra": 1.32,
+  "estrada_serra": 0.98,
+  "beiramar": 0.85,
+  "trilha": 0.82
+ },
+ "km_total": 60.6,
+ "componentes": 1,
+ "pontas": 2,
+ "nos": 1016,
+ "lotes_regiao": {
+  "esperanca": {
+   "n": 527,
+   "fundo": 0,
+   "area": 182,
+   "frente": 9.2,
+   "fundo_m": 20.0
+  },
+  "industrial": {
+   "n": 46,
+   "fundo": 0,
+   "area": 6000,
+   "frente": 71.5,
+   "fundo_m": 86.5
+  },
+  "rural": {
+   "n": 38,
+   "fundo": 0,
+   "area": 3931,
+   "frente": 76.2,
+   "fundo_m": 67.2
+  },
+  "palmeiras": {
+   "n": 472,
+   "fundo": 0,
+   "area": 238,
+   "frente": 11.7,
+   "fundo_m": 21.9
+  },
+  "distrito": {
+   "n": 23,
+   "fundo": 0,
+   "area": 4060,
+   "frente": 71.3,
+   "fundo_m": 70.0
+  },
+  "vilanova": {
+   "n": 1404,
+   "fundo": 242,
+   "area": 110,
+   "frente": 6.9,
+   "fundo_m": 18.0
+  },
+  "morro": {
+   "n": 1706,
+   "fundo": 329,
+   "area": 74,
+   "frente": 6.9,
+   "fundo_m": 14.1
+  },
+  "alto": {
+   "n": 189,
+   "fundo": 0,
+   "area": 921,
+   "frente": 28.7,
+   "fundo_m": 40.1
+  },
+  "praia": {
+   "n": 88,
+   "fundo": 0,
+   "area": 238,
+   "frente": 12.6,
+   "fundo_m": 20.2
+  },
+  "residencial": {
+   "n": 584,
+   "fundo": 0,
+   "area": 265,
+   "frente": 10.8,
+   "fundo_m": 27.0
+  },
+  "jardim": {
+   "n": 175,
+   "fundo": 0,
+   "area": 761,
+   "frente": 26.6,
+   "fundo_m": 35.7
+  },
+  "centro": {
+   "n": 343,
+   "fundo": 0,
+   "area": 407,
+   "frente": 11.4,
+   "fundo_m": 38.0
+  },
+  "publica": {
+   "n": 64,
+   "fundo": 0,
+   "area": 3353,
+   "frente": 64.5,
+   "fundo_m": 53.4
+  }
+ },
+ "casas_de_fundo": 571,
+ "miolos": {
+  "quintais": 91,
+  "patio": 31,
+  "roca": 9,
+  "bosque": 18,
+  "estacionamento": 9
+ },
+ "quadras": 254,
+ "cruzamentos": {
+  "rotatoria": 13,
+  "preferencial": 26,
+  "semaforo": 26
+ },
+ "servicos_grupo": {
+  "lazer": 13,
+  "comercio": 82,
+  "marco": 3,
+  "publico": 26,
+  "veiculo": 9,
+  "trabalho": 7
+ },
+ "servicos_tipo": {
+  "fliperama": 1,
+  "bar": 11,
+  "padaria": 9,
+  "lanhouse": 3,
+  "salao": 7,
+  "farmacia": 5,
+  "restaurante": 3,
+  "locadora": 2,
+  "bodega": 16,
+  "campo": 2,
+  "casa_jogador": 1,
+  "terminal": 1,
+  "praca": 3,
+  "igreja": 3,
+  "shopping": 1,
+  "supermercado": 2,
+  "hotel": 3,
+  "roupas": 2,
+  "calcados": 2,
+  "variedades": 2,
+  "papelaria": 1,
+  "eletronicos": 2,
+  "loterica": 2,
+  "sorveteria": 2,
+  "feira": 1,
+  "hospital": 1,
+  "delegacia": 1,
+  "bombeiros": 1,
+  "escola": 6,
+  "ubs": 3,
+  "quadra": 2,
+  "evangelica": 6,
+  "acougue": 2,
+  "material": 2,
+  "borracharia": 3,
+  "posto": 3,
+  "pizzaria": 2,
+  "shows": 1,
+  "oficina": 3,
+  "deposito": 2,
+  "fabrica": 6,
+  "cemiterio": 1,
+  "casa_farinha": 1,
+  "caixa_dagua": 1,
+  "mirante": 1,
+  "cachoeira": 2,
+  "pedalinho": 1,
+  "pier": 1,
+  "cruzeiro": 1
+ },
+ "cobertura": {
+  "bodega": [
+   400,
+   99
+  ],
+  "padaria": [
+   500,
+   98
+  ],
+  "farmacia": [
+   800,
+   98
+  ],
+  "escola": [
+   800,
+   99
+  ],
+  "ubs": [
+   1200,
+   100
+  ],
+  "praca": [
+   600,
+   90
+  ],
+  "onibus": [
+   400,
+   98
+  ]
+ },
+ "onibus": [
+  {
+   "codigo": "101",
+   "nome": "Vila Nova / Centro / Praia",
+   "cor": "#d64545",
+   "km": 3.14,
+   "paradas": 9,
+   "volta": 13
+  },
+  {
+   "codigo": "202",
+   "nome": "Morro / Centro / Lagoa",
+   "cor": "#2f7fd1",
+   "km": 2.52,
+   "paradas": 7,
+   "volta": 10
+  },
+  {
+   "codigo": "303",
+   "nome": "Esperança / Centro / Palmeiras",
+   "cor": "#2f9e5b",
+   "km": 3.35,
+   "paradas": 9,
+   "volta": 14
+  },
+  {
+   "codigo": "400",
+   "nome": "Circular do Anel",
+   "cor": "#8a5cc7",
+   "km": 8.77,
+   "paradas": 24,
+   "volta": 36
+  }
+ ],
+ "paradas": 47,
+ "predios": [
+  [
+   "popular",
+   2918
+  ],
+  [
+   "media",
+   1012
+  ],
+  [
+   "conjunto",
+   476
+  ],
+  [
+   "rica",
+   362
+  ],
+  [
+   "centro",
+   304
+  ],
+  [
+   "praia",
+   77
+  ],
+  [
+   "praca",
+   73
+  ],
+  [
+   "prototipo",
+   71
+  ],
+  [
+   "publica",
+   54
+  ],
+  [
+   "industrial",
+   51
+  ],
+  [
+   "escola",
+   43
+  ],
+  [
+   "rural",
+   31
+  ],
+  [
+   "campo",
+   25
+  ],
+  [
+   "shopping",
+   18
+  ],
+  [
+   "posto",
+   17
+  ],
+  [
+   "ubs",
+   17
+  ],
+  [
+   "terminal",
+   16
+  ],
+  [
+   "fabrica",
+   14
+  ],
+  [
+   "igreja",
+   14
+  ],
+  [
+   "evangelica",
+   14
+  ],
+  [
+   "supermercado",
+   14
+  ],
+  [
+   "material",
+   9
+  ],
+  [
+   "shows",
+   8
+  ],
+  [
+   "hotel",
+   5
+  ],
+  [
+   "quadra",
+   5
+  ],
+  [
+   "cemiterio",
+   4
+  ],
+  [
+   "deposito",
+   2
+  ],
+  [
+   "hospital",
+   2
+  ],
+  [
+   "casa_farinha",
+   1
+  ],
+  [
+   "delegacia",
+   1
+  ],
+  [
+   "bombeiros",
+   1
+  ]
+ ],
+ "vizinhos": 3861,
+ "fora_regra": 1,
+ "kb_json": 2643,
+ "kb_relevo": 236,
+ "relevo": [
+  4.0,
+  119.5
+ ],
+ "blocos_com_algo": 62,
+ "contornos": 6213,
+ "contornos_com_defeito": 0,
+ "populacao": 19700,
+ "andares": {
+  "1": 2513,
+  "2": 2046,
+  "3": 511,
+  "4": 125,
+  "13": 3,
+  "12": 4,
+  "8": 17,
+  "11": 3,
+  "10": 1,
+  "6": 19,
+  "5": 14,
+  "7": 24,
+  "14": 3,
+  "9": 1,
+  "15": 1
+ }
+}

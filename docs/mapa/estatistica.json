@@ -1,0 +1,142 @@
+{
+ "lotes": 5659,
+ "vias": 244,
+ "quadras": 254,
+ "servicos": 140,
+ "km": 60.6,
+ "por_modelo": [
+  [
+   "popular",
+   2918
+  ],
+  [
+   "media",
+   1012
+  ],
+  [
+   "conjunto",
+   476
+  ],
+  [
+   "rica",
+   362
+  ],
+  [
+   "centro",
+   304
+  ],
+  [
+   "praia",
+   77
+  ],
+  [
+   "praca",
+   73
+  ],
+  [
+   "prototipo",
+   71
+  ],
+  [
+   "publica",
+   54
+  ],
+  [
+   "industrial",
+   51
+  ],
+  [
+   "escola",
+   43
+  ],
+  [
+   "rural",
+   31
+  ],
+  [
+   "campo",
+   25
+  ],
+  [
+   "shopping",
+   18
+  ],
+  [
+   "posto",
+   17
+  ],
+  [
+   "ubs",
+   17
+  ],
+  [
+   "terminal",
+   16
+  ],
+  [
+   "fabrica",
+   14
+  ],
+  [
+   "igreja",
+   14
+  ],
+  [
+   "evangelica",
+   14
+  ],
+  [
+   "supermercado",
+   14
+  ],
+  [
+   "material",
+   9
+  ],
+  [
+   "shows",
+   8
+  ],
+  [
+   "hotel",
+   5
+  ],
+  [
+   "quadra",
+   5
+  ],
+  [
+   "cemiterio",
+   4
+  ],
+  [
+   "deposito",
+   2
+  ],
+  [
+   "hospital",
+   2
+  ],
+  [
+   "casa_farinha",
+   1
+  ],
+  [
+   "delegacia",
+   1
+  ],
+  [
+   "bombeiros",
+   1
+  ]
+ ],
+ "vizinhos": 3861,
+ "fora_da_regra": 1,
+ "kb_json": 2643,
+ "kb_relevo": 236,
+ "relevo_min": 4.0,
+ "relevo_max": 119.5,
+ "blocos_com_algo": 62,
+ "contornos": 6213,
+ "contornos_com_defeito": 0
+}
