@@ -96,7 +96,7 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique na te
   - **Trânsito na avenida**: carros que param no vermelho, mantêm distância do da frente, diminuem na lombada,
     param para você (a pé ou de veículo) e buzinam se você ficar no meio da pista.
 - **Modelos 3D** do Fusca, da bicicleta e dos carros da avenida, gerados no [Triverse](https://triverse.ai)
-  (licença CC BY 4.0) e simplificados para ~8 mil triângulos (cerca de 1 MB cada) para rodar no celular.
+  (licença CC BY 4.0) e simplificados para ~8 mil triângulos (glTF com tudo embutido, 1,3 a 1,8 MB cada) para rodar no celular.
   Ficam em `public/models/`; enquanto carregam, aparece o desenho greybox.
 - Ao levantar de um assento encostado na parede, o personagem procura um lugar livre ao lado (não trava mais).
 - **Cadeiras e bancos da rua** (calçadas, praça, ponto de ônibus): dá para sentar em todos.

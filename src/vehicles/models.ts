@@ -15,9 +15,9 @@ export interface ModelSpec {
 }
 
 export const MODELS = {
-  fusca: { url: 'models/fusca.glb', length: 3.95, yaw: 0 },
-  bicicleta: { url: 'models/bicicleta.glb', length: 1.75, yaw: Math.PI / 2 },
-  carroPopular: { url: 'models/carro_popular.glb', length: 3.75, yaw: 0 },
+  fusca: { url: 'models/fusca.gltf.json', length: 3.95, yaw: 0 },
+  bicicleta: { url: 'models/bicicleta.gltf.json', length: 1.75, yaw: Math.PI / 2 },
+  carroPopular: { url: 'models/carro_popular.gltf.json', length: 3.75, yaw: 0 },
 } satisfies Record<string, ModelSpec>;
 
 const loader = new GLTFLoader();
