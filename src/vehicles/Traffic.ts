@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { PropCtx } from '../interaction/props';
 import type { EngineSound } from '../core/Audio';
-import { carModel, type CarModel, type Garage, KMH } from './Vehicle';
+import { carModel, greyboxParts, type CarModel, type Garage, KMH } from './Vehicle';
+import { attachModel, MODELS } from './models';
 
 /**
  * Semáforo do cruzamento da avenida com a Rua do Calçamento e os carros que
@@ -133,6 +134,7 @@ class TrafficCar {
   ) {
     this.model = carModel(color, 'popular');
     ctx.b.scene.add(this.model.group);
+    attachModel(this.model.group, MODELS.carroPopular, greyboxParts(this.model), color);
     const physics = ctx.b.physics;
     const R = physics.R;
     const h = this.heading;

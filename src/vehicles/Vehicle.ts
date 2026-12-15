@@ -6,6 +6,7 @@ import type { EngineSound } from '../core/Audio';
 import type { Interactable } from '../interaction/Interaction';
 import type { PoseAnchor } from '../player/Player';
 import { terrainAt, type TerrainInfo } from '../world/Terrain';
+import { attachModel, MODELS } from './models';
 
 /**
  * Veículos que o jogador usa: bicicleta e carro. Arcade, no estilo dos GTA
@@ -61,6 +62,14 @@ export interface CarModel {
 }
 
 /** Carro popular dos anos 2000 (estilo fusca/gol quadrado). Origem no chão. */
+/** Peças greybox a esconder quando o modelo 3D chega (fica só faróis e lanternas). */
+export function greyboxParts(m: CarModel): THREE.Object3D[] {
+  return m.group.children.filter((c) => {
+    const mat = (c as THREE.Mesh).material;
+    return mat !== m.head && mat !== m.tail && !(c as THREE.Light).isLight && c.type !== 'Object3D';
+  });
+}
+
 export function carModel(color: string, kind: 'fusca' | 'popular' = 'popular'): CarModel {
   const g = new THREE.Group();
   const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.25 });
@@ -268,12 +277,14 @@ export class Vehicle {
       this.beam.target.position.set(0, 0, 12);
       this.group.add(this.beam, this.beam.target);
       this.engine = ctx.audio.engine(0.3, 35, 38);
+      attachModel(this.group, MODELS.fusca, greyboxParts(m));
     } else {
       const m = bikeModel(o.color);
       this.group = m.group;
       this.wheels = m.wheels;
       this.front = m.front;
       this.crank = m.crank;
+      attachModel(this.group, MODELS.bicicleta, [...this.group.children]);
     }
     ctx.b.scene.add(this.group);
     this.terrain = terrainAt(o.pos.x, o.pos.z);
