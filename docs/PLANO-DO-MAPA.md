@@ -304,4 +304,4 @@ O programa confere os 6.213 contornos de lotes, quarteirões, regiões e serviç
 
 - **Semáforos:** trocando mais rápido, sem precisar chegar perto. Entra na entrega de trânsito.
 - **Padaria:** um tutorial do trabalho e um jeito de descartar um pedido errado. Entra na entrega de serviços.
-- **Veículos:** os dois em que não deu para entrar. Vou investigar na entrega de trânsito; falta saber quais eram.
+- **Veículos:** os dois em que não deu para entrar (o Fusca e a moto). *Resolvido na entrega 1: só dava para entrar pela porta do motorista, e quem chega pela calçada fica do lado do carona. Agora entra pelos dois lados.*

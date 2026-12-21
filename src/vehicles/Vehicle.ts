@@ -4,7 +4,7 @@ import type { PropCtx } from '../interaction/props';
 import type { Input } from '../core/Input';
 import type { EngineSound } from '../core/Audio';
 import type { Interactable } from '../interaction/Interaction';
-import type { PoseAnchor } from '../player/Player';
+import type { Player, PoseAnchor } from '../player/Player';
 import { groundHeight, terrainAt, type TerrainInfo } from '../world/Terrain';
 import { attachModel, MODELS } from './models';
 
@@ -618,8 +618,10 @@ export class Vehicle {
       this.engine.rpm = g < 0.05 ? 0 : Math.min(1, 0.2 + 0.8 * (g >= 3.999 ? 1 : g - Math.floor(g)));
     }
     this.updateSeat();
-    // ponto de entrar: porta do motorista (carro) ou do lado da bicicleta
+    // ponto de entrar: a porta do lado em que o jogador está (quem vem da calçada chega pelo lado do carona)
     const door = this.left().multiplyScalar(this.spec.half[0] + 0.35);
+    const pl = this.ctx.player as Player | undefined;
+    if (pl && (pl.position.x - p.x) * door.x + (pl.position.z - p.z) * door.z < 0) door.negate();
     this.item.pos.set(p.x + door.x, p.y + (this.kind === 'car' ? 0.9 : 0.75), p.z + door.z);
   }
 }
