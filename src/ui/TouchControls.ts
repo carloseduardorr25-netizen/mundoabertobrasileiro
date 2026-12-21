@@ -33,7 +33,9 @@ export class TouchControls {
       <button class="tbtn tbtn-jump" aria-label="Pular">PULAR</button>
       <button class="tbtn tbtn-a1 hidden" aria-label="Ação"></button>
       <button class="tbtn tbtn-a2 hidden" aria-label="Ação 2"></button>
-      <button class="tbtn tbtn-bag" aria-label="Sacola">SACOLA</button>`;
+      <button class="tbtn tbtn-bag" aria-label="Sacola">SACOLA</button>
+      <button class="tbtn tbtn-fly" aria-label="Voar">VOAR</button>
+      <button class="tbtn tbtn-down hidden" aria-label="Descer">DESCER</button>`;
     document.body.appendChild(root);
     this.stick = root.querySelector('.stick')!;
     this.knob = root.querySelector('.stick-knob')!;
@@ -52,6 +54,8 @@ export class TouchControls {
     this.button(this.action1, 'KeyE');
     this.button(this.action2, 'KeyR');
     this.button(root.querySelector('.tbtn-bag')!, 'KeyI');
+    this.button(root.querySelector('.tbtn-fly')!, 'KeyV');
+    this.button(root.querySelector('.tbtn-down')!, 'FlyDown');
   }
 
   private button(el: HTMLElement, code: string): void {
@@ -73,11 +77,22 @@ export class TouchControls {
     el.addEventListener('touchcancel', up);
   }
 
-  /** No veículo o botão de pular vira freio de mão. */
-  setDriving(on: boolean): void {
-    const el = document.querySelector('.tbtn-jump')!;
-    const t = on ? 'FREIO' : 'PULAR';
-    if (el.textContent !== t) el.textContent = t;
+  /**
+   * No veículo o botão de pular vira freio de mão; voando, vira SUBIR e aparece o DESCER.
+   * `fly`: 'nao', 'voando' ou 'pousando'.
+   */
+  setMode(driving: boolean, fly: 'nao' | 'voando' | 'pousando'): void {
+    const flying = fly === 'voando';
+    const set = (sel: string, t: string) => {
+      const el = document.querySelector(sel)!;
+      if (el.textContent !== t) el.textContent = t;
+    };
+    // (pousando: VOAR desiste do pouso e SUBIR também)
+    set('.tbtn-jump', driving ? 'FREIO' : fly !== 'nao' ? 'SUBIR' : 'PULAR');
+    set('.tbtn-fly', flying ? 'POUSAR' : 'VOAR');
+    document.querySelector('.tbtn-fly')!.classList.toggle('hidden', driving);
+    document.querySelector('.tbtn-down')!.classList.toggle('hidden', !flying);
+    document.body.classList.toggle('flying', fly !== 'nao');
   }
 
   /** Mostra os nomes das ações disponíveis nos botões. */

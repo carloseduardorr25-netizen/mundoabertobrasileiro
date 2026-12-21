@@ -1,14 +1,24 @@
-import type { CityData, Rings } from '../world/city/CityData';
+import type { CityData, Rings, Via } from '../world/city/CityData';
 
 /**
  * Minimapa redondo (como o radar dos GTA): a cidade inteira desenhada uma vez num canvas e, a
  * cada atualização, o pedaço em volta do jogador girado com a câmera (a frente fica para cima).
- * A pé mostra uns 55 m em volta; dirigindo rápido, afasta até uns 140 m.
+ * A pé mostra uns 55 m em volta; dirigindo rápido, afasta até uns 140 m; voando alto, até 420 m.
  */
 
 /** Metros por pixel do mapa pré-desenhado. */
-const MPP = 2;
-const AVENUES = new Set(['anel', 'beiramar', 'av_comercial', 'av_bairro']);
+export const MPP = 2;
+export const AVENUES = new Set(['anel', 'beiramar', 'av_comercial', 'av_bairro']);
+
+/** Cores de uma via no mapa: miolo e contorno (vias de pedestre não têm contorno). */
+export function viaStyle(v: Via): { fill: string; edge: string | null } {
+  if (v.pedestre) return { fill: '#e8dfcc', edge: null };
+  const av = AVENUES.has(v.tipo);
+  return {
+    fill: av ? '#f6dd92' : v.piso === 'terra' || v.piso === 'areia' ? '#e3c899' : '#f3f0e8',
+    edge: av ? '#7d6c43' : '#6f6a60',
+  };
+}
 const GROUND = [
   [216, 201, 160], // areia
   [157, 181, 122], // grama
@@ -24,7 +34,14 @@ const WATER = '#4f8fb3';
 export class Minimap {
   private el: HTMLCanvasElement;
   private g: CanvasRenderingContext2D;
-  private map: HTMLCanvasElement;
+  /** A cidade inteira desenhada (o mapa grande usa o mesmo). */
+  readonly base: HTMLCanvasElement;
+  /** Só o chão, a água e as praças, sem as ruas (o mapa grande, de perto, redesenha as ruas nítidas). */
+  readonly ground: HTMLCanvasElement;
+  /** Ponto marcado no mapa grande (aparece aqui também; na borda, se estiver longe). */
+  mark: { x: number; z: number } | null = null;
+  /** Tocar ou clicar no minimapa abre o mapa grande. */
+  onOpen: (() => void) | null = null;
   private size = 0;
   private dpr = 1;
   /** Raio mostrado (m). */
@@ -35,9 +52,12 @@ export class Minimap {
     private data: CityData,
     private touch: boolean,
   ) {
-    this.map = this.render();
+    this.ground = this.render();
+    this.base = this.withStreets(this.ground);
     this.el = document.createElement('canvas');
     this.el.className = 'minimap';
+    this.el.title = 'Abrir o mapa (M)';
+    this.el.addEventListener('click', () => this.onOpen?.());
     document.body.appendChild(this.el);
     this.g = this.el.getContext('2d')!;
     this.resize();
@@ -52,7 +72,7 @@ export class Minimap {
     this.el.height = Math.round(this.size * this.dpr);
   }
 
-  /** Desenha a cidade inteira (uma vez). */
+  /** Desenha o chão da cidade inteira, com água e praças (uma vez). */
   private render(): HTMLCanvasElement {
     const d = this.data;
     const W = Math.ceil(d.width / MPP);
@@ -128,6 +148,20 @@ export class Minimap {
       g.stroke();
     }
 
+    return c;
+  }
+
+  /** Cópia do chão com as ruas por cima. */
+  private withStreets(ground: HTMLCanvasElement): HTMLCanvasElement {
+    const d = this.data;
+    const c = document.createElement('canvas');
+    c.width = ground.width;
+    c.height = ground.height;
+    const g = c.getContext('2d')!;
+    g.drawImage(ground, 0, 0);
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    const P = (x: number, z: number): [number, number] => [(x + d.ox) / MPP, (z + d.oz) / MPP];
     // ruas: primeiro o contorno escuro de todas, depois o miolo (os cruzamentos se juntam)
     const vias = [...d.vias].sort((a, b) => +AVENUES.has(a.tipo) - +AVENUES.has(b.tipo) || a.pista - b.pista);
     const line = (v: (typeof vias)[number]) => {
@@ -140,16 +174,17 @@ export class Minimap {
     };
     const fillW = (v: (typeof vias)[number]) => (v.pedestre ? 1.2 : Math.max(2, (v.pista + 1.5) / MPP));
     for (const v of vias) {
-      if (v.pedestre) continue;
+      const edge = viaStyle(v).edge;
+      if (!edge) continue;
       line(v);
       g.lineWidth = fillW(v) + 1.8;
-      g.strokeStyle = AVENUES.has(v.tipo) ? '#7d6c43' : '#6f6a60';
+      g.strokeStyle = edge;
       g.stroke();
     }
     for (const v of vias) {
       line(v);
       g.lineWidth = fillW(v);
-      g.strokeStyle = v.pedestre ? '#e8dfcc' : AVENUES.has(v.tipo) ? '#f6dd92' : v.piso === 'terra' || v.piso === 'areia' ? '#e3c899' : '#f3f0e8';
+      g.strokeStyle = viaStyle(v).fill;
       g.stroke();
     }
     return c;
@@ -159,8 +194,9 @@ export class Minimap {
    * Atualiza (até 20 vezes por segundo). `yaw` é o da câmera; `heading` a direção do jogador ou
    * do veículo; `speed` em m/s (afasta o mapa dirigindo).
    */
-  update(dt: number, x: number, z: number, yaw: number, heading: number, speed: number): void {
-    const want = speed > 2 ? 55 + Math.min(1, (speed - 2) / 14) * 85 : 55;
+  update(dt: number, x: number, z: number, yaw: number, heading: number, speed: number, alt = 0): void {
+    // voando, quanto mais alto mais cidade aparece
+    const want = Math.min(420, Math.max(speed > 2 ? 55 + Math.min(1, (speed - 2) / 14) * 85 : 55, 55 + alt * 1.4));
     this.radius += (want - this.radius) * Math.min(1, dt * 1.5);
     this.wait -= dt;
     if (this.wait > 0) return;
@@ -184,11 +220,33 @@ export class Minimap {
     g.scale(k, k);
     g.translate(-(x + d.ox) / MPP, -(z + d.oz) / MPP);
     g.imageSmoothingEnabled = true;
-    g.drawImage(this.map, 0, 0);
+    g.drawImage(this.base, 0, 0);
     g.restore();
 
-    // seta do jogador
+    // ponto marcado: alfinete vermelho (na borda, apontando, se estiver fora do círculo)
     const s = this.dpr;
+    if (this.mark) {
+      const u = ((this.mark.x - x) * half) / this.radius;
+      const v = ((this.mark.z - z) * half) / this.radius;
+      let px = u * Math.cos(yaw) - v * Math.sin(yaw);
+      let py = u * Math.sin(yaw) + v * Math.cos(yaw);
+      const lim = half - 10 * s;
+      const dist = Math.hypot(px, py);
+      const edge = dist > lim;
+      if (edge) {
+        px *= lim / dist;
+        py *= lim / dist;
+      }
+      g.beginPath();
+      g.arc(half + px, half + py, (edge ? 4.5 : 6) * s, 0, Math.PI * 2);
+      g.fillStyle = '#e53935';
+      g.fill();
+      g.lineWidth = 2 * s;
+      g.strokeStyle = '#ffffff';
+      g.stroke();
+    }
+
+    // seta do jogador
     const fx = Math.sin(heading);
     const fz = Math.cos(heading);
     const sx = fx * Math.cos(yaw) - fz * Math.sin(yaw);
@@ -228,5 +286,17 @@ export class Minimap {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText('N', half + nx * r, half + ny * r + 0.5 * s);
+
+    // aviso de que dá para abrir o mapa grande
+    const tag = this.touch ? 'MAPA' : 'M · MAPA';
+    g.font = `bold ${Math.round(8.5 * s)}px sans-serif`;
+    const tw = g.measureText(tag).width + 8 * s;
+    const ty = S - 12 * s;
+    g.fillStyle = 'rgba(15,15,15,0.72)';
+    g.beginPath();
+    g.roundRect?.(half - tw / 2, ty - 6.5 * s, tw, 13 * s, 6.5 * s);
+    g.fill();
+    g.fillStyle = '#ffd21f';
+    g.fillText(tag, half, ty + 0.5 * s);
   }
 }

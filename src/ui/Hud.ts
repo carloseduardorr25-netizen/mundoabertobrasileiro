@@ -15,7 +15,8 @@ export class Hud {
       : `<div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> andar · <kbd>Shift</kbd> correr ·
           <kbd>Espaço</kbd> pular · <kbd>E</kbd>/<kbd>R</kbd> usar · mouse girar câmera ·
           <kbd>Z</kbd><kbd>C</kbd> girar sem mouse · rodinha zoom · <kbd>I</kbd> sacola · segure <kbd>T</kbd> acelerar o tempo<br>
-          no veículo: <kbd>W</kbd>/<kbd>S</kbd> acelera/freia/ré · <kbd>A</kbd><kbd>D</kbd> vira · <kbd>Espaço</kbd> freio de mão · <kbd>E</kbd> sai · <kbd>R</kbd> buzina</div>`;
+          no veículo: <kbd>W</kbd>/<kbd>S</kbd> acelera/freia/ré · <kbd>A</kbd><kbd>D</kbd> vira · <kbd>Espaço</kbd> freio de mão · <kbd>E</kbd> sai · <kbd>R</kbd> buzina<br>
+          <kbd>V</kbd> voar/pousar (<kbd>Espaço</kbd> sobe, <kbd>Shift</kbd> desce) · <kbd>M</kbd> mapa da cidade</div>`;
     const html = `
       <div class="hud hud-top-left">
         <div class="title">BAIRRO REAL</div>
@@ -48,6 +49,7 @@ export class Hud {
           <p>Sua casa funciona toda (luz, TV, rádio, fogão, chuveiro, rede...). Na avenida tem a
             <b>bodega do Seu Zé</b> (compra e fiado) e a <b>Padaria Pão Quente</b>: peça emprego à Dona Fátima.</p>
           <p>Sua <b>bicicleta</b> está na calçada e o primo Joca deixou o <b>Fusca</b> dele na rua. Respeite o semáforo da avenida!</p>
+          <p>Para conhecer a cidade: ${touch ? 'toque no <b>minimapa</b> para abrir o mapa e use <b>VOAR</b>' : 'aperte <b>M</b> para abrir o mapa e <b>V</b> para voar'}.</p>
           <p class="start">${touch ? 'Toque para começar' : 'Clique para jogar'}</p>
         </div>
       </div>`;

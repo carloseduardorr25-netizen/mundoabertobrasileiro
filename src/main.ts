@@ -31,6 +31,8 @@ import { terrainAt, setCity } from './world/Terrain';
 import { CityData } from './world/city/CityData';
 import { City } from './world/city/City';
 import { Minimap } from './ui/Minimap';
+import { BigMap, type MapPoi } from './ui/BigMap';
+import { nomeDaVia } from './world/city/CityData';
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
@@ -87,7 +89,7 @@ async function start(): Promise<void> {
   const bag = new BagPanel(wallet, needs);
   const openBag = () => bag.open((_id, msg) => hud.toast(msg));
   const job = new Job('padaria');
-  const anyPanel = () => panel.isOpen || bag.isOpen;
+  const anyPanel = () => panel.isOpen || bag.isOpen || bigMap.isOpen;
   const ctx = {
     wallet,
     panel,
@@ -166,6 +168,100 @@ async function start(): Promise<void> {
   const touchUi = touch ? new TouchControls(input) : null;
   const minimap = new Minimap(cityData, touch);
 
+  // ---------- mapa grande (M ou tocar no minimapa) ----------
+  const bigMap = new BigMap(cityData, minimap.base, minimap.ground, touch);
+  // farol vermelho no ponto marcado (dá para ver de longe, voando)
+  const beacon = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.3, 1.3, 400, 12, 1, true),
+    new THREE.MeshBasicMaterial({ color: '#ff3b30', transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide, fog: false }),
+  );
+  beacon.name = 'farol do mapa';
+  beacon.visible = false;
+  scene.add(beacon);
+  // e um anel no chão (o farol some quando a câmera chega perto)
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(2.3, 3.2, 40),
+    new THREE.MeshBasicMaterial({ color: '#ff3b30', transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 }),
+  );
+  ring.name = 'anel do mapa';
+  ring.rotation.x = -Math.PI / 2;
+  ring.visible = false;
+  scene.add(ring);
+  bigMap.onMark = (m) => {
+    minimap.mark = m;
+    beacon.visible = ring.visible = !!m;
+    if (!m) return;
+    const gy = cityData.heightAt(m.x, m.z);
+    beacon.position.set(m.x, gy + 200, m.z);
+    ring.position.set(m.x, gy + 0.12, m.z);
+  };
+  const openMap = (): void => {
+    if (!started || anyPanel()) return;
+    const drv = garage.driving;
+    const pp = player.root.position;
+    const pois: MapPoi[] = [
+      { x: -11.5, z: 20, nome: 'Sua casa', cor: '#2e7d32' },
+      { x: info.bodegaX, z: -14, nome: 'Bodega do Seu Zé', cor: '#e67e22', sigla: 'B' },
+      { x: info.padariaX, z: -14, nome: 'Padaria Pão Quente', cor: '#c0392b', sigla: 'P' },
+    ];
+    for (const v of garage.list) {
+      if (v === drv) continue;
+      pois.push({ x: v.position.x, z: v.position.z, nome: v.kind === 'car' ? 'Fusca' : v.kind === 'moto' ? 'Moto' : 'Bicicleta', cor: '#1565c0', sigla: v.kind === 'car' ? 'F' : v.kind === 'moto' ? 'M' : 'B' });
+    }
+    bigMap.open(pp.x, pp.z, drv ? drv.heading : player.facing, pois);
+  };
+  minimap.onOpen = openMap;
+
+  // ---------- voo (para conhecer o mapa) ----------
+  // lá em cima a neblina abre e a cidade carrega mais longe (volta ao normal no chão)
+  const FLY_FOG = touch ? 500 : 740;
+  const FLY_LOAD = touch ? 560 : 800;
+  const baseLoad = city.opts.loadRadius;
+  let flyK = 0;
+  const deepWater = (x: number, z: number) => {
+    const w = cityData.waterLevelAt(x, z);
+    return w !== null && w - cityData.heightAt(x, z) > 1.0;
+  };
+  player.canLand = (x, z) => !deepWater(x, z);
+  player.onLandRefused = (why) =>
+    hud.toast(why === 'agua' ? 'Aqui é água funda: não dá pra pousar. Voe até a terra firme.' : 'Não tem lugar livre aqui pra pousar. Tente um pouco mais pro lado.', 3.5);
+  const flyHelp = touch
+    ? 'Voando! SUBIR e DESCER mudam a altura; POUSAR desce. Toque no minimapa para abrir o mapa.'
+    : 'Voando! Espaço sobe, Shift desce, V pousa. M abre o mapa.';
+  const toggleFly = (): void => {
+    if (garage.driving) {
+      hud.toast('Saia do veículo para voar.', 3);
+      return;
+    }
+    if (player.flying) {
+      if (player.landing) {
+        player.keepFlying();
+        hud.toast('Pouso cancelado: continua voando.', 2.5);
+      } else {
+        player.land();
+        hud.toast(touch ? 'Pousando... (VOAR ou SUBIR continua no ar)' : 'Pousando... (V ou Espaço continua no ar)', 3);
+      }
+      return;
+    }
+    if (player.anchor) player.standUp();
+    if (player.startFlying()) hud.toast(flyHelp, 6);
+  };
+  // "Voar até aqui" no mapa: aparece voando lá em cima do ponto
+  bigMap.onFlyTo = (x, z) => {
+    bigMap.close();
+    if (garage.driving) {
+      hud.toast('Saia do veículo para voar até lá.', 3);
+      return;
+    }
+    if (player.anchor) player.standUp();
+    player.flyTo(x, z, 60);
+    // o chão em volta já pronto quando a tela voltar
+    city.prime(x, z, touch ? 260 : 330);
+    cam.snap();
+    cam.pitch = -0.75;
+    hud.toast(touch ? 'Você voou até o ponto marcado. POUSAR desce.' : 'Você voou até o ponto marcado. V pousa.', 4);
+  };
+
   // monta o chão e as ruas em volta (o resto entra aos poucos enquanto o jogador anda)
   loading.textContent = 'Montando as ruas...';
   await nextFrame();
@@ -222,10 +318,13 @@ async function start(): Promise<void> {
       if (input.justPressed('KeyE')) ix.trigger(0);
       if (input.justPressed('KeyR')) ix.trigger(1);
       if (input.justPressed('KeyI') && started) openBag();
+      if (input.justPressed('KeyV') && started) toggleFly();
+      if (input.justPressed('KeyM')) openMap();
       if (wasPanel && !touch && !anyPanel()) input.lockPointer(renderer.domElement);
-    } else if (input.justPressed('Escape') || (bag.isOpen && input.justPressed('KeyI'))) {
+    } else if (input.justPressed('Escape') || (bag.isOpen && input.justPressed('KeyI')) || (bigMap.isOpen && input.justPressed('KeyM'))) {
       panel.close();
       bag.close();
+      bigMap.close();
     }
     if (anyPanel() && !wasPanel && document.pointerLockElement) document.exitPointerLock();
     wasPanel = anyPanel();
@@ -251,9 +350,12 @@ async function start(): Promise<void> {
     // dirigindo: câmera atrás do veículo, mais longe no carro
     const drv = garage.driving;
     cam.follow = drv && Math.abs(drv.speed) > 0.5 && drv.speed > -0.5 ? drv.heading + Math.PI : null;
-    cam.minDistance = drv ? (drv.kind === 'car' ? 6.8 : drv.kind === 'moto' ? 5.0 : 4.6) : 0;
+    cam.minDistance = drv ? (drv.kind === 'car' ? 6.8 : drv.kind === 'moto' ? 5.0 : 4.6) : player.flying ? 6 : 0;
+    // voando: dá para afastar bem e olhar quase reto para baixo
+    cam.maxDistance = player.flying ? 30 : 9;
+    cam.minPitch = player.flying ? -1.45 : -1.2;
     cam.ignore = drv ? drv.collider : null;
-    touchUi?.setDriving(!!drv);
+    touchUi?.setMode(!!drv, player.flying ? (player.landing ? 'pousando' : 'voando') : 'nao');
     ix.update(dt, player.feet(), player.facing);
     places.update(dt, clock);
     cam.update(dt, input, player.cameraTarget());
@@ -267,7 +369,21 @@ async function start(): Promise<void> {
     touchUi?.setActions(labels);
 
     const p = player.root.position;
-    dayNight.update(clock, p, camera.position);
+    const alt = player.flying ? player.altitude() : 0;
+    flyK += ((player.flying ? THREE.MathUtils.clamp(alt / 120, 0, 1) : 0) - flyK) * Math.min(1, dt * 2);
+    if (flyK < 0.002) flyK = 0;
+    dayNight.fogFar = fogFar + flyK * (FLY_FOG - fogFar);
+    city.opts.loadRadius = baseLoad + flyK * (FLY_LOAD - baseLoad);
+    const far = dayNight.fogFar + 40;
+    if (Math.abs(camera.far - far) > 1 || (flyK === 0 && camera.far !== far)) {
+      camera.far = far;
+      camera.updateProjectionMatrix();
+    }
+    // perto do chão: calçadas e meio-fio do bloco embaixo já sólidos para o pouso
+    if (player.flying && alt < 40) city.solidify(p.x, p.z);
+    // a sombra fica no chão embaixo de quem voa alto
+    const focus = alt > 15 ? new THREE.Vector3(p.x, p.y - alt + 15, p.z) : p;
+    dayNight.update(clock, focus, camera.position);
     // necessidades, luz e contas
     const hours = Math.max(0, clock.minutes - lastNeedMin) / 60;
     lastNeedMin = clock.minutes;
@@ -294,6 +410,8 @@ async function start(): Promise<void> {
     if (drv) {
       const ahead = traffic.ahead();
       hud.setVehicle(`${Math.round(drv.kmh())} km/h`, [`${drv.kind === 'car' ? 'Fusca' : drv.kind === 'moto' ? 'Moto 50cc' : 'Bicicleta'} · ${drv.terrain.nome}`, ...(ahead ? [ahead] : [])], !!ahead && ahead.includes('VERMELHO'));
+    } else if (player.flying) {
+      hud.setVehicle(`${Math.round(player.speed * 3.6)} km/h`, [`${player.landing ? 'Pousando' : 'Voando'} · ${Math.round(alt)} m de altura`]);
     } else hud.setVehicle(null);
     hud.setNeeds(needOrder.map((id) => ({ id, label: NEED_LABELS[id], value: needs.get(id), inverse: id === 'calor' })));
     house.frontDoor.blockedMsg = household.evicted && !inHouse(player.feet()) ? 'Tem um cadeado na porta! Dona Socorro só tira quando você pagar o aluguel atrasado.' : null;
@@ -313,12 +431,19 @@ async function start(): Promise<void> {
       else {
         const hit = cityData.viaAt(p.x, p.z, 1.5);
         const reg = cityData.regionAt(p.x, p.z);
-        zoneName = hit && hit.via.nome ? (reg ? `${hit.via.nome} · ${reg.nome}` : hit.via.nome) : reg ? reg.nome : 'Fortaleza';
+        const rua = hit ? nomeDaVia(hit.via) : '';
+        zoneName = rua ? (reg ? `${rua} · ${reg.nome}` : rua) : reg ? reg.nome : 'Fortaleza';
       }
     }
     hud.setZone(zoneName);
+    // chegou no ponto marcado: tira a marca
+    const mk = bigMap.mark;
+    if (mk && !player.flying && Math.hypot(p.x - mk.x, p.z - mk.z) < 12) {
+      bigMap.clearMark();
+      hud.toast('Você chegou no ponto marcado.', 3);
+    }
     city.update(p.x, p.z);
-    minimap.update(dt, p.x, p.z, cam.yaw, drv ? drv.heading : player.facing, drv ? Math.abs(drv.speed) : 0);
+    minimap.update(dt, p.x, p.z, cam.yaw, drv ? drv.heading : player.facing, drv ? Math.abs(drv.speed) : player.flying ? player.speed : 0, alt);
 
     fpsFrames++;
     fpsTime += dt;
@@ -331,14 +456,24 @@ async function start(): Promise<void> {
       hud.setDebug(`${fps} fps · x ${p.x.toFixed(1)} y ${p.y.toFixed(2)} z ${p.z.toFixed(1)} · ${st.blocks} blocos · ${ri.calls} draw · ${Math.round(ri.triangles / 1000)}k tri`);
     }
 
-    detail.update(dt, camera.position);
-    renderer.render(scene, camera);
+    if (beacon.visible) {
+      const d = Math.hypot(camera.position.x - beacon.position.x, camera.position.z - beacon.position.z);
+      (beacon.material as THREE.MeshBasicMaterial).opacity = 0.38 * THREE.MathUtils.clamp((d - 25) / 60, 0, 1);
+    }
+    if (bigMap.isOpen) {
+      // o mapa cobre a tela toda: não precisa desenhar o mundo atrás
+      bigMap.update(dt, input);
+    } else {
+      detail.update(dt, camera.position);
+      renderer.render(scene, camera);
+    }
     input.endFrame();
     requestAnimationFrame(frame);
   }
 
   /** Água funda ou buraco no mapa: volta para o último lugar seguro. */
   function rescue(dt: number): void {
+    if (player.flying) return;
     const drv = garage.driving;
     const here = drv ? drv.position : player.position;
     const ground = cityData.heightAt(here.x, here.z);
@@ -370,7 +505,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, city, cityData, minimap, baked, detail };
+  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, city, cityData, minimap, baked, detail, bigMap, beacon };
 }
 
 start().catch((err) => {

@@ -11,6 +11,12 @@ const JUMP_SPEED = 5.2;
 const GRAVITY = -18;
 const TURN_RATE = 12; // quão rápido o corpo vira para a direção do movimento
 
+/** Voo (para ver o mapa): teto acima do chão e velocidades, que crescem com a altura. */
+const FLY_CEILING = 200;
+const FLY_MIN = 0.4;
+const flySpeed = (alt: number) => THREE.MathUtils.clamp(10 + 0.5 * alt, 10, 80);
+const climbSpeed = (alt: number) => 6 + 0.25 * alt;
+
 const HALF_HEIGHT = 0.55; // metade do cilindro da cápsula
 const RADIUS = 0.32;
 /** Distância do centro da cápsula até os pés. */
@@ -66,6 +72,16 @@ export class Player {
   running = false;
   /** Direção para onde o corpo olha (rad). */
   facing = 0;
+  /** Voando (sem gravidade e atravessando tudo). */
+  flying = false;
+  /** Descendo sozinho para pousar. */
+  landing = false;
+  /** Pode pousar aqui? (água funda não). Sem resposta, pousa em qualquer lugar. */
+  canLand: ((x: number, z: number) => boolean) | null = null;
+  /** Avisado quando o pouso é cancelado: água funda ou nenhum lugar livre por perto. */
+  onLandRefused: ((why: 'agua' | 'lugar') => void) | null = null;
+  private flyV = new THREE.Vector3();
+  private tilt = 0;
 
   constructor(
     physics: Physics,
@@ -112,6 +128,10 @@ export class Player {
    */
   update(dt: number, input: Input, camYaw: number): void {
     const mv = input.move();
+    if (this.flying) {
+      this.flyStep(dt, input, camYaw);
+      return;
+    }
     if (this.anchor) {
       // qualquer movimento ou pulo faz levantar
       if (!this.anchor.locked && (Math.hypot(mv.x, mv.y) > 0.3 || input.justPressed('Space'))) this.standUp();
@@ -177,10 +197,176 @@ export class Player {
     this.armR.rotation.x = this.grounded ? swing * 0.8 : -2.4;
   }
 
+  // ------------------------------------------------------------- voo
+
+  /** Começa a voar (de pé, fora de veículo). */
+  startFlying(): boolean {
+    if (this.anchor) return false;
+    this.flying = true;
+    this.landing = false;
+    this.vy = 0;
+    this.flyV.set(0, 0, 0);
+    return true;
+  }
+
+  /** Desce sozinho até o chão (o jogador ainda guia para os lados). */
+  land(): void {
+    if (this.flying) this.landing = true;
+  }
+
+  /** Desiste de pousar e continua voando. */
+  keepFlying(): void {
+    this.landing = false;
+  }
+
+  /** Aparece voando sobre um ponto (o mapa manda para lá). */
+  flyTo(x: number, z: number, height = 60): void {
+    if (!this.flying && !this.startFlying()) return;
+    this.landing = false;
+    this.flyV.set(0, 0, 0);
+    this.teleport(new THREE.Vector3(x, groundHeight(x, z) + height + FOOT_OFFSET, z));
+  }
+
+  /** Altura dos pés acima do chão. */
+  altitude(): number {
+    const p = this.body.translation();
+    return p.y - FOOT_OFFSET - groundHeight(p.x, p.z);
+  }
+
+  private flyStep(dt: number, input: Input, camYaw: number): void {
+    const mv = input.move();
+    const p = this.body.translation();
+    const alt = Math.max(0, p.y - FOOT_OFFSET - groundHeight(p.x, p.z));
+    const amount = Math.min(1, Math.hypot(mv.x, mv.y));
+    const dir = new THREE.Vector3();
+    if (amount > 0.05) {
+      const sin = Math.sin(camYaw);
+      const cos = Math.cos(camYaw);
+      dir.set(-sin * mv.y + cos * mv.x, 0, -cos * mv.y - sin * mv.x).normalize();
+      let diff = Math.atan2(dir.x, dir.z) - this.facing;
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      this.facing += diff * Math.min(1, TURN_RATE * 0.5 * dt);
+    }
+    // subir durante o pouso desiste de pousar
+    if (this.landing && input.isDown('Space')) this.landing = false;
+    let up = (input.isDown('Space') ? 1 : 0) - (input.isDown('ShiftLeft') || input.isDown('ShiftRight') || input.isDown('FlyDown') ? 1 : 0);
+    if (this.landing) up = -1.6;
+    const want = dir.multiplyScalar(flySpeed(alt) * amount);
+    want.y = up * climbSpeed(alt);
+    this.flyV.lerp(want, Math.min(1, dt * 3.5));
+
+    const nx = p.x + this.flyV.x * dt;
+    const nz = p.z + this.flyV.z * dt;
+    const g = groundHeight(nx, nz);
+    let feet = p.y - FOOT_OFFSET + this.flyV.y * dt;
+    feet = Math.min(feet, g + FLY_CEILING);
+    // pousa no primeiro chão de verdade embaixo (laje, calçada, carro ou o terreno)
+    const floor = this.landing ? (this.surfaceBelow(nx, feet, nz) ?? g) : g;
+    if (this.landing && feet <= floor + 0.6) {
+      const water = !!this.canLand && !this.canLand(nx, nz);
+      if (!water && this.finishLanding(nx, floor, nz, feet)) return;
+      this.landing = false;
+      this.flyV.y = 0;
+      this.onLandRefused?.(water ? 'agua' : 'lugar');
+      feet = Math.max(feet, floor + 1.5);
+    }
+    if (feet < g + FLY_MIN) {
+      feet = g + FLY_MIN;
+      if (this.flyV.y < 0) this.flyV.y = 0;
+    }
+    this.body.setNextKinematicTranslation({ x: nx, y: feet + FOOT_OFFSET, z: nz });
+
+    // pose: deitado para a frente quando vai rápido (como herói de gibi), parado no ar quando não
+    const hs = Math.hypot(this.flyV.x, this.flyV.z);
+    this.speed = hs;
+    const f = Math.min(1, hs / 25);
+    this.tilt += (f * 1.25 - this.tilt) * Math.min(1, dt * 4);
+    this.walkPhase += dt * 4;
+    const flutter = Math.sin(this.walkPhase) * 0.12;
+    this.legL.rotation.x = flutter * (1 - f);
+    this.legR.rotation.x = -flutter * (1 - f);
+    this.armL.rotation.x = THREE.MathUtils.lerp(-0.5, -2.9, f) + flutter * 0.5;
+    this.armR.rotation.x = THREE.MathUtils.lerp(-0.5, -2.9, f) - flutter * 0.5;
+  }
+
+  /**
+   * Altura da primeira superfície sólida e larga logo abaixo dos pés (até 3 m), ou null. Em cima
+   * de poste ou tronco de árvore não dá para ficar: só vale se o chão continua em volta dos pés.
+   */
+  private surfaceBelow(x: number, feet: number, z: number): number | null {
+    const P = this.physics;
+    const top = feet + 1.0;
+    const cast = (px: number, pz: number) => {
+      const ray = new P.R.Ray({ x: px, y: top, z: pz }, { x: 0, y: -1, z: 0 });
+      const hit = P.world.castRay(ray, 3, true, P.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.collider);
+      return hit ? top - hit.timeOfImpact : null;
+    };
+    const y = cast(x, z);
+    if (y === null) return null;
+    let around = 0;
+    for (const [dx, dz] of [[0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]]) {
+      const h = cast(x + dx, z + dz);
+      if (h !== null && Math.abs(h - y) < 0.35) around++;
+    }
+    return around >= 3 ? y : null;
+  }
+
+  /** Chegou no chão: acha um lugar livre (pode ter pousado dentro de uma parede). */
+  /**
+   * Chegou no chão: acha um lugar livre (pode ter descido num tronco, numa parede ou num piso
+   * mais alto que o terreno, como a praça). Devolve false se não achar nada por perto.
+   */
+  private finishLanding(x: number, floor: number, z: number, feet: number): boolean {
+    const at = (px: number, pz: number) => new THREE.Vector3(px, this.surfaceBelow(px, feet, pz) ?? groundHeight(px, pz), pz);
+    let spot: THREE.Vector3 | null = new THREE.Vector3(x, floor, z);
+    if (!this.fits(spot)) {
+      spot = null;
+      search: for (const r of [0, 0.8, 1.5, 2.5, 4, 6, 9]) {
+        for (let k = 0; k < (r ? 16 : 1); k++) {
+          const a = (k / 16) * Math.PI * 2;
+          const c = at(x + Math.sin(a) * r, z + Math.cos(a) * r);
+          if (this.fits(c)) {
+            spot = c;
+            break search;
+          }
+        }
+      }
+    }
+    if (!spot) return false;
+    this.endFlight();
+    this.teleport(spot.clone().add(new THREE.Vector3(0, FOOT_OFFSET + 0.05, 0)));
+    this.root.position.copy(spot);
+    return true;
+  }
+
+  /** Volta ao normal na hora (sem descer). */
+  endFlight(): void {
+    this.flying = false;
+    this.landing = false;
+    this.flyV.set(0, 0, 0);
+    this.tilt = 0;
+    this.speed = 0;
+    this.vy = 0;
+    this.model.position.set(0, 0, 0);
+    this.model.rotation.set(0, this.facing, 0);
+    this.legL.rotation.x = this.legR.rotation.x = 0;
+    this.armL.rotation.x = this.armR.rotation.x = 0;
+  }
+
   /** Copia a posição da física para o boneco. */
   syncVisual(alpha: number): void {
     if (this.anchor) {
       this.poseVisual(this.anchor);
+      return;
+    }
+    if (this.flying) {
+      const p = this.body.translation();
+      this.root.position.set(p.x, p.y - FOOT_OFFSET, p.z);
+      // inclina em volta da cintura, não dos pés
+      const c = 0.9;
+      const t = this.tilt;
+      this.model.rotation.set(t, this.facing, 0);
+      this.model.position.set(-Math.sin(this.facing) * c * Math.sin(t), c * (1 - Math.cos(t)), -Math.cos(this.facing) * c * Math.sin(t));
       return;
     }
     const p = this.body.translation();
@@ -215,6 +401,7 @@ export class Player {
 
   /** Senta ou deita. */
   takePose(a: PoseAnchor): void {
+    if (this.flying) this.endFlight();
     if (this.anchor) this.standUp();
     this.anchor = a;
     this.speed = 0;

@@ -463,8 +463,8 @@ export class City {
   // ---------------------------------------------------------------- blocos
 
   /** Monta de uma vez os blocos em volta de um ponto (na tela de carregamento). */
-  prime(x: number, z: number): void {
-    for (const w of this.data.blocksNear(x, z, this.opts.loadRadius)) {
+  prime(x: number, z: number, radius = this.opts.loadRadius): void {
+    for (const w of this.data.blocksNear(x, z, radius)) {
       const key = `${w.bx},${w.bz}`;
       if (!this.blocks.has(key)) this.build(w.bx, w.bz);
       if (w.d <= this.opts.colliderRadius) this.enableCollider(this.blocks.get(key)!);
@@ -500,6 +500,18 @@ export class City {
         b.collider = null;
       }
     }
+  }
+
+  /** Garante agora o bloco e a colisão das calçadas embaixo de um ponto (pouso do voo). */
+  solidify(x: number, z: number): void {
+    const key = this.blockKeyAt(x, z);
+    if (!key) return;
+    let b = this.blocks.get(key);
+    if (!b) {
+      const [bx, bz] = key.split(',').map(Number);
+      b = this.build(bx, bz);
+    }
+    this.enableCollider(b);
   }
 
   private enableCollider(b: Block): void {

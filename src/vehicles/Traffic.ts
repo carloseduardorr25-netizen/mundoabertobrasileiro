@@ -207,7 +207,8 @@ export class Traffic {
       const [hw, , hl] = v.spec.half;
       out.push({ x: p.x, z: p.z, half: eastWest ? hl : hw, width: eastWest ? hw : hl, player: v.driven });
     }
-    if (!this.garage.driving) {
+    // (voando lá em cima ninguém precisa parar)
+    if (!this.garage.driving && !(pl.flying && pl.altitude() > 3)) {
       const f = pl.feet();
       out.push({ x: f.x, z: f.z, half: 0.4, width: 0.4, player: true });
     }

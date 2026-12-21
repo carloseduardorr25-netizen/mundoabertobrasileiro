@@ -512,6 +512,11 @@ export class CityData {
 }
 
 /** Ponto dentro de um polígono com furos (regra par-ímpar). */
+/** Nome da via para mostrar (sem o número que separa trechos de mesmo nome: "Beco do Gato 2"). */
+export function nomeDaVia(v: Via): string {
+  return v.nome.replace(/\s+\d+$/, '');
+}
+
 export function pointInRings(rings: Rings, x: number, z: number): boolean {
   let inside = false;
   for (const r of rings) {

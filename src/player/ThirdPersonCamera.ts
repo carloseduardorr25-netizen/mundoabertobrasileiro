@@ -19,6 +19,10 @@ export class ThirdPersonCamera {
   follow: number | null = null;
   /** Distância mínima enquanto dirige (carro precisa de mais). */
   minDistance = 0;
+  /** Distância máxima da rodinha/pinça (voando dá para afastar mais). */
+  maxDistance = 9;
+  /** Quanto dá para olhar para baixo (voando, quase na vertical). */
+  minPitch = -1.2;
   /** Outro colisor que a câmera ignora (o veículo em uso). */
   ignore: RAPIER.Collider | null = null;
   private idle = 0;
@@ -28,6 +32,11 @@ export class ThirdPersonCamera {
     private physics: Physics,
     private exclude: RAPIER.Collider,
   ) {}
+
+  /** Pula direto para o lugar certo no próximo quadro (depois de um teletransporte). */
+  snap(): void {
+    this.initialized = false;
+  }
 
   update(dt: number, input: Input, target: THREE.Vector3): void {
     const { dx, dy, wheel } = input.consumeMouse();
@@ -44,8 +53,8 @@ export class ThirdPersonCamera {
       this.yaw += d * Math.min(1, dt * 2.5);
       this.pitch += (-0.28 - this.pitch) * Math.min(1, dt * 1.5);
     }
-    this.pitch = THREE.MathUtils.clamp(this.pitch, -1.2, 0.6);
-    this.wanted = THREE.MathUtils.clamp(this.wanted + wheel * 0.6, 2, 9);
+    this.pitch = THREE.MathUtils.clamp(this.pitch, this.minPitch, 0.6);
+    this.wanted = THREE.MathUtils.clamp(this.wanted + wheel * (this.wanted > 9 ? 2.5 : 0.6), 2, this.maxDistance);
     const wantNow = Math.max(this.wanted, this.minDistance);
     this.distance += (wantNow - this.distance) * Math.min(1, dt * 4);
 

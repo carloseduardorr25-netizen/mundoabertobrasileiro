@@ -53,8 +53,8 @@ export class DayNight {
     private audio: AudioManager,
     shadowRes: number,
     shadowSpan: number,
-    /** Até onde se enxerga de dia (m): a neblina fecha ali. */
-    private fogFar = 260,
+    /** Até onde se enxerga de dia (m): a neblina fecha ali. Voando, o jogo afasta. */
+    public fogFar = 260,
   ) {
     this.sky.scale.setScalar(4000);
     const u = this.sky.material.uniforms;
