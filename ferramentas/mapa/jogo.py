@@ -30,7 +30,7 @@ import time
 import numpy as np
 import shapely
 from scipy import ndimage
-from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
+from shapely.geometry import LineString, MultiPoint, MultiPolygon, Point, Polygon, box
 from shapely.ops import substring, unary_union
 
 import base
@@ -45,7 +45,7 @@ ORIGEM = (800.0, 853.4)
 BLOCO = 250.0
 NBX, NBZ = int(base.W / BLOCO), int(base.H / BLOCO)
 MAR = 2.5            # nível do mar (m)
-FOLGA = 4.0          # faixa plana além da largura total da via (m)
+FOLGA = 5.0          # faixa plana além da largura total da via (m): uma casa da grade inteira
 CONCORDA = 12.0      # largura da concordância entre a faixa plana e o terreno (m)
 
 # pista (m) de cada tipo; o resto da largura total é calçada (ou acostamento de terra)
@@ -137,6 +137,338 @@ def rampa_max(y, ds, g):
     return y
 
 
+# ------------------------------------------------------------------ cruzamentos, rotatórias e pontes
+
+# raio do canto arredondado (meio-fio) de um cruzamento, pelo tipo da via mais estreita (m)
+FILETE = {
+    'anel': 9.0, 'beiramar': 9.0, 'av_comercial': 9.0,
+    'av_bairro': 7.0, 'via_industrial': 7.0, 'av_lagoa': 7.0, 'rua_centro': 7.0,
+    'rua_arborizada': 5.0, 'rua_calcamento': 5.0, 'rua_residencial': 5.0,
+    'rua_conjunto': 4.0, 'rua_popular': 4.0, 'estrada_terra': 4.0,
+    'ladeira': 3.0, 'estrada_serra': 3.0,
+}
+PONTE_VAO = 4.0        # o vão da ponte passa da beira do riacho (m, de cada lado)
+PONTE_LIVRE = {True: 1.6, False: 1.3}   # pista da ponte acima da água: carro, pedestre (m)
+PONTE_RAMPA = 0.06     # rampa máxima para subir até a ponte
+RIACHO_FUNDO = 1.0     # água do riacho abaixo da beira (m); perto da lagoa ele fica raso (0,35 m)
+
+
+def raio_rotatoria(hmax):
+    """Raios da rotatória pela meia pista do braço mais largo: borda de fora, ilha e anel."""
+    ro = 8.0 + 1.5 * hmax
+    w = 7.0 + 0.3 * hmax
+    return ro, ro - w
+
+
+def encaixa_pontas(dirig, rots):
+    """Rua que termina dentro (ou perto) da pista de outra passa a terminar no eixo dela, e a que
+    chega numa rotatória vai até o centro: o cruzamento fica inteiro (antes a placa do cruzamento
+    cobria só a metade de cá da pista e o chão aparecia na outra metade)."""
+    arv = shapely.STRtree([e['line'] for e in dirig])
+    centros = [Point(*cz['pos']) for cz in rots]
+    n = 0
+    for i, e in enumerate(dirig):
+        coords = list(e['line'].coords)
+        novo = list(coords)
+        for fim in (0, -1):
+            p = Point(coords[fim])
+            viz = coords[1] if fim == 0 else coords[-2]
+            tx, tz = coords[fim][0] - viz[0], coords[fim][1] - viz[1]
+            tl = math.hypot(tx, tz) or 1.0
+            tx, tz = tx / tl, tz / tl
+            alvo = None
+            for q in centros:
+                d = p.distance(q)
+                if 0.3 < d < 22.0 and ((q.x - p.x) * tx + (q.y - p.y) * tz) / d > 0.5:
+                    alvo = (q.x, q.y)
+            if alvo is None:
+                melhor = None
+                for j in arv.query(p.buffer(16.0)):
+                    if j == i:
+                        continue
+                    o = dirig[j]
+                    d = o['line'].distance(p)
+                    if d < 0.05 or d > max(o['cw'] / 2 + 3.0, o['w'] / 2 + 5.0):
+                        continue
+                    s = o['line'].project(p)
+                    if s < 1.0 or s > o['line'].length - 1.0:
+                        continue
+                    q = o['line'].interpolate(s)
+                    if ((q.x - p.x) * tx + (q.y - p.y) * tz) / d < 0.3:
+                        continue
+                    if melhor is None or d < melhor[0]:
+                        melhor = (d, (q.x, q.y))
+                alvo = melhor[1] if melhor else None
+            if alvo is not None:
+                if fim == 0:
+                    novo.insert(0, alvo)
+                else:
+                    novo.append(alvo)
+                n += 1
+        if len(novo) != len(coords):
+            e['line'] = LineString(novo)
+    return n
+
+
+def acha_pontes(vias, rios):
+    """Onde uma via (de carro ou calçadão) cruza um riacho: posição ao longo da via, ângulo e nível
+    da água. A via passa por cima numa ponte, de margem a margem (ou, colada numa esquina, por cima
+    de uma galeria)."""
+    pontes = []
+    for e in vias:
+        if e['v']['tipo'] in ('beco', 'trilha'):
+            continue
+        L = e['line']
+        for r in rios:
+            inter = L.intersection(r['line'])
+            for g in getattr(inter, 'geoms', [inter]):
+                if g.is_empty or g.geom_type != 'Point':
+                    continue
+                s = L.project(g)
+                sr = r['line'].project(g)
+                a, b = L.interpolate(max(0.0, s - 4.0)), L.interpolate(min(L.length, s + 4.0))
+                c0 = r['line'].interpolate(max(0.0, sr - 4.0))
+                c1 = r['line'].interpolate(min(r['line'].length, sr + 4.0))
+                ux, uz = b.x - a.x, b.y - a.y
+                rx, rz = c1.x - c0.x, c1.y - c0.y
+                sen = abs(ux * rz - uz * rx) / ((math.hypot(ux, uz) * math.hypot(rx, rz)) or 1.0)
+                if sen < 0.35:
+                    continue
+                w = r['largura']
+                vao = (w / 2 + PONTE_VAO) / sen
+                p = dict(e=e, s=s, sen=sen, nivel=float(np.interp(sr, r['s'], r['nivel'])), vao=vao,
+                         meia=(w / 2) / sen, leito=(w / 2 + 8.0) / sen + 3.0, x=g.x, z=g.y, rio=r, sr=sr,
+                         galeria=False)
+                e.setdefault('pontes', []).append(p)
+                pontes.append(p)
+    return pontes
+
+
+def nos_cruzamento(dirig):
+    """Pontos onde os eixos das vias de carro se cruzam ou se encostam (juntando os que estão a menos
+    de 3 m um do outro)."""
+    linhas = [e['line'] for e in dirig]
+    arv = shapely.STRtree(linhas)
+    pts = []
+    for i, a in enumerate(linhas):
+        for j in arv.query(a):
+            if j <= i:
+                continue
+            inter = a.intersection(linhas[j])
+            if inter.is_empty:
+                continue
+            for g in getattr(inter, 'geoms', [inter]):
+                if g.geom_type == 'Point':
+                    pts.append((g.x, g.y))
+                elif g.geom_type == 'LineString':
+                    pts += [g.coords[0], g.coords[-1]]
+    grupos = []
+    for p in pts:
+        for gr in grupos:
+            if math.dist(gr['c'], p) < 3.0:
+                gr['ps'].append(p)
+                k = len(gr['ps'])
+                gr['c'] = (sum(q[0] for q in gr['ps']) / k, sum(q[1] for q in gr['ps']) / k)
+                break
+        else:
+            grupos.append(dict(c=p, ps=[p]))
+    return [g['c'] for g in grupos]
+
+
+def bracos_no(c, dirig, arv, raio=2.5):
+    """Braços de um nó: cada via que passa (ou termina) a menos de `raio` m, para cada lado."""
+    P = Point(c)
+    out = []
+    for j in arv.query(P.buffer(raio + 0.5)):
+        e = dirig[j]
+        L = e['line']
+        if L.distance(P) > raio:
+            continue
+        s = L.project(P)
+        o = L.interpolate(s)
+        for sinal in (-1, 1):
+            disp = s if sinal < 0 else L.length - s
+            if disp < 0.5:
+                continue
+            q = L.interpolate(s + sinal * min(6.0, disp))
+            out.append(dict(e=e, s=s, sinal=sinal, disp=disp, h=e['cw'] / 2,
+                            ang=math.atan2(q.y - o.y, q.x - o.x)))
+    return out
+
+
+def pedaco_braco(b, D):
+    """A pista de um braço, do nó até D m adiante (ou até a ponta da via)."""
+    L = b['e']['line']
+    s0, s1 = (b['s'], min(L.length, b['s'] + D)) if b['sinal'] > 0 else (max(0.0, b['s'] - D), b['s'])
+    return substring(L, s0, s1).buffer(max(b['h'], 0.25), cap_style='flat', join_style='round', quad_segs=8)
+
+
+def corte_braco(b, D, cortes):
+    """Onde a placa do cruzamento cobre o braço, a via não ganha faixa de asfalto própria (a faixa
+    entra 0,4 m por baixo da placa, para não abrir fresta)."""
+    L = b['e']['line']
+    if D >= b['disp'] - 0.05:
+        a, z = (b['s'], L.length) if b['sinal'] > 0 else (0.0, b['s'])
+    else:
+        k = max(0.0, D - 0.4)
+        a, z = (b['s'], b['s'] + k) if b['sinal'] > 0 else (b['s'] - k, b['s'])
+    if z - a > 0.05:
+        cortes.setdefault(id(b['e']), []).append((a, z))
+
+
+def fecha(g, r):
+    """Fechamento (cresce r e encolhe r): arredonda com raio r os cantos de dentro."""
+    return g.buffer(r, join_style='round', quad_segs=10).buffer(-r, join_style='round', quad_segs=10).union(g)
+
+
+def monta_cruzamento(c, dirig, arv, cortes):
+    """Placa de um cruzamento comum: as pistas dos braços até depois das curvas do meio-fio, com os
+    cantos arredondados. Devolve (placa, piso, alcance) ou None se não for cruzamento; `alcance` diz até onde a placa vai
+    em cada braço: (via, s do nó, sentido, comprimento)."""
+    todos = bracos_no(c, dirig, arv)
+    if len({id(b['e']) for b in todos}) < 2:
+        return None
+
+    def hmax_outros(b):
+        return max((o['h'] for o in todos if o['e'] is not b['e']), default=0.0)
+
+    # via que acaba dentro do cruzamento não faz braço: é só um toco de pista
+    reais = [b for b in todos if b['disp'] >= hmax_outros(b) + 2.0]
+    tocos = [b for b in todos if b['disp'] < hmax_outros(b) + 2.0]
+    if len(reais) < 2 or len({id(b['e']) for b in reais}) < 2:
+        return None
+    reais.sort(key=lambda b: b['ang'])
+    n = len(reais)
+    R = min(FILETE.get(b['e']['v']['tipo'], 4.0) for b in reais)
+    cunhas = []
+    for k in range(n):
+        a, b = reais[k], reais[(k + 1) % n]
+        alfa = (b['ang'] - a['ang']) % (2 * math.pi)
+        if alfa < 0.08 or alfa > math.radians(170):
+            continue
+        sa_, ca_ = math.sin(alfa), math.cos(alfa)
+        tpa = (b['h'] + a['h'] * ca_) / sa_
+        tpb = (a['h'] + b['h'] * ca_) / sa_
+        cot = 1.0 / math.tan(alfa / 2)
+        # cruzamento muito fechado: o canto arredondado não pode ir longe demais
+        R = min(R, max(1.5, (30.0 - max(tpa, tpb, 0.0)) / cot))
+        cunhas.append((k, (k + 1) % n, tpa, tpb, cot))
+    ext = [max(4.0, max((o['h'] for o in reais if o['e'] is not b['e']), default=0.0) + 1.5) for b in reais]
+    for ka, kb, tpa, tpb, cot in cunhas:
+        ext[ka] = max(ext[ka], tpa + R * cot + 1.5)
+        ext[kb] = max(ext[kb], tpb + R * cot + 1.5)
+    pecas = [Point(c).buffer(min(b['h'] for b in reais), quad_segs=8)]
+    if n == 2:
+        # emenda de duas vias: completa a quina de fora da curva e afina a pista mais larga aos poucos
+        h0, h1 = reais[0]['h'], reais[1]['h']
+        tampas = []
+        for k, b in enumerate(reais):
+            estreita = b['h'] < max(h0, h1) - 0.2
+            t = min(b['disp'], 3.0 * abs(h0 - h1) + 2.0 if estreita else 0.5)
+            ext[k] = max(ext[k], t + 1.5)
+            L = b['e']['line']
+            q = L.interpolate(b['s'] + b['sinal'] * t)
+            q2 = L.interpolate(b['s'] + b['sinal'] * min(b['disp'], t + 1.0))
+            ux, uz = q2.x - q.x, q2.y - q.y
+            ul = math.hypot(ux, uz) or 1.0
+            nx, nz = -uz / ul, ux / ul
+            tampas += [(q.x + nx * b['h'], q.y + nz * b['h']), (q.x - nx * b['h'], q.y - nz * b['h'])]
+        pecas.append(MultiPoint(tampas).convex_hull)
+    alcance = []
+    for b, D in list(zip(reais, ext)) + [(b, b['disp']) for b in tocos]:
+        D = min(D, 40.0, b['disp'])
+        pecas.append(pedaco_braco(b, D))
+        corte_braco(b, D, cortes)
+        alcance.append((b['e'], b['s'], b['sinal'], D))
+    local = unary_union(pecas)
+    placa = fecha(local, R) if cunhas else local
+    piso = max(reais, key=lambda b: b['h'])['e']['v']['piso']
+    return placa, piso, alcance
+
+
+def monta_rotatoria(cz, dirig, arv, cortes):
+    """Rotatória: anel de asfalto em volta de uma ilha redonda, entradas com o meio-fio arredondado e
+    ilhas em gota separando a entrada da saída nas avenidas."""
+    c = (float(cz['pos'][0]), float(cz['pos'][1]))
+    P = Point(c)
+    bracos = [b for b in bracos_no(c, dirig, arv, raio=3.0) if b['disp'] > 8.0]
+    if not bracos:
+        return None
+    hmax = max(b['h'] for b in bracos)
+    ro, ri = raio_rotatoria(hmax)
+    rf = 6.0 + 0.2 * hmax
+    pecas = [P.buffer(ro, quad_segs=24)]
+    ilhas = [(P.buffer(ri, quad_segs=16), 30)]
+    sw = 0.0
+    saida = []
+    alcance = []
+    for b in bracos:
+        e = b['e']
+        cw = 2 * b['h']
+        gota = cw >= 9.0
+        ws = min(4.5, max(2.4, 0.28 * cw)) if gota else 0.0
+        ls = min(20.0, max(10.0, cw + 2.0)) if gota else 0.0
+        D = min(b['disp'], ro + ls + 8.0)
+        pecas.append(pedaco_braco(b, D))
+        corte_braco(b, D, cortes)
+        alcance.append((e, b['s'], b['sinal'], D))
+        if e['calcada']:
+            sw = max(sw, (e['w'] - e['cw']) / 2)
+        L = e['line']
+        q = L.interpolate(b['s'] + b['sinal'] * min(ro, b['disp']))
+        ang = math.atan2(q.y - P.y, q.x - P.x)
+        if gota and b['disp'] > ro + ls + 2.0:
+            r0 = ro + 0.8
+            c0 = L.interpolate(b['s'] + b['sinal'] * (r0 + ws / 2))
+            c1 = L.interpolate(b['s'] + b['sinal'] * (r0 + ls))
+            ilhas.append((unary_union([c0.buffer(ws / 2, quad_segs=8), c1.buffer(0.45, quad_segs=4)]).convex_hull, 20))
+        else:
+            ws = 0.0
+        saida.append([int(round(ang * 1000)), dm(b['h']), dm(ws)])
+    placa = fecha(unary_union(pecas), rf).difference(P.buffer(ri - 0.3, quad_segs=16))
+    piso = max(bracos, key=lambda b: b['h'])['e']['v']['piso']
+    return dict(c=c, ro=ro, ri=ri, sw=sw, placa=placa, piso=piso, ilhas=ilhas, bracos=saida, alcance=alcance)
+
+
+def escava_riacho(G, H, rio, protege=None):
+    """Escava em H o leito do riacho (fundo 0,8 m abaixo da água, margens com rampa de 45%), menos
+    onde `protege` manda. Devolve a máscara da água."""
+    line, largura = rio['line'], rio['largura']
+    R = largura / 2 + 16
+    sl, P = G.janela(line.bounds, R)
+    d = shapely.distance(line, P)
+    h = np.interp(shapely.line_locate_point(line, P), rio['s'], rio['nivel'])
+    leito = h - 0.8 + np.maximum(0.0, d - largura / 2) * 0.45
+    perto = d < R
+    if protege is not None:
+        perto &= ~protege[sl]
+    sub = H[sl]
+    sub[perto] = np.minimum(sub, leito)[perto]
+    agua = np.zeros(H.shape, bool)
+    agua[sl] = d < largura / 2
+    return agua
+
+
+def linha_saida(line):
+    """Eixo como vai no arquivo (simplificado e na grade de 0,1 m), em metros."""
+    pts = []
+    for x, z in line.simplify(0.05).coords:
+        q = (dm(x), dm(z))
+        if not pts or pts[-1] != q:
+            pts.append(q)
+    return pts
+
+
+def junta_intervalos(iv):
+    out = []
+    for a, z in sorted(iv):
+        if out and a <= out[-1][1] + 0.05:
+            out[-1][1] = max(out[-1][1], z)
+        else:
+            out.append([a, z])
+    return out
+
+
 class Grade:
     def __init__(self):
         self.gx = np.arange(NX) * PASSO
@@ -154,6 +486,14 @@ class Grade:
         if not mask.any():
             return np.full(mask.shape, 1e9)
         return ndimage.distance_transform_edt(~mask) * PASSO
+
+    def janela(self, bounds, R):
+        """Pedaço da grade em volta de uma caixa (com margem R): fatias e os pontos."""
+        x0, z0, x1, z1 = bounds
+        j0, j1 = max(0, int((x0 - R) // PASSO)), min(NX - 1, int((x1 + R) // PASSO) + 1)
+        i0, i1 = max(0, int((z0 - R) // PASSO)), min(NZ - 1, int((z1 + R) // PASSO) + 1)
+        sl = (slice(i0, i1 + 1), slice(j0, j1 + 1))
+        return sl, shapely.points(self.X[sl], self.Z[sl])
 
     def amostra(self, H, x, z):
         """Interpolação bilinear numa grade (aceita arrays)."""
@@ -251,7 +591,9 @@ def main():
         m_lagos.append(escava_lago(poly, nivel, v['nome'], fundo=2.0))
 
     riachos = []
+    rios = []           # eixo, nível e largura de cada riacho (para as pontes)
     m_riacho = np.zeros(T.shape, bool)
+    agua_ate_aqui = unary_union([a['poly'] for a in aguas])
     for r in nat['riachos']:
         line = LineString([(p[0], p[1]) for p in r['pts']])
         L = line.length
@@ -260,26 +602,35 @@ def main():
         pts = shapely.get_coordinates(shapely.line_interpolate_point(line, s))
         y = G.amostra(T1, pts[:, 0], pts[:, 1])
         desce = y[0] > y[-1]
+        # o riacho corre num leito ~1 m abaixo da beira (as pontes passam por cima com uma lombada
+        # pequena); perto da lagoa (ou do mar) ele volta a ficar raso e chega no nível dela
+        ponta = np.full(n, np.inf)
+        if agua_ate_aqui.distance(Point(pts[0])) < 8.0:
+            ponta = np.minimum(ponta, s)
+        if agua_ate_aqui.distance(Point(pts[-1])) < 8.0:
+            ponta = np.minimum(ponta, L - s)
+        tp = np.clip(ponta / 120.0, 0, 1)
+        fundo = 0.35 + (RIACHO_FUNDO - 0.35) * tp * tp * (3 - 2 * tp)
         yy = y if desce else y[::-1]
-        yy = np.minimum.accumulate(suave(yy, 4))
-        nivel = (yy if desce else yy[::-1]) - 0.35
-        largura = float(r['largura'])
-        x0, z0, x1, z1 = line.bounds
-        R = largura / 2 + 8
-        j0, j1 = max(0, int((x0 - R) // PASSO)), min(NX - 1, int((x1 + R) // PASSO) + 1)
-        i0, i1 = max(0, int((z0 - R) // PASSO)), min(NZ - 1, int((z1 + R) // PASSO) + 1)
-        X = G.X[i0:i1 + 1, j0:j1 + 1]
-        Z = G.Z[i0:i1 + 1, j0:j1 + 1]
-        P = shapely.points(X, Z)
-        d = shapely.distance(line, P)
-        sp = shapely.line_locate_point(line, P)
-        h = np.interp(sp, s, nivel)
-        leito = h - 0.8 + np.maximum(0.0, d - largura / 2) * 0.45
-        sub = T2[i0:i1 + 1, j0:j1 + 1]
-        perto = d < R
-        sub[perto] = np.minimum(sub, leito)[perto]
-        m_riacho[i0:i1 + 1, j0:j1 + 1] |= d < largura / 2
-        riachos.append(dict(id=r['id'], largura=largura,
+        ff = fundo if desce else fundo[::-1]
+        yy = np.minimum.accumulate(suave(yy, 4) - ff)
+        nivel = yy if desce else yy[::-1]
+        # na foz o riacho desce até o nível da lagoa (ou do mar) numa rampa de até 150 m
+        for k, dist in ((0, s), (n - 1, L - s)):
+            q = Point(pts[k])
+            foz = [a['nivel'] for a in aguas if a['poly'].distance(q) < 8.0]
+            if not foz:
+                continue
+            alvo = min(foz) - 0.05
+            Lr = min(150.0, 0.4 * L)
+            ordem = np.argsort(dist)
+            topo = float(np.interp(Lr, dist[ordem], nivel[ordem]))
+            rampa = alvo + (topo - alvo) * np.clip(dist / Lr, 0.0, 1.0)
+            nivel = np.where(dist < Lr, np.minimum(nivel, rampa), nivel)
+        rio = dict(line=line, s=s, nivel=nivel, largura=float(r['largura']))
+        m_riacho |= escava_riacho(G, T2, rio)
+        rios.append(rio)
+        riachos.append(dict(id=r['id'], largura=rio['largura'],
                             pts=[[dm(px), dm(pz), int(round(py * 100))] for (px, pz), py in zip(pts[::2], nivel[::2])]))
     print(f'água escavada ({time.time() - T0:.1f} s)')
 
@@ -299,11 +650,68 @@ def main():
             cw = min(wt, max(cw, wt - 2.0)) if v['tipo'] in ('estrada_terra', 'estrada_serra') else wt
         vias.append(dict(v=v, line=line, rid=rid, kit=kit, cw=cw, w=wt, calcada=calcada))
 
+    dirig = [e for e in vias if e['v']['tipo'] not in PEDESTRE]
+    rots = [cz for cz in c['cruzamentos'] if cz['tipo'] == 'rotatoria']
+    n_enc = encaixa_pontas(dirig, rots)
+    arv_d = shapely.STRtree([e['line'] for e in dirig])
+
+    # Cruzamentos e rotatórias (só o desenho; as alturas vêm depois). Cada cruzamento ganha uma placa
+    # que cobre a pista inteira de todos os braços até depois das curvas do meio-fio; ali a via não
+    # tem faixa própria (`cortes`), então não sobra fresta.
+    cortes = {}
+    rot_geo = [r for r in (monta_rotatoria(cz, dirig, arv_d, cortes) for cz in rots) if r]
+    perto_rot = [(Point(r['c']), r['ro'] + 10.0) for r in rot_geo]
+    placas = [r['placa'] for r in rot_geo]
+    alcance = [a for r in rot_geo for a in r['alcance']]
+    n_cruz = 0
+    for no in nos_cruzamento(dirig):
+        if any(Point(no).distance(q) < lim for q, lim in perto_rot):
+            continue
+        r = monta_cruzamento(no, dirig, arv_d, cortes)
+        if r:
+            placas.append(r[0])
+            alcance += r[2]
+            n_cruz += 1
+
+    # Pontes: o tabuleiro vai além do vão (sa..sb) uma casa inteira da grade de 5 m, para o chão na
+    # ponta dele já estar na altura da rua, e para antes da placa de um cruzamento (perto da esquina o
+    # vão encurta). Se nem assim o vão passar da água, a rua fica no chão e o riacho passa por baixo
+    # numa galeria.
+    pontes, galerias = [], []
+    for pt in acha_pontes(vias, rios):
+        e = pt['e']
+        L = e['line']
+        a = L.interpolate(max(0.0, pt['s'] - 3.0))
+        b = L.interpolate(min(L.length, pt['s'] + 3.0))
+        ang = math.atan2(b.y - a.y, b.x - a.x)
+        casa = PASSO * (abs(math.cos(ang)) + abs(math.sin(ang))) + 0.15
+        lim0, lim1 = 0.0, L.length
+        for ev, sn, sinal, D in alcance:
+            if ev is e:
+                lo, hi = (sn, sn + D) if sinal > 0 else (sn - D, sn)
+                if lo >= pt['s']:
+                    lim1 = min(lim1, lo)
+                elif hi <= pt['s']:
+                    lim0 = max(lim0, hi)
+                else:
+                    lim0, lim1 = pt['s'], pt['s']     # a placa cobre o riacho
+        s0 = max(pt['s'] - pt['vao'] - casa, lim0 + 0.1)
+        s1 = min(pt['s'] + pt['vao'] + casa, lim1 - 0.1)
+        sa, sb = max(pt['s'] - pt['vao'], s0 + casa), min(pt['s'] + pt['vao'], s1 - casa)
+        if sb < pt['s'] + pt['meia'] + 0.3 or sa > pt['s'] - pt['meia'] - 0.3:
+            pt['galeria'] = True
+            galerias.append(pt)
+            continue
+        pt.update(s0=s0, s1=s1, sa=sa, sb=sb)
+        pontes.append(pt)
+    print(f'{n_enc} pontas de rua levadas até o eixo da outra; {n_cruz} cruzamentos e {len(rot_geo)} '
+          f'rotatórias; {len(pontes)} pontes e {len(galerias)} galerias ({time.time() - T0:.1f} s)')
+
     # cada via entra em pedaços de ~25 m: entre duas vias (ou entre as pernas de um zigue-zague da serra)
     # a altura passa de uma para a outra aos poucos, e no eixo de cada uma vale o perfil dela.
     # Primeiro as vias de carro sobre o terreno; depois becos, trilhas e calçadões se acomodam ao
     # resultado (sem mexer onde já há rua).
-    def aplica(lista, base_h, travado):
+    def aplica(lista, base_h, travado, patamares=()):
         acum_w = np.zeros(T.shape)
         acum_h = np.zeros(T.shape)
         mist_s = np.zeros(T.shape)
@@ -318,15 +726,50 @@ def main():
             pts = shapely.get_coordinates(shapely.line_interpolate_point(line, s))
             y = G.amostra(base_h, pts[:, 0], pts[:, 1])
             pedestre = v['tipo'] in PEDESTRE
+            pontes_v = e.get('pontes', [])
+            for pt in pontes_v:
+                # o perfil não desce no leito escavado do riacho: reta de uma margem à outra
+                a, b = max(0.0, pt['s'] - pt['leito']), min(L, pt['s'] + pt['leito'])
+                ya, yb = np.interp([a, b], s, y)
+                m = (s > a) & (s < b)
+                y[m] = ya + (yb - ya) * (s[m] - a) / max(b - a, 1e-6)
             y = suave(y, (1.0 if v['tipo'] in ('beco', 'trilha') else 6.0 / ds))
             g = RAMPA.get(v['tipo'])
             if g:
                 media = abs(y[-1] - y[0]) / max(L, 1)
                 y = suave(rampa_max(y, ds, max(g, media * 1.1)), 2.0)
                 y = rampa_max(y, ds, max(g, media * 1.1) + 0.01)
+            for cx, cz, r1, hc in patamares:
+                # a via que entra numa rotatória chega no patamar dela: perto dele o perfil fica num
+                # cone de rampa limitada (um pouco mais que a rampa natural da via) em volta da altura
+                # do patamar, contado ao longo da via (uma rua vizinha que só passa perto não entra)
+                dentro = np.hypot(pts[:, 0] - cx, pts[:, 1] - cz) <= r1
+                if not dentro.any():
+                    continue
+                sd = s[dentro]
+                de = np.min(np.abs(s[:, None] - sd[None, :]), axis=1)
+                perto = (de > 0) & (de <= 60)
+                g_nat = float(np.percentile(np.abs(np.gradient(y, ds)[perto]), 80)) if perto.any() else 0.0
+                g = max(0.08, min(g_nat, 0.12) + 0.04)
+                y = np.clip(y, hc - g * de, hc + g * de)
+                y[dentro] = hc
+            if patamares:
+                y = suave(y, 2.0 / ds)
+            pontes_v = [pt for pt in pontes_v if not pt['galeria']]
+            if pontes_v:
+                # a ponte fica acima da água, com uma rampa suave dos dois lados
+                for pt in pontes_v:
+                    livre = pt['nivel'] + PONTE_LIVRE[not pedestre]
+                    fora = np.maximum(0.0, np.maximum(pt['sa'] - s, s - pt['sb']))
+                    y = np.maximum(y, livre - fora * PONTE_RAMPA)
+                y = suave(y, 3.0 / ds)
+                for pt in pontes_v:
+                    livre = pt['nivel'] + PONTE_LIVRE[not pedestre]
+                    m = (s >= pt['sa']) & (s <= pt['sb'])
+                    y[m] = np.maximum(y[m], livre)
             e['s'], e['y'] = s, y
             peso = 1.0 + e['cw'] / 6.0
-            nucleo = e['w'] / 2 + (1.5 if pedestre else FOLGA)
+            nucleo = e['w'] / 2 + (2.5 if pedestre else FOLGA)
             R = nucleo + (6.0 if pedestre else CONCORDA)
             npc = max(1, int(round(L / 25.0)))
             for k in range(npc):
@@ -347,6 +790,16 @@ def main():
                 h = np.interp(sp, s, y)
                 sl = (slice(i0, i1 + 1), slice(j0, j1 + 1))
                 nuc = d <= nucleo
+                if pontes_v:
+                    # debaixo da ponte o chão fica como está (o leito do riacho passa por baixo);
+                    # a posição conta na via inteira, não só no pedaço
+                    sf = np.full(d.shape, -1e9)
+                    sf[perto] = shapely.line_locate_point(line, P[perto])
+                    vao = np.zeros(d.shape, bool)
+                    for pt in pontes_v:
+                        vao |= (sf > pt['sa']) & (sf < pt['sb'])
+                    nuc &= ~vao
+                    perto = perto & ~vao
                 wgt = peso / (d + 0.5) ** 4
                 acum_w[sl][nuc] += wgt[nuc]
                 acum_h[sl][nuc] += (wgt * h)[nuc]
@@ -367,45 +820,61 @@ def main():
     carro = [e for e in vias if e['v']['tipo'] not in PEDESTRE]
     ape = [e for e in vias if e['v']['tipo'] in PEDESTRE]
     G1, nuc_carro = aplica(carro, T2, np.zeros(T.shape, bool))
-    Gf, _ = aplica(ape, G1, nuc_carro)
+    # rotatória num patamar plano (a ilha e o anel não ficam tortos na ladeira); as vias que chegam
+    # nela são refeitas para encontrar o patamar sem degrau
+    patamares = []
+    for r in rot_geo:
+        x, z = r['c']
+        r['hc'] = float(G.amostra(G1, x, z))
+        patamares.append((x, z, r['ro'] + 4.0, r['hc']))
+    if patamares:
+        G1, nuc_carro = aplica(carro, T2, np.zeros(T.shape, bool), patamares)
+    for r in rot_geo:
+        x, z = r['c']
+        dd = np.hypot(G.X - x, G.Z - z)
+        hc = r['hc']
+        r1 = r['ro'] + 4.0
+        t = np.clip((dd - r1) / CONCORDA, 0, 1)
+        st = 1 - t * t * (3 - 2 * t)
+        bl = (dd > r1) & (dd < r1 + CONCORDA) & ~nuc_carro
+        G1[bl] = (G1 + (hc - G1) * st)[bl]
+        G1[dd <= r1] = hc
+        nuc_carro |= dd <= r1
+    Gf, nuc_ape = aplica(ape, G1, nuc_carro)
+    # as ruas perto do riacho entulharam o leito: ele volta a ser escavado (menos debaixo das pistas
+    # e calçadas, onde o riacho passa em galeria; debaixo das pontes o chão não é rua)
+    for rio in rios:
+        escava_riacho(G, Gf, rio, protege=nuc_carro | nuc_ape)
     Gf[m_zona] = y0
     print(f'{len(carro)} vias de carro e {len(ape)} de pedestre com perfil ({time.time() - T0:.1f} s)')
 
     # ------------------------------------------------------------ 4. pistas, cruzamentos e calçadas
-    dirig = [e for e in vias if e['v']['tipo'] not in PEDESTRE]
     for e in vias:
         e['pista'] = e['line'].buffer(max(e['cw'], 0.5) / 2, cap_style='flat', join_style='round')
-    arvore = shapely.STRtree([e['pista'] for e in dirig])
-    pedacos = []
-    for i, a in enumerate(dirig):
-        for j in arvore.query(a['pista']):
-            if j <= i:
-                continue
-            b = dirig[j]
-            nucleo_ab = a['pista'].intersection(b['pista'])
-            for parte in poligonos(nucleo_ab):
-                if parte.area < 4.0:
-                    continue
-                perto = parte.buffer(1.5)
-                pedacos.append(unary_union([a['pista'].intersection(perto), b['pista'].intersection(perto)]))
-    ilhas = []
-    for cz in c['cruzamentos']:
-        if cz['tipo'] == 'rotatoria':
-            x, z = cz['pos']
-            r = float(cz.get('raio', 11))
-            pedacos.append(Point(x, z).buffer(r + 1.0, 32))
-            ilhas.append([dm(x), dm(z), dm(max(2.5, r - 7.0))])
-    cruz = unary_union(pedacos).buffer(3.0, join_style='round').buffer(-3.0, join_style='round')
-    cruz = cruz.difference(zona)
-    print(f'{len(poligonos(cruz))} cruzamentos, {len(ilhas)} rotatórias ({time.time() - T0:.1f} s)')
+    # o tabuleiro de cada ponte: ali o jogo monta a ponte (sem placa nem calçada do chão)
+    area_pontes = []
+    for pt in pontes:
+        e = pt['e']
+        L = e['line']
+        com_calcada = e['calcada'] or e['v']['tipo'] == 'calcadao'
+        pt['hw'] = e['w'] / 2 if com_calcada else e['cw'] / 2 + 0.85
+        area_pontes.append(substring(L, pt['s0'], pt['s1']).buffer(pt['hw'] + 0.05, cap_style='flat', join_style='round'))
+    area_pontes = unary_union(area_pontes) if area_pontes else Polygon()
+    cruz = unary_union(placas).difference(zona).difference(area_pontes)
+    ilhas_u = unary_union([p for r in rot_geo for p, _ in r['ilhas']])
 
     agua_total = unary_union([a['poly'] for a in aguas])
     faixas = [e['line'].buffer(e['w'] / 2, cap_style='flat', join_style='round') for e in vias
               if e['calcada'] and e['v']['tipo'] not in PEDESTRE]
     calcadoes = [e['line'].buffer(e['w'] / 2, cap_style='round', join_style='round') for e in vias
                  if e['v']['tipo'] == 'calcadao']
+    # calçada em volta do anel da rotatória (e nada de calçada no meio dela)
+    aneis = [Point(r['c']).buffer(r['ro'] + r['sw'], quad_segs=24).difference(Point(r['c']).buffer(r['ro'], quad_segs=24))
+             for r in rot_geo if r['sw'] > 0]
+    discos = unary_union([Point(r['c']).buffer(r['ro'], quad_segs=24) for r in rot_geo])
     pistas = unary_union([e['pista'] for e in dirig])
-    calc = unary_union(faixas + calcadoes).difference(pistas).difference(cruz).difference(zona).difference(agua_total)
+    calc = unary_union(faixas + calcadoes + aneis).difference(pistas).difference(cruz).difference(discos) \
+        .difference(zona).difference(agua_total).difference(area_pontes)
     calc = calc.simplify(0.05)
     print(f'calçadas: {calc.area / 1e4:.1f} ha ({time.time() - T0:.1f} s)')
 
@@ -430,8 +899,8 @@ def main():
         agua_m |= m
     tipo[agua_m] = TIPO_CHAO['agua']
     tipo[m_zona] = TIPO_CHAO['areia']
-    calcado = unary_union([pistas, cruz, calc] + [e['pista'] for e in vias if e['v']['tipo'] in PEDESTRE])
-    m_calcado = G.mascara(calcado.difference(zona))
+    calcado = unary_union([pistas, cruz, calc, ilhas_u] + [e['pista'] for e in vias if e['v']['tipo'] in PEDESTRE])
+    m_calcado = G.mascara(calcado.difference(zona).difference(area_pontes))
     byte = (tipo & 7) | (m_calcado.astype(np.uint8) << 3) | (regcode << 4)
 
     # ------------------------------------------------------------ 6. por bloco
@@ -478,7 +947,80 @@ def main():
             ps = [p for p in poligonos(cruz.intersection(caixa)) if p.area >= 0.5]
             item['cruzamentos'] = [dict(p=piso_cruz(p), a=poly_dm(p)) for p in ps]
 
-    # ------------------------------------------------------------ 7. gravar
+    # ------------------------------------------------------------ 7. vias, pontes e rotatórias no arquivo
+    # Posições ao longo de uma via (cortes, pontes) vão medidas no eixo como sai no arquivo.
+    saida_vias = []
+    for e in vias:
+        lo = linha_saida(e['line'])
+        dif = []
+        px = pz = 0
+        for ix, iz in lo:
+            dif += [ix - px, iz - pz]
+            px, pz = ix, iz
+        lm = LineString([(ix / 10, iz / 10) for ix, iz in lo])
+        e['s_out'] = (lambda lm, line: (lambda s: lm.project(line.interpolate(s))))(lm, e['line'])
+        item = dict(id=e['v']['id'], nome=e['v']['nome'], tipo=e['v']['tipo'], piso=e['v']['piso'],
+                    regiao=e['rid'], pista=e['cw'], largura=e['w'], calcada=e['calcada'],
+                    velocidade=e['v']['velocidade'], pts=dif)
+        cs = cortes.get(id(e))
+        if cs:
+            iv = junta_intervalos([(e['s_out'](a), e['s_out'](z)) for a, z in cs])
+            item['cortes'] = [dm(v) for a, z in iv for v in (a, z)]
+        saida_vias.append(item)
+
+    saida_pontes = []
+    for pt in pontes:
+        e = pt['e']
+        so = e['s_out']
+        L = e['line'].length
+        K = max(2, int(math.ceil(pt['s1'] - pt['s0'])))
+        ys = [int(round(float(np.interp(pt['s0'] + (pt['s1'] - pt['s0']) * k / K, e['s'], e['y'])) * 100))
+              for k in range(K + 1)]
+        cal = None
+        if e['calcada'] or e['v']['tipo'] == 'calcadao':
+            cal = [MATERIAL_CALCADA.get(e['kit']['calcada'], 'concreto'), 30 if e['kit']['calcada'] == 'alta' else 15]
+        saida_pontes.append(dict(
+            v=vias.index(e), nome=e['v']['nome'],
+            s=[dm(so(pt['s0'])), dm(so(pt['sa'])), dm(so(pt['sb'])), dm(so(pt['s1']))],
+            y=ys, hw=dm(pt['hw']), cw=dm(e['cw']), cal=cal, agua=int(round(pt['nivel'] * 100))))
+        # a ponta do tabuleiro tem de encostar no chão da rua
+        for sx in (pt['s0'], pt['s1']):
+            q = e['line'].interpolate(sx)
+            dif_y = float(G.amostra(Gf, q.x, q.y)) - float(np.interp(sx, e['s'], e['y']))
+            if abs(dif_y) > 0.05:
+                print(f'  aviso: ponte da {e["v"]["nome"]}: chão e tabuleiro diferem {dif_y:+.2f} m na ponta')
+        sub = float(np.interp(pt['s'], e['s'], e['y'])) - float(G.amostra(T2, pt['x'], pt['z']))
+        print(f'  ponte da {e["v"]["nome"]}: vão {pt["sb"] - pt["sa"]:.1f} m, '
+              f'tabuleiro {pt["s1"] - pt["s0"]:.1f} m, {np.interp(pt["s"], e["s"], e["y"]) - pt["nivel"]:.1f} m '
+              f'acima da água ({sub:+.1f} m sobre o leito)')
+
+    # galeria: a boca de cada lado da rua fica onde o leito escavado do riacho começa
+    saida_galerias = []
+    for pt in galerias:
+        rio = pt['rio']
+        Lr = rio['line']
+        bocas = []
+        for sinal in (-1, 1):
+            for k in range(1, 120):
+                t = pt['sr'] + sinal * 0.25 * k
+                if t <= 0.0 or t >= Lr.length:
+                    break
+                q = Lr.interpolate(t)
+                nv = float(np.interp(t, rio['s'], rio['nivel']))
+                if float(G.amostra(Gf, q.x, q.y)) < nv + 0.02:
+                    q2 = Lr.interpolate(min(Lr.length, max(0.0, t + sinal * 1.0)))
+                    bocas.append([dm(q.x), dm(q.y), int(round(math.atan2(q2.y - q.y, q2.x - q.x) * 1000)),
+                                  int(round(nv * 100))])
+                    break
+        saida_galerias.append(dict(v=vias.index(pt['e']), nome=pt['e']['v']['nome'], l=dm(rio['largura']),
+                                   bocas=bocas))
+        print(f'  galeria na {pt["e"]["v"]["nome"]}: {len(bocas)} bocas')
+
+    saida_ilhas = [dict(a=poly_dm(p), h=h) for r in rot_geo for p, h in r['ilhas']]
+    saida_rot = [dict(c=[dm(r['c'][0]), dm(r['c'][1])], ro=dm(r['ro']), ri=dm(r['ri']), b=r['bracos'])
+                 for r in rot_geo]
+
+    # ------------------------------------------------------------ 8. gravar
     os.makedirs(SAIDA, exist_ok=True)
     alt_cm = np.round(Gf * 100).astype(np.int32)
     assert alt_cm.min() > -32000 and alt_cm.max() < 32000
@@ -496,11 +1038,11 @@ def main():
         prototipo=[list(r) for r in PROTOTIPO],
         regioes=[dict(id=r['id'], nome=r['nome'], classe=r['classe'], cor=r['cor'],
                       a=[poly_dm(p) for p in poligonos(reg_poly[r['id']].simplify(3.0))]) for r in regioes],
-        vias=[dict(id=e['v']['id'], nome=e['v']['nome'], tipo=e['v']['tipo'], piso=e['v']['piso'],
-                   regiao=e['rid'], pista=e['cw'], largura=e['w'], calcada=e['calcada'],
-                   velocidade=e['v']['velocidade'],
-                   pts=anel_dm_aberto(e['line'].simplify(0.05).coords)) for e in vias],
-        ilhas=ilhas,
+        vias=saida_vias,
+        ilhas=saida_ilhas,
+        rotatorias=saida_rot,
+        pontes=saida_pontes,
+        galerias=saida_galerias,
         aguas=[dict(nome=a['nome'], nivel=a['nivel'], a=[poly_dm(p) for p in poligonos(a['poly'].simplify(0.5))])
                for a in aguas],
         riachos=riachos,
@@ -525,18 +1067,6 @@ def main():
           f'{len(mapa_gz) / 1024:.0f} KB compactados; {len(txt) / 1024:.0f} KB de mapa sem compactar) '
           f'em {time.time() - T0:.1f} s')
 
-
-def anel_dm_aberto(coords):
-    """Linha em decímetros (sem fechar), com diferenças como em anel_dm."""
-    out = []
-    px = pz = 0
-    for x, z in coords:
-        ix, iz = dm(x), dm(z)
-        if out and ix == px and iz == pz:
-            continue
-        out += [ix - px, iz - pz]
-        px, pz = ix, iz
-    return out
 
 
 if __name__ == '__main__':

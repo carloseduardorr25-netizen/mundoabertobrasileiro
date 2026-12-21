@@ -31,6 +31,59 @@ export interface Via {
   dx: Float32Array;
   dz: Float32Array;
   pedestre: boolean;
+  /** Trechos [s0, s1, s0, s1, ...] (m) cobertos pela placa de um cruzamento: ali a via não tem faixa. */
+  cuts: Float32Array;
+  /** Pontes desta via (em ordem ao longo dela). */
+  bridges: Bridge[];
+}
+
+/** Ilha de rotatória (a do meio, de grama, ou uma gota de concreto separando entrada e saída). */
+export interface Island {
+  rings: Rings;
+  /** Altura do meio-fio (m). */
+  height: number;
+  /** Ponto médio do contorno (para saber de que bloco ela é). */
+  cx: number;
+  cz: number;
+  central: boolean;
+}
+
+export interface Roundabout {
+  x: number;
+  z: number;
+  /** Raio da borda de fora do anel e da ilha do meio (m). */
+  ro: number;
+  ri: number;
+  /** Braços: ângulo do centro para fora (rad), meia pista e largura da gota (0 = sem gota). */
+  arms: { ang: number; half: number; splitter: number }[];
+}
+
+export interface Bridge {
+  via: Via;
+  nome: string;
+  /** Posições ao longo da via (m): começo do tabuleiro, encontro, encontro e fim; o vão é sa..sb. */
+  s0: number;
+  sa: number;
+  sb: number;
+  s1: number;
+  /** Altura da pista (y do jogo) de s0 a s1 em passos iguais. */
+  ys: Float32Array;
+  /** Meia largura do tabuleiro (até a face de fora da mureta) e meia pista. */
+  half: number;
+  roadHalf: number;
+  sidewalk: { material: string; height: number } | null;
+  /** Nível da água embaixo (y do jogo). */
+  water: number;
+}
+
+/** Galeria: o riacho passa por baixo da rua; cada boca fica onde o leito aparece. */
+export interface Culvert {
+  via: Via;
+  nome: string;
+  /** Largura do riacho (m). */
+  width: number;
+  /** Boca: posição, direção para fora (rad, ao longo do riacho) e nível da água (y do jogo). */
+  mouths: { x: number; z: number; ang: number; level: number }[];
 }
 
 /** Polígono com furos: anéis de pontos [x0, z0, x1, z1, ...] no jogo. */
@@ -100,8 +153,11 @@ interface RawCity {
   chao: { passo: number; nx: number; nz: number; tipos: string[] };
   prototipo: Rect[];
   regioes: { id: string; nome: string; classe: string; cor: string; a: number[][][] }[];
-  vias: { id: string; nome: string; tipo: string; piso: string; regiao: string; pista: number; largura: number; calcada: boolean; velocidade: number; pts: number[] }[];
-  ilhas: [number, number, number][];
+  vias: { id: string; nome: string; tipo: string; piso: string; regiao: string; pista: number; largura: number; calcada: boolean; velocidade: number; pts: number[]; cortes?: number[] }[];
+  ilhas: { a: number[][]; h: number }[];
+  rotatorias: { c: [number, number]; ro: number; ri: number; b: [number, number, number][] }[];
+  pontes: { v: number; nome: string; s: [number, number, number, number]; y: number[]; hw: number; cw: number; cal: [string, number] | null; agua: number }[];
+  galerias: { v: number; nome: string; l: number; bocas: [number, number, number, number][] }[];
   aguas: { nome: string; nivel: number; a: number[][][] }[];
   riachos: { id: string; largura: number; pts: [number, number, number][] }[];
   verdes: { nome: string; tipo: string; a: number[][][] }[];
@@ -139,7 +195,10 @@ export class CityData {
   readonly ground: Uint8Array;
   readonly vias: Via[] = [];
   readonly blocks = new Map<string, BlockData>();
-  readonly islands: { x: number; z: number; r: number }[] = [];
+  readonly islands: Island[] = [];
+  readonly roundabouts: Roundabout[] = [];
+  readonly bridges: Bridge[] = [];
+  readonly culverts: Culvert[] = [];
   readonly waters: WaterBody[] = [];
   readonly rivers: River[] = [];
   readonly regions: Region[] = [];
@@ -190,7 +249,27 @@ export class CityData {
       });
       this.rivers.push(rv);
     }
-    for (const [x, z, r] of raw.ilhas) this.islands.push({ x: x / 10 - this.ox, z: z / 10 - this.oz, r: r / 10 });
+    for (const il of raw.ilhas) {
+      const rings = this.rings(il.a);
+      const o = rings[0];
+      let cx = 0;
+      let cz = 0;
+      for (let i = 0; i < o.length; i += 2) {
+        cx += o[i];
+        cz += o[i + 1];
+      }
+      const n = o.length / 2 || 1;
+      this.islands.push({ rings, height: il.h / 100, cx: cx / n, cz: cz / n, central: il.h >= 30 });
+    }
+    for (const r of raw.rotatorias ?? []) {
+      this.roundabouts.push({
+        x: r.c[0] / 10 - this.ox,
+        z: r.c[1] / 10 - this.oz,
+        ro: r.ro / 10,
+        ri: r.ri / 10,
+        arms: r.b.map(([a, h, ws]) => ({ ang: a / 1000, half: h / 10, splitter: ws / 10 })),
+      });
+    }
     for (const [k, b] of Object.entries(raw.blocos)) {
       this.blocks.set(k, {
         sidewalks: (b.calcadas ?? []).map((c) => ({ material: c.m, height: c.h, rings: this.rings(c.a) })),
@@ -212,6 +291,33 @@ export class CityData {
       });
     }
     for (const v of raw.vias) this.vias.push(this.resample(v));
+    for (const p of raw.pontes ?? []) {
+      const via = this.vias[p.v];
+      const b: Bridge = {
+        via,
+        nome: p.nome,
+        s0: p.s[0] / 10,
+        sa: p.s[1] / 10,
+        sb: p.s[2] / 10,
+        s1: p.s[3] / 10,
+        ys: Float32Array.from(p.y, (y) => y / 100 - this.y0),
+        half: p.hw / 10,
+        roadHalf: p.cw / 20,
+        sidewalk: p.cal ? { material: p.cal[0], height: p.cal[1] / 100 } : null,
+        water: p.agua / 100 - this.y0,
+      };
+      via.bridges.push(b);
+      via.bridges.sort((a, c) => a.s0 - c.s0);
+      this.bridges.push(b);
+    }
+    for (const g of raw.galerias ?? []) {
+      this.culverts.push({
+        via: this.vias[g.v],
+        nome: g.nome,
+        width: g.l / 10,
+        mouths: g.bocas.map(([x, z, a, y]) => ({ x: x / 10 - this.ox, z: z / 10 - this.oz, ang: a / 1000, level: y / 100 - this.y0 })),
+      });
+    }
     this.icols = Math.ceil(this.width / CELL) + 1;
     this.buildIndex();
   }
@@ -301,6 +407,8 @@ export class CityData {
       dx: new Float32Array(m),
       dz: new Float32Array(m),
       pedestre: PEDESTRE.has(v.tipo),
+      cuts: Float32Array.from(v.cortes ?? [], (c) => c / 10),
+      bridges: [],
     };
     for (let i = 1; i < m; i++) out.s[i] = out.s[i - 1] + Math.hypot(ox[i] - ox[i - 1], oz[i] - oz[i - 1]);
     for (let i = 0; i < m; i++) {
@@ -395,6 +503,46 @@ export class CityData {
       if (x >= x0 - margin && x <= x1 + margin && z >= z0 - margin && z <= z1 + margin) return true;
     }
     return false;
+  }
+
+  /** Ponto do eixo da via em s (m): posição e direção. */
+  viaPoint(v: Via, s: number, out: { x: number; z: number; dx: number; dz: number }): void {
+    const n = v.s.length;
+    let lo = 0;
+    let hi = n - 1;
+    if (s <= 0) hi = 1;
+    else if (s >= v.s[n - 1]) lo = n - 2;
+    else {
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        if (v.s[mid] <= s) lo = mid;
+        else hi = mid;
+      }
+    }
+    hi = lo + 1;
+    const len = v.s[hi] - v.s[lo] || 1;
+    const t = Math.max(0, Math.min(1, (s - v.s[lo]) / len));
+    out.x = v.x[lo] + (v.x[hi] - v.x[lo]) * t;
+    out.z = v.z[lo] + (v.z[hi] - v.z[lo]) * t;
+    let dx = v.dx[lo] + (v.dx[hi] - v.dx[lo]) * t;
+    let dz = v.dz[lo] + (v.dz[hi] - v.dz[lo]) * t;
+    const l = Math.hypot(dx, dz) || 1;
+    dx /= l;
+    dz /= l;
+    out.dx = dx;
+    out.dz = dz;
+  }
+
+  /** Altura da pista de uma ponte da via em s (y do jogo), ou null fora das pontes. */
+  deckY(v: Via, s: number): number | null {
+    for (const b of v.bridges) {
+      if (s < b.s0 || s > b.s1) continue;
+      const K = b.ys.length - 1;
+      const f = ((s - b.s0) / (b.s1 - b.s0 || 1)) * K;
+      const k = Math.min(K - 1, Math.max(0, Math.floor(f)));
+      return b.ys[k] + (b.ys[k + 1] - b.ys[k]) * Math.min(1, Math.max(0, f - k));
+    }
+    return null;
   }
 
   /** Fora da cidade? */
@@ -511,12 +659,12 @@ export class CityData {
   }
 }
 
-/** Ponto dentro de um polígono com furos (regra par-ímpar). */
 /** Nome da via para mostrar (sem o número que separa trechos de mesmo nome: "Beco do Gato 2"). */
 export function nomeDaVia(v: Via): string {
   return v.nome.replace(/\s+\d+$/, '');
 }
 
+/** Ponto dentro de um polígono com furos (regra par-ímpar). */
 export function pointInRings(rings: Rings, x: number, z: number): boolean {
   let inside = false;
   for (const r of rings) {
