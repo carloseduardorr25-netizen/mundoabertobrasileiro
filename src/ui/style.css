@@ -160,3 +160,11 @@ body.driving .hud-vehicle { display: block; }
 body.touch .hud-vehicle { right: auto; left: 50%; transform: translateX(-50%); bottom: auto; top: 6px; min-width: 120px; text-align: center; padding: 3px 10px; }
 body.touch .veh-speed { font-size: 20px; }
 body.touch.driving .hud-top-left .title, body.touch.driving .hud-top-left .subtitle { display: none; }
+
+/* minimapa: embaixo do nome do lugar no computador; no canto de cima no celular */
+.minimap { position: fixed; z-index: 20; pointer-events: none; left: 16px; top: 92px; width: 168px; height: 168px;
+  border-radius: 50%; box-shadow: 0 2px 10px rgba(0,0,0,.45); }
+body.touch .minimap { left: max(8px, env(safe-area-inset-left)); top: 8px; width: 104px; height: 104px; }
+body.touch .hud-top-left { left: calc(max(8px, env(safe-area-inset-left)) + 114px); top: 10px; }
+body.touch .tbtn-bag, body.touch.working .tbtn-bag { top: 120px; }
+body.touch .hud-needs, body.touch.working .hud-needs { top: 168px; }

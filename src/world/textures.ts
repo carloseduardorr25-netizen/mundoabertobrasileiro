@@ -142,7 +142,10 @@ export function wallTexture(color: string): THREE.Texture {
       ctx.fillStyle = 'rgba(60,50,40,0.08)';
       ctx.fillRect(r() * 256, 0, 2 + r() * 4, 40 + r() * 120);
     }
-    return toTexture(c);
+    const t = toTexture(c);
+    // o desenho não depende da cor: a versão branca, tingida, serve para todas
+    t.userData.wallColor = color;
+    return t;
   });
 }
 

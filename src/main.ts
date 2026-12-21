@@ -5,6 +5,7 @@ import { AudioManager } from './core/Audio';
 import { GameClock } from './core/GameClock';
 import { DayNight } from './world/DayNight';
 import { Builder } from './world/Builder';
+import { DetailCull } from './world/DetailCull';
 import { buildVilaVerde } from './world/VilaVerde';
 import { buildPlayerHouse } from './world/PlayerHouse';
 import { Player } from './player/Player';
@@ -26,7 +27,12 @@ import { seat } from './interaction/props';
 import { Places } from './world/Places';
 import { Garage, Vehicle } from './vehicles/Vehicle';
 import { Traffic } from './vehicles/Traffic';
-import { terrainAt } from './world/Terrain';
+import { terrainAt, setCity } from './world/Terrain';
+import { CityData } from './world/city/CityData';
+import { City } from './world/city/City';
+import { Minimap } from './ui/Minimap';
+
+const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
 async function start(): Promise<void> {
   const loading = document.createElement('div');
@@ -37,6 +43,11 @@ async function start(): Promise<void> {
   const touch = isTouchDevice();
   const physics = new Physics();
   await physics.init();
+  // mapa da cidade inteira (relevo, ruas, calçadas, água)
+  const cityData = await CityData.load(import.meta.env.BASE_URL + 'mapa/cidade.json', (f) => {
+    loading.textContent = `Carregando a cidade... ${Math.round(f * 100)}%`;
+  });
+  setCity(cityData);
 
   // ---------- render (mais leve no celular) ----------
   const app = document.getElementById('app')!;
@@ -50,16 +61,19 @@ async function start(): Promise<void> {
   app.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(touch ? 68 : 62, window.innerWidth / window.innerHeight, 0.1, 600);
+  // a neblina fecha antes do fim da câmera; no celular enxerga um pouco menos
+  const fogFar = touch ? 330 : 460;
+  const camera = new THREE.PerspectiveCamera(touch ? 68 : 62, window.innerWidth / window.innerHeight, 0.25, fogFar + 40);
 
   // ---------- mundo, jogador, interação ----------
+  const city = new City(cityData, scene, physics, { loadRadius: touch ? 375 : 500, colliderRadius: 150 });
   const builder = new Builder(scene, physics);
   const info = buildVilaVerde(builder);
   const input = new Input(renderer.domElement);
   const hud = new Hud(touch);
   const audio = new AudioManager();
   const clock = new GameClock();
-  const dayNight = new DayNight(scene, renderer, builder, audio, touch ? 1024 : 2048, touch ? 32 : 45);
+  const dayNight = new DayNight(scene, renderer, builder, audio, touch ? 1024 : 2048, touch ? 32 : 45, fogFar);
 
   // o jogador é criado depois da casa (o spawn fica lá dentro), mas os objetos
   // da casa precisam de uma referência a ele: usamos um "atalho" preguiçoso
@@ -144,7 +158,18 @@ async function start(): Promise<void> {
   cam.yaw = 0;
   cam.pitch = -0.3;
 
+  // peças de cenário do protótipo: junta por material (menos chamadas de desenho no celular)
+  const baked = builder.bake();
+  // gente, carros e móveis longe da câmera somem (voltam ao chegar perto)
+  const detail = new DetailCull(scene, touch ? 45 : 90);
+
   const touchUi = touch ? new TouchControls(input) : null;
+  const minimap = new Minimap(cityData, touch);
+
+  // monta o chão e as ruas em volta (o resto entra aos poucos enquanto o jogador anda)
+  loading.textContent = 'Montando as ruas...';
+  await nextFrame();
+  city.prime(player.position.x, player.position.z);
 
   let started = false;
   hud.onOverlayClick(() => {
@@ -179,6 +204,12 @@ async function start(): Promise<void> {
   let wasPanel = false;
   let lastNeedMin = clock.minutes;
   const INDOORS = new Set(['Sua casa (alugada)', 'Bodega do Seu Zé', 'Padaria Pão Quente']);
+  // último lugar seguro (no chão seco), para voltar se cair na água funda ou por um buraco
+  const safeFoot = info.spawn.clone();
+  const safeCar = new Map<Vehicle, { pos: THREE.Vector3; heading: number }>();
+  let safeT = 0;
+  let zoneT = 0;
+  let zoneName = '';
   const needOrder: NeedId[] = ['fome', 'sede', 'energia', 'higiene', 'calor', 'diversao'];
 
   function frame(now: number): void {
@@ -212,7 +243,7 @@ async function start(): Promise<void> {
       physics.step();
       acc -= Physics.STEP;
     }
-    if (player.position.y < -10 && !player.anchor) player.teleport(info.spawn);
+    rescue(dt);
 
     garage.syncVisual(dt);
     traffic.update(anyPanel() ? 0 : dt);
@@ -273,8 +304,21 @@ async function start(): Promise<void> {
     job.update(clock);
     hud.setJob(job.hired ? `Padaria: ${job.nextShiftText(clock).toLowerCase()}` : null);
 
-    const zone = info.zones.find((z) => p.x >= z.minX && p.x <= z.maxX && p.z >= z.minZ && p.z <= z.maxZ);
-    hud.setZone(zone ? zone.name : 'Vila Verde');
+    // onde estou: lugar do protótipo, ou a rua e o bairro da cidade
+    zoneT -= dt;
+    if (zoneT <= 0) {
+      zoneT = 0.3;
+      const zone = info.zones.find((z) => p.x >= z.minX && p.x <= z.maxX && p.z >= z.minZ && p.z <= z.maxZ);
+      if (zone) zoneName = zone.name;
+      else {
+        const hit = cityData.viaAt(p.x, p.z, 1.5);
+        const reg = cityData.regionAt(p.x, p.z);
+        zoneName = hit && hit.via.nome ? (reg ? `${hit.via.nome} · ${reg.nome}` : hit.via.nome) : reg ? reg.nome : 'Fortaleza';
+      }
+    }
+    hud.setZone(zoneName);
+    city.update(p.x, p.z);
+    minimap.update(dt, p.x, p.z, cam.yaw, drv ? drv.heading : player.facing, drv ? Math.abs(drv.speed) : 0);
 
     fpsFrames++;
     fpsTime += dt;
@@ -282,17 +326,51 @@ async function start(): Promise<void> {
       fps = Math.round(fpsFrames / fpsTime);
       fpsFrames = 0;
       fpsTime = 0;
-      hud.setDebug(`${fps} fps · x ${p.x.toFixed(1)} y ${p.y.toFixed(2)} z ${p.z.toFixed(1)}`);
+      const st = city.stats();
+      const ri = renderer.info.render;
+      hud.setDebug(`${fps} fps · x ${p.x.toFixed(1)} y ${p.y.toFixed(2)} z ${p.z.toFixed(1)} · ${st.blocks} blocos · ${ri.calls} draw · ${Math.round(ri.triangles / 1000)}k tri`);
     }
 
+    detail.update(dt, camera.position);
     renderer.render(scene, camera);
     input.endFrame();
     requestAnimationFrame(frame);
   }
+
+  /** Água funda ou buraco no mapa: volta para o último lugar seguro. */
+  function rescue(dt: number): void {
+    const drv = garage.driving;
+    const here = drv ? drv.position : player.position;
+    const ground = cityData.heightAt(here.x, here.z);
+    const water = cityData.waterLevelAt(here.x, here.z);
+    const depth = water === null ? 0 : water - Math.max(ground, here.y - (drv ? 0 : 0.9));
+    const lost = here.y < ground - 4;
+    if (drv) {
+      if (depth > 0.75 || lost) {
+        const back = safeCar.get(drv);
+        if (back) drv.place(back.pos, back.heading);
+        else drv.place(new THREE.Vector3(here.x, ground + 0.5, here.z), drv.heading);
+        hud.toast(lost ? 'O veículo caiu num buraco. Trouxemos de volta!' : drv.kind === 'bike' ? 'Água demais! Você empurrou a bicicleta de volta pra rua.' : 'O motor afogou! Um reboque trouxe de volta pra rua.', 4);
+        return;
+      }
+    } else if (!player.anchor && (depth > 1.25 || lost)) {
+      player.teleport(safeFoot);
+      hud.toast(lost ? 'Você caiu num buraco do mapa e voltou.' : 'Água funda! Você não sabe nadar: voltou pra beira.', 4);
+      return;
+    }
+    // guarda o lugar seguro de meio em meio segundo (no chão e fora da água)
+    safeT -= dt;
+    if (safeT > 0) return;
+    safeT = 0.5;
+    if (depth > 0.2 || here.y > ground + 2.5 && !cityData.inPrototype(here.x, here.z)) return;
+    if (drv) {
+      if (Math.abs(drv.speed) < 12) safeCar.set(drv, { pos: drv.position.clone(), heading: drv.heading });
+    } else if (!player.anchor) safeFoot.copy(player.position).add(new THREE.Vector3(0, 0.3, 0));
+  }
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic };
+  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, city, cityData, minimap, baked, detail };
 }
 
 start().catch((err) => {

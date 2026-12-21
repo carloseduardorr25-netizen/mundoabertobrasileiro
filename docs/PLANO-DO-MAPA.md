@@ -289,7 +289,7 @@ O programa confere os 6.213 contornos de lotes, quarteirões, regiões e serviç
 
 **Ordem da construção: 8 entregas, todas jogáveis**
 
-1. **Terreno e ruas.** O relevo e todas as ruas da cidade, com os blocos de 250 m e um minimapa. Teste: atravessar a cidade de carro no celular.
+1. **Terreno e ruas.** O relevo e todas as ruas da cidade, com os blocos de 250 m e um minimapa. Teste: atravessar a cidade de carro no celular. *Pronta: as 104 ruas de carro com mais de 120 m foram percorridas de ponta a ponta sem cair nem travar.*
 2. **Lotes e casas simples.** Todas as casas como caixas na altura e na cor certas, com árvores e postes.
 3. **O jogo atual na Vila Nova.** Tudo o que já funciona (casa, bodega, padaria, lojas, carros e moto) na nova posição.
 4. **Fachadas.** Casas completas de perto, com janelas, portas, portões, muros e telhados; silhuetas de longe.

@@ -1,20 +1,18 @@
 import * as THREE from 'three';
 import { Builder, type Frame, type ShopFront } from './Builder';
 import type { PlaceId } from '../economy/Schedule';
-import {
-  asphaltTexture,
-  cobbleTexture,
-  concreteTexture,
-  muralTexture,
-  sandTexture,
-} from './textures';
+import { asphaltTexture, cobbleTexture, concreteTexture, muralTexture } from './textures';
+import { STREET_MOUTHS } from './Terrain';
 
 /**
- * Primeiro trecho da Vila Verde em greybox:
- *  - Avenida asfaltada (leste-oeste) com comércio do lado norte.
- *  - Rua de calçamento descendo para o sul, com casas e calçada alta.
+ * Trecho do jogo atual (protótipo, na Vila Nova), em greybox:
+ *  - Av. Sete de Setembro (leste-oeste) com comércio do lado norte.
+ *  - Rua do Calçamento descendo para o sul, com casas e calçada alta, até a Av. Quinze.
  *  - Rua de areia a oeste, com campinho.
  *  - Casa com escada externa para a laje (teste de escada).
+ *
+ * O chão (relevo, areia) e o resto das ruas vêm da cidade (world/city): aqui o chão da cidade é
+ * plano na altura 0 e as ruas dela terminam nas bordas do trecho.
  *
  * Eixos: x = leste, z = sul, y = cima. Unidade: metros.
  */
@@ -32,28 +30,6 @@ export interface WorldInfo {
 }
 
 export function buildVilaVerde(b: Builder): WorldInfo {
-  const { physics } = b;
-
-  // ---------- chão ----------
-  const groundSize = 260;
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(groundSize, groundSize),
-    b.texMat(sandTexture([groundSize / 6, groundSize / 6])),
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  b.scene.add(ground);
-  physics.addStaticBox([groundSize, 1, groundSize], [0, -0.5, 0]);
-  // bordas invisíveis do mapa
-  for (const [sx, sz, px, pz] of [
-    [groundSize, 1, 0, -groundSize / 2],
-    [groundSize, 1, 0, groundSize / 2],
-    [1, groundSize, -groundSize / 2, 0],
-    [1, groundSize, groundSize / 2, 0],
-  ]) {
-    physics.addStaticBox([sx, 20, sz], [px, 10, pz]);
-  }
-
   // ---------- avenida (leste-oeste), z de -6 a 6 ----------
   const avLen = 220;
   const av = new THREE.Mesh(new THREE.PlaneGeometry(avLen, 12), b.texMat(asphaltTexture([avLen / 8, 1.5])));
@@ -76,23 +52,39 @@ export function buildVilaVerde(b: Builder): WorldInfo {
   b.box([0.6, 0.12, 12], [30, 0.06, 0], b.mat('#e0c13a'), { shadow: false });
   b.box([0.6, 0.12, 12], [-30, 0.06, 0], b.mat('#e0c13a'), { shadow: false });
 
-  // calçadas da avenida (0,15 m: sobe sem precisar de degrau)
+  // calçadas da avenida (0,15 m: sobe sem precisar de degrau), abertas nas bocas das ruas:
+  // rua de calçamento (x de -5 a 5) e rua de areia (x -45 a -35) no lado sul, e as ruas da cidade
+  // que chegam na avenida (Terrain.STREET_MOUTHS), com o calçamento indo até o asfalto
   const curbH = 0.15;
-  const conc = b.texMat(concreteTexture([avLen / 2, 1.5]));
-  b.box([avLen, curbH, 3], [0, curbH / 2, -7.5], conc);
-  // lado sul: dividido para abrir a boca da rua de calçamento (x de -5 a 5) e da rua de areia (x -45 a -35)
-  const southSegs: [number, number][] = [
-    [-avLen / 2, -45],
-    [-35, -5],
-    [5, avLen / 2],
-  ];
-  for (const [a, c] of southSegs) {
-    b.box([c - a, curbH, 3], [(a + c) / 2, curbH / 2, 7.5], b.texMat(concreteTexture([(c - a) / 2, 1.5])));
+  const cut = (gaps: [number, number][]): [number, number][] => {
+    const out: [number, number][] = [];
+    let a = -avLen / 2;
+    for (const [g0, g1] of [...gaps].sort((p, q) => p[0] - q[0])) {
+      out.push([a, g0]);
+      a = g1;
+    }
+    out.push([a, avLen / 2]);
+    return out;
+  };
+  const mouths = (side: number) => STREET_MOUTHS.filter((m) => m[2] === side).map((m) => [m[0], m[1]] as [number, number]);
+  const northSegs = cut(mouths(-1));
+  const southSegs = cut([[-45, -35], [-5, 5], ...mouths(1)]);
+  for (const [segs, z] of [
+    [northSegs, -7.5],
+    [southSegs, 7.5],
+  ] as const) {
+    for (const [a, c] of segs) {
+      b.box([c - a, curbH, 3], [(a + c) / 2, curbH / 2, z], b.texMat(concreteTexture([(c - a) / 2, 1.5])));
+      // meio-fio pintado de branco
+      b.box([c - a, curbH + 0.01, 0.18], [(a + c) / 2, curbH / 2, z - Math.sign(z) * 1.45], b.mat('#ecebe4'), { collide: false });
+    }
   }
-  // meio-fio pintado de branco
-  b.box([avLen, curbH + 0.01, 0.18], [0, curbH / 2, -6.05], b.mat('#ecebe4'), { collide: false });
-  for (const [a, c] of southSegs) {
-    b.box([c - a, curbH + 0.01, 0.18], [(a + c) / 2, curbH / 2, 6.05], b.mat('#ecebe4'), { collide: false });
+  for (const [x0, x1, side] of STREET_MOUTHS) {
+    const boca = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, 3), b.texMat(cobbleTexture([(x1 - x0) / 4, 0.75])));
+    boca.rotation.x = -Math.PI / 2;
+    boca.position.set((x0 + x1) / 2, 0.012, side * 7.5);
+    boca.receiveShadow = true;
+    b.scene.add(boca);
   }
 
   // ---------- comércio do lado norte da avenida ----------
@@ -123,8 +115,8 @@ export function buildVilaVerde(b: Builder): WorldInfo {
   // a bodega do Seu Zé (na esquina leste) é construída à parte, com interior: ver Bodega.ts
   const bodegaX = sx + 4.5;
 
-  // ---------- rua de calçamento (norte-sul), x de -4 a 4, z de 9 a 100 ----------
-  const ruaLen = 92;
+  // ---------- rua de calçamento (norte-sul), x de -4 a 4, z de 9 a 93 (dali segue a da cidade) ----------
+  const ruaLen = 84;
   const rua = new THREE.Mesh(new THREE.PlaneGeometry(8, ruaLen + 3), b.texMat(cobbleTexture([2, (ruaLen + 3) / 4])));
   rua.rotation.x = -Math.PI / 2;
   rua.position.set(0, 0.012, 6 + (ruaLen + 3) / 2);
@@ -268,7 +260,7 @@ export function buildVilaVerde(b: Builder): WorldInfo {
   }
   b.wires(avPoles);
   const ruaPoles: THREE.Vector3[] = [];
-  for (let z = 15; z <= 95; z += 20) ruaPoles.push(b.pole(4.4, z, 1));
+  for (let z = 15; z <= 85; z += 20) ruaPoles.push(b.pole(4.4, z, 1));
   b.wires(ruaPoles.map((p) => p.clone()));
 
   // ---------- árvores e carros ----------
@@ -303,11 +295,11 @@ export function buildVilaVerde(b: Builder): WorldInfo {
       { name: 'Sua casa (alugada)', minX: -16.5, maxX: -6.5, minZ: 13, maxZ: 27.3 },
       { name: 'Bodega do Seu Zé', minX: bodegaX - 4, maxX: bodegaX + 4, minZ: -19, maxZ: -9 },
       { name: 'Padaria Pão Quente', minX: padariaX - 5, maxX: padariaX + 5, minZ: -19, maxZ: -9 },
-      { name: 'Avenida principal', minX: -130, maxX: 130, minZ: -20, maxZ: 9 },
+      { name: 'Av. Sete de Setembro', minX: -110, maxX: 110, minZ: -20, maxZ: 9 },
       { name: 'Praça', minX: 20, maxX: 44, minZ: 9, maxZ: 27 },
-      { name: 'Rua do Calçamento', minX: -17, maxX: 17, minZ: 9, maxZ: 105 },
+      { name: 'Rua do Calçamento', minX: -17, maxX: 17, minZ: 9, maxZ: 93 },
       { name: 'Campinho', minX: -82, maxX: -58, minZ: 14, maxZ: 60 },
-      { name: 'Rua da Areia', minX: -46, maxX: -34, minZ: 9, maxZ: 130 },
+      { name: 'Rua da Areia', minX: -46, maxX: -34, minZ: 9, maxZ: 93 },
     ],
   };
 }

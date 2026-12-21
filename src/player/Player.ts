@@ -3,6 +3,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Physics } from '../core/Physics';
 import type { Input } from '../core/Input';
 import { CharacterModel, OUTFITS } from './CharacterModel';
+import { groundHeight } from '../world/Terrain';
 
 const WALK_SPEED = 2.4; // m/s
 const RUN_SPEED = 6.0;
@@ -279,6 +280,8 @@ export class Player {
    */
   private safeExit(a: PoseAnchor): THREE.Vector3 {
     const ok = (p: THREE.Vector3) => this.fits(p) && this.clearPath(a.pos, p);
+    // (no morro, o chão do lado pode ser mais alto que o do veículo)
+    a.exit.y = Math.max(a.exit.y, groundHeight(a.exit.x, a.exit.z));
     if (ok(a.exit)) return a.exit;
     const base = new THREE.Vector3(a.exit.x - a.pos.x, 0, a.exit.z - a.pos.z);
     const ang0 = base.lengthSq() > 1e-4 ? Math.atan2(base.x, base.z) : a.yaw;
@@ -287,7 +290,9 @@ export class Player {
         // alterna lados a partir da direção original: 0, +1, -1, +2, -2...
         const step = Math.ceil(k / 2) * (k % 2 ? 1 : -1);
         const ang = ang0 + (step * Math.PI) / 8;
-        const p = new THREE.Vector3(a.pos.x + Math.sin(ang) * r, a.exit.y, a.pos.z + Math.cos(ang) * r);
+        const px = a.pos.x + Math.sin(ang) * r;
+        const pz = a.pos.z + Math.cos(ang) * r;
+        const p = new THREE.Vector3(px, Math.max(a.exit.y, groundHeight(px, pz)), pz);
         if (ok(p)) return p;
       }
     }

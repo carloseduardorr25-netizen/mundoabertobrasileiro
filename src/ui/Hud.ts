@@ -19,7 +19,7 @@ export class Hud {
     const html = `
       <div class="hud hud-top-left">
         <div class="title">BAIRRO REAL</div>
-        <div class="subtitle">Fortaleza, 2004 · protótipo (etapa 7)</div>
+        <div class="subtitle">Fortaleza, 2004 · protótipo (entrega 1)</div>
         <div class="zone" id="hud-zone"></div>
       </div>
       <div class="hud hud-top-right">

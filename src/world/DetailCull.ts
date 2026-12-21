@@ -1,0 +1,93 @@
+import * as THREE from 'three';
+
+interface Item {
+  o: THREE.Object3D;
+  /** Partes desenháveis (luzes ficam de fora: tirar luz recompila os shaders). */
+  parts: THREE.Object3D[];
+  r: number;
+  /** Centro em relação à posição do objeto (para o que anda). */
+  off: THREE.Vector3;
+  hidden: boolean;
+}
+
+const HIDDEN = 1;
+const MAX_R = 3.5;
+
+/**
+ * Some com os objetos pequenos que estão longe da câmera (gente, carros,
+ * móveis, pães...): de longe viram um ponto na neblina, e cada um custa
+ * chamadas de desenho. Quanto maior o objeto, mais longe ele aparece.
+ *
+ * Usa a camada 1 (a câmera só desenha a 0), para não brigar com o `visible`
+ * que o jogo liga e desliga. O cenário juntado e os blocos da cidade, que são
+ * grandes, não entram.
+ */
+export class DetailCull {
+  private items: Item[] = [];
+  private known = new WeakSet<THREE.Object3D>();
+  private t = 0;
+  private scanT = 0;
+  private c = new THREE.Vector3();
+  private box = new THREE.Box3();
+
+  constructor(
+    private scene: THREE.Scene,
+    /** Distância (m) em que some um objeto de tamanho zero. */
+    private base: number,
+    /** Metros a mais por metro de raio do objeto. */
+    private perMeter = 30,
+  ) {}
+
+  update(dt: number, cam: THREE.Vector3): void {
+    this.scanT -= dt;
+    if (this.scanT <= 0) {
+      this.scanT = 2;
+      this.scan();
+    }
+    this.t -= dt;
+    if (this.t > 0) return;
+    this.t = 0.2;
+    // quem saiu da cena volta ao normal (e é visto de novo se voltar)
+    this.items = this.items.filter((it) => {
+      if (it.o.parent === this.scene) return true;
+      if (it.hidden) this.set(it, false);
+      this.known.delete(it.o);
+      return false;
+    });
+    for (const it of this.items) {
+      it.o.getWorldPosition(this.c).add(it.off);
+      const far = this.c.distanceTo(cam) - it.r > this.base + this.perMeter * it.r;
+      if (far !== it.hidden) this.set(it, far);
+    }
+  }
+
+  private scan(): void {
+    for (const o of this.scene.children) {
+      if (this.known.has(o)) continue;
+      this.known.add(o);
+      if (o.name === 'cenario' || (o as THREE.Light).isLight || (o as THREE.Points).isPoints) continue;
+      const parts: THREE.Object3D[] = [];
+      o.traverse((d) => {
+        if ((d as THREE.Mesh).isMesh || (d as THREE.Line).isLine || (d as THREE.Sprite).isSprite) parts.push(d);
+      });
+      if (!parts.length) continue;
+      this.box.setFromObject(o);
+      if (this.box.isEmpty()) continue;
+      const size = this.box.getSize(new THREE.Vector3());
+      const r = size.length() / 2;
+      if (r > MAX_R) continue;
+      const off = this.box.getCenter(new THREE.Vector3()).sub(o.getWorldPosition(new THREE.Vector3()));
+      this.items.push({ o, parts, r, off, hidden: false });
+    }
+  }
+
+  private set(it: Item, hidden: boolean): void {
+    it.hidden = hidden;
+    // pega também as peças que entraram depois (roupa trocada, item na mão)
+    it.parts.length = 0;
+    it.o.traverse((d) => {
+      if ((d as THREE.Mesh).isMesh || (d as THREE.Line).isLine || (d as THREE.Sprite).isSprite) it.parts.push(d);
+    });
+    for (const p of it.parts) p.layers.set(hidden ? HIDDEN : 0);
+  }
+}

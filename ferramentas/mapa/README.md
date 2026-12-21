@@ -22,6 +22,7 @@ python3 etapa7.py        # prédio de cada lote e o arquivo do jogo -> docs/mapa
 python3 numeros.py       # números do plano -> docs/mapa/numeros.json
 python3 pagina.py        # camadas do mapa interativo e fachadas -> docs/plano-mapa/
 python3 monta_pagina.py  # página de aprovação -> docs/plano-mapa/index.html
+python3 jogo.py          # entrega 1: chão em grade de 5 m e ruas por bloco -> public/mapa/cidade.json
 ```
 
 A pasta `out/` guarda os arquivos intermediários e os desenhos de conferência; ela fica fora do Git.
@@ -39,6 +40,7 @@ A pasta `out/` guarda os arquivos intermediários e os desenhos de conferência;
 | `kits.py` | Etapa 6: regras de prédio e de rua de cada região, regra do vizinho e desenho das fachadas em SVG |
 | `detalhes.py` | Etapa 6: ficha de cada região (materiais, árvores, identidade) e biblioteca de materiais |
 | `etapa5.py`, `etapa6.py`, `etapa7.py` | Rodam as etapas |
+| `jogo.py` | Entrega 1: o arquivo que o jogo carrega (`public/mapa/cidade.json`): relevo final com as ruas planas, tipo de chão e ruas, calçadas e água de cada bloco de 250 m |
 | `numeros.py`, `pagina.py`, `monta_pagina.py` | Números e página de aprovação |
 | `render.py`, `desenha5.py`, `desenha_lotes.py`, `teste_lotes.py`, `ver.py` | Desenhos de conferência |
 | `entrada/etapas1a3.html` | A página das etapas 1 a 3; a página nova reaproveita essas seções |

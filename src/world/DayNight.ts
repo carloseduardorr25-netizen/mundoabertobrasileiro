@@ -53,6 +53,8 @@ export class DayNight {
     private audio: AudioManager,
     shadowRes: number,
     shadowSpan: number,
+    /** Até onde se enxerga de dia (m): a neblina fecha ali. */
+    private fogFar = 260,
   ) {
     this.sky.scale.setScalar(4000);
     const u = this.sky.material.uniforms;
@@ -62,7 +64,7 @@ export class DayNight {
     u.mieDirectionalG.value = 0.8;
     scene.add(this.sky);
 
-    scene.fog = new THREE.Fog(COLORS.fogDay.clone(), 90, 260);
+    scene.fog = new THREE.Fog(COLORS.fogDay.clone(), 90, fogFar);
 
     this.hemi = new THREE.HemisphereLight(COLORS.hemiSkyDay.clone(), COLORS.hemiGroundDay.clone(), 1.1);
     scene.add(this.hemi);
@@ -154,7 +156,9 @@ export class DayNight {
 
     const fog = this.scene.fog as THREE.Fog;
     fog.color.copy(COLORS.fogNight).lerp(COLORS.fogDay, this.daylight).lerp(COLORS.fogDusk, warm * 0.55);
-    fog.near = THREE.MathUtils.lerp(30, 90, this.daylight);
+    // de noite enxerga menos
+    fog.near = this.fogFar * THREE.MathUtils.lerp(0.1, 0.3, this.daylight);
+    fog.far = this.fogFar * THREE.MathUtils.lerp(0.62, 1, this.daylight);
     this.renderer.toneMappingExposure = THREE.MathUtils.lerp(0.82, 0.9, this.daylight);
     (this.stars.material as THREE.PointsMaterial).opacity = Math.max(0, 1 - this.daylight * 1.6);
     this.stars.position.copy(focus);

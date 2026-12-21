@@ -5,7 +5,7 @@ import type { Input } from '../core/Input';
 import type { EngineSound } from '../core/Audio';
 import type { Interactable } from '../interaction/Interaction';
 import type { PoseAnchor } from '../player/Player';
-import { terrainAt, type TerrainInfo } from '../world/Terrain';
+import { groundHeight, terrainAt, type TerrainInfo } from '../world/Terrain';
 import { attachModel, MODELS } from './models';
 
 /**
@@ -44,6 +44,8 @@ const SPECS: Record<VehicleKind, Spec> = {
 };
 
 const GRAVITY = -18;
+const RAY_DOWN = { x: 1e-3, y: -1, z: 7e-4 };
+const RAY_DOWN_Y = 1 / Math.hypot(RAY_DOWN.x, RAY_DOWN.y, RAY_DOWN.z);
 export const KMH = 3.6;
 
 // ------------------------------------------------------------------ modelos
@@ -228,6 +230,8 @@ export class Vehicle {
   private vel = new THREE.Vector3();
   private vy = 0;
   private steer = 0;
+  /** Inclinação na ladeira (rad, positivo = frente mais alta). */
+  private pitch = 0;
   private grounded = true;
   private pedal = 0;
   private shakeT = 0;
@@ -326,8 +330,13 @@ export class Vehicle {
     this.syncVisual(0);
   }
 
-  private quat(h = this.heading): { x: number; y: number; z: number; w: number } {
-    return { x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) };
+  private quat(h = this.heading, pitch = this.pitch): { x: number; y: number; z: number; w: number } {
+    // primeiro o rumo (y), depois a inclinação no eixo x do veículo (frente para cima = x negativo)
+    const cy = Math.cos(h / 2);
+    const sy = Math.sin(h / 2);
+    const cx = Math.cos(-pitch / 2);
+    const sx = Math.sin(-pitch / 2);
+    return { x: cy * sx, y: sy * cx, z: -sy * sx, w: cy * cx };
   }
 
   /** Centro do veículo no chão. */
@@ -352,6 +361,7 @@ export class Vehicle {
   /** Põe o veículo parado num lugar (reboque, testes). */
   place(pos: THREE.Vector3, heading: number): void {
     this.heading = heading;
+    this.pitch = 0;
     this.speed = 0;
     this.vel.set(0, 0, 0);
     this.vy = 0;
@@ -465,6 +475,8 @@ export class Vehicle {
       this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), sp.brake * 1.2 * dt);
       this.braking = true;
     }
+    // ladeira: subindo perde força, descendo embala
+    if (this.grounded) this.speed -= 7.5 * Math.sin(this.pitch) * dt;
     // entrou num chão mais lento: perde velocidade aos poucos
     if (this.speed > top) this.speed = Math.max(top, this.speed - (2 + t.drag * 8) * dt);
 
@@ -506,10 +518,13 @@ export class Vehicle {
     const p = this.body.translation();
     const nx = p.x + m.x;
     const nz = p.z + m.z;
-    // chão: o mais alto entre frente, meio e traseira (sobe o meio-fio de frente)
-    const ground = this.groundAt(nx, nz, p.y);
+    // chão: meio do veículo ou a média de frente e traseira (sobe o meio-fio de frente, inclina na ladeira)
+    const g = this.groundAt(nx, nz, p.y);
+    const ground = g ? g.y : null;
     let ny = p.y;
-    if (ground !== null && ground >= p.y - 0.03) {
+    // descendo a ladeira ele acompanha o chão; de um degrau alto (ou rápido demais) ele voa
+    const snap = this.grounded ? Math.max(0.03, Math.abs(this.speed) * dt * 0.4) : 0.03;
+    if (ground !== null && ground >= p.y - snap) {
       if (ground - p.y > 0.05 && Math.abs(this.speed) > 4 && this.bumpCool <= 0) {
         this.shakeT = 0.25;
         this.bumpCool = 0.3;
@@ -527,37 +542,50 @@ export class Vehicle {
         this.grounded = true;
       } else this.grounded = false;
     }
+    const wantPitch = this.grounded && g ? g.pitch : this.pitch * 0.98;
+    this.pitch += (wantPitch - this.pitch) * Math.min(1, dt * 14);
     this.body.setNextKinematicTranslation({ x: nx, y: ny, z: nz });
+    this.body.setNextKinematicRotation(this.quat());
     if (this.crank) this.pedal += (Math.abs(this.speed) > 0.2 && throttle > 0.05 ? this.speed : this.speed * 0.15) * dt * 1.8;
-    // caiu fora do mapa
-    if (p.y < -10) {
-      this.body.setTranslation({ x: p.x, y: 3, z: p.z }, true);
+    // caiu por um buraco do mapa: volta para cima do chão
+    const floor = groundHeight(p.x, p.z);
+    if (p.y < floor - 5) {
+      this.body.setTranslation({ x: p.x, y: floor + 1, z: p.z }, true);
       this.speed = 0;
+      this.vy = 0;
       this.vel.set(0, 0, 0);
     }
   }
 
-  /** Altura do chão fixo sob o veículo (null = buraco). */
-  private groundAt(x: number, z: number, y: number): number | null {
+  /** Chão fixo sob o veículo (null = buraco): altura e inclinação entre frente e traseira. */
+  private groundAt(x: number, z: number, y: number): { y: number; pitch: number } | null {
     const P = this.ctx.b.physics;
     const f = this.forward();
     const hz = this.spec.half[2] * 0.8;
-    let best: number | null = null;
-    for (const k of [0, 1, -1]) {
+    const hs: (number | null)[] = [];
+    for (const k of [1, 0, -1]) {
       const ox = x + f.x * hz * k;
       const oz = z + f.z * hz * k;
-      const top = y + this.spec.step + 0.25;
-      const ray = new P.R.Ray({ x: ox, y: top, z: oz }, { x: 0, y: -1, z: 0 });
-      const hit = P.world.castRay(ray, 4, true, P.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, undefined, (c) => {
+      const top = y + this.spec.step + 0.25 + hz * Math.abs(Math.sin(this.pitch));
+      // (raio levemente inclinado: o Rapier erra o campo de alturas com raio vertical exatamente
+      // em cima de uma linha da grade)
+      const ray = new P.R.Ray({ x: ox, y: top, z: oz }, RAY_DOWN);
+      const hit = P.world.castRay(ray, 4.5, true, P.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, undefined, (c) => {
         const parent = c.parent();
         return !parent || parent.isFixed();
       });
-      if (hit) {
-        const gy = top - hit.timeOfImpact;
-        if (best === null || gy > best) best = gy;
-      }
+      // o chão do mapa vale sempre, mesmo se o raio escapar
+      const gy = groundHeight(ox, oz);
+      const hy = hit ? top - hit.timeOfImpact * RAY_DOWN_Y : null;
+      hs.push(hy === null ? (gy <= top ? gy : null) : Math.max(hy, gy));
     }
-    return best;
+    const [fr, mid, rear] = hs;
+    let best = mid;
+    const ends = fr !== null && rear !== null ? (fr + rear) / 2 : (fr ?? rear);
+    if (ends !== null) best = best === null ? ends : Math.max(best, ends);
+    if (best === null) return null;
+    const pitch = fr !== null && rear !== null ? THREE.MathUtils.clamp(Math.atan2(fr - rear, 2 * hz), -0.6, 0.6) : 0;
+    return { y: best, pitch };
   }
 
   /** Atualiza o boneco, as rodas, luzes e o som (a cada quadro). */
@@ -571,7 +599,7 @@ export class Vehicle {
     const jig = rough * 0.025 * Math.sin(now * 47) + (this.shakeT > 0 ? Math.sin(now * 60) * 0.04 * this.shakeT : 0);
     this.group.position.set(p.x, p.y + jig, p.z);
     const parked = twoWheels(this.kind) && !this.driven && Math.abs(this.speed) < 0.1;
-    this.group.rotation.set(rough * 0.012 * Math.sin(now * 31), this.heading, parked ? (this.kind === 'moto' ? 0.09 : 0.14) : twoWheels(this.kind) ? -this.lean() : rough * 0.015 * Math.sin(now * 23), 'YXZ');
+    this.group.rotation.set(-this.pitch + rough * 0.012 * Math.sin(now * 31), this.heading, parked ? (this.kind === 'moto' ? 0.09 : 0.14) : twoWheels(this.kind) ? -this.lean() : rough * 0.015 * Math.sin(now * 23), 'YXZ');
     for (const w of this.wheels) w.rotation.x += (this.speed * dt) / this.spec.wheelR;
     for (const f of this.front) f.rotation.y = this.steer * (this.kind === 'bike' ? 0.8 : 1);
     if (this.crank) this.crank.rotation.x = this.pedal;

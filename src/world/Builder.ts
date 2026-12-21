@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Physics } from '../core/Physics';
+import { bakeStatics, lookMaterial } from './bake';
 import { signTexture, steelDoorTexture, wallTexture } from './textures';
 
 /** Fachada de loja: porta de aço que sobe e desce conforme o horário. */
@@ -28,6 +29,9 @@ export interface BoxOpts {
 
 const WORLD: Frame = { x: 0, z: 0, rotY: 0 };
 
+/** Parâmetros que impedem de juntar materiais que só diferem na cor. */
+const PLAIN_BLOCKERS = new Set(['map', 'emissive', 'emissiveMap', 'emissiveIntensity', 'transparent', 'opacity', 'alphaTest', 'alphaMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'envMap', 'vertexColors', 'wireframe', 'color']);
+
 /**
  * Ferramentas para montar o cenário em "greybox": cada peça visual pode ter
  * o seu colisor de física correspondente.
@@ -45,16 +49,54 @@ export class Builder {
   /** Vidro das janelas das casas (acende à noite). */
   readonly windowMat = new THREE.MeshStandardMaterial({ color: '#2b3a44', roughness: 0.3, emissive: '#000000' });
 
+  /**
+   * Peças só de cenário (ninguém guarda a malha para mexer depois): `bake()`
+   * junta todas. Quem precisar mexer numa peça cria a malha por conta própria.
+   */
+  private statics: THREE.Object3D[] = [];
+
   constructor(
     public scene: THREE.Scene,
     public physics: Physics,
   ) {}
+
+  private add(o: THREE.Object3D): void {
+    this.scene.add(o);
+    this.statics.push(o);
+  }
+
+  /**
+   * Junta as peças de cenário por material, em células de `cell` metros
+   * (para o corte do que está fora da tela continuar valendo). Chamar uma vez,
+   * depois de montar o mundo e antes do primeiro quadro.
+   */
+  bake(cell = 0): { before: number; after: number } {
+    const r = bakeStatics(this.scene, this.statics, cell, (mat) => {
+      const m = mat as THREE.MeshStandardMaterial;
+      if (!m.isMeshStandardMaterial || m.flatShading) return null;
+      const look: [number, number] = [m.roughness, m.metalness];
+      if (m.userData.plain) {
+        return { key: 'cor|' + m.side, make: () => lookMaterial({ color: '#ffffff', side: m.side }), color: m.color, look };
+      }
+      // parede pintada: a mesma textura de reboco em branco, tingida pela cor do vértice
+      const wall = m.map?.userData.wallColor as string | undefined;
+      if (wall && m.userData.plainButMap && m.color.getHex() === 0xffffff) {
+        return { key: 'parede|' + m.side, make: () => lookMaterial({ color: '#ffffff', map: wallTexture('#ffffff'), side: m.side }), color: new THREE.Color(wall), look };
+      }
+      return null;
+    });
+    this.statics = [];
+    return r;
+  }
 
   mat(color: string, extra: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
     const key = color + JSON.stringify(extra, (_k, v) => (v instanceof THREE.Texture ? v.uuid : v));
     let m = this.mats.get(key);
     if (!m) {
       m = new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0, ...extra });
+      // cor lisa, sem textura nem brilho próprio: o bake pode trocar a cor por cor de vértice
+      m.userData.plain = !Object.keys(extra).some((k) => PLAIN_BLOCKERS.has(k));
+      m.userData.plainButMap = !Object.keys(extra).some((k) => k !== 'map' && PLAIN_BLOCKERS.has(k));
       this.mats.set(key, m);
     }
     return m;
@@ -88,7 +130,7 @@ export class Builder {
     const shadow = opts.shadow ?? true;
     m.castShadow = shadow;
     m.receiveShadow = true;
-    this.scene.add(m);
+    this.add(m);
     if (opts.collide ?? true) this.physics.addStaticBox(size, [wx, pos[1], wz], rot);
     return m;
   }
@@ -107,7 +149,7 @@ export class Builder {
     m.position.set(wx, pos[1], wz);
     m.castShadow = opts.shadow ?? true;
     m.receiveShadow = true;
-    this.scene.add(m);
+    this.add(m);
     if (opts.collide ?? true) {
       const R = this.physics.R;
       this.physics.world.createCollider(
@@ -194,7 +236,7 @@ export class Builder {
       const [wx, wz] = this.toWorld(f, 0, 0);
       roof.position.set(wx, base + h + 0.4, wz);
       roof.castShadow = true;
-      this.scene.add(roof);
+      this.add(roof);
       // colisor simples do telhado (para a câmera não atravessar)
       const [cx, cz] = this.toWorld(f, 0, 0);
       this.physics.addStaticBox([w + 0.4, 0.6, d * 0.7], [cx, base + h + 0.3, cz], f.rotY);
@@ -260,7 +302,7 @@ export class Builder {
         mid.y -= 0.6 + Math.abs(off) * 0.4;
         const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
         const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(16));
-        this.scene.add(new THREE.Line(geo, mat));
+        this.add(new THREE.Line(geo, mat));
       }
     }
   }
@@ -286,7 +328,7 @@ export class Builder {
       seg.lookAt(nx, ny, nz);
       seg.rotateX(Math.PI / 2);
       seg.castShadow = true;
-      this.scene.add(seg);
+      this.add(seg);
       px = nx;
       py = ny;
       pz = nz;
@@ -309,12 +351,12 @@ export class Builder {
       frond.rotation.x = -Math.PI / 2 + 0.5;
       frond.position.set(px, py, pz);
       frond.castShadow = true;
-      this.scene.add(frond);
+      this.add(frond);
     }
     for (let i = 0; i < 4; i++) {
       const coco = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), this.mat('#5b6b2a'));
       coco.position.set(px + Math.cos(i * 1.6) * 0.25, py - 0.25, pz + Math.sin(i * 1.6) * 0.25);
-      this.scene.add(coco);
+      this.add(coco);
     }
   }
 
@@ -328,7 +370,7 @@ export class Builder {
       const s = new THREE.Mesh(new THREE.IcosahedronGeometry((1.3 + r(i) * 0.6) * scale, 0), crown);
       s.position.set(x + (r(i + 1) - 0.5) * 2 * scale, (3.4 + r(i + 2) * 0.9) * scale, z + (r(i + 3) - 0.5) * 2 * scale);
       s.castShadow = true;
-      this.scene.add(s);
+      this.add(s);
     }
   }
 
@@ -343,7 +385,7 @@ export class Builder {
     shell.position.set(x, 1.55, z);
     shell.rotation.set(-0.35, rotY, 0, 'YXZ');
     shell.castShadow = true;
-    this.scene.add(shell);
+    this.add(shell);
     const f: Frame = { x, z, rotY };
     this.box([0.25, 0.45, 0.15], [0, 1.45, 0.12], this.mat('#d8d8d0'), { frame: f, collide: false });
   }
@@ -389,7 +431,7 @@ export class Builder {
       t.rotation.set(0, rotY, Math.PI / 2, 'YXZ');
       t.position.set(px, 0.32, pz);
       t.castShadow = true;
-      this.scene.add(t);
+      this.add(t);
     }
   }
 
