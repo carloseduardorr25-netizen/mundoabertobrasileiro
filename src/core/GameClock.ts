@@ -1,3 +1,5 @@
+import { num, type Dados } from './Salvo';
+
 /**
  * Relógio do jogo. 1 dia do jogo = 48 minutos reais
  * (1 segundo real = 30 segundos do jogo = 0,5 minuto).
@@ -13,25 +15,19 @@ const WEEKDAYS_FULL = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sext
 const START = { year: 2004, month: 3, day: 1, weekday: 1, minutes: 7.5 * 60 };
 const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]; // 2004 é bissexto
 
-export const RENT = { amount: 150, dueDay: 7 };
-
 export class GameClock {
   /** Minutos desde 00:00 do primeiro dia. */
   minutes = START.minutes;
   /** Multiplicador de velocidade (para testes: segurar T acelera). */
   speed = 1;
-  private dayListeners: ((day: number) => void)[] = [];
-  private lastDay = 0;
 
   update(realDt: number): void {
     this.minutes += realDt * GAME_MIN_PER_REAL_SEC * this.speed;
-    this.checkDay();
   }
 
   /** Avança o tempo (dormir, esperar). */
   advance(gameMinutes: number): void {
     this.minutes += gameMinutes;
-    this.checkDay();
   }
 
   /** Avança até a próxima vez que o relógio marcar `hour` (ex.: 6 = 6h da manhã). */
@@ -42,16 +38,11 @@ export class GameClock {
     return delta;
   }
 
-  onNewDay(fn: (day: number) => void): void {
-    this.dayListeners.push(fn);
+  guarda(): Dados {
+    return { minutos: this.minutes };
   }
-
-  private checkDay(): void {
-    const d = this.day;
-    if (d !== this.lastDay) {
-      this.lastDay = d;
-      for (const fn of this.dayListeners) fn(d);
-    }
+  volta(d: Dados): void {
+    this.minutes = num(d.minutos, START.minutes, 0, 1440 * 36500);
   }
 
   /** Dia do jogo (0 = primeiro dia). */
@@ -98,15 +89,5 @@ export class GameClock {
 
   weekdayName(): string {
     return WEEKDAYS_FULL[this.weekday];
-  }
-
-  /** Texto do aluguel para o HUD. */
-  rentText(): { text: string; late: boolean } {
-    const left = RENT.dueDay - this.day;
-    const val = `R$ ${RENT.amount},00`;
-    if (left > 1) return { text: `aluguel ${val} vence em ${left} dias`, late: false };
-    if (left === 1) return { text: `aluguel ${val} vence amanhã`, late: false };
-    if (left === 0) return { text: `aluguel ${val} vence HOJE`, late: true };
-    return { text: `aluguel ${val} ATRASADO há ${-left} dia${left === -1 ? '' : 's'}`, late: true };
   }
 }

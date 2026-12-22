@@ -223,14 +223,13 @@ function campinho(b: Builder, city: City): void {
   linha(cx + hx, cz - hz, cx + hx, cz + hz);
   linha(cx - hx, cz, cx + hx, cz);
   const trave = cor('#eceae2');
-  const R = b.physics.R;
   for (const gz of [cz - hz, cz + hz]) {
     const fundo = Math.sign(gz - cz) * 1.1;
     const g = y(cx, gz) - 0.02;
     for (const dx of [-2.5, 2.5]) {
       k.haste('liso', [cx + dx, g, gz], [cx + dx, g + 2.1, gz], 0.045, trave);
       k.haste('liso', [cx + dx, g + 2.1, gz], [cx + dx, g + 0.05, gz + fundo], 0.02, trave);
-      b.physics.world.createCollider(R.ColliderDesc.cylinder(1.05, 0.06).setTranslation(cx + dx, g + 1.05, gz));
+      b.physics.addStaticCylinder(0.06, 2.1, [cx + dx, g + 1.05, gz]);
     }
     k.haste('liso', [cx - 2.545, g + 2.1, gz], [cx + 2.545, g + 2.1, gz], 0.045, trave);
   }

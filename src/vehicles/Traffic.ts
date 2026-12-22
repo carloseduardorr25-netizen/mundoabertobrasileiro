@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { PropCtx } from '../interaction/props';
 import type { EngineSound } from '../core/Audio';
+import { GRUPO_FINO } from '../core/Physics';
 import { type Garage, KMH } from './Vehicle';
 import { Carroceria, LuzesDosVeiculos } from './models';
 
@@ -152,7 +153,7 @@ class TrafficCar {
         .setTranslation(x, 0.62, lane.z)
         .setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }),
     );
-    physics.world.createCollider(R.ColliderDesc.cuboid(0.8, 0.6, HALF_LEN), this.body);
+    physics.world.createCollider(R.ColliderDesc.cuboid(0.8, 0.6, HALF_LEN).setCollisionGroups(GRUPO_FINO), this.body);
     this.cruise = 9 + Math.random() * 3.5;
     this.speed = this.cruise;
     this.engine = ctx.audio.engine(0.12, 24, 44 + Math.random() * 10);
@@ -327,7 +328,8 @@ export class Traffic {
       const before = along(a, prev.x, prev.z);
       const now = along(a, p.x, p.z);
       const sig = this.signalFor(a);
-      if (before < a.line && now >= a.line) {
+      // (um pulo grande não é direção: o carro foi rebocado ou o jogo voltou de onde parou)
+      if (before < a.line && now >= a.line && now - before < 5) {
         if (sig === 'vermelho') {
           this.redRuns++;
           this.ctx.hud.toast(`Avançou o sinal vermelho! (${this.redRuns}ª vez) Quando tiver guarda na rua, isso dá multa.`, 4);

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { PropCtx } from './props';
 import type { Action } from './Interaction';
 import { ITEMS, RECIPES, itemName } from '../economy/Items';
+import { dados, num } from '../core/Salvo';
 
 type ItemId = string;
 
@@ -14,6 +15,16 @@ export function cooking(ctx: PropCtx, stove: { lit: () => number; pan: THREE.Mes
   const recipes = RECIPES;
   let cur: { id: ItemId; left: number; ready: boolean; over: number } | null = null;
   let lastMin = ctx.clock.minutes;
+  ctx.salvo.parte('panela', {
+    guarda: () => ({ panela: cur }),
+    // (o fogo volta apagado: a comida espera na panela)
+    volta: (d) => {
+      const p = dados(d.panela);
+      const id = recipes.find((r) => r.id === p.id)?.id;
+      cur = id ? { id, left: num(p.left, 0, 0, 600), ready: p.ready === true, over: num(p.over, 0, 0, 30) } : null;
+      lastMin = ctx.clock.minutes;
+    },
+  });
 
   // tampa e vapor
   const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.015, 16), ctx.b.mat('#b8bec4', { metalness: 0.6, roughness: 0.3 }));

@@ -3,12 +3,14 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import type { PropCtx } from '../interaction/props';
 import type { Input } from '../core/Input';
 import type { EngineSound } from '../core/Audio';
+import { GRUPO_FINO } from '../core/Physics';
 import type { Interactable } from '../interaction/Interaction';
 import type { Player, PoseAnchor } from '../player/Player';
 import type { Apoio } from '../player/CharacterModel';
 import { groundHeight, terrainAt, type TerrainInfo } from '../world/Terrain';
 import { LUZ } from '../world/city/luz';
 import { Carroceria, type LuzesDosVeiculos } from './models';
+import { lista, num, type Dados } from '../core/Salvo';
 
 /**
  * Veículos que o jogador usa: bicicleta e carro. Arcade, no estilo dos GTA
@@ -52,6 +54,8 @@ export const KMH = 3.6;
 // ------------------------------------------------------------------ veículo
 
 export interface VehicleOpts {
+  /** Nome curto e fixo, para o jogo salvo saber qual é. */
+  id: string;
   kind: VehicleKind;
   name: string;
   color: string;
@@ -60,6 +64,7 @@ export interface VehicleOpts {
 }
 
 export class Vehicle {
+  readonly id: string;
   readonly kind: VehicleKind;
   readonly name: string;
   readonly spec: Spec;
@@ -95,6 +100,7 @@ export class Vehicle {
     private ctx: PropCtx,
     o: VehicleOpts,
   ) {
+    this.id = o.id;
     this.kind = o.kind;
     this.name = o.name;
     this.spec = SPECS[o.kind];
@@ -113,7 +119,7 @@ export class Vehicle {
     const chy = hy - clear / 2;
     const round = Math.min(0.1, hx * 0.5);
     this.collider = physics.world.createCollider(
-      R.ColliderDesc.roundCuboid(hx - round, chy - round, hz - round, round).setTranslation(0, clear + chy, 0),
+      R.ColliderDesc.roundCuboid(hx - round, chy - round, hz - round, round).setTranslation(0, clear + chy, 0).setCollisionGroups(GRUPO_FINO),
       this.body,
     );
     this.controller = physics.world.createCharacterController(0.02);
@@ -492,5 +498,24 @@ export class Garage {
     for (const v of this.list) v.syncVisual(dt);
     if (this.driving) this.driving.farol();
     else LUZ.farolP.value.w = 0;
+  }
+
+  /** Onde cada veículo está parado (x, y, z e rumo). */
+  guarda(): Dados {
+    return Object.fromEntries(
+      this.list.map((v) => {
+        const p = v.position;
+        return [v.id, [p.x, p.y, p.z, v.heading]];
+      }),
+    );
+  }
+
+  volta(d: Dados): void {
+    for (const v of this.list) {
+      v.place(v.position, v.heading); // (parado: só assim dá para descer)
+      v.leave();
+      const [x, y, z, rumo] = lista(d[v.id]).map((q) => num(q, NaN));
+      if (Number.isFinite(x + y + z + rumo)) v.place(new THREE.Vector3(x, y, z), rumo);
+    }
   }
 }

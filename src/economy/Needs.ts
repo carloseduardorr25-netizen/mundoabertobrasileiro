@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { num, type Dados } from '../core/Salvo';
 
 export type NeedId = 'fome' | 'sede' | 'energia' | 'higiene' | 'calor' | 'diversao';
 
@@ -153,8 +154,15 @@ export class Needs {
     } else if (this.starving < 1) this.flags.delete('desmaio');
   }
 
-  snapshot(): Record<NeedId, number> {
-    return { fome: this.fome, sede: this.sede, energia: this.energia, higiene: this.higiene, calor: this.calor, diversao: this.diversao };
+  guarda(): Dados {
+    return { fome: this.fome, sede: this.sede, energia: this.energia, higiene: this.higiene, calor: this.calor, diversao: this.diversao, semComer: this.starving };
+  }
+
+  volta(d: Dados): void {
+    for (const id of Object.keys(NEED_LABELS) as NeedId[]) this[id] = num(d[id], this[id], 0, 100);
+    this.starving = num(d.semComer, 0, 0, 100);
+    // (os avisos de fome, sede e sono valem de novo)
+    this.flags.clear();
   }
 }
 

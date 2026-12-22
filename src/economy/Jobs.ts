@@ -1,4 +1,5 @@
 import type { GameClock } from '../core/GameClock';
+import { inteiro, lista, num, type Dados } from '../core/Salvo';
 import jobsData from '../data/empregos.json';
 
 export type JobId = Exclude<keyof typeof jobsData, '_comentario'>;
@@ -176,6 +177,44 @@ export class Job {
   }
   private missedFlag = -1;
   private absenceMarked = new Set<number>();
+
+  guarda(): Dados {
+    return {
+      contratado: this.hired,
+      primeiroDia: this.firstDay,
+      advertencias: this.warnings,
+      faltas: this.absences,
+      turnos: this.shifts,
+      demitidoAte: this.bannedUntil,
+      trabalhando: this.onDuty,
+      entrou: this.clockIn,
+      atendidos: this.served,
+      perdidos: this.lost,
+      errados: this.wrong,
+      ultimoTurno: this.lastWorkedDay,
+      conferido: this.checkedDay,
+      faltaDeHoje: this.missedFlag,
+      diasDeFalta: [...this.absenceMarked],
+    };
+  }
+
+  volta(d: Dados): void {
+    this.hired = d.contratado === true;
+    this.firstDay = inteiro(d.primeiroDia, 0, 0);
+    this.warnings = inteiro(d.advertencias, 0, 0);
+    this.absences = inteiro(d.faltas, 0, 0);
+    this.shifts = inteiro(d.turnos, 0, 0);
+    this.bannedUntil = inteiro(d.demitidoAte, -1, -1);
+    this.onDuty = this.hired && d.trabalhando === true;
+    this.clockIn = num(d.entrou, 0, 0);
+    this.served = inteiro(d.atendidos, 0, 0);
+    this.lost = inteiro(d.perdidos, 0, 0);
+    this.wrong = inteiro(d.errados, 0, 0);
+    this.lastWorkedDay = inteiro(d.ultimoTurno, -1, -1);
+    this.checkedDay = inteiro(d.conferido, -1, -1);
+    this.missedFlag = inteiro(d.faltaDeHoje, -1, -1);
+    this.absenceMarked = new Set(lista(d.diasDeFalta).map((x) => inteiro(x, -1)));
+  }
 
   private checkAbsence(clock: GameClock, day: number): void {
     if (this.absenceMarked.has(day)) return;

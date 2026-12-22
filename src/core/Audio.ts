@@ -35,6 +35,9 @@ export class EngineSound {
   ) {}
 }
 
+/** Volume geral. */
+const VOLUME = 0.8;
+
 export class AudioManager {
   ctx: AudioContext | null = null;
   private master!: GainNode;
@@ -61,11 +64,18 @@ export class AudioManager {
       return;
     }
     this.master = this.ctx.createGain();
-    this.master.gain.value = 0.8;
+    this.master.gain.value = this.mudo ? 0 : VOLUME;
     this.master.connect(this.ctx.destination);
     for (const l of this.loops) this.startLoop(l);
     for (const e of this.engines) this.startEngine(e);
   }
+
+  /** Jogo parado (menu aberto): baixa todos os sons. */
+  silencio(sim: boolean): void {
+    this.mudo = sim;
+    if (this.ctx) this.master.gain.setTargetAtTime(sim ? 0 : VOLUME, this.ctx.currentTime, 0.05);
+  }
+  private mudo = false;
 
   /** Som de motor que acompanha um veículo (atualize pos, rpm e on). */
   engine(volume = 0.25, range = 30, base = 42): EngineSound {

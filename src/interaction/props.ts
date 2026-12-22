@@ -6,6 +6,7 @@ import type { Player, PoseAnchor } from '../player/Player';
 import type { AudioManager } from '../core/Audio';
 import type { Hud } from '../ui/Hud';
 import type { GameClock } from '../core/GameClock';
+import { inteiro, type Salvo } from '../core/Salvo';
 import type { Outfit } from '../player/CharacterModel';
 import type { Wallet } from '../economy/Wallet';
 import type { Needs } from '../economy/Needs';
@@ -29,6 +30,8 @@ export interface PropCtx {
   meter?: PowerMeter;
   /** Abre a sacola (para comer sentado à mesa). */
   openBag?: () => void;
+  /** Onde cada objeto que muda registra o que guardar no jogo salvo. */
+  salvo: Salvo;
 }
 
 /** Tem energia elétrica aqui? Se não, avisa. */
@@ -595,7 +598,7 @@ export class StandFan {
     juntaObjeto(this.blades);
     this.head.add(this.blades);
     ctx.b.movel(this.head, [this.blades]);
-    ctx.b.physics.world.createCollider(ctx.b.physics.R.ColliderDesc.cylinder(0.6, 0.2).setTranslation(pos.x, pos.y + 0.6, pos.z));
+    ctx.b.physics.addStaticCylinder(0.2, 1.2, [pos.x, pos.y + 0.6, pos.z]);
     this.sound = ctx.audio.loop('fan', this.head.position, 0.5, 8);
     ctx.meter?.add(60, pos, () => this.speed > 0, () => this.set(0));
     for (const sp of [1, 2, 3]) ctx.needs?.addSource('calor', pos, 3.5, -(10 + sp * 8), () => this.speed === sp);
@@ -1108,7 +1111,15 @@ export function wardrobe(ctx: PropCtx, pos: THREE.Vector3, yaw: number, outfits:
 
   let open = false;
   let angle = 0;
-  let current = 0;
+  /** A roupa do corpo (com o uniforme do trabalho, -1: a próxima é a primeira). */
+  const vestida = () => outfits.indexOf(ctx.player.look.outfit);
+  ctx.salvo.parte('roupa', {
+    guarda: () => ({ vestida: vestida() }),
+    volta: (d) => {
+      const o = outfits[inteiro(d.vestida, 0)];
+      if (o) ctx.player.look.setOutfit(o);
+    },
+  }, { importante: true });
   ctx.ix.add({
     name: 'Guarda-roupa',
     pos: pos.clone().add(v(Math.sin(yaw) * 0.75, 1.0, Math.cos(yaw) * 0.75)),
@@ -1124,13 +1135,12 @@ export function wardrobe(ctx: PropCtx, pos: THREE.Vector3, yaw: number, outfits:
         },
       ];
       if (open) {
-        const next = outfits[(current + 1) % outfits.length];
+        const next = outfits[(vestida() + 1) % outfits.length];
         list.push({
           label: `Vestir: ${next.name}`,
           run: () => {
-            current = (current + 1) % outfits.length;
-            ctx.player.look.setOutfit(outfits[current]);
-            ctx.hud.toast(`Você vestiu: ${outfits[current].name}.`);
+            ctx.player.look.setOutfit(next);
+            ctx.hud.toast(`Você vestiu: ${next.name}.`);
           },
         });
       }

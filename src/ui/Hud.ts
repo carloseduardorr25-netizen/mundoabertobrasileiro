@@ -1,8 +1,7 @@
-/** HUD do protótipo: título, área, dinheiro, ações disponíveis, avisos. */
+/** Textos em cima do jogo: lugar, hora, dinheiro, contas, ações disponíveis, avisos. */
 export class Hud {
   private zone: HTMLElement;
   private debug: HTMLElement;
-  private overlay: HTMLElement;
   private prompt: HTMLElement;
   private toastEl: HTMLElement;
   private fadeEl: HTMLElement;
@@ -10,17 +9,10 @@ export class Hud {
   private lastPrompt = '';
 
   constructor(private touch: boolean) {
-    const keys = touch
-      ? ''
-      : `<div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> andar · <kbd>Shift</kbd> correr ·
-          <kbd>Espaço</kbd> pular · <kbd>E</kbd>/<kbd>R</kbd> usar · mouse girar câmera ·
-          <kbd>Z</kbd><kbd>C</kbd> girar sem mouse · rodinha zoom · <kbd>I</kbd> sacola · segure <kbd>T</kbd> acelerar o tempo<br>
-          no veículo: <kbd>W</kbd>/<kbd>S</kbd> acelera/freia/ré · <kbd>A</kbd><kbd>D</kbd> vira · <kbd>Espaço</kbd> freio de mão · <kbd>E</kbd> sai · <kbd>R</kbd> buzina<br>
-          <kbd>V</kbd> voar/pousar (<kbd>Espaço</kbd> sobe, <kbd>Shift</kbd> desce) · <kbd>M</kbd> mapa da cidade</div>`;
     const html = `
       <div class="hud hud-top-left">
         <div class="title">BAIRRO REAL</div>
-        <div class="subtitle">Fortaleza, 2004 · protótipo (entrega 1)</div>
+        <div class="subtitle">Fortaleza, 2004</div>
         <div class="zone" id="hud-zone"></div>
       </div>
       <div class="hud hud-top-right">
@@ -38,36 +30,16 @@ export class Hud {
       <div class="hud hud-needs" id="hud-needs"></div>
       <div class="hud hud-vehicle" id="hud-vehicle"></div>
       <div class="hud hud-bottom-left">
-        ${keys}
+        <div class="dica"><kbd>Esc</kbd> pausa e teclas</div>
         <div class="debug" id="hud-debug"></div>
       </div>
-      <div class="fade" id="hud-fade"></div>
-      <div class="overlay" id="hud-overlay">
-        <div class="overlay-box">
-          <h1>BAIRRO REAL</h1>
-          <p>Você acabou de ficar desempregado e o aluguel de <b>R$ 150</b> vence em <b>7 dias</b>.</p>
-          <p>Sua casa funciona toda (luz, TV, rádio, fogão, chuveiro, rede...). Na avenida tem a
-            <b>bodega do Seu Zé</b> (compra e fiado) e a <b>Padaria Pão Quente</b>: peça emprego à Dona Fátima.</p>
-          <p>Sua <b>bicicleta</b> está na calçada e o primo Joca deixou o <b>Fusca</b> dele na rua. Respeite o semáforo da avenida!</p>
-          <p>Para conhecer a cidade: ${touch ? 'toque no <b>minimapa</b> para abrir o mapa e use <b>VOAR</b>' : 'aperte <b>M</b> para abrir o mapa e <b>V</b> para voar'}.</p>
-          <p class="start">${touch ? 'Toque para começar' : 'Clique para jogar'}</p>
-        </div>
-      </div>`;
+      <div class="fade" id="hud-fade"></div>`;
     document.body.insertAdjacentHTML('beforeend', html);
     this.zone = document.getElementById('hud-zone')!;
     this.debug = document.getElementById('hud-debug')!;
-    this.overlay = document.getElementById('hud-overlay')!;
     this.prompt = document.getElementById('hud-prompt')!;
     this.toastEl = document.getElementById('hud-toast')!;
     this.fadeEl = document.getElementById('hud-fade')!;
-  }
-
-  setPaused(paused: boolean): void {
-    this.overlay.classList.toggle('hidden', !paused);
-  }
-
-  onOverlayClick(fn: () => void): void {
-    this.overlay.addEventListener('click', fn);
   }
 
   private clockEl?: HTMLElement;

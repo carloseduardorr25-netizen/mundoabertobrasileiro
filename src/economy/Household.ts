@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { GameClock } from '../core/GameClock';
+import { dados, inteiro, lista, num, type Dados } from '../core/Salvo';
 import { brl, type Wallet } from './Wallet';
 import contas from '../data/contas.json';
 
@@ -13,7 +14,7 @@ export interface Area {
 
 /**
  * Medidor de luz da casa: cada aparelho ligado soma watts; o medidor
- * acumula kWh com o tempo do jogo. Se a Coelce cortar, nada liga.
+ * acumula kWh com o tempo do jogo. Se a companhia (Celuz) cortar, nada liga.
  */
 export class PowerMeter {
   kwh = 0;
@@ -50,6 +51,16 @@ export class PowerMeter {
   update(hours: number): void {
     if (hours > 0 && !this.cut) this.kwh += (this.load() / 1000) * hours;
   }
+
+  guarda(): Dados {
+    return { kwh: this.kwh, cortada: this.cut };
+  }
+  volta(d: Dados): void {
+    this.kwh = num(d.kwh, 0, 0);
+    // (volta com tudo desligado em casa)
+    this.setCut(true);
+    this.setCut(d.cortada === true);
+  }
 }
 
 export interface Bill {
@@ -64,7 +75,7 @@ export interface Bill {
  * - Aluguel: R$ 150 por mês; o primeiro vence no dia 7 do jogo (08/03).
  *   Atrasou: multa por dia. Muito atrasado: despejo (cadeado na porta).
  * - Luz: leitura a cada 30 dias (a primeira no dia 10), vence 7 dias depois.
- *   Atrasou muito: a Coelce corta a luz; para religar paga a taxa.
+ *   Atrasou muito: a Celuz corta a luz; para religar paga a taxa.
  */
 export class Household {
   rentDue = contas.aluguel.primeiroVencimento;
@@ -85,6 +96,29 @@ export class Household {
     if (this.warned.has(key)) return;
     this.warned.add(key);
     for (const fn of this.listeners) fn(msg);
+  }
+
+  guarda(): Dados {
+    return {
+      aluguelVence: this.rentDue,
+      alugueisPagos: this.rentPaidCount,
+      despejado: this.evicted,
+      conta: this.bill,
+      proximaLeitura: this.nextReading,
+      ultimaLeitura: this.lastKwh,
+      avisos: [...this.warned],
+    };
+  }
+
+  volta(d: Dados): void {
+    this.rentDue = inteiro(d.aluguelVence, contas.aluguel.primeiroVencimento, 0);
+    this.rentPaidCount = inteiro(d.alugueisPagos, 0, 0);
+    this.evicted = d.despejado === true;
+    this.nextReading = inteiro(d.proximaLeitura, contas.luz.primeiraLeitura, 1);
+    this.lastKwh = num(d.ultimaLeitura, 0, 0);
+    this.warned = new Set(lista(d.avisos).map(String));
+    const c = dados(d.conta);
+    this.bill = d.conta ? { kwh: num(c.kwh, 0, 0), amount: inteiro(c.amount, 0, 0), due: inteiro(c.due, 0, 0), issued: inteiro(c.issued, 0, 0) } : null;
   }
 
   rentLateDays(clock: GameClock): number {
@@ -111,10 +145,10 @@ export class Household {
       this.warned.delete('luz-atraso');
       this.emit(`conta-${this.bill.issued}`, `Chegou a conta de luz: ${used.toFixed(1)} kWh, ${brl(amount)}. Vence ${clock.dateOf(this.bill.due)}. Pague à Dona Socorro.`);
     }
-    if (this.bill && clock.day > this.bill.due) this.emit('luz-atraso', `A conta de luz está atrasada! Com ${contas.luz.diasParaCorte} dias de atraso a Coelce corta.`);
+    if (this.bill && clock.day > this.bill.due) this.emit('luz-atraso', `A conta de luz está atrasada! Com ${contas.luz.diasParaCorte} dias de atraso a Celuz corta.`);
     if (this.bill && !this.meter.cut && clock.day > this.bill.due + contas.luz.diasParaCorte) {
       this.meter.setCut(true);
-      this.emit(`corte-${this.bill.issued}`, 'A Coelce cortou a sua luz! Pague a conta (mais a taxa de religação) com a Dona Socorro.');
+      this.emit(`corte-${this.bill.issued}`, 'A Celuz cortou a sua luz! Pague a conta (mais a taxa de religação) com a Dona Socorro.');
     }
     // aluguel
     const late = this.rentLateDays(clock);
@@ -142,7 +176,7 @@ export class Household {
     const wasCut = this.meter.cut;
     this.bill = null;
     this.meter.setCut(false);
-    return `Você pagou ${brl(owed)} de luz.${wasCut ? ' Dona Socorro ligou pra Coelce: a luz voltou!' : ''} Próxima leitura: ${clock.dateOf(this.nextReading)}.`;
+    return `Você pagou ${brl(owed)} de luz.${wasCut ? ' Dona Socorro ligou pra Celuz: a luz voltou!' : ''} Próxima leitura: ${clock.dateOf(this.nextReading)}.`;
   }
 
   /** Texto do aluguel para o HUD. */

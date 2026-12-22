@@ -3,16 +3,19 @@ import { Physics } from './core/Physics';
 import { Input } from './core/Input';
 import { AudioManager } from './core/Audio';
 import { GameClock } from './core/GameClock';
+import { Cofre, Salvo, lista, num, type JogoSalvo } from './core/Salvo';
 import { Ceu } from './world/Ceu';
 import { DayNight } from './world/DayNight';
 import { Builder } from './world/Builder';
 import { DetailCull } from './world/DetailCull';
 import { montaComeco } from './world/Comeco';
 import { HOUSE, buildPlayerHouse } from './world/PlayerHouse';
-import { Player } from './player/Player';
+import { FOOT_OFFSET, Player } from './player/Player';
 import { ThirdPersonCamera } from './player/ThirdPersonCamera';
 import { Interactions } from './interaction/Interaction';
 import { Hud } from './ui/Hud';
+import { Medidor } from './ui/Medidor';
+import { Menu, type Resumo } from './ui/Menu';
 import { TouchControls, isTouchDevice } from './ui/TouchControls';
 import { ShopPanel } from './ui/ShopPanel';
 import { Wallet, brl } from './economy/Wallet';
@@ -29,7 +32,7 @@ import { Places } from './world/Places';
 import { Garage, Vehicle } from './vehicles/Vehicle';
 import { Traffic } from './vehicles/Traffic';
 import { carregaLeves, nivelaVeiculos } from './vehicles/models';
-import { terrainAt, setCity } from './world/Terrain';
+import { groundHeight, terrainAt, setCity } from './world/Terrain';
 import { CityData } from './world/city/CityData';
 import { City } from './world/city/City';
 import { Lagoa } from './world/city/Lagoa';
@@ -47,6 +50,9 @@ async function start(): Promise<void> {
   document.body.appendChild(loading);
 
   const touch = isTouchDevice();
+  // o jogo salvo é procurado enquanto o mapa carrega
+  const cofre = new Cofre();
+  const procura = cofre.procura();
   const physics = new Physics();
   await physics.init();
   // mapa da cidade inteira (relevo, ruas, calçadas, água)
@@ -114,6 +120,15 @@ async function start(): Promise<void> {
   const bag = new BagPanel(wallet, needs);
   const openBag = () => bag.open((_id, msg) => hud.toast(msg));
   const job = new Job('padaria');
+  // o que o jogo salva sozinho; na volta, as partes são chamadas nesta ordem (os objetos da casa e
+  // das lojas registram as deles quando são montados)
+  const salvo = new Salvo(cityData.assinatura);
+  salvo.parte('relogio', clock);
+  salvo.parte('carteira', wallet, { importante: true });
+  salvo.parte('necessidades', needs);
+  salvo.parte('emprego', job, { importante: true });
+  salvo.parte('luz', meter);
+  salvo.parte('casa', household, { importante: true });
   const anyPanel = () => panel.isOpen || bag.isOpen || bigMap.isOpen;
   const ctx = {
     wallet,
@@ -123,6 +138,7 @@ async function start(): Promise<void> {
     needs,
     meter,
     openBag,
+    salvo,
     b: builder,
     ix,
     audio,
@@ -169,9 +185,9 @@ async function start(): Promise<void> {
   });
   // veículos: sua bicicleta na calçada e o fusca do primo Joca na rua
   const garage = new Garage();
-  const bike = garage.add(new Vehicle(ctx, { kind: 'bike', name: 'Sua bicicleta', color: '#1f5fbf', pos: new THREE.Vector3(-5.0, 0.45, 19.0), heading: 0 }));
-  const car = garage.add(new Vehicle(ctx, { kind: 'car', name: 'Fusca do primo Joca', color: '#c8262b', pos: new THREE.Vector3(2.4, 0, 31), heading: Math.PI }));
-  const moto = garage.add(new Vehicle(ctx, { kind: 'moto', name: 'Cinquentinha 50cc', color: '#7a1414', pos: new THREE.Vector3(-2.6, 0, 24.5), heading: Math.PI }));
+  const bike = garage.add(new Vehicle(ctx, { id: 'bicicleta', kind: 'bike', name: 'Sua bicicleta', color: '#1f5fbf', pos: new THREE.Vector3(-5.0, 0.45, 19.0), heading: 0 }));
+  const car = garage.add(new Vehicle(ctx, { id: 'fusca', kind: 'car', name: 'Fusca do primo Joca', color: '#c8262b', pos: new THREE.Vector3(2.4, 0, 31), heading: Math.PI }));
+  const moto = garage.add(new Vehicle(ctx, { id: 'cinquentinha', kind: 'moto', name: 'Cinquentinha 50cc', color: '#7a1414', pos: new THREE.Vector3(-2.6, 0, 24.5), heading: Math.PI }));
   const traffic = new Traffic(ctx, garage);
   const places = new Places(info.lojas);
   const showMoney = () => {
@@ -288,26 +304,183 @@ async function start(): Promise<void> {
     hud.toast(touch ? 'Você voou até o ponto marcado. POUSAR desce.' : 'Você voou até o ponto marcado. V pousa.', 4);
   };
 
-  // monta o chão e as ruas em volta (o resto entra aos poucos enquanto o jogador anda)
-  loading.textContent = 'Montando as ruas...';
-  await nextFrame();
-  city.prime(player.position.x, player.position.z);
-
+  // ---------- jogo salvo ----------
   let started = false;
-  hud.onOverlayClick(() => {
-    started = true;
-    hud.setPaused(false);
-    audio.unlock();
-    if (!touch) input.lockPointer(renderer.domElement);
+  /** Tela de começo ou de pausa aberta: o tempo, a rua e as contas ficam parados. */
+  let parado = true;
+  let lastNeedMin = clock.minutes;
+  let zoneT = 0;
+  // último lugar seguro (no chão seco), para voltar se cair na água funda ou por um buraco
+  const safeFoot = house.spawn.clone();
+  const safeCar = new Map<Vehicle, { pos: THREE.Vector3; heading: number }>();
+  const CALCADA = new THREE.Vector3(-5.2, 1.65, 14);
+  /** Onde aparecer quando o lugar salvo não serve: no trabalho, em casa ou na calçada (despejo). */
+  const abrigo = () => (job.onDuty ? new THREE.Vector3(info.padariaX + 1.5, 1.2, -11) : household.evicted ? CALCADA : house.spawn).clone();
+  const medidor = new Medidor(renderer);
+  salvo.parte('medidor', { guarda: () => ({ ligado: medidor.ligado }), volta: (d) => medidor.liga(d.ligado === true) });
+  salvo.parte('veiculos', garage, { lugar: true });
+  salvo.parte(
+    'jogador',
+    {
+      guarda: () => {
+        const drv = garage.driving;
+        const p = drv ? drv.position : player.flying || (player.grounded && !player.anchor) ? player.position : safeFoot;
+        return { x: p.x, y: p.y, z: p.z, olha: drv ? drv.heading : player.facing, camera: [cam.yaw, cam.pitch], voando: player.flying, veiculo: drv?.id ?? null };
+      },
+      volta: (d) => {
+        if (player.flying) player.endFlight();
+        player.standUp();
+        const salvoEm = new THREE.Vector3(num(d.x, NaN), num(d.y, NaN), num(d.z, NaN));
+        const valido = Number.isFinite(salvoEm.x + salvoEm.y + salvoEm.z) && !cityData.outside(salvoEm.x, salvoEm.z, 2);
+        const v = valido ? garage.list.find((q) => q.id === d.veiculo) : undefined;
+        // o chão e as paredes em volta precisam existir para conferir se o lugar está livre
+        const chega = (p: THREE.Vector3) => {
+          city.prime(p.x, p.z);
+          physics.step();
+        };
+        let onde = valido ? salvoEm : abrigo();
+        chega(onde);
+        const pe = onde.clone().setY(onde.y - FOOT_OFFSET);
+        const cabe = pe.y > groundHeight(pe.x, pe.z) - 0.4 && !deepWater(pe.x, pe.z) && player.fits(pe);
+        if (valido && !v && d.voando !== true && !cabe) {
+          onde = abrigo();
+          chega(onde);
+        }
+        player.facing = num(d.olha, Math.PI);
+        if (valido && d.voando === true) player.startFlying();
+        player.teleport(onde);
+        if (v) v.enter();
+        const [giro, altura] = lista(d.camera);
+        cam.yaw = num(giro, 0);
+        cam.pitch = num(altura, -0.3, -1.45, 0.6);
+        safeFoot.copy(v || player.flying ? abrigo() : onde);
+      },
+    },
+    { lugar: true },
+  );
+  salvo.marcaInicio();
+
+  /** Depois de mudar tudo de lugar: assenta no chão, com a pose certa. */
+  const assenta = (): void => {
+    lastNeedMin = clock.minutes;
+    safeCar.clear();
+    for (let i = 0; i < 30; i++) {
+      player.update(Physics.STEP, input, cam.yaw);
+      physics.step();
+    }
+    garage.syncVisual(0);
+    player.syncVisual(1);
+    cam.snap();
+    zoneT = 0;
+  };
+  /** O ponto em que o jogo está, para a tela de pausa (null: ainda não começou nenhum). */
+  const resumo = (): Resumo | null =>
+    started || salvo.carregado
+      ? { quando: `${clock.dateText()} · ${clock.timeText()}`, dinheiro: `${brl(wallet.cents)} no bolso`, lugar: lugarDe(player.root.position.x, player.root.position.z) }
+      : null;
+
+  let salvaT = 0;
+  let ultimaNuvem = -Infinity;
+  let ultimoImportante = '';
+  /** Guarda no aparelho; na internet só quando mudou algo importante, de minuto em minuto ou `agora`. */
+  const salva = (agora: boolean): void => {
+    if (!started) return;
+    const j = salvo.foto();
+    const importante = salvo.importante(j);
+    const t = performance.now();
+    const internet = agora || importante !== ultimoImportante || t - ultimaNuvem > 60_000;
+    if (internet) {
+      ultimaNuvem = t;
+      ultimoImportante = importante;
+    }
+    cofre.guarda(j, internet);
+  };
+  cofre.naTroca(() => (started ? salvo.foto() : null));
+  /** O que dizer quando o jogador voltar da tela de começo. */
+  let aviso = '';
+  /** Continua de um jogo salvo. */
+  const continuaDe = (j: JogoSalvo): void => {
+    panel.close();
+    bag.close();
+    bigMap.close();
+    salvo.aplica(j);
+    ultimoImportante = salvo.importante(j);
+    assenta();
+    if (salvo.mudouDeLugar) aviso = 'O bairro mudou desde a última vez: você e os veículos voltaram para perto de casa. O resto continua igual.';
+  };
+
+  const menu = new Menu(touch, {
+    segue: () => {
+      started = true;
+      parado = false;
+      menu.fecha();
+      if (aviso) hud.toast(aviso, 7);
+      aviso = '';
+      audio.unlock();
+      audio.silencio(false);
+      if (!touch) input.lockPointer(renderer.domElement);
+    },
+    comecaDeNovo: () => {
+      const ligado = medidor.ligado;
+      cofre.onChegou = (j) => salvo.depoisDe(j.n); // (o jogo antigo não volta mais)
+      bigMap.clearMark();
+      salvo.recomeca();
+      medidor.liga(ligado);
+      assenta();
+      started = true;
+      salva(true);
+      menu.abre(null, ligado);
+    },
+    medidor: () => {
+      medidor.liga(!medidor.ligado);
+      return medidor.ligado;
+    },
   });
+  let pausouEm = 0;
+  const pausa = (): void => {
+    if (parado) return;
+    parado = true;
+    pausouEm = performance.now();
+    salva(true);
+    audio.silencio(true);
+    menu.abre(resumo(), medidor.ligado);
+    if (document.pointerLockElement) document.exitPointerLock();
+  };
+  // saiu do jogo (outro aplicativo, outra aba, fechou): guarda na hora
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return;
+    if (parado) salva(true);
+    else pausa();
+  });
+  window.addEventListener('pagehide', () => salva(true));
   let wasLocked = false;
   document.addEventListener('pointerlockchange', () => {
     if (input.pointerLocked) wasLocked = true;
-    else if (wasLocked && started && !anyPanel()) hud.setPaused(true);
+    else if (wasLocked && !anyPanel()) pausa();
   });
   renderer.domElement.addEventListener('click', () => {
-    if (started && !touch && !input.pointerLocked && !anyPanel()) input.lockPointer(renderer.domElement);
+    if (!parado && !touch && !input.pointerLocked && !anyPanel()) input.lockPointer(renderer.domElement);
   });
+
+  // a internet demorou e o jogo abriu sem ela: se lá tem um jogo mais novo, continua dele
+  cofre.onChegou = (j) => {
+    if (j.n <= salvo.carregado) return;
+    continuaDe(j);
+    if (parado) menu.abre(resumo(), medidor.ligado);
+    hud.toast('Achei o seu jogo salvo e continuei dele.', 5);
+  };
+
+  // monta o chão e as ruas em volta (o resto entra aos poucos enquanto o jogador anda)
+  loading.textContent = 'Procurando o seu jogo salvo...';
+  const achado = await procura;
+  loading.textContent = 'Montando as ruas...';
+  await nextFrame();
+  if (achado) continuaDe(achado);
+  else {
+    city.prime(player.position.x, player.position.z);
+    assenta();
+  }
+  menu.abre(resumo(), medidor.ligado);
 
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -324,28 +497,31 @@ async function start(): Promise<void> {
   let fpsTime = 0;
   let fps = 0;
   let wasPanel = false;
-  let lastNeedMin = clock.minutes;
   const INDOORS = new Set(['Sua casa (alugada)', 'Bodega do Seu Zé', 'Padaria Pão Quente']);
-  // último lugar seguro (no chão seco), para voltar se cair na água funda ou por um buraco
-  const safeFoot = new THREE.Vector3(-5.2, 1.65, 14);
-  const safeCar = new Map<Vehicle, { pos: THREE.Vector3; heading: number }>();
   let safeT = 0;
-  let zoneT = 0;
   let zoneName = '';
   let naSombra = false;
   const needOrder: NeedId[] = ['fome', 'sede', 'energia', 'higiene', 'calor', 'diversao'];
 
   function frame(now: number): void {
-    const dt = Math.min(0.1, (now - last) / 1000);
+    const passou = (now - last) / 1000;
     last = now;
+    const real = Math.min(0.1, passou);
+    // tela de começo ou de pausa: o jogo fica parado (só o desenho continua)
+    if (!parado) {
+      if ((input.justPressed('Escape') || input.justPressed('Menu')) && !anyPanel()) pausa();
+    } else if (now - pausouEm > 400 && (input.justPressed('Escape') || (input.justPressed('Enter') && document.activeElement === document.body))) menu.confirma();
+    const dt = parado ? 0 : real;
 
     // ações (E / R ou botões de toque)
     // (com o painel de compra aberto o jogo não anda)
-    if (!anyPanel()) {
+    if (parado) {
+      // nada: o menu está aberto
+    } else if (!anyPanel()) {
       if (input.justPressed('KeyE')) ix.trigger(0);
       if (input.justPressed('KeyR')) ix.trigger(1);
-      if (input.justPressed('KeyI') && started) openBag();
-      if (input.justPressed('KeyV') && started) toggleFly();
+      if (input.justPressed('KeyI')) openBag();
+      if (input.justPressed('KeyV')) toggleFly();
       if (input.justPressed('KeyM')) openMap();
       if (wasPanel && !touch && !anyPanel()) input.lockPointer(renderer.domElement);
     } else if (input.justPressed('Escape') || (bag.isOpen && input.justPressed('KeyI')) || (bigMap.isOpen && input.justPressed('KeyM'))) {
@@ -381,11 +557,11 @@ async function start(): Promise<void> {
     // voando: dá para afastar bem e olhar quase reto para baixo
     cam.maxDistance = player.flying ? 30 : 9;
     cam.minPitch = player.flying ? -1.45 : -1.2;
-    cam.ignore = drv ? drv.collider : null;
+    cam.nasAlturas = player.flying && player.altitude() > 25;
     touchUi?.setMode(!!drv, player.flying ? (player.landing ? 'pousando' : 'voando') : 'nao');
     ix.update(dt, player.feet(), player.facing);
     places.update(dt, clock);
-    cam.update(dt, input, player.cameraTarget());
+    cam.update(real, input, player.cameraTarget());
     nivelaVeiculos(camera.position, touch);
     // câmera colada no personagem (parede atrás): esconde o boneco para não tapar a visão
     player.root.visible = camera.position.distanceTo(player.cameraTarget()) > 0.9;
@@ -411,7 +587,7 @@ async function start(): Promise<void> {
     if (player.flying && alt < 40) city.solidify(p.x, p.z);
     // a sombra fica no chão embaixo de quem voa alto
     const focus = alt > 15 ? new THREE.Vector3(p.x, p.y - alt + 15, p.z) : p;
-    dayNight.update(dt, clock, focus, camera.position);
+    dayNight.update(real, clock, focus, camera.position);
     acendeAsDePerto(camera.position);
     city.setNight(dayNight.lampsOn ? 1 : 0, dayNight.windowsOn ? 1 : 0);
     // necessidades, luz e contas
@@ -454,19 +630,12 @@ async function start(): Promise<void> {
     hud.setJob(job.hired ? `Padaria: ${job.nextShiftText(clock).toLowerCase()}` : null);
 
     // onde estou: lugar com nome no começo do jogo, ou a rua e o bairro da cidade
-    zoneT -= dt;
+    zoneT -= real;
     if (zoneT <= 0) {
       zoneT = 0.3;
       // a sombra das árvores refresca
       naSombra = !player.flying && city.naSombra(p.x, p.z);
-      const zone = info.zones.find((z) => p.x >= z.minX && p.x <= z.maxX && p.z >= z.minZ && p.z <= z.maxZ);
-      if (zone) zoneName = zone.name;
-      else {
-        const hit = cityData.viaAt(p.x, p.z, 1.5);
-        const reg = cityData.regionAt(p.x, p.z);
-        const rua = hit ? nomeDaVia(hit.via) : '';
-        zoneName = rua ? (reg ? `${rua} · ${reg.nome}` : rua) : reg ? reg.nome : 'Fortaleza';
-      }
+      zoneName = lugarDe(p.x, p.z);
     }
     hud.setZone(zoneName);
     // chegou no ponto marcado: tira a marca
@@ -476,12 +645,12 @@ async function start(): Promise<void> {
       hud.toast('Você chegou no ponto marcado.', 3);
     }
     city.update(p.x, p.z, p.y);
-    city.agua.update(dt);
+    city.agua.update(real);
     lagoa.update(camera.position);
-    minimap.update(dt, p.x, p.z, cam.yaw, drv ? drv.heading : player.facing, drv ? Math.abs(drv.speed) : player.flying ? player.speed : 0, alt);
+    minimap.update(real, p.x, p.z, cam.yaw, drv ? drv.heading : player.facing, drv ? Math.abs(drv.speed) : player.flying ? player.speed : 0, alt);
 
     fpsFrames++;
-    fpsTime += dt;
+    fpsTime += real;
     if (fpsTime >= 0.5) {
       fps = Math.round(fpsFrames / fpsTime);
       fpsFrames = 0;
@@ -499,11 +668,26 @@ async function start(): Promise<void> {
       // o mapa cobre a tela toda: não precisa desenhar o mundo atrás
       bigMap.update(dt, input);
     } else {
-      detail.update(dt, camera.position, player.cameraTarget());
+      detail.update(real, camera.position, player.cameraTarget());
       renderer.render(scene, camera);
+      medidor.quadro(passou, () => ({ lugar: zoneName, x: p.x, y: p.y, z: p.z, hora: clock.timeText() }));
+    }
+    if (!parado && (salvaT -= real) <= 0) {
+      salvaT = 5;
+      salva(false);
     }
     input.endFrame();
     requestAnimationFrame(frame);
+  }
+
+  /** Nome do lugar: a casa e as lojas do começo, ou a rua e o bairro da cidade. */
+  function lugarDe(x: number, z: number): string {
+    const zone = info.zones.find((q) => x >= q.minX && x <= q.maxX && z >= q.minZ && z <= q.maxZ);
+    if (zone) return zone.name;
+    const hit = cityData.viaAt(x, z, 1.5);
+    const reg = cityData.regionAt(x, z);
+    const rua = hit ? nomeDaVia(hit.via) : '';
+    return rua ? (reg ? `${rua} · ${reg.nome}` : rua) : reg ? reg.nome : 'Fortaleza';
   }
 
   /** Água funda ou buraco no mapa: volta para o último lugar seguro. */
@@ -540,7 +724,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, city, cityData, minimap, baked, detail, bigMap, beacon };
+  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor };
 }
 
 start().catch((err) => {

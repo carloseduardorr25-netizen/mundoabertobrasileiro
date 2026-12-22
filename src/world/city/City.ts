@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
-import type { Physics } from '../../core/Physics';
+import { GRUPO_FINO, MEIO_FINO, type Physics } from '../../core/Physics';
 import { CityData, type Rings, type Roundabout, type Via } from './CityData';
 import { LAYER, TILE, pisoLayer, layerMaterial, type LayerName } from './layers';
 import { Geo, Mason, Solid, type P3 } from './geo';
@@ -765,13 +765,14 @@ export class City {
       const desc = R.ColliderDesc.cuboid(boxes[i + 3], boxes[i + 4], boxes[i + 5])
         .setTranslation(boxes[i], boxes[i + 1], boxes[i + 2])
         .setRotation({ x: 0, y: Math.sin(h), z: 0, w: Math.cos(h) });
+      if (boxes[i + 3] <= MEIO_FINO && boxes[i + 5] <= MEIO_FINO) desc.setCollisionGroups(GRUPO_FINO);
       p.bodies.push(world.createCollider(desc));
       p.nBox += 7;
       budget--;
     }
     while (budget > 0 && p.nCyl < cyl.length) {
       const i = p.nCyl;
-      p.bodies.push(world.createCollider(R.ColliderDesc.cylinder(cyl[i + 4], cyl[i + 3]).setTranslation(cyl[i], cyl[i + 1], cyl[i + 2])));
+      p.bodies.push(this.physics.addStaticCylinder(cyl[i + 3], 2 * cyl[i + 4], [cyl[i], cyl[i + 1], cyl[i + 2]]));
       p.nCyl += 5;
       budget--;
     }

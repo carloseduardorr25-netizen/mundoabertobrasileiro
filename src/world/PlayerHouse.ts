@@ -76,15 +76,26 @@ export function buildPlayerHouse(b: Builder, ctx: PropCtx): { spawn: THREE.Vecto
   const cozinha = b.texMat(interiorWallTexture('#f6efd9', true));
   const banheiro = b.texMat(interiorWallTexture('#eef2f1', true));
 
+  /** A sombra da parede entra um pouco no teto, para não sobrar fresta. */
+  const sombra = (y0: number, y1: number, poe: (h: number, y: number) => void) => {
+    const alto = y1 >= H ? H + 0.08 : y1;
+    poe(alto - y0, F + (y0 + alto) / 2);
+  };
   /** Parede ao longo de z (espessura em x). */
   const wallZ = (x: number, za: number, zb: number, open: Opening[], plusX: THREE.Material, minusX: THREE.Material) => {
     const mats = [plusX, minusX, edge, edge, edge, edge];
-    segments(za, zb, open, (a, c, y0, y1) => b.box([T, y1 - y0, c - a], [x, F + (y0 + y1) / 2, (a + c) / 2], mats));
+    segments(za, zb, open, (a, c, y0, y1) => {
+      b.box([T, y1 - y0, c - a], [x, F + (y0 + y1) / 2, (a + c) / 2], mats, { shadow: false });
+      sombra(y0, y1, (h, y) => b.casca([T, h, c - a], [x, y, (a + c) / 2], 'x'));
+    });
   };
   /** Parede ao longo de x (espessura em z). */
   const wallX = (z: number, xa: number, xb: number, open: Opening[], plusZ: THREE.Material, minusZ: THREE.Material) => {
     const mats = [edge, edge, edge, edge, plusZ, minusZ];
-    segments(xa, xb, open, (a, c, y0, y1) => b.box([c - a, y1 - y0, T], [(a + c) / 2, F + (y0 + y1) / 2, z], mats));
+    segments(xa, xb, open, (a, c, y0, y1) => {
+      b.box([c - a, y1 - y0, T], [(a + c) / 2, F + (y0 + y1) / 2, z], mats, { shadow: false });
+      sombra(y0, y1, (h, y) => b.casca([c - a, h, T], [(a + c) / 2, y, z], 'z'));
+    });
   };
   // o de dentro só aparece de perto, ou da rua com a porta aberta
   const casa = novoComodo({
@@ -221,7 +232,8 @@ export function buildPlayerHouse(b: Builder, ctx: PropCtx): { spawn: THREE.Vecto
     wallX(midZ, x0 + T, midX, [{ a: -13.8, b: -12.8 }], banheiro, cozinha);
     wallX(midZ, midX, x1 - T, [{ a: -8.6, b: -7.6 }], quarto, sala);
     // teto
-    b.box([x1 - x0, 0.15, z1 - z0], [(x0 + x1) / 2, F + H + 0.075, (z0 + z1) / 2], [edge, edge, edge, b.mat('#f4f1ea', { emissive: '#4a4a46' }), edge, edge]);
+    b.box([x1 - x0, 0.15, z1 - z0], [(x0 + x1) / 2, F + H + 0.075, (z0 + z1) / 2], [edge, edge, edge, b.mat('#f4f1ea', { emissive: '#4a4a46' }), edge, edge], { shadow: false });
+    b.casca([x1 - x0 - 0.04, 0.15, z1 - z0 - 0.04], [(x0 + x1) / 2, F + H + 0.075, (z0 + z1) / 2], 'y');
   });
   quartoComLuz(midX, z0, x1, midZ);
   quartoComLuz(midX, midZ, x1, z1);

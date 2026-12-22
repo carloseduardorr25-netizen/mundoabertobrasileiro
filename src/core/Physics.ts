@@ -2,6 +2,20 @@ import RAPIER from '@dimforge/rapier3d-compat';
 
 export type Rapier = typeof RAPIER;
 
+/**
+ * Grupos de colisão (16 bits de "sou deste grupo" e 16 de "bato nestes grupos"). Tudo bate em tudo;
+ * o grupo das coisas finas ou que passam (postes, troncos, carros) existe só para o raio da câmera
+ * não enxergar: com ele, um poste no caminho puxava a câmera para cima do personagem.
+ */
+const FINO = 0x0002;
+export const GRUPO_FINO = ((FINO << 16) | 0xffff) >>> 0;
+/** O que a câmera enxerga: tudo, menos as coisas finas. */
+export const CAMERA_VE = ((0xffff << 16) | (0xffff & ~FINO)) >>> 0;
+/** Até esta meia largura (m), nos dois lados, a caixa conta como fina (poste, pilar de portão). */
+export const MEIO_FINO = 0.3;
+/** Até este raio (m), o cilindro conta como fino (poste, tronco). */
+export const RAIO_FINO = 0.45;
+
 /** Mundo de física (Rapier). Passo fixo de 60 Hz. */
 export class Physics {
   static readonly STEP = 1 / 60;
@@ -29,6 +43,14 @@ export class Physics {
     if (rotY) {
       desc.setRotation({ x: 0, y: Math.sin(rotY / 2), z: 0, w: Math.cos(rotY / 2) });
     }
+    if (size[0] <= 2 * MEIO_FINO && size[2] <= 2 * MEIO_FINO) desc.setCollisionGroups(GRUPO_FINO);
+    return this.world.createCollider(desc);
+  }
+
+  /** Colisor estático de poste, tronco ou coluna. `pos` é o centro. */
+  addStaticCylinder(raio: number, altura: number, pos: [number, number, number]): RAPIER.Collider {
+    const desc = this.R.ColliderDesc.cylinder(altura / 2, raio).setTranslation(pos[0], pos[1], pos[2]);
+    if (raio <= RAIO_FINO) desc.setCollisionGroups(GRUPO_FINO);
     return this.world.createCollider(desc);
   }
 

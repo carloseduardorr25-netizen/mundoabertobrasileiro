@@ -96,15 +96,21 @@ export class Storefront {
     const edge = b.mat('#e0dccb');
     b.em(comodo, () => {
       b.box([w, F, d], [cx, F / 2, zc], b.mat(o.floor, { roughness: 0.45 }));
-      b.box([w, H, T], [cx, H / 2, zb + T / 2], [edge, edge, edge, edge, int, edge]);
-      b.box([T, H, d], [x0 + T / 2, H / 2, zc], [int, edge, edge, edge, edge, edge]);
-      b.box([T, H, d], [x1 - T / 2, H / 2, zc], [edge, int, edge, edge, edge, edge]);
+      const parede = (size: [number, number, number], pos: [number, number, number], mats: THREE.Material[], fino: 'x' | 'z') => {
+        b.box(size, pos, mats, { shadow: false });
+        // (a sombra entra um pouco no teto, para não sobrar fresta)
+        b.casca([size[0], size[1] + 0.08, size[2]], [pos[0], pos[1] + 0.04, pos[2]], fino);
+      };
+      parede([w, H, T], [cx, H / 2, zb + T / 2], [edge, edge, edge, edge, int, edge], 'z');
+      parede([T, H, d], [x0 + T / 2, H / 2, zc], [int, edge, edge, edge, edge, edge], 'x');
+      parede([T, H, d], [x1 - T / 2, H / 2, zc], [edge, int, edge, edge, edge, edge], 'x');
       // um dedo para trás do batente, para as duas beiradas não disputarem o mesmo lugar
       const g = 0.008;
-      b.box([sideW - g, H, T], [x0 + (sideW - g) / 2, H / 2, zf - T / 2], [edge, edge, edge, edge, edge, int]);
-      b.box([sideW - g, H, T], [x1 - (sideW - g) / 2, H / 2, zf - T / 2], [edge, edge, edge, edge, edge, int]);
-      b.box([openW + 2 * g, H - openH - F - g, T], [cx, F + openH + g + (H - openH - F - g) / 2, zf - T / 2], [edge, edge, edge, edge, edge, int]);
-      b.box([w, 0.15, d], [cx, H + 0.075, zc], [edge, edge, edge, b.mat('#f2eee2', { emissive: '#3a3a36' }), edge, edge]);
+      parede([sideW - g, H, T], [x0 + (sideW - g) / 2, H / 2, zf - T / 2], [edge, edge, edge, edge, edge, int], 'z');
+      parede([sideW - g, H, T], [x1 - (sideW - g) / 2, H / 2, zf - T / 2], [edge, edge, edge, edge, edge, int], 'z');
+      parede([openW + 2 * g, H - openH - F - g, T], [cx, F + openH + g + (H - openH - F - g) / 2, zf - T / 2], [edge, edge, edge, edge, edge, int], 'z');
+      b.box([w, 0.15, d], [cx, H + 0.075, zc], [edge, edge, edge, b.mat('#f2eee2', { emissive: '#3a3a36' }), edge, edge], { shadow: false });
+      b.casca([w - 0.04, 0.15, d - 0.04], [cx, H + 0.075, zc], 'y');
     });
 
     // porta de aço: topo fixo, "desce" escalando

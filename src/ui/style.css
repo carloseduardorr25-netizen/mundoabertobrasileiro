@@ -13,18 +13,40 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 .clock { font-size: 26px; font-weight: 900; font-family: 'Courier New', monospace; }
 .money { font-size: 20px; color: #7dff7a; font-weight: 900; }
 .fiado { font-size: 13px; color: #ffcf6b; font-weight: 700; }
-.debug { font-size: 12px; opacity: .7; font-family: monospace; }
-
-.keys kbd { display: inline-block; min-width: 22px; padding: 1px 5px; margin: 0 2px; border-radius: 4px;
-  background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.4); font-family: monospace; text-align: center; }
+/* (números para os testes automáticos: quem joga vê o medidor, que liga no menu) */
+.debug { display: none; }
 
 .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-  background: rgba(10,20,15,.55); color: #fff; cursor: pointer; }
+  padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+  background: rgba(10,20,15,.6); color: #fff; cursor: pointer; }
 .overlay.hidden { display: none; }
-.overlay-box { text-align: center; padding: 28px 40px; border-radius: 12px; background: rgba(0,0,0,.55);
-  border: 2px solid #ffd21f; max-width: 520px; }
+.overlay-box { text-align: center; padding: 24px 34px; border-radius: 12px; background: rgba(0,0,0,.72);
+  border: 2px solid #ffd21f; width: min(560px, 100%); max-height: 100%; overflow-y: auto; font-size: 16px; line-height: 1.4; }
+.overlay-box [hidden] { display: none !important; }
 .overlay-box h1 { margin: 0 0 6px; color: #ffd21f; font-size: 34px; letter-spacing: 2px; }
-.overlay-box p { margin: 6px 0; }
+.overlay-box p { margin: 8px 0; }
+.overlay-box button { font-family: inherit; font-weight: bold; font-size: 15px; min-height: 44px; padding: 8px 14px; border-radius: 9px;
+  border: 2px solid rgba(255,255,255,.45); background: rgba(255,255,255,.1); color: #fff; cursor: pointer; }
+.overlay-box button:hover { background: rgba(255,255,255,.2); }
+.overlay-box button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.overlay-box .ov-ir { display: block; width: min(320px, 100%); min-height: 54px; margin: 14px auto 10px; font-size: 21px; font-weight: 900;
+  background: #ffd21f; border-color: #ffd21f; color: #1d1a0c; }
+.overlay-box .ov-ir:hover { background: #ffe16a; }
+.ov-resumo { margin: 4px 0; }
+.ov-quando { font-size: 18px; font-weight: bold; }
+.ov-dinheiro { font-size: 20px; font-weight: 900; color: #7dff7a; }
+.ov-lugar { opacity: .9; }
+.ov-opcoes, .ov-confirma { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.ov-confirma p { flex-basis: 100%; margin: 12px 0 4px; font-size: 17px; }
+.ov-confirma .ov-sim { background: #a32a1c; border-color: #e0604f; }
+.overlay-box .ov-nota { margin: 10px 0 0; font-size: 13px; opacity: .8; }
+.ov-teclas { margin: 16px 0 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.25); display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px;
+  text-align: left; font-size: 13px; }
+.ov-teclas div { display: flex; gap: 8px; align-items: baseline; }
+.ov-teclas dt { flex: none; min-width: 62px; padding: 1px 6px; border-radius: 4px; background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.35);
+  font-family: monospace; text-align: center; }
+.ov-teclas dd { margin: 0; }
+.ov-teclas + .ov-opcoes { padding-top: 14px; border-top: 1px solid rgba(255,255,255,.25); }
 
 .loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #ffd21f;
   font-size: 22px; font-weight: bold; background: #10261a; }
@@ -33,7 +55,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
   background: rgba(0,0,0,.55); font-size: 15px; line-height: 1.6; opacity: 0; transition: opacity .15s; text-align: left; }
 .hud-prompt.show { opacity: 1; }
 .prompt-name { color: #ffd21f; font-weight: bold; font-size: 13px; }
-.hud-prompt kbd, .keys kbd { display: inline-block; min-width: 22px; padding: 1px 5px; margin: 0 2px; border-radius: 4px;
+.hud-prompt kbd, .dica kbd { display: inline-block; min-width: 22px; padding: 1px 5px; margin: 0 2px; border-radius: 4px;
   background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.4); font-family: monospace; text-align: center; }
 .hud-toast { left: 50%; top: 18%; transform: translateX(-50%); max-width: min(90vw, 560px); padding: 10px 16px; border-radius: 8px;
   background: rgba(10,30,18,.8); border: 1px solid #ffd21f; font-size: 15px; text-align: center; opacity: 0; transition: opacity .3s; }
@@ -41,7 +63,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 .fade { position: fixed; inset: 0; background: #000; color: #ffd21f; font-size: 32px; font-weight: 900; display: flex;
   align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity .7s; }
 .fade.show { opacity: 1; }
-.overlay-box .start { margin-top: 14px; font-size: 20px; color: #ffd21f; font-weight: bold; }
 
 /* ---------- celular ---------- */
 body.touch { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -73,12 +94,14 @@ body.touch .hud-bottom-left { display: none; }
 .touch-ui { z-index: 10; }
 .hud { z-index: 20; }
 .fade { z-index: 40; }
-.overlay { z-index: 50; }
+/* (acima dos painéis: ao sair do aplicativo com um deles aberto, a pausa fica por cima) */
+.overlay { z-index: 70; }
 @media (max-height: 500px) {
-  .overlay-box { padding: 14px 22px; }
-  .overlay-box h1 { font-size: 24px; }
-  .overlay-box p { font-size: 13px; margin: 4px 0; }
-  .overlay-box .start { font-size: 16px; }
+  .overlay-box { padding: 12px 20px; font-size: 14px; line-height: 1.3; }
+  .overlay-box h1 { font-size: 22px; margin-bottom: 2px; }
+  .overlay-box p { margin: 5px 0; }
+  .overlay-box .ov-ir { min-height: 48px; margin: 8px auto; font-size: 18px; }
+  .overlay-box .ov-nota { margin-top: 6px; font-size: 12px; }
 }
 
 .date { font-size: 13px; opacity: .9; margin-bottom: 4px; }
@@ -139,7 +162,7 @@ body.touch.working .hud-top-left .title, body.touch.working .hud-top-left .subti
 body.touch.working .tbtn-bag { top: 48px; }
 
 /* necessidades */
-.hud-needs { left: 16px; bottom: 74px; display: grid; grid-template-columns: repeat(3, 118px); gap: 4px 10px; }
+.hud-needs { left: 16px; bottom: 46px; display: grid; grid-template-columns: repeat(3, 118px); gap: 4px 10px; }
 .need { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; }
 .need span { width: 52px; text-shadow: 0 1px 2px #000; }
 .need-bar { flex: 1; height: 7px; background: rgba(0,0,0,.45); border-radius: 4px; overflow: hidden; border: 1px solid rgba(255,255,255,.25); }
@@ -173,6 +196,9 @@ body.touch .hud-needs, body.touch.working .hud-needs { top: 168px; }
 .tbtn-fly { left: calc(max(14px, env(safe-area-inset-left)) + 86px); top: 120px; width: 70px; height: 40px; border-radius: 10px; font-size: 12px;
   border-color: #8fd3ff; background: rgba(0,40,70,.5); }
 body.flying .tbtn-fly { border-color: #ffd21f; }
+.tbtn-menu { left: calc(max(14px, env(safe-area-inset-left)) + 164px); top: 120px; width: 62px; height: 40px; border-radius: 10px; font-size: 12px; }
+/* (dirigindo não tem VOAR: o MENU encosta na sacola) */
+body.driving:not(.flying) .tbtn-menu { left: calc(max(14px, env(safe-area-inset-left)) + 86px); }
 .tbtn-down { right: max(18px, env(safe-area-inset-right)); bottom: calc(max(22px, env(safe-area-inset-bottom)) + 90px); width: 74px; height: 74px; font-size: 12px; }
 body.flying .tbtn-a2 { display: none; }
 
@@ -219,4 +245,30 @@ body.flying .tbtn-a2 { display: none; }
 }
 @media (max-height: 500px) {
   .bm-legend { display: none; }
+}
+
+/* ---------- medidor (liga no menu) ---------- */
+.medidor { left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 5px 10px; border-radius: 8px; background: rgba(0,0,0,.62);
+  font: 11px/1.45 monospace; text-align: center; text-shadow: none; white-space: nowrap; }
+.medidor[hidden] { display: none; }
+body.touch .medidor { left: max(8px, env(safe-area-inset-left)); transform: none; padding: 4px 8px; font-size: 10px; text-align: left; }
+.medidor div:first-child { font-size: 13px; font-weight: bold; color: #ffd21f; }
+.medidor[data-ritmo=bom] div:first-child { color: #7dff7a; }
+.medidor[data-ritmo=ruim] div:first-child { color: #ff8a7a; }
+
+/* ---------- celular em pé: os textos do alto dividem a largura ---------- */
+@media (orientation: portrait) {
+  body.touch .hud-top-left { max-width: calc(100vw - 114px - 162px); }
+  body.touch .title { font-size: 14px; letter-spacing: .5px; }
+  body.touch .hud-top-right { right: 10px; max-width: 142px; line-height: 1.25; }
+  body.touch .hud-top-right .job { font-size: 11px; }
+  body.touch .hud-toast { top: 264px; width: 92vw; }
+  body.touch .hud-work { top: 262px; width: 92vw; }
+  body.touch.working .hud-toast { top: 370px; }
+  body.touch .hud-vehicle { left: auto; right: 10px; transform: none; top: 176px; }
+}
+/* celular deitado: o cartão do trabalho e os avisos não cobrem os botões */
+@media (orientation: landscape) {
+  body.touch.working .hud-top-left { display: none; }
+  body.touch .hud-toast { max-width: max(300px, calc(100vw - 500px)); }
 }

@@ -322,7 +322,7 @@ export function calendarTexture(): THREE.Texture {
     ctx.fillText('SÃO JOSÉ', 64, 44);
     ctx.fillStyle = '#fff';
     ctx.font = 'bold 12px Arial';
-    ctx.fillText('VILA VERDE • 2004', 64, 62);
+    ctx.fillText('VILA NOVA • 2004', 64, 62);
     ctx.fillStyle = '#222';
     ctx.font = 'bold 14px Arial';
     ctx.fillText('MARÇO', 64, 88);

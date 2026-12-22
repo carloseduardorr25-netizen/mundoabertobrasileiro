@@ -4,6 +4,7 @@ import { Atlas } from './atlas';
 import { bakeStatics, juntaObjeto, juntaPlacas } from './bake';
 import type { Comodo } from './comodos';
 import { Kit } from './Kit';
+import { CAMADA_SOMBRA } from './city/sombras';
 import { wallTexture } from './textures';
 
 /** Posição e giro de um conjunto de peças (uma casa, uma loja...). */
@@ -51,6 +52,8 @@ export class Builder {
   private placas: THREE.Mesh[] = [];
   /** Desenhos do que se vê pelas portas abertas (e na frente dos interiores que não aparecem de longe). */
   private fundos: { m: THREE.Mesh; tampa: Comodo | null }[] = [];
+  /** Paredes e tetos que seguram o sol do lado de fora dos interiores (ver `casca`). */
+  private cascas: THREE.Matrix4[] = [];
 
   constructor(
     public scene: THREE.Scene,
@@ -85,6 +88,32 @@ export class Builder {
   }
 
   /**
+   * Parede ou teto de um interior, só para fazer sombra. A sombra comum guarda o lado de trás de
+   * cada peça, e no encontro da parede com o teto esse lado fica colado no que devia escurecer: o
+   * sol vaza numa faixa clara. Estas caixas guardam o lado do sol e são um pouco mais finas (`fino`)
+   * que a parede de verdade, para não manchar o reboco.
+   */
+  casca(size: [number, number, number], pos: [number, number, number], fino: 'x' | 'y' | 'z'): void {
+    const s = new THREE.Vector3(...size);
+    s[fino] -= 0.04;
+    this.cascas.push(new THREE.Matrix4().makeScale(s.x, s.y, s.z).setPosition(...pos));
+  }
+
+  private fazCascas(): void {
+    if (!this.cascas.length) return;
+    const m = new THREE.InstancedMesh(this.boxGeo, new THREE.MeshBasicMaterial({ shadowSide: THREE.FrontSide }), this.cascas.length);
+    this.cascas.forEach((c, i) => m.setMatrixAt(i, c));
+    m.computeBoundingSphere();
+    m.castShadow = true;
+    m.layers.set(CAMADA_SOMBRA);
+    m.matrixAutoUpdate = false;
+    m.name = 'sombra das paredes';
+    m.userData.sempre = true;
+    this.scene.add(m);
+    this.cascas = [];
+  }
+
+  /**
    * Junta as peças de cenário por material (o que está dentro de um cômodo fica separado, para
    * sumir de longe). Chamar uma vez, depois de montar o mundo e antes do primeiro quadro.
    */
@@ -101,6 +130,7 @@ export class Builder {
     juntaPlacas(this.scene, placas, this.fundos, this.comodos, new Atlas());
     this.placas = [];
     this.fundos = [];
+    this.fazCascas();
     const r = bakeStatics(this.scene, this.statics, this.comodos, (mat) => {
       const m = mat as THREE.MeshStandardMaterial;
       if (!m.isMeshStandardMaterial || m.flatShading) return null;
@@ -179,12 +209,7 @@ export class Builder {
     m.castShadow = opts.shadow ?? true;
     m.receiveShadow = true;
     this.add(m);
-    if (opts.collide ?? true) {
-      const R = this.physics.R;
-      this.physics.world.createCollider(
-        R.ColliderDesc.cylinder(height / 2, Math.max(radius, opts.radiusTop ?? 0)).setTranslation(wx, pos[1], wz),
-      );
-    }
+    if (opts.collide ?? true) this.physics.addStaticCylinder(Math.max(radius, opts.radiusTop ?? 0), height, [wx, pos[1], wz]);
     return m;
   }
 

@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { plaqueTexture } from './textures';
 import type { Action } from '../interaction/Interaction';
-import { CharacterModel, UNIFORME_PADARIA, type Look, type Outfit } from '../player/CharacterModel';
+import { CharacterModel, OUTFITS, UNIFORME_PADARIA, type Look, type Outfit } from '../player/CharacterModel';
 import { brl } from '../economy/Wallet';
 import type { Job } from '../economy/Jobs';
 import { CeilingFan, Storefront, fanSwitch, shelfProducts } from './Storefront';
 import { seat } from '../interaction/props';
 import { greeting, type ShopCtx } from './Bodega';
 import padaria from '../data/padaria.json';
+import { inteiro, num } from '../core/Salvo';
 
 export interface PadariaCtx extends ShopCtx {
   job: Job;
@@ -354,6 +355,24 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
     m.group.visible = false;
     b.scene.add(m.group);
   }
+  ctx.salvo.parte('padaria', {
+    guarda: () => ({ forno: baking, paes: breadStock, roupa: prevOutfit ? OUTFITS.indexOf(prevOutfit) : -1 }),
+    // no meio do turno, volta de uniforme e com a fila vazia (os fregueses vão chegando)
+    volta: (d) => {
+      baking = num(d.forno, -1, -1, 15);
+      breadStock = inteiro(d.paes, FORNADA, 0, 999);
+      showBread();
+      hand.clear();
+      for (const c of customers) c.model.group.visible = false;
+      customers.length = 0;
+      spawnIn = 2;
+      outside = brewing = earlyConfirm = 0;
+      cup.visible = false;
+      lastMin = ctx.clock.minutes;
+      prevOutfit = job.onDuty ? (OUTFITS[inteiro(d.roupa, 0)] ?? OUTFITS[0]) : null;
+      if (job.onDuty) ctx.player.look.setOutfit(UNIFORME_PADARIA);
+    },
+  });
   const slotPos = (k: number) => v(cx + 0.7, F, counterZ + 0.95 + k * 0.85);
   const doorIn = v(cx, F, -8.2);
 

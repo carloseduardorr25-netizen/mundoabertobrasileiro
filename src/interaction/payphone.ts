@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { PropCtx } from './props';
+import { inteiro } from '../core/Salvo';
 
 const CALLS: { who: string; lines: string[] }[] = [
   {
@@ -27,6 +28,7 @@ const CALLS: { who: string; lines: string[] }[] = [
 export function payphone(ctx: PropCtx, pos: THREE.Vector3): void {
   let units = 0;
   let n = 0;
+  ctx.salvo.parte('cartao', { guarda: () => ({ unidades: units }), volta: (d) => (units = inteiro(d.unidades, 0, 0, 20)) }, { importante: true });
   ctx.ix.add({
     name: 'Orelhão',
     pos,

@@ -223,6 +223,13 @@ function b64(s: string): Uint8Array {
   return out;
 }
 
+/** Conta rápida (FNV-1a) sobre uma amostra do arquivo do mapa. */
+function assinatura(texto: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < texto.length; i += 7) h = Math.imul(h ^ texto.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36);
+}
+
 export class CityData {
   /** Origem do jogo na cidade (X, Z) e altura de referência Y0. */
   readonly ox: number;
@@ -260,7 +267,12 @@ export class CityData {
   private index = new Map<number, number[]>();
   private icols: number;
 
-  private constructor(raw: RawCity, chao: Uint8Array) {
+  private constructor(
+    raw: RawCity,
+    chao: Uint8Array,
+    /** Muda quando o mapa muda (o jogo salvo confere se os lugares ainda são os mesmos). */
+    readonly assinatura: string,
+  ) {
     this.ox = raw.origem[0];
     this.oz = raw.origem[1];
     this.y0 = raw.y0;
@@ -410,7 +422,7 @@ export class CityData {
     const pack = JSON.parse(text) as { formato: string; chao: string; mapa: string };
     const chao = gunzipSync(b64(pack.chao));
     const raw = JSON.parse(new TextDecoder().decode(gunzipSync(b64(pack.mapa)))) as RawCity;
-    return new CityData(raw, chao);
+    return new CityData(raw, chao, assinatura(text));
   }
 
   /** Anéis em decímetros (cada ponto como diferença do anterior) -> coordenadas do jogo. */

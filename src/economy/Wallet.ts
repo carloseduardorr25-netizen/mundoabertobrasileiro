@@ -1,10 +1,15 @@
+import { inteiro, lista, type Dados } from '../core/Salvo';
+
+/** Dinheiro no bolso no primeiro dia (centavos). */
+const COMECO = 3750;
+
 /**
  * Dinheiro, fiado e o que o jogador carrega. Valores em centavos para não
  * ter erro de arredondamento.
  */
 export class Wallet {
-  /** Dinheiro no bolso (centavos). Começa com R$ 37,50. */
-  cents = 3750;
+  /** Dinheiro no bolso (centavos). */
+  cents = COMECO;
   /** Dívidas de fiado por estabelecimento (centavos). */
   debts = new Map<string, number>();
   /** Dia do jogo em que cada fiado começou (para cobrar atraso). */
@@ -77,6 +82,32 @@ export class Wallet {
 
   count(id: string): number {
     return this.items.get(id) ?? 0;
+  }
+
+  guarda(): Dados {
+    return {
+      dinheiro: this.cents,
+      fiado: [...this.debts].filter(([, v]) => v > 0).map(([lugar, v]) => [lugar, v, this.debtSince.get(lugar) ?? 0]),
+      sacola: [...this.items].filter(([, n]) => n > 0),
+    };
+  }
+
+  volta(d: Dados): void {
+    this.cents = inteiro(d.dinheiro, COMECO, 0, 1e10);
+    this.debts.clear();
+    this.debtSince.clear();
+    this.items.clear();
+    for (const x of lista(d.fiado)) {
+      const [lugar, v, desde] = lista(x);
+      if (typeof lugar !== 'string') continue;
+      this.debts.set(lugar, inteiro(v, 0, 0, 1e10));
+      this.debtSince.set(lugar, inteiro(desde, 0, 0));
+    }
+    for (const x of lista(d.sacola)) {
+      const [id, n] = lista(x);
+      if (typeof id === 'string') this.items.set(id, inteiro(n, 0, 0, 9999));
+    }
+    this.changed();
   }
 }
 
