@@ -428,7 +428,9 @@ export class Forja {
     const nn = new Int16Array(n * 4);
     for (let v = 0; v < n; v++) for (let e = 0; e < 3; e++) nn[v * 4 + e] = entre(this.n[v * 3 + e], -1, 1) * 32767;
     g.setAttribute('normal', new THREE.BufferAttribute(nn, 4, true));
-    g.setAttribute('color', new THREE.BufferAttribute(Uint16Array.from(this.c, (q) => entre(q, 0, 1) * 65535), 4, true));
+    const c = new Uint16Array(n * 4);
+    for (let v = 0; v < n * 4; v++) c[v] = entre(this.c[v], 0, 1) * 65535;
+    g.setAttribute('color', new THREE.BufferAttribute(c, 4, true));
     const a = new Uint8Array(n * 4);
     for (let v = 0; v < n * 4; v += 4) {
       a[v] = this.a[v] * 255;

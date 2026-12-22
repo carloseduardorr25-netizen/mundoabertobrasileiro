@@ -1,4 +1,4 @@
-import { type V2, type V3, cruz, curva1, entre, menos, passos, soma, tam, une, vezes } from './conta';
+import { type V2, type V3, cruz, entre, menos, passos, soma, tam, une, vezes } from './conta';
 import type { Forja } from './forja';
 
 /** De onde se olha para riscar na chapa: de lado (z, y), de frente ou de trás (x, y), de cima (x, z). */
@@ -19,6 +19,44 @@ export interface Pt {
   v: number;
 }
 
+const PU = [0, 0, 0, 0];
+const PV = [0, 0, 0, 0];
+/** Peso dos quatro nós em volta de `v` na curva macia (a mesma de `curva1`); devolve o nó de antes. */
+function pesos(t: number[], v: number, w: number[]): number {
+  const n = t.length;
+  let i = 0;
+  while (i < n - 2 && v > t[i + 1]) i++;
+  const h = t[i + 1] - t[i];
+  const s = (v - t[i]) / h;
+  const s2 = s * s;
+  const s3 = s2 * s;
+  const p = s3 - 2 * s2 + s;
+  const q = s3 - s2;
+  w[0] = w[3] = 0;
+  w[1] = 2 * s3 - 3 * s2 + 1;
+  w[2] = 3 * s2 - 2 * s3;
+  // inclinação em cada ponta do trecho
+  if (i > 0) {
+    const a = t[i] - t[i - 1];
+    w[0] -= (p * h * h) / a / (a + h);
+    w[1] += (p * h * (h / a - a / h)) / (a + h);
+    w[2] += (p * a) / (a + h);
+  } else {
+    w[1] -= p;
+    w[2] += p;
+  }
+  if (i < n - 2) {
+    const b = t[i + 2] - t[i + 1];
+    w[1] -= (q * b) / (h + b);
+    w[2] += (q * h * (b / h - h / b)) / (h + b);
+    w[3] += (q * h * h) / b / (h + b);
+  } else {
+    w[1] -= q;
+    w[2] += q;
+  }
+  return i;
+}
+
 /**
  * Chapa inteira de uma carroceria, feita a partir de uma tabela de pontos: `costelas[i][j]`, com i
  * da frente para trás e j do meio do carro para o lado. A chapa passa macia por todos eles. Serve
@@ -27,12 +65,14 @@ export interface Pt {
 export class Lataria {
   readonly tu: number[];
   readonly tv: number[];
+  private tabela: Float64Array;
 
   constructor(
     private costelas: V3[][],
     /** Repuxo: muda o lugar de um ponto (o bojo do farol, por exemplo). */
     private repuxa: ((p: V3) => V3) | null = null,
   ) {
+    this.tabela = Float64Array.from(costelas.flat(2));
     const m = costelas.length;
     const k = costelas[0].length;
     const media = (n: number, d: (i: number) => number) => {
@@ -50,22 +90,25 @@ export class Lataria {
   }
 
   em = (u: number, v: number): V3 => {
-    const { tu, tv, costelas } = this;
-    u = entre(u, 0, 1);
-    v = entre(v, 0, 1);
-    // só as costelas em volta entram na conta
-    let i = 0;
-    while (i < tu.length - 2 && u > tu[i + 1]) i++;
-    const a = Math.max(0, i - 1);
-    const b = Math.min(tu.length - 1, i + 2);
-    const t = tu.slice(a, b + 1);
-    const out: V3 = [0, 0, 0];
-    for (let e = 0; e < 3; e++) {
-      const y: number[] = [];
-      for (let q = a; q <= b; q++) y.push(curva1(tv, costelas[q].map((p) => p[e]), v));
-      out[e] = curva1(t, y, u);
+    const { tu, tv, tabela } = this;
+    const i = pesos(tu, entre(u, 0, 1), PU);
+    const j = pesos(tv, entre(v, 0, 1), PV);
+    const k = tv.length;
+    let [x, y, z] = [0, 0, 0];
+    // só as quatro costelas e as quatro linhas em volta entram na conta
+    for (let a = 0; a < 4; a++) {
+      const wu = PU[a];
+      if (!wu) continue;
+      for (let b = 0; b < 4; b++) {
+        const w = wu * PV[b];
+        if (!w) continue;
+        const q = ((i - 1 + a) * k + j - 1 + b) * 3;
+        x += w * tabela[q];
+        y += w * tabela[q + 1];
+        z += w * tabela[q + 2];
+      }
     }
-    return this.repuxa ? this.repuxa(out) : out;
+    return this.repuxa ? this.repuxa([x, y, z]) : [x, y, z];
   };
 
   normal = (u: number, v: number): V3 => {

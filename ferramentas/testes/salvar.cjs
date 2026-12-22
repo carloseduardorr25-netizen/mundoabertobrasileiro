@@ -154,6 +154,7 @@ async function veiculos(browser) {
     ['dirigindo o Fusca longe de casa', (g, V) => { g.city.prime(300, 160); g.car.place(new V(...g.pontoDaRua(300, 160)), 1.1); g.car.enter(); }, (a, d) => d.jogador.veiculo === 'fusca'],
     ['de bicicleta', (g) => g.bike.enter(), (a, d) => d.jogador.veiculo === 'bicicleta'],
     ['na Moto do Gás', (g) => { const v = g.garage.list.find((q) => q.id === 'motoGas'); g.city.prime(v.position.x, v.position.z); v.enter(); }, (a, d) => d.jogador.veiculo === 'motoGas'],
+    ['na Kombosa', (g) => { const v = g.garage.list.find((q) => q.id === 'kombosa'); g.city.prime(v.position.x, v.position.z); v.enter(); }, (a, d) => d.jogador.veiculo === 'kombosa'],
     ['voando', (g) => g.player.flyTo(120, -90, 45), (a, d) => d.jogador.voando === true && d.jogador.y > 30],
     ['trabalhando na padaria', (g, V) => { g.job.hired = true; g.job.firstDay = 0; g.player.teleport(new V(g.padaria.store.x0 + 2, 1.4, -14)); g.job.start(g.clock); }, (a, d) => d.emprego.trabalhando === true],
     ['deitado na cama', (g) => g.ix.list.find((i) => /cama/i.test(i.name)).actions()[0].run(), () => true],

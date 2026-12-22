@@ -74,7 +74,7 @@ const PROJETO: Projeto = {
     f.tinta(PRETO);
     f.em([0, y + 0.03, -0.1], [0, 0, 0], () => f.caixa(1.12, 0.035, 0.28, nivel < 2 ? 0.01 : 0));
     f.em([0, y + 0.075, -0.1], [0, 0, 0], () => f.caixa(0.24, 0.08, 0.25, nivel < 2 ? 0.02 : 0));
-    for (const [x, cor] of [[0.34, '#b3120d'], [-0.34, '#143fb5']] as const) {
+    for (const [x, cor] of [[0.34, '#b80606'], [-0.34, '#143fb5']] as const) {
       const h = perto ? g : f;
       if (perto) {
         f.tinta({ cor: '#d5d8da', metal: 1, rug: 0.12 });

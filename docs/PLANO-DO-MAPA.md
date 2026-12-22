@@ -1,7 +1,7 @@
 # Bairro Real: plano do mapa
 
 > Documento de planejamento do mapa novo, feito a partir da imagem de referência "Bairro 2000 – Mapa Completo – Versão 2.0".
-> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1, 2 e 3a prontas. Da 3b estão aprovados os 3 primeiros veículos e a tela mais limpa com a mira; o grupo 1 (mais 8, de duas rodas) espera aprovação.**
+> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1, 2 e 3a prontas. Da 3b estão aprovados os 3 primeiros veículos, a tela mais limpa com a mira e o grupo 1 (mais 8, de duas rodas); o grupo 2 (6 carros) espera aprovação.**
 
 O plano tem duas partes:
 
@@ -333,7 +333,7 @@ O teste `limite.cjs` mede mais 40 ruas espalhadas pela cidade, e nenhuma passa d
 | 1 | Terreno e ruas | Pronta e revisada |
 | 2 | Lotes, casas, árvores e postes | Pronta e revisada |
 | 3a | Casa, bodega, padaria e lojas dentro da Vila Nova | Pronta |
-| **3b** | **28 veículos feitos em código** | **11 prontos: 3 aprovados e os 8 do grupo 1 esperando aprovação** |
+| **3b** | **28 veículos feitos em código** | **17 prontos: 11 aprovados e os 6 carros do grupo 2 esperando aprovação** |
 | 4 | Varandas e letreiros | |
 | 5 | Trânsito e ônibus | |
 | 6 | Serviços e moradores | |
@@ -447,8 +447,8 @@ Os nomes, os preços e o jeito de conseguir são ideias: dá para mudar tudo ant
 | Grupo | Veículos | Situação |
 |---|---|---|
 | Teste | Magrela, Cinquentinha, Fusquete | Aprovados |
-| 1. Duas rodas | Magrela 18, Magrela Motor, Popinha 100, Titânia 125, Titânia 150, Trovão 300, Moto do Gás, Moto da Água | Prontas, esperando aprovação |
-| 2. Carros | Unico, Kombosa, Opalino 67, Golaço Bolinha, Táxi Santino, Viatura | A fazer |
+| 1. Duas rodas | Magrela 18, Magrela Motor, Popinha 100, Titânia 125, Titânia 150, Trovão 300, Moto do Gás, Moto da Água | Aprovadas |
+| 2. Carros | Unico, Kombosa, Opalino 67, Golaço Bolinha, Táxi Santino, Viatura | Prontos, esperando aprovação |
 | 3. Grandes | Ambulância, Bombeiros, HT 100, HT 1600, Escolar, Circular, Carreta Vendaval | A fazer |
 | 4. Água e ar | Pedalinho, Barquinho, Lancha, Helicóptero | A fazer |
 
@@ -461,6 +461,16 @@ Nesta etapa eles ficam prontos para dirigir e abrir. Os trabalhos (táxi, entreg
 - A Magrela Motor não cansa e tem farol.
 - Com muitos veículos juntos, só os mais perto ganham o desenho caprichado, para não pesar no celular.
 - O teste rápido (`volta.cjs`) confere cada veículo numa rua só: entrar e sair pelos dois lados, andar, frear, dar ré e dobrar.
+
+**Grupo 2: onde estão e o que mudou**
+
+- Os seis esperam em fila do outro lado do campinho, longe das motos para não pesar, e aparecem no mapa grande.
+- Em todos dá para abrir a porta do motorista, o motor e o porta-malas. A Kombosa tem porta de correr e motor atrás; o Santino e a Viatura têm portas de trás.
+- O letreiro do Táxi Santino acende de noite, com alguém dirigindo. Na Viatura, a buzina vira a sirene, que liga e desliga; ela para quando se sai do carro.
+- Andando, o que ficou aberto bate e fecha.
+- A lataria sai de um molde só (`carroceria.ts` e `carro.ts`): cada carro é uma tabela de medidas mais os detalhes dele. Os do grupo 3 começam daí.
+- No celular, a sombra dos veículos usa uma forma simplificada, e de longe o desenho é mais leve. No campinho, com os 14 veículos parados, o pior ponto medido dá 114 desenhos e 300 mil triângulos, bem no limite: o grupo 3 precisa ficar em outro lugar.
+- O `abrir.cjs` abre e fecha cada porta e cada tampa e confere a sirene e o letreiro.
 
 **Teste de estilo (aprovado): Magrela, Cinquentinha e Fusquete**
 

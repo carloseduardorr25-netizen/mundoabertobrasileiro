@@ -684,7 +684,7 @@ export class Vehicle {
     if (ficha.letreiro) acesos.y = this.driven && this.noite() ? 1.5 : 0;
     if (this.somDaSirene) {
       const q = (now * 1.9) % 1;
-      const pisca = (w: number) => (this.sirene && w < 0.36 && (w % 0.18) < 0.11 ? 4 : 0);
+      const pisca = (w: number) => (this.sirene && w < 0.36 && (w % 0.18) < 0.11 ? 3 : 0);
       acesos.z = pisca(q);
       acesos.w = pisca((q + 0.5) % 1);
       this.somDaSirene.on = this.sirene;
