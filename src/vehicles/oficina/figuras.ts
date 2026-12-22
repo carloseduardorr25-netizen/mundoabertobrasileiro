@@ -102,6 +102,15 @@ const LUGAR = {
   refletiva: [8, 1464, 256, 48],
   aviso: [272, 1464, 256, 48],
   prefixo: [536, 1464, 256, 56],
+  // (nos vãos do meio: barcos e helicóptero)
+  nomeBarco: [520, 832, 504, 64],
+  nomeLancha: [520, 904, 312, 64],
+  nomeMotor90: [840, 904, 184, 64],
+  nomeHeli: [520, 976, 312, 48],
+  prefixoHeli: [840, 976, 184, 48],
+  nomeJet: [528, 720, 256, 64],
+  cisne: [528, 788, 256, 36],
+  painelHeli: [792, 656, 232, 168],
 } as const;
 export type NomeFigura = keyof typeof LUGAR;
 
@@ -725,6 +734,65 @@ const DESENHO: Record<NomeFigura, Desenho> = {
   saida: letreiro('SAÍDA', 34, 'bold', 'Arial, sans-serif'),
   aviso: letreiro('MANTENHA DISTÂNCIA', 24, 'bold', 'Arial, sans-serif'),
   prefixo: letreiro('ABT-07', 48, 'bold', 'Arial, sans-serif'),
+  nomeBarco: letreiro('Estrela da Lagoa', 50, 'italic bold', 'Georgia, serif'),
+  nomeLancha: letreiro('Foquinha 19', 54, 'italic 900'),
+  nomeMotor90: letreiro('MARÉ 90', 40, '900'),
+  nomeHeli: letreiro('ESQUILINHO', 44, 'italic 900'),
+  prefixoHeli: letreiro('PT-BRL', 40, 'bold', 'Arial, sans-serif'),
+  nomeJet: letreiro('SIRI-DÚ', 58, 'italic 900'),
+  cisne: letreiro('LAGOA DA MESSEJANA · 07', 22, 'bold', 'Arial, sans-serif'),
+  // seis relógios redondos com ponteiro e a fileira de luzes
+  painelHeli: (g, w, h) => {
+    g.fillStyle = '#15171a';
+    g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 6; k++) {
+      const [cx, cy, r] = [w * (0.18 + (k % 3) * 0.32), h * (k < 3 ? 0.28 : 0.7), h * 0.18];
+      g.fillStyle = '#050606';
+      g.beginPath();
+      g.arc(cx, cy, r, 0, 7);
+      g.fill();
+      if (k === 1) {
+        // horizonte: céu e chão
+        g.save();
+        g.clip();
+        g.fillStyle = '#3f87c8';
+        g.fillRect(cx - r, cy - r, r * 2, r);
+        g.fillStyle = '#7a5230';
+        g.fillRect(cx - r, cy, r * 2, r);
+        g.restore();
+      }
+      g.strokeStyle = '#8c9196';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(cx, cy, r, 0, 7);
+      g.stroke();
+      g.strokeStyle = '#e8e6dc';
+      g.lineWidth = 1.5;
+      for (let i = 0; i < 10; i++) {
+        const a = 2.4 + i * 0.5;
+        g.beginPath();
+        g.moveTo(cx + Math.cos(a) * r * 0.92, cy + Math.sin(a) * r * 0.92);
+        g.lineTo(cx + Math.cos(a) * r * 0.74, cy + Math.sin(a) * r * 0.74);
+        g.stroke();
+      }
+      g.strokeStyle = k === 1 ? '#ffd21f' : '#f4f3ee';
+      g.lineWidth = 2.5;
+      g.beginPath();
+      if (k === 1) {
+        g.moveTo(cx - r * 0.6, cy);
+        g.lineTo(cx + r * 0.6, cy);
+      } else {
+        const a = 2.4 + ((k * 7) % 10) * 0.34;
+        g.moveTo(cx, cy);
+        g.lineTo(cx + Math.cos(a) * r * 0.78, cy + Math.sin(a) * r * 0.78);
+      }
+      g.stroke();
+    }
+    for (const [k, cor] of ['#2faa4a', '#2faa4a', '#e8a11c', '#d8281c', '#2faa4a'].entries()) {
+      g.fillStyle = cor;
+      g.fillRect(w * (0.12 + k * 0.17), h * 0.925, 16, 7);
+    }
+  },
   frase: letreiro('DEVAGAR EU CHEGO LÁ', 42, 'italic bold', 'Georgia, serif'),
   frete: (g, w, h) => {
     letreiro('FRETES E MUDANÇAS', 46, '900')(g, w, h * 0.72);

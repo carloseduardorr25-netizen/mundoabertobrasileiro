@@ -6,14 +6,17 @@ import * as THREE from 'three';
  * Volume cai com a distância do jogador. O navegador só libera o som depois
  * de um toque ou clique, por isso `unlock()`.
  */
-export type LoopKind = 'water' | 'shower' | 'fan' | 'static' | 'tv' | 'flame' | 'radio' | 'crickets' | 'fliper' | 'festa';
+export type LoopKind = 'water' | 'shower' | 'fan' | 'static' | 'tv' | 'flame' | 'radio' | 'crickets' | 'fliper' | 'festa' | 'helice';
 
 /** Batida da música de festa (as luzinhas da carreta piscam junto). */
 export const FESTA_BPM = 130;
 
 export class LoopSound {
   gain = 0;
+  /** Velocidade em que o som toca (1 = normal). */
+  ritmo = 1;
   node: GainNode | null = null;
+  fonte: AudioBufferSourceNode | null = null;
   constructor(
     public kind: LoopKind,
     public pos: THREE.Vector3,
@@ -286,6 +289,7 @@ export class AudioManager {
       if (!l.node) continue;
       const target = l.gain * l.volume * this.attenuation(l.pos, l.range);
       l.node.gain.setTargetAtTime(target, t, 0.08);
+      if (l.fonte && l.fonte.playbackRate.value !== l.ritmo) l.fonte.playbackRate.setTargetAtTime(l.ritmo, t, 0.1);
     }
     for (const e of this.engines) {
       if (!e.gain || !e.osc || !e.osc2) continue;
@@ -327,10 +331,11 @@ export class AudioManager {
     last.connect(g).connect(this.master);
     src.start(ctx.currentTime + Math.random() * 0.1);
     l.node = g;
+    l.fonte = src;
   }
 
   private buffer(kind: LoopKind): AudioBuffer {
-    const key: LoopKind = kind === 'radio' || kind === 'fan' || kind === 'crickets' || kind === 'fliper' || kind === 'festa' ? kind : 'water';
+    const key: LoopKind = kind === 'radio' || kind === 'fan' || kind === 'crickets' || kind === 'fliper' || kind === 'festa' || kind === 'helice' ? kind : 'water';
     let b = this.buffers.get(key);
     if (b) return b;
     const ctx = this.ctx!;
@@ -339,6 +344,20 @@ export class AudioManager {
       b = this.forro(ctx);
     } else if (key === 'festa') {
       b = this.festa(ctx);
+    } else if (key === 'helice') {
+      // "tchop-tchop": cada pá que passa empurra o ar, por cima do sopro
+      const batidas = 14;
+      const len = Math.floor((rate * batidas) / 13);
+      b = ctx.createBuffer(1, len, rate);
+      const d = b.getChannelData(0);
+      const passo = len / batidas;
+      let grave = 0;
+      for (let i = 0; i < len; i++) {
+        const q = (i % passo) / passo;
+        grave += (Math.random() * 2 - 1 - grave) * 0.09;
+        const bate = Math.exp(-q * 7) * Math.min(1, q * 30);
+        d[i] = Math.tanh(grave * (0.7 + 4.2 * bate) + Math.sin(q * passo * ((2 * Math.PI * 58) / rate)) * bate * 0.75);
+      }
     } else if (key === 'crickets') {
       // grilos: trens de cricrilados em alturas diferentes, espalhados
       const len = rate * 4;

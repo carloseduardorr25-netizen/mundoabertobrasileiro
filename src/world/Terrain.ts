@@ -71,6 +71,16 @@ export function groundHeight(x: number, z: number): number {
   return city ? city.heightAt(x, z) : 0;
 }
 
+/** Nível da água (y) no ponto, ou null onde é seco. */
+export function waterHeight(x: number, z: number): number | null {
+  return city ? city.waterLevelAt(x, z) : null;
+}
+
+/** Fora do mapa (ou a menos de `margem` metros da beira dele)? */
+export function foraDoMapa(x: number, z: number, margem = 0): boolean {
+  return !!city && city.outside(x, z, margem);
+}
+
 /** Que chão tem em (x, z)? */
 export function terrainAt(x: number, z: number): TerrainInfo {
   if (city && !city.inPrototype(x, z)) return cityTerrain(city, x, z);

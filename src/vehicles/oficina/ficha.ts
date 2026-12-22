@@ -33,8 +33,11 @@ export interface Estado {
   /** Reboque da carreta: quanto ele dobra para o lado e quanto empina, a partir do cavalo (rad). */
   dobra: number;
   empina: number;
+  /** Hélices do helicóptero: quanto já giraram (rad) e a força delas (0 parada, 1 rotação cheia). */
+  helice: number;
+  forca: number;
 }
-export const FECHADO: Estado = { vira: 0, roda: 0, pedal: 0, parado: 1, tomba: 0, portaE: 0, portaD: 0, capo: 0, tampa: 0, atrasE: 0, atrasD: 0, dobra: 0, empina: 0 };
+export const FECHADO: Estado = { vira: 0, roda: 0, pedal: 0, parado: 1, tomba: 0, portaE: 0, portaD: 0, capo: 0, tampa: 0, atrasE: 0, atrasD: 0, dobra: 0, empina: 0, helice: 0, forca: 0 };
 
 /** Uma tampa ou porta que se abre de fora, a pé. */
 export interface Abre {
@@ -82,8 +85,10 @@ export interface Portas {
 export interface Ficha {
   /** Lataria, vidros e o que só aparece com alguma porta ou tampa aberta. */
   faz(nivel: Nivel): { chapa: Forja; vidro: Forja | null; aberto?: Forja };
-  /** Raio da roda (m). */
+  /** Raio da roda (m); nos barcos, quantos metros o barco anda para a hélice girar um radiano. */
   raio: number;
+  /** Só nos barcos abertos: beirada da boca, em pares (esquerda e direita) da popa à proa. A água não aparece dentro dela. */
+  boca?: [V3, V3][];
   farois: Luz[];
   lanternas: Luz[];
   /** Tem letreiro no teto (acende de noite)? Tem sirene? */

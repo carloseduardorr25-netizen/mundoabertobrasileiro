@@ -3,9 +3,9 @@ import type { V3 } from './oficina/conta';
 import { FICHAS, type NomeFeito } from './oficina';
 
 /** Família do veículo: decide a física, a câmera, os avisos e a cena de entrar. */
-export type VehicleKind = 'bike' | 'car' | 'moto';
+export type VehicleKind = 'bike' | 'car' | 'moto' | 'barco' | 'heli';
 /** Duas rodas (inclina na curva, desce pelo lado). */
-export const twoWheels = (k: VehicleKind) => k !== 'car';
+export const twoWheels = (k: VehicleKind) => k === 'bike' || k === 'moto';
 
 export interface Spec {
   /** Meias-medidas do colisor (largura, altura, comprimento). */
@@ -24,10 +24,37 @@ export interface Spec {
   eixos?: [number, number];
   /** Meio do colisor (z), quando não é a origem do veículo. */
   centro?: number;
+  /** Só nos barcos. */
+  barco?: Navega;
 }
 
-/** Como a pessoa entra: pela porta, subindo os degraus da cabine alta, pela porta do ônibus, passando a perna por dentro, por cima do banco ou por trás do selim. */
-export type Entrada = { jeito: 'porta' | 'cabine' | 'onibus' } | { jeito: 'dentro'; alto: number } | { jeito: 'cima'; perna: [V3, V3, V3] } | { jeito: 'selim' };
+/** Como o barco anda na água. */
+export interface Navega {
+  /** Quanto ele precisa de fundo (m). */
+  calado: number;
+  /** Giro mais rápido (rad/s) e a força para o lado que ele aguenta na curva (m/s²). */
+  giro: number;
+  curva: number;
+  /** Quanto a água segura o barco de lado (1/s): pouco = escorrega na curva. */
+  quilha: number;
+  /** Quanto ele levanta o bico arrancando (rad) e sobe na água correndo (m). */
+  bico: number;
+  plana: number;
+  /** Quanto balança parado. */
+  balanco: number;
+  /** De onde sai a espuma: meia largura e lugar (z). */
+  popa: [number, number];
+}
+
+/**
+ * Como a pessoa entra: pela porta, subindo os degraus da cabine alta, pela porta do ônibus, passando a perna por dentro,
+ * por cima do banco ou por trás do selim; nos barcos, por cima da beirada (`dentro` = por onde anda, vindo da esquerda e da
+ * direita) ou montando no jet ski.
+ */
+export type Entrada = { jeito: 'porta' | 'cabine' | 'onibus' } | { jeito: 'dentro'; alto: number } | { jeito: 'cima'; perna: [V3, V3, V3] } | { jeito: 'selim' }
+  /** `vagas` = em que lugares do casco (z) dá para subir e descer. */
+  | { jeito: 'barco'; borda: number; vagas: number[]; dentro: [V3[], V3[]] }
+  | { jeito: 'jet'; poco: number; vagas: number[] };
 
 /** O que muda de um veículo para outro no jogo (o desenho fica na oficina). */
 export interface Modelo {
@@ -43,6 +70,7 @@ export interface Modelo {
   camera?: number;
   /** Nos compridos a câmera acompanha o meio do veículo: altura e lugar (z). */
   mira?: [number, number];
+  buzina?: 'horn' | 'horn2' | 'horn3' | 'bell';
   /** Palavras dos botões de entrar e de sair (sem elas, as do carro). */
   fala?: [string, string];
 }
@@ -54,7 +82,7 @@ const POR_TRAS = (y: number): Entrada => ({ jeito: 'cima', perna: [[0.36, 0.6, -
 const ENTRE: Entrada = { jeito: 'cima', perna: [[0.33, 0.62, 0.02], [0.06, 1.0, -0.1], [-0.22, 0.78, -0.06]] };
 
 /** Assento desenhado na ficha do carro. */
-const banco = (n: 'unico' | 'kombosa' | 'opalino' | 'golaco' | 'santino' | 'viatura' | 'ambulancia' | 'bombeiros' | 'ht100' | 'ht1600' | 'escolar' | 'circular' | 'carreta') => lugar(...FICHAS[n].assento);
+const banco = (n: 'unico' | 'kombosa' | 'opalino' | 'golaco' | 'santino' | 'viatura' | 'ambulancia' | 'bombeiros' | 'ht100' | 'ht1600' | 'escolar' | 'circular' | 'carreta' | 'pedalinho' | 'barquinho' | 'lancha' | 'jetski' | 'helicoptero') => lugar(...FICHAS[n].assento);
 
 const CAMINHAO: [string, string] = ['Entrar no caminhão', 'Sair do caminhão'];
 const ONIBUS: [string, string] = ['Entrar no ônibus', 'Sair do ônibus'];
@@ -161,5 +189,31 @@ export const MODELOS: Record<NomeFeito, Modelo> = {
   carreta: {
     kind: 'car', nome: 'Carreta Vendaval', sigla: 'V', entrada: { jeito: 'cabine' }, motor: [0.5, 65, 23], camera: 15, mira: [2.8, -2], fala: ['Entrar na carreta', 'Sair da carreta'],
     spec: { half: [1.2, 1.3, 2.62], max: 18, reverse: 3.2, accel: 2.4, brake: 8, wheelBase: 3.52, steer: 0.7, seat: banco('carreta'), step: 0.36, eixos: [3.22, -0.3], centro: 1.64 },
+  },
+  // ---- água e ar
+  pedalinho: {
+    kind: 'barco', nome: 'Pedalinho Cisne', sigla: 'P', fala: ['Entrar no pedalinho', 'Sair do pedalinho'], camera: 5.6, buzina: 'bell',
+    entrada: { jeito: 'barco', borda: 0.58, vagas: [0.12, 0.5, -0.4], dentro: [[[0.42, 0.06, 0.24], [0.32, 0.06, 0.25]], [[-0.42, 0.06, 0.24], [-0.08, 0.06, 0.32], [0.3, 0.06, 0.26]]] },
+    spec: { half: [0.9, 0.62, 1.42], max: 2.3, reverse: 1, accel: 0.8, brake: 1.4, wheelBase: 2, steer: 0.55, seat: banco('pedalinho'), step: 0, barco: { calado: 0.3, giro: 0.75, curva: 1.2, quilha: 1.6, bico: 0.02, plana: 0, balanco: 1, popa: [0.35, -1.4] } },
+  },
+  barquinho: {
+    kind: 'barco', nome: 'Barquinho', sigla: 'B', fala: ['Entrar no barquinho', 'Sair do barquinho'], motor: [0.2, 40, 66], camera: 6.4, buzina: 'horn2',
+    entrada: { jeito: 'barco', borda: 0.42, vagas: [-0.85, -0.3, 0.4, 1], dentro: [[[0.34, 0.045, -0.82], [0, 0.045, -0.82]], [[-0.34, 0.045, -0.82], [-0.14, 0.045, -0.82]]] },
+    spec: { half: [0.78, 0.6, 2.12], max: 6.2, reverse: 1.8, accel: 1.5, brake: 2.2, wheelBase: 3, steer: 0.6, seat: banco('barquinho'), step: 0, barco: { calado: 0.32, giro: 0.85, curva: 2.6, quilha: 1.3, bico: 0.06, plana: 0.03, balanco: 1.1, popa: [0.4, -2.0] } },
+  },
+  lancha: {
+    kind: 'barco', nome: 'Lancha Foquinha', sigla: 'L', fala: ['Entrar na lancha', 'Sair da lancha'], motor: [0.27, 65, 50], camera: 8, mira: [1.3, -0.4], buzina: 'horn',
+    entrada: { jeito: 'barco', borda: 0.7, vagas: [-1.1, -0.4, 0.4, 1.2], dentro: [[[0.58, 0.1, -1.02], [0.06, 0.1, -0.9], [0.02, 0.1, -0.16]], [[-0.58, 0.1, -1.02], [-0.06, 0.1, -0.9], [0.02, 0.1, -0.16]]] },
+    spec: { half: [1.06, 0.65, 2.72], max: 17, reverse: 3, accel: 3.6, brake: 3.4, wheelBase: 4, steer: 0.5, seat: banco('lancha'), step: 0, barco: { calado: 0.5, giro: 0.95, curva: 6, quilha: 1.5, bico: 0.13, plana: 0.12, balanco: 0.7, popa: [0.75, -2.5] } },
+  },
+  jetski: {
+    kind: 'barco', nome: 'Jet ski Siri-Dú', sigla: 'J', fala: ['Subir no jet ski', 'Descer do jet ski'], motor: [0.24, 55, 78], camera: 5.6, buzina: 'horn2',
+    entrada: { jeito: 'jet', poco: 0.15, vagas: [-0.12, 0.25, -0.5] },
+    spec: { half: [0.6, 0.65, 1.52], max: 19, reverse: 2, accel: 5.2, brake: 4.5, wheelBase: 2, steer: 0.62, seat: banco('jetski'), step: 0, barco: { calado: 0.3, giro: 1.55, curva: 9, quilha: 1.9, bico: 0.12, plana: 0.12, balanco: 1.2, popa: [0.38, -1.45] } },
+  },
+  helicoptero: {
+    kind: 'heli', nome: 'Helicóptero Esquilinho', sigla: 'H', fala: ['Entrar no helicóptero', 'Sair do helicóptero'], motor: [0.16, 130, 118], camera: 12, mira: [2, -1.6],
+    entrada: { jeito: 'cabine' },
+    spec: { half: [1.05, 1.42, 4.4], max: 30, reverse: 9, accel: 6, brake: 8, wheelBase: 4, steer: 0.4, seat: banco('helicoptero'), step: 0.3, centro: -2.0 },
   },
 };

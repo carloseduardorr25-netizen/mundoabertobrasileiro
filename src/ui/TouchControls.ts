@@ -110,19 +110,20 @@ export class TouchControls {
 
   /**
    * No veículo o botão de pular vira freio de mão; voando, vira subir e aparece o de descer.
-   * `fly`: 'nao', 'voando' ou 'pousando'.
+   * `fly`: 'nao', 'voando', 'pousando' ou 'helicoptero' (sobe e desce com os mesmos dois botões).
    */
-  setMode(driving: boolean, fly: 'nao' | 'voando' | 'pousando'): void {
+  setMode(driving: boolean, fly: 'nao' | 'voando' | 'pousando' | 'helicoptero'): void {
     const flying = fly === 'voando';
+    const heli = fly === 'helicoptero';
     const set = (sel: string, icone: Icone, nome: string) => this.poe(document.querySelector(sel)!, icone, nome);
     // (pousando: Voar desiste do pouso e Subir também)
-    if (driving) set('.tbtn-jump', 'freio', 'Freio');
+    if (driving && !heli) set('.tbtn-jump', 'freio', 'Freio');
     else if (fly !== 'nao') set('.tbtn-jump', 'subir', 'Subir');
     else set('.tbtn-jump', 'pular', 'Pular');
     if (flying) set('.tbtn-fly', 'pousar', 'Pousar');
     else set('.tbtn-fly', 'voar', 'Voar');
     document.querySelector('.tbtn-fly')!.classList.toggle('hidden', driving);
-    document.querySelector('.tbtn-down')!.classList.toggle('hidden', !flying);
+    document.querySelector('.tbtn-down')!.classList.toggle('hidden', !flying && !heli);
     document.body.classList.toggle('flying', fly !== 'nao');
   }
 

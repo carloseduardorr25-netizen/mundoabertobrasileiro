@@ -30,7 +30,7 @@ export interface Palco {
   rumo: number;
 }
 
-interface Roteiro {
+export interface Roteiro {
   dura: number;
   /** Lugar do quadril (a altura de quem está em pé é `SENTADO` acima do chão). */
   quadril: Trilha;
@@ -383,6 +383,89 @@ export function entraNoOnibus(p: Palco, q: Portas): Roteiro {
     porta: [[0.3, 0], [0.86, 1], [t1 + 0.35, 1], [t1 + 0.95, 0]],
     sons: [[0.3, 'click', 'door'], [t1 + 0.93, 'door', 'click']],
     de: p.piso(rua[0], rua[2]),
+  };
+}
+
+/**
+ * Entrar num barco aberto, do cais ou da margem: passa uma perna de cada vez por cima da beirada (na altura
+ * `borda`), anda por `dentro` (lugares do chão do barco; o último é na frente do banco) e senta.
+ */
+export function entraNoBarco(p: Palco, s: 1 | -1, [ax, az]: readonly [number, number], dentro: V3[], borda: number): Roteiro {
+  const f = dirigindo(p);
+  const vira = -1.45 * s;
+  const a = emPe(p, ax * s, az, vira);
+  const { x, y, z } = p.assento;
+  const c = (x: number, y: number, z: number): Onde => () => p.corpo(x, y, z);
+  const chao = dentro[0][1];
+  const lugares = [...dentro, dentro[dentro.length - 1]];
+  const T0 = 0.3;
+  const PASSO = 0.42;
+  const pes: Par<Trilha> = [[[0, a.pes[0]]], [[0, a.pes[1]]]];
+  const quadril: Trilha = [[0, a.q], [T0, a.q]];
+  // o pé de trás no barco é o primeiro a entrar
+  const comeca = s > 0 ? 1 : 0;
+  // na beirada o pé sobe bem mais do que num passo comum
+  const alto = c((ax - 0.36) * s, Math.max(borda + 0.16, p.piso(ax * s, az).y - p.corpo(0, 0, 0).y + 0.12), az);
+  let antes: V3 = dentro[0];
+  let t = T0;
+  const total = Math.max(3, lugares.length);
+  for (let k = 0; k < total; k++) {
+    const i = (k + comeca) % 2;
+    const w = k < 2 ? dentro[0] : lugares[Math.min(k - 1, lugares.length - 1)];
+    const cruza = k < 2;
+    const dura = cruza ? 0.58 : PASSO;
+    // os dois pés ficam lado a lado, um palmo separados
+    const l = i ? -1 : 1;
+    const onde: V3 = cruza ? [w[0] + 0.05 * l * s, w[1] + 0.012, w[2] + 0.12 * -l * s] : [w[0] + 0.1 * l, w[1] + 0.012, w[2]];
+    const ultimo = pes[i][pes[i].length - 1][1]!;
+    pes[i].push([t, ultimo], [t + dura * 0.5, cruza ? alto : () => ultimo().lerp(p.corpo(...onde), 0.5).add(new THREE.Vector3(0, 0.09, 0))], [t + dura * 0.95, c(...onde)]);
+    if (k === 0) quadril.push([t + dura * 0.6, () => a.q().lerp(p.corpo(w[0], w[1] + SENTADO, w[2]), 0.42).add(new THREE.Vector3(0, 0.05, 0))]);
+    else quadril.push([t + dura * 0.85, c((antes[0] + w[0]) / 2, w[1] + SENTADO - 0.02, (antes[2] + w[2]) / 2)]);
+    antes = w;
+    t += dura;
+  }
+  const t1 = t;
+  quadril.push([t1 + 0.12, c(antes[0], chao + SENTADO - 0.02, antes[2])], [t1 + 0.45, c((antes[0] + x) / 2, Math.max(y + 0.12, chao + 0.55), (antes[2] + z) / 2)], [t1 + 0.75, f.q]);
+  for (const i of [0, 1] as const) pes[i].push([t1 + 0.25 + i * 0.2, pes[i][pes[i].length - 1][1]], [t1 + 0.4 + i * 0.2, () => pes[i][3][1]!().lerp(f.pes[i](), 0.8).setY(f.pes[i]().y + 0.1)], [t1 + 0.58 + i * 0.2, f.pes[i]]);
+  return {
+    dura: t1 + 1.1,
+    quadril,
+    rumo: [[0, vira], [T0 + 0.75, vira], [T0 + 1.3, -0.7 * s], [t1 + 0.15, -0.1 * s], [t1 + 0.5, 0]],
+    junto: [[T0 + 0.25, 0], [T0 + 1.1, 1]],
+    tronco: [[0, 0], [T0, 0.08], [T0 + 0.45, 0.32], [T0 + 1.0, 0.24], [t1, 0.12], [t1 + 0.4, 0.42], [t1 + 0.8, f.tronco]],
+    pes,
+    pontas: [[[t1 + 0.3, 0], [t1 + 0.6, f.pontas[0]]], [[t1 + 0.5, 0], [t1 + 0.8, f.pontas[1]]]],
+    maos: [[[0, null], [t1 + 0.35, null], [t1 + 0.95, f.maos[0]]], [[0, null], [t1 + 0.45, null], [t1 + 1.05, f.maos[1]]]],
+    sons: [[T0 + 0.55, 'door', 'door']],
+    de: p.piso(ax * s, az),
+  };
+}
+
+/** Subir no jet ski: um pé no poço de perto (na altura `poco`), segura o guidão e passa a outra perna por cima do banco. */
+export function montaNoJet(p: Palco, s: 1 | -1, [ax, az]: readonly [number, number], poco: number): Roteiro {
+  const f = dirigindo(p);
+  const a = emPe(p, ax * s, az, -1.1 * s);
+  const c = (x: number, y: number, z: number): Onde => () => p.corpo(x * s, y, z);
+  const [n, l] = s > 0 ? [0, 1] : [1, 0];
+  const { y, z } = p.assento;
+  const alto = Math.max(0.3, p.piso(ax * s, az).y - p.corpo(0, 0, 0).y) + 0.12;
+  const dentro = c(0.335, poco + 0.015, z + 0.02);
+  return {
+    dura: 2.1,
+    quadril: [[0, a.q], [0.3, a.q], [0.72, () => a.q().lerp(p.corpo(0.4 * s, poco + SENTADO, z), 0.5).add(new THREE.Vector3(0, 0.03, 0))], [1.02, c(0.36, poco + SENTADO - 0.02, z)], [1.35, c(0.27, y + 0.16, z + 0.03)], [1.6, c(0.08, y + 0.08, z)], [1.78, f.q]],
+    rumo: [[0, -1.1 * s], [0.4, -1.0 * s], [1.0, -0.25 * s], [1.5, 0]],
+    junto: [[0.55, 0], [1.2, 1]],
+    tronco: [[0, 0], [0.3, 0.14], [0.8, 0.42], [1.35, 0.5], [1.9, f.tronco]],
+    lado: [[1.0, 0], [1.35, -0.2 * s], [1.7, 0]],
+    pes: troca<Trilha>(
+      s,
+      [[0, a.pes[n]], [0.26, a.pes[n]], [0.48, c(ax - 0.36, alto, (az + z) / 2)], [0.7, dentro], [1.72, dentro], [1.86, c(0.33, poco + 0.08, z + 0.2)], [2.0, f.pes[n]]],
+      [[0, a.pes[l]], [0.76, a.pes[l]], [1.0, c(0.44, y - 0.05, z - 0.22)], [1.22, c(0.16, y + 0.22, z - 0.34)], [1.42, c(-0.24, y + 0.1, z - 0.2)], [1.62, c(-0.34, poco + 0.2, z + 0.06)], [1.8, f.pes[l]]],
+    ),
+    pontas: troca<Valores>(s, [[1.7, 0], [2.0, f.pontas[n]]], [[0.8, 0], [1.1, 0.7], [1.45, 0.5], [1.8, f.pontas[l]]]),
+    maos: troca<Trilha>(s, [[0, null], [0.5, null], [0.95, f.maos[n]]], [[0, null], [0.45, null], [0.85, f.maos[l]]]),
+    sons: [[0.7, 'door', 'door'], [1.95, 'click', 'click']],
+    de: p.piso(ax * s, az),
   };
 }
 

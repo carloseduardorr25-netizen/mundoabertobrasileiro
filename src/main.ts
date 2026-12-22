@@ -21,6 +21,7 @@ import { TouchControls, isTouchDevice } from './ui/TouchControls';
 import { ShopPanel } from './ui/ShopPanel';
 import { Wallet, brl } from './economy/Wallet';
 import { buildBodega } from './world/Bodega';
+import { ocupa, ocupado } from './world/comercio/util';
 import { buildFliperama } from './world/comercio/Fliperama';
 import { buildBar } from './world/comercio/Bar';
 import { buildLanHouse } from './world/comercio/LanHouse';
@@ -40,7 +41,8 @@ import { buildSocorro } from './world/Neighbors';
 import { seat } from './interaction/props';
 import { Places } from './world/Places';
 import { MODELOS } from './vehicles/catalogo';
-import { Garage, Vehicle } from './vehicles/Vehicle';
+import { Garage, type Vehicle } from './vehicles/Vehicle';
+import { novoVeiculo } from './vehicles/novo';
 import { Traffic } from './vehicles/Traffic';
 import { carregaLeves, nivelaVeiculos, quemPrepara } from './vehicles/models';
 import { fabrica, type NomeFeito } from './vehicles/oficina';
@@ -48,6 +50,7 @@ import { reflexoDoCeu } from './vehicles/oficina/pintura';
 import { groundHeight, terrainAt, setCity } from './world/Terrain';
 import { CityData } from './world/city/CityData';
 import { City } from './world/city/City';
+import { Heliponto } from './world/city/Heliponto';
 import { Lagoa } from './world/city/Lagoa';
 import { LUZ, acendeAsDePerto, fechaOsDePerto, lugarFechado, luzNosObjetos } from './world/city/luz';
 import { Minimap } from './ui/Minimap';
@@ -82,6 +85,11 @@ const CARROS: [NomeFeito, string][] = [
 const GRANDES: [NomeFeito, string, number][] = [
   ['ambulancia', '#f1f0ea', 2.6], ['ht100', '#1d4f91', 2.65], ['bombeiros', '#b3131a', 4.2], ['ht1600', '#b5371f', 4.3],
   ['carreta', '#6a2bc2', 4.3], ['circular', '#1f5fae', 5.6], ['escolar', '#f0b40e', 3.7],
+];
+/** Os da água, amarrados no cais da lagoa: cor, lugar (x, z) e rumo. */
+const BARCOS: [NomeFeito, string, number, number, number][] = [
+  ['pedalinho', '#2467b8', 740.7, 509.3, 0], ['barquinho', '#1f6db0', 744.6, 512.27, Math.PI / 2],
+  ['lancha', '#c0202a', 753.4, 512.55, Math.PI / 2], ['jetski', '#f2c21a', 757.6, 509.4, 0],
 ];
 const NECESSIDADES: [NeedId, Icone][] = [
   ['fome', 'comer'],
@@ -165,7 +173,8 @@ async function start(): Promise<void> {
   const builder = new Builder(scene, physics);
   const info = montaComeco(builder, city);
   const lagoa = new Lagoa(builder, city);
-  city.iluminar(lagoa.lampadas);
+  const heliponto = new Heliponto(builder, city);
+  city.iluminar([...lagoa.lampadas, ...heliponto.lampadas]);
   const input = new Input(renderer.domElement);
   const hud = new Hud(touch);
   const audio = new AudioManager();
@@ -261,17 +270,43 @@ async function start(): Promise<void> {
   });
   // veículos: sua bicicleta na calçada e o Fusquete do primo Joca na rua
   const garage = new Garage();
-  const bike = garage.add(new Vehicle(ctx, { id: 'bicicleta', modelo: 'bicicleta', name: 'Sua Magrela', color: '#1f5fbf', pos: new THREE.Vector3(-5.0, 0.45, 19.0), heading: 0 }));
-  const car = garage.add(new Vehicle(ctx, { id: 'fusca', modelo: 'fusca', name: 'Fusquete do primo Joca', color: '#c8262b', pos: new THREE.Vector3(2.4, 0, 31), heading: Math.PI }));
-  const moto = garage.add(new Vehicle(ctx, { id: 'cinquentinha', modelo: 'cinquentinha', name: 'Cinquentinha Jangada 50', color: '#7a1414', pos: new THREE.Vector3(-2.6, 0, 24.5), heading: Math.PI }));
+  const bike = garage.add(novoVeiculo(ctx, { id: 'bicicleta', modelo: 'bicicleta', name: 'Sua Magrela', color: '#1f5fbf', pos: new THREE.Vector3(-5.0, 0.45, 19.0), heading: 0 }));
+  const car = garage.add(novoVeiculo(ctx, { id: 'fusca', modelo: 'fusca', name: 'Fusquete do primo Joca', color: '#c8262b', pos: new THREE.Vector3(2.4, 0, 31), heading: Math.PI }));
+  const moto = garage.add(novoVeiculo(ctx, { id: 'cinquentinha', modelo: 'cinquentinha', name: 'Cinquentinha Jangada 50', color: '#7a1414', pos: new THREE.Vector3(-2.6, 0, 24.5), heading: Math.PI }));
   // os veículos novos esperam em fila na beira do campinho, de frente para a travessa
-  for (const [i, [modelo, color]] of FILA.entries()) garage.add(new Vehicle(ctx, { id: modelo, modelo, name: MODELOS[modelo].nome, color, pos: new THREE.Vector3(-56.1, cityData.heightAt(-56.1, 37.5 + i * 1.75), 37.5 + i * 1.75), heading: Math.PI / 2 }));
+  for (const [i, [modelo, color]] of FILA.entries()) garage.add(novoVeiculo(ctx, { id: modelo, modelo, name: MODELOS[modelo].nome, color, pos: new THREE.Vector3(-56.1, cityData.heightAt(-56.1, 37.5 + i * 1.75), 37.5 + i * 1.75), heading: Math.PI / 2 }));
   // e os carros ficam enfileirados do outro lado, entre a calçada e a linha do campo
-  for (const [i, [modelo, color]] of CARROS.entries()) garage.add(new Vehicle(ctx, { id: modelo, modelo, name: MODELOS[modelo].nome, color, pos: new THREE.Vector3(-82.9, cityData.heightAt(-82.9, 37 + i * 6.7), 37 + i * 6.7), heading: Math.PI }));
+  for (const [i, [modelo, color]] of CARROS.entries()) garage.add(novoVeiculo(ctx, { id: modelo, modelo, name: MODELOS[modelo].nome, color, pos: new THREE.Vector3(-82.9, cityData.heightAt(-82.9, 37 + i * 6.7), 37 + i * 6.7), heading: Math.PI }));
   for (const [i, [modelo, color, frente]] of GRANDES.entries()) {
     const [x, z] = [-99.8 + i * 6.2, 126 + frente];
-    garage.add(new Vehicle(ctx, { id: modelo, modelo, name: MODELOS[modelo].nome, color, pos: new THREE.Vector3(x, cityData.heightAt(x, z), z), heading: Math.PI }));
+    garage.add(novoVeiculo(ctx, { id: modelo, modelo, name: MODELOS[modelo].nome, color, pos: new THREE.Vector3(x, cityData.heightAt(x, z), z), heading: Math.PI }));
   }
+  for (const it of heliponto.itens) {
+    ix.add({
+      name: it.titulo,
+      pos: it.pos,
+      radius: 1.8,
+      actions: () => [{
+        label: it.acao,
+        run: () => {
+          if (ocupado()) return;
+          ocupa();
+          audio.oneShot('door', it.pos);
+          hud.fade(it.texto, () => {
+            city.prime(it.vai.x, it.vai.z);
+            physics.step();
+            player.teleport(it.vai.clone().setY(it.vai.y + FOOT_OFFSET));
+            player.facing = it.olha;
+            cam.yaw = it.olha + Math.PI;
+            cam.snap();
+          });
+        },
+      }],
+    });
+  }
+  for (const [modelo, color, x, z, heading] of BARCOS) garage.add(novoVeiculo(ctx, { id: modelo, modelo, name: MODELOS[modelo].nome, color, pos: new THREE.Vector3(x, cityData.waterLevelAt(x, z) ?? 0, z), heading }));
+  // e o helicóptero, em cima do hospital
+  garage.add(novoVeiculo(ctx, { id: 'helicoptero', modelo: 'helicoptero', name: MODELOS.helicoptero.nome, color: '#b3201e', pos: heliponto.vaga, heading: heliponto.rumo }));
   const traffic = new Traffic(ctx, garage);
   const places = new Places([bodega, padaria.store, ...comercio]);
   const showMoney = () => {
@@ -332,7 +367,7 @@ async function start(): Promise<void> {
     const filas: Vehicle[][] = [];
     for (const v of garage.list) {
       if (v === drv) continue;
-      const fila = filas.find((f) => f.some((q) => Math.hypot(q.position.x - v.position.x, q.position.z - v.position.z) < (q.kind === 'car' && v.kind === 'car' ? 7.5 : 3)));
+      const fila = filas.find((f) => f.some((q) => Math.hypot(q.position.x - v.position.x, q.position.z - v.position.z) < (q.kind === v.kind && (v.kind === 'car' || v.kind === 'barco') ? (v.kind === 'car' ? 7.5 : 12) : 3)));
       if (fila) fila.push(v);
       else filas.push([v]);
     }
@@ -341,6 +376,8 @@ async function start(): Promise<void> {
       const [nome, sigla] = f.length > 1 ? [`${f.length} veículos`, String(f.length)] : [f[0].modelo.nome, f[0].modelo.sigla];
       pois.push({ x: meio.x, z: meio.z, nome, cor: '#1565c0', sigla });
     }
+    // (com o helicóptero parado em cima, vale a marca dele)
+    for (const h of heliponto.lugares) if (!pois.some((q) => Math.hypot(q.x - h.x, q.z - h.z) < 25)) pois.push({ ...h, cor: '#a3271b', sigla: 'H' });
     bigMap.open(pp.x, pp.z, drv ? drv.heading : player.facing, pois);
   };
   minimap.onOpen = openMap;
@@ -691,14 +728,16 @@ async function start(): Promise<void> {
     player.syncVisual(Math.min(1, dt * 20));
     // dirigindo: câmera atrás do veículo, mais longe no carro
     const drv = garage.driving;
-    cam.follow = drv && Math.abs(drv.speed) > 0.5 && drv.speed > -0.5 ? drv.heading + Math.PI : null;
+    const alt = drv ? drv.altura : player.flying ? player.altitude() : 0;
+    cam.follow = drv?.puxaCamera ? drv.heading + Math.PI : null;
     // (durante a cena de entrar ela fica perto, para dar para ver)
-    cam.minDistance = drv && !player.emCena ? (drv.kind === 'car' ? (drv.modelo.camera ?? 6.8) : drv.kind === 'moto' ? 5.0 : 4.6) : player.flying ? 6 : 0;
+    cam.minDistance = drv && !player.emCena ? (drv.kind === 'car' ? (drv.modelo.camera ?? 6.8) : drv.modelo.camera ?? (drv.kind === 'moto' ? 5.0 : 4.6)) : player.flying ? 6 : 0;
     // voando: dá para afastar bem e olhar quase reto para baixo
-    cam.maxDistance = player.flying ? 30 : Math.max(9, cam.minDistance + 3);
-    cam.minPitch = player.flying ? -1.45 : -1.2;
-    cam.nasAlturas = player.flying && player.altitude() > 25;
-    touchUi?.setMode(!!drv, player.flying ? (player.landing ? 'pousando' : 'voando') : 'nao');
+    const noAr = player.flying || drv?.kind === 'heli';
+    cam.maxDistance = noAr ? 30 : Math.max(9, cam.minDistance + 3);
+    cam.minPitch = noAr ? -1.45 : -1.2;
+    cam.nasAlturas = alt > 25;
+    touchUi?.setMode(!!drv, player.flying ? (player.landing ? 'pousando' : 'voando') : drv?.kind === 'heli' ? 'helicoptero' : 'nao');
     // a mira só vale andando a pé (sentado, dirigindo, voando ou com um painel aberto o ponto some)
     mirando = miraLigada && !drv && !player.flying && !player.anchor && !anyPanel() && !parado;
     player.olhar = mirando ? cam.pitch : null;
@@ -706,7 +745,7 @@ async function start(): Promise<void> {
     ix.update(dt, player.feet(), player.facing, mirando ? { de: camera.position, dir: camera.getWorldDirection(new THREE.Vector3()) } : null);
     const alvo = player.cameraTarget();
     cam.update(real, input, drv ? drv.miraDaCamera(alvo.clone(), real) : alvo);
-    city.mostra(alvo, drv?.kind === 'car' ? 2.4 : drv ? 1.6 : 1.3);
+    city.mostra(alvo, !drv ? 1.3 : drv.kind === 'car' ? 2.4 : drv.kind === 'heli' ? 3 : 1.6);
     nivelaVeiculos(camera.position, touch);
     // câmera colada no personagem (parede atrás): esconde o boneco para não tapar a visão
     player.root.visible = camera.position.distanceTo(player.cameraTarget()) > 0.9;
@@ -722,8 +761,7 @@ async function start(): Promise<void> {
     if (touchUi) touchUi.toqueUsa = mirando && labels.length > 0;
 
     const p = player.root.position;
-    const alt = player.flying ? player.altitude() : 0;
-    flyK += ((player.flying ? THREE.MathUtils.clamp(alt / 120, 0, 1) : 0) - flyK) * Math.min(1, dt * 2);
+    flyK += (THREE.MathUtils.clamp(alt / 120, 0, 1) - flyK) * Math.min(1, dt * 2);
     if (flyK < 0.002) flyK = 0;
     dayNight.fogFar = fogFar + flyK * (FLY_FOG - fogFar);
     city.opts.loadRadius = baseLoad + flyK * (FLY_LOAD - baseLoad);
@@ -733,7 +771,7 @@ async function start(): Promise<void> {
       camera.updateProjectionMatrix();
     }
     // perto do chão: calçadas e meio-fio do bloco embaixo já sólidos para o pouso
-    if (player.flying && alt < 40) city.solidify(p.x, p.z);
+    if (alt > 0 && alt < 40) city.solidify(p.x, p.z);
     // a sombra fica no chão embaixo de quem voa alto
     const focus = alt > 15 ? new THREE.Vector3(p.x, p.y - alt + 15, p.z) : p;
     dayNight.update(real, clock, focus, camera.position);
@@ -763,10 +801,10 @@ async function start(): Promise<void> {
         needs.add('energia', -7 * hours);
         needs.add('sede', -5 * hours);
         needs.add('diversao', 4 * hours);
-      } else needs.add('diversao', (drv.kind === 'moto' ? 8 : 6) * hours);
+      } else needs.add('diversao', (drv.kind === 'car' ? 6 : 8) * hours);
     }
     if (drv) {
-      hud.setVehicle(drv.kmh(), traffic.ahead());
+      hud.setVehicle(drv.kmh(), drv.kind === 'heli' ? { cor: '', texto: `${Math.round(alt)} m de altura` } : drv.kind === 'barco' ? null : traffic.ahead());
     } else if (player.flying) hud.setVehicle(player.speed * 3.6, { cor: '', texto: `${Math.round(alt)} m de altura` });
     else hud.setVehicle(null);
     hud.setNeeds(asNecessidades());
@@ -795,6 +833,7 @@ async function start(): Promise<void> {
     city.update(p.x, p.z, p.y);
     city.agua.update(real);
     lagoa.update(camera.position);
+    heliponto.update(camera.position);
     minimap.update(real, p.x, p.z, cam.yaw, drv ? drv.heading : player.facing, drv ? Math.abs(drv.speed) : player.flying ? player.speed : 0, alt);
 
     fpsFrames++;
@@ -847,6 +886,7 @@ async function start(): Promise<void> {
     const water = cityData.waterLevelAt(here.x, here.z);
     const depth = water === null ? 0 : water - Math.max(ground, here.y - (drv ? 0 : 0.9));
     const lost = here.y < ground - 4;
+    if (drv && !drv.afoga) return;
     if (drv) {
       if (depth > 0.75 || lost) {
         const back = safeCar.get(drv);

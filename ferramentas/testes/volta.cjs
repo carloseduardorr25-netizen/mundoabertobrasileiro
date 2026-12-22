@@ -19,7 +19,8 @@ const { chromium } = require('playwright');
     window.requestAnimationFrame = () => 0;
     const g = window.__game;
     g.city.prime(0, 50, 120);
-    return g.garage.list.map((v) => v.id);
+    // (os barcos e o helicóptero têm o teste deles: agua-ar.cjs)
+    return g.garage.list.filter((v) => v.kind !== 'barco' && v.kind !== 'heli').map((v) => v.id);
   });
   let ruim = 0;
   for (const id of (pedidos ?? ids).filter((_, i) => i % partes === parte - 1)) {

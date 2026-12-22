@@ -3,6 +3,7 @@ import type { Apoio } from '../../player/CharacterModel';
 import { CAMADA_SOMBRA } from '../../world/city/sombras';
 import { AMBULANCIA } from './ambulancia';
 import { MAGRELA18, MAGRELA_MOTOR } from './bicicletas';
+import { BARQUINHO } from './barquinho';
 import { BOMBEIROS } from './bombeiros';
 import { CARRETA } from './carreta';
 import { CIRCULAR } from './circular';
@@ -12,12 +13,16 @@ import { type Estado, FECHADO, type Ficha } from './ficha';
 import type { Nivel } from './forja';
 import { FUSCA } from './fusca';
 import { GOLACO } from './golaco';
+import { HELICOPTERO } from './helicoptero';
 import { HT100 } from './ht100';
 import { HT1600 } from './ht1600';
+import { JETSKI } from './jetski';
 import { KOMBOSA } from './kombosa';
+import { LANCHA } from './lancha';
 import { MAGRELA } from './magrela';
 import { MOTO_AGUA, MOTO_GAS, POPINHA, TITANIA125, TITANIA150, TROVAO } from './motos';
 import { OPALINO } from './opalino';
+import { PEDALINHO } from './pedalinho';
 import { Pintura } from './pintura';
 import { SANTINO } from './santino';
 import { UNICO } from './unico';
@@ -52,6 +57,11 @@ export const FICHAS = {
   escolar: ESCOLAR,
   circular: CIRCULAR,
   carreta: CARRETA,
+  pedalinho: PEDALINHO,
+  barquinho: BARQUINHO,
+  lancha: LANCHA,
+  jetski: JETSKI,
+  helicoptero: HELICOPTERO,
 } satisfies Record<string, Ficha>;
 export type NomeFeito = keyof typeof FICHAS;
 
@@ -141,6 +151,19 @@ const VAGAS: Record<'celular' | 'computador', [number, Nivel][]> = {
   computador: [[4, 0], [9, 1], [16, 2]],
 };
 
+/** Tampa que ninguém vê na boca do barco: a água, desenhada depois, não passa por ela. */
+const TAMPA = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, side: THREE.DoubleSide });
+function tampaDaBoca(boca: NonNullable<Ficha['boca']>): THREE.Mesh {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(boca.flat(2), 3));
+  g.setIndex(boca.slice(1).flatMap((_, i) => [i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3]));
+  const m = new THREE.Mesh(g, TAMPA);
+  m.name = 'boca do barco';
+  // (depois das coisas transparentes de dentro e antes da água)
+  m.renderOrder = 1;
+  return m;
+}
+
 const todos: Feito[] = [];
 const L = new THREE.Vector3();
 const F = new THREE.Vector3();
@@ -156,6 +179,7 @@ export class Feito {
   private vidro: THREE.Mesh;
   /** Interior das portas e tampas: só aparece com alguma aberta. */
   private aberto: THREE.Mesh | null = null;
+  private boca: THREE.Mesh | null = null;
   private nivel: Nivel = 3;
   /** Nos compridos: até onde vai o meio dele (z), para a distância contar da ponta mais perto. */
   private meio: [number, number] = [0, 0];
@@ -189,6 +213,12 @@ export class Feito {
       this.aberto.name = `por dentro: ${nome}`;
       this.aberto.receiveShadow = true;
       pai.add(this.aberto);
+    }
+    const { boca } = this.ficha;
+    if (boca) {
+      this.boca = tampaDaBoca(boca);
+      this.boca.visible = false;
+      pai.add(this.boca);
     }
     longe.chapa.computeBoundingBox();
     const { min, max } = longe.chapa.boundingBox!;
@@ -229,6 +259,7 @@ export class Feito {
     const m = malha(this.nome, n);
     this.chapa.geometry = m.chapa;
     this.vidro.visible = !!m.vidro;
+    if (this.boca) this.boca.visible = n < 3;
     if (m.vidro) this.vidro.geometry = m.vidro;
     if (this.aberto && m.aberto) this.aberto.geometry = m.aberto;
   }
