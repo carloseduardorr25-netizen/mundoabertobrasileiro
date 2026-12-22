@@ -1,10 +1,16 @@
 import * as THREE from 'three';
 import { plaqueTexture } from './textures';
 import type { Action } from '../interaction/Interaction';
-import { CharacterModel, OUTFITS, UNIFORME_PADARIA, type Look, type Outfit } from '../player/CharacterModel';
+import { CharacterModel, OUTFITS, UNIFORME_PADARIA, type Outfit } from '../player/CharacterModel';
+import { freguesLook } from './comercio/gente';
 import { brl } from '../economy/Wallet';
 import type { Job } from '../economy/Jobs';
-import { CeilingFan, Storefront, fanSwitch, shelfProducts } from './Storefront';
+import { CeilingFan, Storefront, fanSwitch } from './Storefront';
+import { bandeja, bolo, carrinhoDeAssadeiras, cestoDePaes, cuba, fornoDePadaria, maquinaDeCafe, mesaRedonda, panela, paoDoce, paoFrances, relogioDePonto } from './dentro/cozinha';
+import { TELA_ACESA, VITRINE, type Molde } from './dentro/molde';
+import { COMIDA, PACOTE, QUADRO, TELA, balcao, caixaRegistradora, estante, etiquetas, geladeiraDeVidro, lixeira, planta, portaDeVidro, quadro, sacoDeitado, tamborete } from './dentro/moveis';
+import { SORTIMENTO, caixinha, enche } from './dentro/produtos';
+import { sorteio } from './dentro/texturas';
 import { seat } from '../interaction/props';
 import { greeting, type ShopCtx } from './Bodega';
 import padaria from '../data/padaria.json';
@@ -44,36 +50,6 @@ function randomOrder(): Order {
   return o;
 }
 
-/**
- * Aparência de um freguês: a mesma pessoa tem sempre o mesmo rosto (sai do nome), só a roupa muda.
- */
-function freguesLook(f: { nome: string; jeito: string }): Look {
-  let h = 7;
-  for (const c of f.nome) h = (h * 31 + c.charCodeAt(0)) % 9973;
-  const mulher = f.jeito === 'senhora' || f.jeito === 'moça';
-  const velho = f.jeito === 'senhora' || f.jeito === 'senhor';
-  const pele = f.nome === 'Galego' ? '#e8b48c' : ['#d9a37a', '#b07a52', '#8a5a3b', '#6b4430', '#c08a5e', '#a06a44'][h % 6];
-  const cabelo = f.nome === 'Galego' ? '#a8763a' : velho ? ['#d6d6d2', '#9a9690', '#4a4642'][h % 3] : ['#1a1410', '#2b1a10', '#0f0c0a'][h % 3];
-  const cor = () => pick(['#e0443a', '#f2c12e', '#2c63b8', '#f28ab0', '#6a3fa0', '#2f8f3a', '#e98d2f', '#3aa6a0', '#f4efe2']);
-  const baixo = pick(['#2f4f86', '#3a3a3a', '#5a4a3a', '#6a6f4a', '#1f2f55']);
-  const camisa = cor();
-  const roupa: Outfit = { name: 'freguês', shirt: camisa, stripe: pick(['#f4efe2', '#ffffff', '#ffd21f', '#f28ab0'].filter((c) => c !== camisa)), shorts: baixo, cap: null, sandal: pick(['#f2d21b', '#3b2616', '#2c63b8', '#e8d9a6', '#1d1d1d']) };
-  if (mulher) {
-    roupa.estampa = velho || Math.random() < 0.4 ? 'flores' : 'faixa';
-    roupa.saia = velho || Math.random() < 0.5;
-    if (roupa.estampa === 'flores') roupa.shorts = velho ? camisa : baixo;
-  } else if (velho) {
-    roupa.estampa = 'botoes';
-    roupa.shirt = pick(['#f2f2ee', '#cfe0ea', '#e8dcc0', '#c9d8c0']);
-  } else {
-    roupa.estampa = pick(['time', 'faixa', 'listras', 'surfe', 'regata'] as const);
-    roupa.numero = String(2 + (h % 10));
-    if (roupa.estampa === 'regata') roupa.shirt = pick(['#f2f2ee', '#1d1d1d', '#c62828']);
-    if (Math.random() < 0.35) roupa.cap = cor();
-  }
-  return { skin: pele, hair: cabelo, mulher, idosa: velho, solto: mulher && !velho && h % 3 !== 0, belly: h % 3 === 1, mustache: f.jeito === 'senhor' && h % 2 === 0, outfit: roupa };
-}
-
 interface Customer {
   name: string;
   model: CharacterModel;
@@ -102,16 +78,19 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
     w: 10,
     ext: '#f2d07b',
     barra: '#8a3b12',
-    dentro: 'prateleiras',
-    int: '#fff4dc',
-    floor: '#d9d2c3',
     sign: 'PADARIA PÃO QUENTE',
     sub: 'PÃO FRANCÊS • TAPIOCA • CAFÉ',
     signBg: '#fff7df',
     signFg: '#8a3b12',
     owner: 'Dona Fátima',
+    piso: ['granilite', '#f2ece0'],
+    paredes: [{ ate: 1.5, mat: 'azulejo', cor: '#ffffff' }, { ate: 1.6, mat: 'azulejo', cor: '#c8743a' }, { mat: 'tinta', cor: '#fbeecb' }],
+    teto: ['forro', '#ffffff'],
+    lampada: '#fff8ea',
   });
   const { x0, x1, zb, F } = s;
+  const { m, vidro } = s.sala;
+  const poe = (x: number, y: number, z: number, ry: number, fn: () => void) => m.em(x, F + y, z, ry, fn);
 
   // ---------- balcão da frente ----------
   const counterZ = -13.4;
@@ -119,23 +98,71 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
   const cEnd = x1 - 1.4; // vão de passagem para trás do balcão
   const cLen = cEnd - cStart;
   const cMid = (cStart + cEnd) / 2;
-  const wood = b.mat('#8a5a35', { roughness: 0.6 });
-  b.box([cLen, 1.0, 0.6], [cMid, F + 0.5, counterZ], wood);
-  b.box([cLen + 0.05, 0.05, 0.7], [cMid, F + 1.02, counterZ], b.mat('#e8e0cc', { roughness: 0.35 }), { collide: false });
-  // vitrine de bolos
-  const glass = new THREE.MeshStandardMaterial({ color: '#cfe8f0', transparent: true, opacity: 0.25, roughness: 0.05 });
-  b.box([1.6, 0.45, 0.55], [x0 + 2.6, F + 1.27, counterZ], glass, { collide: false, shadow: false });
-  for (let i = 0; i < 3; i++) b.cylinder(0.18, 0.12, [x0 + 2.1 + i * 0.5, F + 1.12, counterZ], b.mat(['#f2c94c', '#7a4a2a', '#f4efe2'][i]), { collide: false });
-  // caixa registradora
+  poe(cMid, 0, counterZ, 0, () => {
+    balcao(m, cLen, 0.6, 1.02, ['compensado', '#b5713c'], ['granito', '#e6ddcb'], { friso: '#d8dcdf' });
+    // frisos de alumínio e o painel do nome na frente
+    m.mat('inox');
+    for (const y of [0.3, 0.72]) m.bloco([cLen, 0.03, 0.008], [0, y, 0.304], '#d8dcdf', { faces: 'fc', tapa: false });
+  });
+  b.physics.addStaticBox([cLen, 1.04, 0.62], [cMid, F + 0.52, counterZ]);
+  // vitrine de doces em cima do balcão: bolos e pudim nos pratos de pé
+  poe(x0 + 2.6, 1.02, counterZ, 0, () => {
+    m.mat('inox');
+    m.bloco([1.66, 0.025, 0.58], [0, 0, 0], '#c9ced2', { tapa: false });
+    for (const x of [-0.81, 0.81]) for (const z of [-0.27, 0.27]) m.bloco([0.016, 0.44, 0.016], [x, 0.025, z], '#c9ced2', { faces: 'ftde', tapa: false });
+    bolo(m, -0.52, 0.025, 0, 0.17, 0.13, COMIDA.boloMilho);
+    bolo(m, 0, 0.025, 0, 0.17, 0.15, COMIDA.boloChoc);
+    bolo(m, 0.52, 0.025, 0, 0.16, 0.12, COMIDA.pudim);
+  });
+  vidro.em(x0 + 2.6, F + 1.045, counterZ, 0, () => {
+    vidro.mat('liso', 0, { brilho: 0.9 });
+    vidro.bloco([1.63, 0.44, 0.555], [0, 0, 0], '#dcecf0', { faces: 'fdec', tapa: false });
+  });
+  // caixa registradora, baleiro de caixinhas e o porta-guardanapo
   const caixaX = x0 + 1.0;
-  b.box([0.45, 0.25, 0.4], [caixaX, F + 1.17, counterZ - 0.05], b.mat('#3a3a3a'), { collide: false });
-  b.box([0.3, 0.12, 0.05], [caixaX, F + 1.36, counterZ - 0.18], b.mat('#1d4d2a', { emissive: '#0b3a14' }), { collide: false });
-  b.plane(1.6, 0.4, [cMid + 1.2, 2.55, zb + 0.13], plaqueTexture(['PÃO SAINDO 5H30 E 16H'], '#8a3b12', '#fff7df'));
-  b.plane(1.2, 0.35, [x1 - 0.12, 2.2, -13.0], plaqueTexture(['SÓ FUNCIONÁRIOS'], '#ffffff', '#b3261e'), undefined, -Math.PI / 2);
+  poe(caixaX, 1.02, counterZ - 0.05, Math.PI, () => caixaRegistradora(m));
+  poe(caixaX + 0.45, 1.02, counterZ + 0.12, 0, () => {
+    for (let i = 0; i < 6; i++) caixinha(m, 24 + 16 + i, -0.08 + (i % 3) * 0.1, Math.floor(i / 3) * 0.07, 0.06 - Math.floor(i / 3) * 0.06, 0.095, 0.06, 0.12);
+  });
+  poe(cMid + 1.6, 1.02, counterZ - 0.02, 0, () => {
+    // estufa de salgados
+    m.mat('inox');
+    m.bloco([0.9, 0.05, 0.42], [0, 0, 0], '#c9ced2', { tapa: false });
+    m.bloco([0.9, 0.03, 0.42], [0, 0.33, 0], '#c9ced2', { faces: 'ftdecb', tapa: false });
+    for (const x of [-0.44, 0.44]) for (const z of [-0.2, 0.2]) m.bloco([0.016, 0.3, 0.016], [x, 0.04, z], '#c9ced2', { faces: 'ftde', tapa: false });
+    m.aceso(VITRINE, () => m.bloco([0.8, 0.01, 0.05], [0, 0.322, 0.1], '#ffd9a0', { faces: 'b', tapa: false }));
+    for (let i = 0; i < 18; i++) {
+      const [x, z] = [-0.37 + (i % 9) * 0.092, -0.08 + Math.floor(i / 9) * 0.16];
+      m.miudo(x, 0.1, z, [0, 1, 0.3], () => {
+        m.mat('comida', i % 9 < 4 ? COMIDA.frango : i % 9 < 7 ? COMIDA.farofa : COMIDA.pao, { brilho: 0.2 });
+        if (i % 9 < 4) m.torno([[0.03, 0], [0.034, 0.025], [0.004, 0.085]], [x, 0.05, z], '#f2c890', 7);
+        else m.fofo([0.08, 0.045, 0.11], [x, 0.05, z], '#ffe2b8', { m: 2, quina: 3, tapa: false });
+      });
+    }
+  });
+  vidro.em(cMid + 1.6, F + 1.07, counterZ - 0.02, 0, () => {
+    vidro.mat('liso', 0, { brilho: 0.9 });
+    vidro.bloco([0.89, 0.28, 0.41], [0, 0, 0], '#ffeccc', { faces: 'fde', tapa: false });
+  });
+  b.plane(1.9, 0.48, [x0 + 4.9, 2.98, zb + 0.215], plaqueTexture(['PÃO SAINDO 5H30 E 16H'], '#8a3b12', '#fff7df'));
+  b.plane(1.2, 0.35, [x1 - 0.21, 2.5, -13.9], plaqueTexture(['SÓ FUNCIONÁRIOS'], '#ffffff', '#b3261e'), undefined, -Math.PI / 2);
 
   // ---------- bancada do fundo (estações do balconista) ----------
   const benchZ = zb + 0.65;
-  b.box([7.4, 0.95, 0.7], [x1 - 0.2 - 3.7, F + 0.475, benchZ], b.mat('#c9c2b0', { roughness: 0.4 }));
+  const benchX = x1 - 0.2 - 3.7;
+  poe(benchX, 0, benchZ, 0, () => {
+    balcao(m, 7.4, 0.7, 0.95, ['azulejo', '#f4f1ea'], ['inox', '#dfe3e6']);
+    // portas de armário embaixo
+    m.mat('compensado');
+    for (let i = 0; i < 9; i++) {
+      const x = -3.28 + i * 0.82;
+      m.bloco([0.74, 0.62, 0.018], [x, 0.16, 0.359], '#e8dcc4', { faces: 'fdecb', tapa: false });
+      m.mat('inox');
+      m.bloco([0.015, 0.14, 0.02], [x + (i % 2 ? -0.31 : 0.31), 0.5, 0.375], '#c9ced2', { faces: 'fdecb', tapa: false });
+      m.mat('compensado');
+    }
+  });
+  b.physics.addStaticBox([7.4, 0.95, 0.7], [benchX, F + 0.475, benchZ]);
   const stationZ = benchZ + 0.25;
   const st = {
     pao: v(x0 + 3.4, F + 1.05, stationZ),
@@ -143,56 +170,94 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
     bolo: v(x0 + 6.4, F + 1.05, stationZ),
     cafe: v(x0 + 8.0, F + 1.05, stationZ),
   };
-  // cesto de pão francês (cheio de pãezinhos)
-  b.box([0.7, 0.18, 0.45], [st.pao.x, F + 1.04, benchZ], b.mat('#b5813c'), { collide: false });
-  const paezinhos = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 8, 6), b.mat('#d9973f'), 14);
-  for (let i = 0; i < 14; i++) {
-    const lugar = v(st.pao.x - 0.25 + (i % 5) * 0.12, F + 1.15 + Math.floor(i / 10) * 0.05, benchZ - 0.12 + (Math.floor(i / 5) % 3) * 0.12);
-    paezinhos.setMatrixAt(i, new THREE.Matrix4().makeScale(1.5, 0.8, 1).setPosition(lugar));
-  }
+  // cesto de pão francês (o pão some conforme vai saindo)
+  poe(st.pao.x, 0.95, benchZ, 0, () => cestoDePaes(m, 0.72, 0.46, 0));
+  const PAES = 22;
+  const paezinhos = s.sala.movel([st.pao.x, F + 0.97, benchZ], (t) => {
+    const r = sorteio(8);
+    for (let i = 0; i < PAES; i++) {
+      const c = i < 14 ? 0 : 1;
+      const x = c ? -0.2 + (i % 4) * 0.13 : -0.26 + (i % 5) * 0.13;
+      const z = c ? -0.06 + Math.floor((i - 14) / 4) * 0.13 : -0.14 + Math.floor(i / 5) * 0.13;
+      paoFrances(t, x, 0.012 + c * 0.055, z, Math.PI / 2 + (r() - 0.5) * 0.9, 1, r() < 0.3 ? '#f2ddc0' : '#ffffff');
+    }
+  });
   b.scene.add(paezinhos);
   const FORNADA = 40;
   let breadStock = FORNADA;
   const showBread = () => {
-    paezinhos.count = Math.min(14, Math.ceil((breadStock / FORNADA) * 14));
-    paezinhos.visible = paezinhos.count > 0;
+    const n = Math.min(PAES, Math.ceil((breadStock / FORNADA) * PAES));
+    const g = paezinhos.geometry;
+    if (g.index) g.setDrawRange(0, (g.index.count / PAES) * n);
+    paezinhos.visible = n > 0;
   };
-  // bandeja de pão doce
-  b.box([0.6, 0.03, 0.4], [st.paodoce.x, F + 0.97, benchZ], b.mat('#9aa0a6', { metalness: 0.5 }), { collide: false });
-  for (let i = 0; i < 6; i++) b.box([0.14, 0.07, 0.12], [st.paodoce.x - 0.2 + (i % 3) * 0.2, F + 1.02, benchZ - 0.08 + Math.floor(i / 3) * 0.16], b.mat('#e6b35a'), { collide: false });
-  // bolo de milho inteiro
-  b.cylinder(0.22, 0.14, [st.bolo.x, F + 1.02, benchZ], b.mat('#f2c94c'), { collide: false });
-  b.box([0.2, 0.01, 0.03], [st.bolo.x + 0.3, F + 0.96, benchZ], b.mat('#cfd3d6', { metalness: 0.7 }), { collide: false });
-  // máquina de café
-  b.box([0.45, 0.6, 0.4], [st.cafe.x, F + 1.25, benchZ], b.mat('#9c1f1f', { roughness: 0.4 }), { collide: false });
-  b.box([0.3, 0.05, 0.1], [st.cafe.x, F + 1.12, benchZ + 0.22], b.mat('#444'), { collide: false });
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.09, 10), b.mat('#ffffff'));
-  cup.position.set(st.cafe.x, F + 1.0, benchZ + 0.22);
+  // bandeja de pão doce, bolo de milho com a faca e a máquina de café
+  poe(st.paodoce.x, 0.95, benchZ, 0, () => {
+    bandeja(m, 0.66, 0.44);
+    for (let i = 0; i < 12; i++) paoDoce(m, -0.24 + (i % 4) * 0.16, 0.012, -0.13 + Math.floor(i / 4) * 0.13, (i % 3) * 0.2 - 0.2);
+  });
+  poe(st.bolo.x, 0.95, benchZ, 0, () => {
+    bolo(m, 0, 0, 0, 0.22, 0.12, COMIDA.boloMilho);
+    m.mat('inox');
+    m.bloco([0.2, 0.004, 0.028], [0.38, 0, 0.06], '#e6eaec', { tapa: false });
+    m.mat('madeira', 0, { gira: true });
+    m.bloco([0.11, 0.016, 0.024], [0.53, 0, 0.06], '#5a3a22', { tapa: false });
+    m.bloco([0.36, 0.018, 0.24], [0.44, -0.001, -0.14], '#c99a62', { tapa: false });
+  });
+  poe(st.cafe.x, 0.95, benchZ, 0, () => maquinaDeCafe(m, '#b3261e'));
+  const cup = s.sala.movel([st.cafe.x, F + 1.05, benchZ + 0.12], (t) => {
+    t.mat('azulejo', 0, { brilho: 0.6 });
+    t.cilindro(0.03, 0.04, 0.08, [0, 0, 0], '#ffffff', { lados: 10, corTampa: '#8a5a34', tapa: false });
+  });
   cup.visible = false;
   b.scene.add(cup);
-  // forno grande no canto
-  b.box([1.6, 1.8, 1.3], [x0 + 1.0, F + 0.9, zb + 0.85], b.mat('#7d8085', { metalness: 0.4, roughness: 0.4 }));
-  const ovenGlass = new THREE.MeshStandardMaterial({ color: '#3a2a1a', emissive: '#000000' });
-  b.box([1.0, 0.5, 0.02], [x0 + 1.0, F + 1.1, zb + 1.51], ovenGlass, { collide: false });
+  // forno grande no canto, com a brasa atrás do vidro quando tem fornada
+  poe(x0 + 1.0, 0, zb + 0.85, 0, () => fornoDePadaria(m, 1.6, 1.3, 1.65, s.H - F));
+  b.physics.addStaticBox([1.6, 1.8, 1.3], [x0 + 1.0, F + 0.9, zb + 0.85]);
+  const brasa = s.sala.movel([x0 + 1.0, F, zb + 1.5], (t) => {
+    t.aceso(TELA_ACESA, () => {
+      t.mat('telas', TELA.forno);
+      for (const y of [0.42, 1.02]) t.quad([-0.6, y, 0.037], [0.44, y, 0.037], [0.44, y + 0.32, 0.037], [-0.6, y + 0.32, 0.037], '#ffffff');
+    });
+  });
+  brasa.visible = false;
+  b.scene.add(brasa);
+  poe(x0 + 2.1, 0, zb + 0.6, 0, () => carrinhoDeAssadeiras(m, 0.44, 0.6, 1.7, 9));
+  b.physics.addStaticBox([0.46, 1.7, 0.6], [x0 + 2.1, F + 0.85, zb + 0.6]);
+  // sacos de farinha de trigo encostados
+  for (let i = 0; i < 3; i++) poe(x0 + 0.52, i * 0.2, -16.75 + (i % 2) * 0.04, Math.PI / 2, () => sacoDeitado(m, 0.62, 0.21, 0.42, '#f2ecdc', PACOTE.farinha));
+  b.physics.addStaticBox([0.44, 0.62, 0.64], [x0 + 0.52, F + 0.31, -16.75]);
+  // cestos inclinados na parede do fundo, prateleira com formas e o relógio
+  for (let i = 0; i < 4; i++) {
+    m.em(x0 + 3.5 + i * 0.95, F + 1.72, zb + 0.44, 0, () => cestoDePaes(m, 0.86, 0.42, 13, 5 + i), 0.5);
+    m.mat('madeira', 0, { gira: true });
+    poe(x0 + 3.5 + i * 0.95, 1.6, zb + 0.4, 0, () => m.bloco([0.9, 0.03, 0.4], [0, 0, 0], '#a87443', { faces: 'fdecb' }));
+  }
+  poe(x0 + 8.1, 1.85, zb + 0.4, 0, () => {
+    m.mat('inox');
+    m.bloco([2.6, 0.025, 0.36], [0, 0, 0], '#c9ced2', { faces: 'fdecb' });
+    for (let i = 0; i < 4; i++) panela(m, -1.05 + i * 0.36, 0.025, 0, 0.13 - i * 0.012, 0.16 - i * 0.02, '#d5dade', i % 2 === 0);
+    enche(m, SORTIMENTO.mercearia, 0.3, 1.25, 0.026, 0.02, 41, 0.1);
+  });
+  poe(x0 + 8.1, 2.62, zb + 0.21, 0, () => {
+    m.mat('quadros', QUADRO.relogio);
+    m.disco2(0.17, [0, 0, 0.02], '#ffffff', 20);
+  });
   const ovenPos = v(x0 + 1.0, F + 1.1, zb + 1.9);
   let baking = -1; // minutos que faltam (-1 = vazio)
   let ovenOn = false;
   const ovenSound = ctx.audio.loop('flame', ovenPos, 0.15, 5);
   // geladeira de leite (vertical, de vidro)
   const fridgePos = v(x1 - 0.55, F, -16.2);
-  b.box([0.7, 1.9, 0.8], [fridgePos.x, F + 0.95, fridgePos.z], b.mat('#e9ecef', { roughness: 0.3 }));
-  const fridgeDoor = new THREE.Group();
-  fridgeDoor.position.set(fridgePos.x - 0.36, F + 1.0, fridgePos.z - 0.3);
-  const glassDoor = new THREE.Mesh(new THREE.BoxGeometry(0.02, 1.6, 0.6), new THREE.MeshStandardMaterial({ color: '#bfe3ff', emissive: '#2a4f6a', transparent: true, opacity: 0.6 }));
-  glassDoor.position.z = 0.3;
-  fridgeDoor.add(glassDoor);
+  const leite = (t: Molde, xa: number, xb: number, y: number, z: number, i: number) => enche(t, [{ tipo: 'pacote', ids: i % 2 ? [PACOTE.leite, PACOTE.leitepo] : [PACOTE.leite], w: 0.11, h: 0.24, d: 0.1, n: 5 }], xa, xb, y, z, 60 + i, 0.05);
+  poe(fridgePos.x, 0, fridgePos.z, -Math.PI / 2, () => geladeiraDeVidro(m, vidro, 0.8, 0.7, 1.9, leite, false));
+  b.physics.addStaticBox([0.7, 1.9, 0.8], [fridgePos.x, F + 0.95, fridgePos.z]);
+  const fridgeDoor = s.sala.movel([fridgePos.x - 0.36, F + 1.0, fridgePos.z - 0.38], (t) => portaDeVidro(t, 0.76, 1.3), true);
   b.scene.add(fridgeDoor);
   let fridgeOpen = 0;
-  for (let i = 0; i < 8; i++) b.box([0.05, 0.22, 0.14], [fridgePos.x - 0.3, F + 0.5 + Math.floor(i / 4) * 0.5, fridgePos.z - 0.22 + (i % 4) * 0.15], b.mat('#f4f7ff'), { collide: false, shadow: false });
   // pia dos funcionários (lavar as mãos)
   const sinkPos = v(x1 - 1.0, F + 1.0, benchZ);
-  b.box([0.5, 0.06, 0.4], [sinkPos.x, F + 0.97, benchZ], b.mat('#cfd3d6', { metalness: 0.6 }), { collide: false });
-  b.cylinder(0.015, 0.25, [sinkPos.x, F + 1.1, benchZ - 0.15], b.mat('#c9ccd0', { metalness: 0.8 }), { collide: false });
+  poe(sinkPos.x, 0.952, benchZ, 0, () => cuba(m, 0.46, 0.34));
   ctx.ix.add({
     name: 'Pia',
     pos: sinkPos.clone().add(v(0, 0, 0.35)),
@@ -210,29 +275,41 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
   });
   // lixeira
   const binPos = v(x1 - 0.5, F, -14.4);
-  b.cylinder(0.2, 0.55, [binPos.x, F + 0.28, binPos.z], b.mat('#2f7d32'));
+  poe(binPos.x, 0, binPos.z, 0, () => lixeira(m, '#2f7d32', 0.2, 0.55));
+  b.physics.addStaticCylinder(0.2, 0.55, [binPos.x, F + 0.28, binPos.z]);
   // relógio de ponto na parede
   const pontoPos = v(x0 + 0.14, F + 1.45, -15.6);
-  b.box([0.08, 0.4, 0.3], [pontoPos.x, pontoPos.y, pontoPos.z], b.mat('#c7c2b4'), { collide: false });
-  b.box([0.01, 0.12, 0.2], [pontoPos.x + 0.045, pontoPos.y + 0.08, pontoPos.z], b.mat('#1d4d2a', { emissive: '#0b3a14' }), { collide: false });
-  b.plane(0.5, 0.18, [x0 + 0.11, F + 1.85, -15.6], plaqueTexture(['PONTO'], '#ffffff', '#1d1d1d'), undefined, Math.PI / 2);
+  poe(x0 + 0.2, 1.45, -15.6, Math.PI / 2, () => relogioDePonto(m));
+  b.plane(0.5, 0.18, [x0 + 0.21, F + 1.82, -15.6], plaqueTexture(['PONTO'], '#ffffff', '#1d1d1d'), undefined, Math.PI / 2);
 
   // ---------- lado do freguês ----------
   for (const [tx, tz] of [
     [x0 + 1.1, -10.4],
     [x0 + 1.1, -12.0],
   ]) {
-    b.cylinder(0.4, 0.04, [tx, F + 0.75, tz], b.mat('#f4f4f0'), { collide: false });
-    b.cylinder(0.05, 0.73, [tx, F + 0.37, tz], b.mat('#9aa0a6'));
+    poe(tx, 0, tz, 0.2, () => mesaRedonda(m, 0.4, '#ece6da'));
+    b.physics.addStaticCylinder(0.12, 0.73, [tx, F + 0.37, tz]);
     for (const dx of [-0.55, 0.55]) {
-      b.cylinder(0.18, 0.45, [tx + dx, F + 0.22, tz], b.mat('#c62828'));
+      poe(tx + dx, 0, tz, 0, () => tamborete(m, 0.46, ['compensado', '#c23a2c'], '#8f9599', 0.17));
+      b.physics.addStaticCylinder(0.18, 0.45, [tx + dx, F + 0.22, tz]);
       seat(ctx, 'Banquinho', v(tx + dx, F + 0.49, tz), dx < 0 ? Math.PI / 2 : -Math.PI / 2, () => tableActions(), 'Sentar', -0.6);
     }
   }
   // prateleira de pacotes (biscoito, café, leite em pó) na parede direita
-  b.box([0.4, 1.9, 2.6], [x1 - 0.4, F + 0.95, -10.9], b.mat('#8a5a35'), { collide: true });
-  for (const y of [0.48, 0.98, 1.48]) b.box([0.42, 0.03, 2.6], [x1 - 0.72, F + y, -10.9], b.mat('#6b4a2e'), { collide: false });
-  shelfProducts(b, -12.1, -9.7, x1 - 0.78, [F + 0.5, F + 1.0, F + 1.5], ['#e0443a', '#f2c12e', '#2c63b8', '#f4efe2', '#8a4b2a'], 11, true);
+  poe(x1 - 0.42, 0, -10.9, -Math.PI / 2, () => {
+    const ys = [0.14, 0.6, 1.06, 1.5];
+    estante(m, 2.6, 0.42, 1.9, ys, 'compensado', '#d2a873', { divisorias: 1 });
+    ys.forEach((y, i) => {
+      for (const [a, c] of [[-1.24, -0.04], [0.04, 1.24]]) enche(m, [SORTIMENTO.graos, SORTIMENTO.mercearia, SORTIMENTO.mercearia, SORTIMENTO.limpeza][i], a, c, y + 0.026, 0.05, 31 + i * 9 + (a > 0 ? 4 : 0), 0.05);
+      etiquetas(m, -1.24, 1.24, y + 0.012, 0.202, 8);
+    });
+  });
+  b.physics.addStaticBox([0.42, 1.9, 2.6], [x1 - 0.42, F + 0.95, -10.9]);
+  // quadros, planta na entrada e o aviso de não fumar
+  poe(x0 + 0.21, 1.95, -11.2, Math.PI / 2, () => quadro(m, QUADRO.jangada, 0.8, 0.62));
+  poe(x0 + 0.21, 1.9, -12.9, Math.PI / 2, () => quadro(m, QUADRO.fumar, 0.32, 0.32));
+  poe(x1 - 0.21, 2.35, -10.6, -Math.PI / 2, () => quadro(m, QUADRO.calendario, 0.42, 0.55));
+  poe(x0 + 0.5, 0, -9.5, 0.4, () => planta(m, 0.8));
 
   const fans = [new CeilingFan(ctx, v(cx - 1.5, s.H - 0.4, -11.2), () => s.open), new CeilingFan(ctx, v(cx + 1.5, s.H - 0.4, -16.2), () => s.open)];
   fanSwitch(ctx, v(x0 + 0.11, F + 1.4, -13.9), Math.PI / 2, fans, () => s.open);
@@ -252,22 +329,10 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
     });
   // geladeira de bebidas do freguês (porta de vidro), na parede direita
   const coolerPos = v(x1 - 0.42, F, -12.85);
-  b.box([0.66, 1.8, 0.76], [coolerPos.x, F + 0.9, coolerPos.z], b.mat('#c62828', { roughness: 0.4 }));
-  b.plane(0.6, 0.2, [coolerPos.x - 0.34, F + 1.68, coolerPos.z], plaqueTexture(['GELADINHO'], '#c62828', '#ffffff'), undefined, -Math.PI / 2);
-  const coolerLight = b.mat('#eaf4ff', { emissive: '#bcd8ff' });
-  b.box([0.02, 1.2, 0.62], [coolerPos.x - 0.33, F + 0.95, coolerPos.z], coolerLight, { collide: false, shadow: false });
-  for (let i = 0; i < 12; i++) {
-    const col = ['#f4f7ff', '#2e7d32', '#6d4c41', '#1565c0'][i % 4];
-    b.box([0.08, 0.2, 0.08], [coolerPos.x - 0.22, F + 0.5 + Math.floor(i / 4) * 0.36, coolerPos.z - 0.22 + (i % 4) * 0.15], b.mat(col), { collide: false, shadow: false });
-  }
-  const coolerDoor = new THREE.Group();
-  coolerDoor.position.set(coolerPos.x - 0.35, F + 0.95, coolerPos.z + 0.36);
-  const coolerGlass = new THREE.Mesh(
-    new THREE.BoxGeometry(0.03, 1.5, 0.7),
-    new THREE.MeshStandardMaterial({ color: '#cfe8ff', transparent: true, opacity: 0.35, roughness: 0.05 }),
-  );
-  coolerGlass.position.z = -0.35;
-  coolerDoor.add(coolerGlass);
+  const bebidas = (t: Molde, xa: number, xb: number, y: number, z: number, i: number) => enche(t, SORTIMENTO.refris, xa, xb, y, z, 80 + i * 3, 0.04);
+  poe(coolerPos.x - 0.02, 0, coolerPos.z, -Math.PI / 2, () => geladeiraDeVidro(m, vidro, 0.76, 0.66, 1.9, bebidas, false));
+  b.physics.addStaticBox([0.66, 1.9, 0.76], [coolerPos.x - 0.02, F + 0.95, coolerPos.z]);
+  const coolerDoor = s.sala.movel([coolerPos.x - 0.37, F + 1.0, coolerPos.z - 0.36], (t) => portaDeVidro(t, 0.72, 1.3), true);
   b.scene.add(coolerDoor);
   let coolerOpen = false;
   ctx.ix.add({
@@ -643,8 +708,7 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
       if (baking === 0) ctx.hud.toast('A fornada tá pronta! Tira do forno.');
     }
     const hot = baking >= 0;
-    ovenGlass.emissive.set(hot ? '#ff6a00' : '#000000');
-    ovenGlass.color.set(hot ? '#ff9b3d' : '#3a2a1a');
+    brasa.visible = hot;
     if (hot !== ovenOn) {
       ovenOn = hot;
       ctx.audio.setOn(ovenSound, hot);
@@ -653,7 +717,7 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
     fridgeOpen = Math.max(0, fridgeOpen - dt);
     fridgeDoor.rotation.y += ((fridgeOpen > 0 ? -1.3 : 0) - fridgeDoor.rotation.y) * Math.min(1, dt * 6);
     if (coolerOpen && (ctx.player.feet().distanceTo(coolerPos) > 2.4 || !s.open)) coolerOpen = false;
-    coolerDoor.rotation.y += ((coolerOpen ? 1.4 : 0) - coolerDoor.rotation.y) * Math.min(1, dt * 6);
+    coolerDoor.rotation.y += ((coolerOpen ? -1.4 : 0) - coolerDoor.rotation.y) * Math.min(1, dt * 6);
     earlyConfirm = Math.max(0, earlyConfirm - dt);
     const feet = ctx.player.feet();
     const inside = s.inside(feet);

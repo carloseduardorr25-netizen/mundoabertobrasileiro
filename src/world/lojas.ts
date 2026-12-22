@@ -3,7 +3,6 @@ import type { Builder } from './Builder';
 import type { FacName } from './city/fachadas';
 import { COL, cor } from './city/malha';
 import { signTexture, steelDoorTexture } from './textures';
-import type { PlaceId } from '../economy/Schedule';
 
 /**
  * Fachadas do comércio da avenida (lado norte, frente para o sul em z = -9): paredes de reboco
@@ -110,206 +109,36 @@ export function batentes(b: Builder, v0: number, v1: number, piso: number, vh: n
   k.parede('concreto', '+z', z1, v0, v1, 0, piso, COL.concreto);
 }
 
-// ------------------------------------------------------------------ lojas sem interior
-
-export interface Loja {
-  id: PlaceId;
-  nome: string;
-  sub?: string;
-  cor: string;
-  barra: string;
-  bg: string;
-  fg: string;
-  largura: number;
-  andar?: boolean;
-  dentro: 'telas' | 'mesas' | 'prateleiras' | 'espelhos';
-}
-
-/** Loja que abre e fecha pelo horário: 0 = porta embaixo, 1 = enrolada. */
-export interface PortaDeLoja {
-  id: PlaceId;
-  aberta: number;
-}
-
-/** Desenho do que se vê pela porta aberta: fundo, chão em perspectiva, luz e os móveis de cada tipo. */
-export function pinturaDeDentro(tipo: Loja['dentro'], semente: number): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 176;
-  const g = c.getContext('2d')!;
-  let s = semente;
-  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  const W = 512;
-  const H = 176;
-  // parede do fundo, teto, lados e chão em perspectiva
-  const [a, d, y0, y1] = [96, W - 96, 34, 112];
-  g.fillStyle = '#d9cfb4';
-  g.fillRect(0, 0, W, H);
-  const quad = (p: number[], cor: string) => {
-    g.fillStyle = cor;
-    g.beginPath();
-    for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
-    g.closePath();
-    g.fill();
-  };
-  quad([0, 0, W, 0, d, y0, a, y0], '#b8b09c');
-  quad([0, 0, a, y0, a, y1, 0, H], '#c4b999');
-  quad([W, 0, d, y0, d, y1, W, H], '#a99f84');
-  quad([0, H, W, H, d, y1, a, y1], '#7d6a55');
-  g.strokeStyle = 'rgba(40,30,20,0.3)';
-  for (let i = -6; i <= 14; i++) {
-    g.beginPath();
-    g.moveTo((i / 8) * W, H);
-    g.lineTo(a + (((i / 8) * W) / W) * (d - a), y1);
-    g.stroke();
-  }
-  const cores = ['#e0443a', '#f2c12e', '#2f8f3a', '#2c63b8', '#f4efe2', '#8a4b2a', '#6a3fa0', '#1d1d1d', '#e98d2f'];
-  const luz = (x: number) => {
-    quad([x - 22, 8, x + 22, 8, x + 16, 14, x - 16, 14], '#fdfdf2');
-    const gr = g.createRadialGradient(x, 14, 2, x, 30, 90);
-    gr.addColorStop(0, 'rgba(255,250,220,0.55)');
-    gr.addColorStop(1, 'rgba(255,250,220,0)');
-    g.fillStyle = gr;
-    g.fillRect(x - 100, 0, 200, 120);
-  };
-  if (tipo === 'prateleiras') {
-    for (const y of [48, 68, 88, 108]) {
-      g.fillStyle = '#6b4a2e';
-      g.fillRect(a, y, d - a, 3);
-      for (let x = a + 2; x < d - 6; ) {
-        const w = 5 + rnd() * 9;
-        const h = 8 + rnd() * 9;
-        g.fillStyle = cores[Math.floor(rnd() * cores.length)];
-        g.fillRect(x, y - h, w, h);
-        x += w + 1;
-      }
-    }
-    for (let i = 0; i < 5; i++) {
-      g.fillStyle = cores[Math.floor(rnd() * cores.length)];
-      const x = 20 + i * 13;
-      g.fillRect(x, 60 + i * 5, 10, 60 - i * 6);
-      g.fillRect(W - x - 10, 60 + i * 5, 10, 60 - i * 6);
-    }
-    quad([170, 176, 342, 176, 330, 118, 182, 118], '#6f4a30');
-    quad([176, 118, 336, 118, 332, 112, 180, 112], '#d8cfb8');
-  } else if (tipo === 'telas') {
-    for (let i = 0; i < 6; i++) {
-      const x = a + 6 + i * 52;
-      g.fillStyle = ['#23262b', '#7b1f1f', '#1f3f7b'][i % 3];
-      g.fillRect(x, 58, 40, 62);
-      g.fillStyle = ['#4fd0ff', '#ffe27a', '#8dff9a', '#ff8fb0'][Math.floor(rnd() * 4)];
-      g.fillRect(x + 5, 64, 30, 22);
-      g.fillStyle = 'rgba(255,255,255,0.5)';
-      g.fillRect(x + 8, 67, 10, 3);
-      g.fillStyle = '#0e0e10';
-      g.fillRect(x + 4, 92, 32, 6);
-    }
-    quad([150, 176, 250, 176, 240, 138, 168, 138], '#1d6b3a');
-    quad([300, 176, 400, 176, 372, 138, 306, 138], '#1d6b3a');
-  } else if (tipo === 'mesas') {
-    g.fillStyle = '#7a4f2e';
-    g.fillRect(a + 10, 84, d - a - 20, 30);
-    g.fillStyle = '#d8cfb8';
-    g.fillRect(a + 6, 80, d - a - 12, 5);
-    for (let x = a + 20; x < d - 20; x += 12) {
-      g.fillStyle = cores[Math.floor(rnd() * cores.length)];
-      g.fillRect(x, 48 + rnd() * 6, 5, 20);
-    }
-    g.fillStyle = '#6b4a2e';
-    g.fillRect(a + 12, 70, d - a - 24, 3);
-    for (const [x, y, k] of [
-      [60, 128, 1.3],
-      [190, 136, 1.2],
-      [330, 134, 1.2],
-      [455, 128, 1.3],
-    ]) {
-      g.fillStyle = '#e8e3d6';
-      g.fillRect(x - 30 * k, y, 60 * k, 7);
-      g.fillStyle = '#c62828';
-      g.fillRect(x - 46 * k, y - 8, 11 * k, 38);
-      g.fillRect(x + 35 * k, y - 8, 11 * k, 38);
-      g.fillStyle = '#5a4634';
-      g.fillRect(x - 3, y + 7, 6, 34);
-    }
-  } else {
-    for (let i = 0; i < 4; i++) {
-      const x = a + 14 + i * 76;
-      g.fillStyle = '#c9a646';
-      g.fillRect(x - 3, 44, 56, 46);
-      const gr = g.createLinearGradient(x, 47, x + 50, 87);
-      gr.addColorStop(0, '#eaf6fa');
-      gr.addColorStop(0.5, '#9fc0cc');
-      gr.addColorStop(1, '#d6eaf0');
-      g.fillStyle = gr;
-      g.fillRect(x, 47, 50, 40);
-      g.fillStyle = '#c2185b';
-      g.fillRect(x + 10, 98, 30, 30);
-      g.fillStyle = '#2b2b2e';
-      g.fillRect(x + 21, 128, 8, 16);
-    }
-  }
-  luz(170);
-  luz(342);
-  // de fora, o interior é mais escuro nas beiradas e embaixo da verga
-  const v = g.createLinearGradient(0, 0, 0, H);
-  v.addColorStop(0, 'rgba(10,8,6,0.55)');
-  v.addColorStop(0.35, 'rgba(10,8,6,0.12)');
-  v.addColorStop(1, 'rgba(10,8,6,0.3)');
-  g.fillStyle = v;
-  g.fillRect(0, 0, W, H);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-/**
- * As lojas da avenida que ainda não têm interior: monta as fachadas e guarda as portas de aço,
- * que sobem e descem pelo horário (todas numa chamada de desenho).
- */
-export class Lojas {
-  readonly portas: PortaDeLoja[] = [];
+/** Portas de aço de enrolar das lojas da avenida: todas numa chamada de desenho. */
+export class PortasDeAco {
   private malha: THREE.InstancedMesh;
-  private lugares: { x: number; w: number; y: number; h: number }[] = [];
+  private lugares: { x: number; w: number; y: number; h: number; z: number }[] = [];
   private m = new THREE.Matrix4();
 
-  constructor(b: Builder, lojas: { loja: Loja; cx: number }[]) {
-    const H = 3.6;
-    const PISO = 0.16;
-    const VH = 2.65;
-    lojas.forEach(({ loja: l, cx }, i) => {
-      const x0 = cx - l.largura / 2;
-      const x1 = cx + l.largura / 2;
-      const v0 = x0 + 0.55;
-      const v1 = x1 - 0.55;
-      fachadaDeLoja(b, { x0, x1, vao: [v0, v1, VH], piso: PISO, cor: l.cor, barra: l.barra, h: H, andar: l.andar, letreiro: { nome: l.nome, sub: l.sub, bg: l.bg, fg: l.fg } });
-      // física: o corpo da loja, os pilares e a parede acima da porta
-      const p = b.physics;
-      p.addStaticBox([l.largura, H, 9.4], [cx, H / 2, -14.3]);
-      p.addStaticBox([0.55, H, 0.6], [x0 + 0.275, H / 2, -9.3]);
-      p.addStaticBox([0.55, H, 0.6], [x1 - 0.275, H / 2, -9.3]);
-      p.addStaticBox([l.largura, H - PISO - VH, 0.6], [cx, (H + PISO + VH) / 2, -9.3]);
-      // batentes, soleira e o fundo pintado
-      batentes(b, v0, v1, PISO, VH, 0.6, cor(l.cor).multiplyScalar(0.75));
-      b.fundo(v1 - v0, VH, [cx, PISO + VH / 2, -9.58], pinturaDeDentro(l.dentro, 101 + i * 37));
-      this.portas.push({ id: l.id, aberta: -1 });
-      this.lugares.push({ x: cx, w: v1 - v0, y: PISO + VH, h: VH });
-    });
-    // porta de aço: a peça tem o topo na origem e "desce" esticando
+  constructor(scene: THREE.Scene, max = 12) {
+    // a peça tem o topo na origem e "desce" esticando
     const g = new THREE.BoxGeometry(1, 1, 0.05);
     g.translate(0, -0.5, 0);
-    this.malha = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ map: steelDoorTexture() }), lojas.length);
+    this.malha = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ map: steelDoorTexture() }), max);
     this.malha.name = 'portas de aço';
+    this.malha.count = 0;
     this.malha.frustumCulled = false;
-    b.scene.add(this.malha);
-    this.portas.forEach((_, i) => this.poe(i, 0));
+    this.malha.castShadow = true;
+    scene.add(this.malha);
+  }
+
+  /** Porta nova: meio, largura, altura de cima do vão, altura do vão e plano. */
+  nova(x: number, w: number, y: number, h: number, z: number): number {
+    const i = this.lugares.push({ x, w, y, h, z }) - 1;
+    this.malha.count = this.lugares.length;
+    this.poe(i, 0);
+    return i;
   }
 
   /** `k` = 0 fechada até o chão, 1 enrolada em cima. */
   poe(i: number, k: number): void {
-    if (this.portas[i].aberta === k) return;
-    this.portas[i].aberta = k;
     const l = this.lugares[i];
-    this.m.makeScale(l.w, THREE.MathUtils.lerp(l.h, l.h * 0.09, k), 1).setPosition(l.x, l.y, FRENTE - 0.22);
+    this.m.makeScale(l.w, THREE.MathUtils.lerp(l.h, l.h * 0.07, k), 1).setPosition(l.x, l.y, l.z);
     this.malha.setMatrixAt(i, this.m);
     this.malha.instanceMatrix.needsUpdate = true;
   }

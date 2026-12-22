@@ -1,11 +1,14 @@
 import * as THREE from 'three';
-import { interiorWallTexture, plaqueTexture, steelDoorTexture } from './textures';
+import { plaqueTexture } from './textures';
 import { RoomLight, type PropCtx } from '../interaction/props';
 import { cor } from './city/malha';
-import { quartoComLuz } from './city/luz';
-import { juntaObjeto } from './bake';
+import { lugarFechado, quartoComLuz } from './city/luz';
 import { novoComodo } from './comodos';
-import { FRENTE, FUNDO, batentes, fachadaDeLoja, pinturaDeDentro, type Loja } from './lojas';
+import { hasteDeVentilador, pasDeVentilador, tubo } from './dentro/moveis';
+import type { Cor } from './dentro/molde';
+import type { Sala, Vao } from './dentro/sala';
+import type { Material } from './dentro/texturas';
+import { FRENTE, FUNDO, PortasDeAco, batentes, fachadaDeLoja } from './lojas';
 import { hoursText, isOpen, isOpenNow, nextOpening, placeInfo, type PlaceHours, type PlaceId } from '../economy/Schedule';
 
 export interface StorefrontOpts {
@@ -16,19 +19,29 @@ export interface StorefrontOpts {
   /** Cor da fachada e da barra pintada embaixo. */
   ext: string;
   barra: string;
-  /** Como é o desenho do interior visto de longe. */
-  dentro: Loja['dentro'];
-  int: string;
-  floor: string;
+  /** Tem um andar em cima (moradia do dono). */
+  andar?: boolean;
+  /** Largura e altura da porta de aço (o padrão deixa uma parede de cada lado). */
+  porta?: [number, number];
   sign: string;
   sub: string;
   signBg: string;
   signFg: string;
   /** Quem avisa que vai fechar. */
   owner: string;
+  // ---------- por dentro ----------
+  piso: [Material, Cor];
+  /** Faixas da parede, de baixo para cima (a última vai até o teto). */
+  paredes: { ate?: number; mat: Material; cor: Cor }[];
+  teto: [Material, Cor];
+  rodape?: Cor;
+  /** Aberta para quem passa? (padrão: sim) Cor da lâmpada. */
+  lampada?: string;
+  forca?: number;
 }
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const portas = new WeakMap<THREE.Scene, PortasDeAco>();
 
 /**
  * Casca de uma loja de rua com interior (sem carregamento): piso, paredes,
@@ -43,6 +56,11 @@ export class Storefront {
   readonly F = 0.16;
   readonly H = 3.6;
   readonly info: PlaceHours;
+  /** Interior: piso, paredes, móveis e produtos parados. */
+  readonly sala: Sala;
+  /** Vão da porta: de onde a onde. */
+  readonly v0: number;
+  readonly v1: number;
   /** Está atendendo agora? */
   open: boolean;
   /** 0 = porta enrolada em cima, 1 = fechada até o chão. */
@@ -63,12 +81,13 @@ export class Storefront {
     const { x0, x1 } = this;
     const d = zf - zb;
     const zc = (zf + zb) / 2;
-    const openW = Math.min(5, w - 3);
-    const openH = 2.6;
+    const [openW, openH] = o.porta ?? [Math.min(5, w - 3), 2.6];
     const T = 0.2;
     this.info = placeInfo(o.id);
+    const v0 = (this.v0 = cx - openW / 2);
+    const v1 = (this.v1 = cx + openW / 2);
 
-    // o interior (até as paredes por dentro) só aparece para quem olha de frente, com a porta aberta
+    // o interior (até as paredes por dentro) só aparece para quem olha de frente e de perto, com a porta aberta
     const comodo = novoComodo({
       nome: this.info.nome,
       x0,
@@ -76,58 +95,67 @@ export class Storefront {
       x1,
       z1: zf,
       topo: H,
-      ve: (c) => this.shut < 0.95 && c.z > zf - 0.5 && c.z < zf + 15 && Math.abs(c.x - cx) < openW / 2 + 1 + (c.z - zf) * 1.3,
-      luz: () => (this.open ? 0.55 : 0.04),
+      ve: (c) => this.shut < 0.95 && c.z > zf - 0.5 && c.z < zf + 11 && Math.abs(c.x - cx) < openW / 2 + 1 + (c.z - zf) * 0.8,
+      luz: () => (this.open ? 1 : 0.06),
     });
     b.comodos.push(comodo);
     quartoComLuz(x0, zb, x1, zf + 0.6);
+    lugarFechado(x0, zb, x1, zf, H);
 
     // ---------- por fora: a mesma fachada das outras lojas ----------
-    const v0 = cx - openW / 2;
-    const v1 = cx + openW / 2;
-    fachadaDeLoja(b, { x0, x1, vao: [v0, v1, openH], piso: F, cor: o.ext, barra: o.barra, h: H, letreiro: { nome: o.sign, sub: o.sub, bg: o.signBg, fg: o.signFg } });
+    fachadaDeLoja(b, { x0, x1, vao: [v0, v1, openH], piso: F, cor: o.ext, barra: o.barra, h: H, andar: o.andar, letreiro: { nome: o.sign, sub: o.sub, bg: o.signBg, fg: o.signFg } });
     batentes(b, v0, v1, F, openH, T, cor(o.ext).multiplyScalar(0.8));
     const sideW = (w - openW) / 2;
-    b.plane(1.1, 0.64, [x1 - sideW / 2, 1.75, zf + 0.05], plaqueTexture(['HORÁRIO', ...hoursText(this.info).split(' · ')]));
-    b.fundo(openW, openH, [cx, F + openH / 2, zf - T - 0.02], pinturaDeDentro(o.dentro, 57 + Math.round(cx)), comodo);
+    if (sideW > 1.15) b.plane(1.1, 0.64, [x1 - sideW / 2, 1.75, zf + 0.05], plaqueTexture(['HORÁRIO', ...hoursText(this.info).split(' · ')]));
 
     // ---------- por dentro ----------
-    const int = b.texMat(interiorWallTexture(o.int));
-    const edge = b.mat('#e0dccb');
-    b.em(comodo, () => {
-      b.box([w, F, d], [cx, F / 2, zc], b.mat(o.floor, { roughness: 0.45 }));
-      const parede = (size: [number, number, number], pos: [number, number, number], mats: THREE.Material[], fino: 'x' | 'z') => {
-        b.box(size, pos, mats, { shadow: false });
-        // (a sombra entra um pouco no teto, para não sobrar fresta)
-        b.casca([size[0], size[1] + 0.08, size[2]], [pos[0], pos[1] + 0.04, pos[2]], fino);
-      };
-      parede([w, H, T], [cx, H / 2, zb + T / 2], [edge, edge, edge, edge, int, edge], 'z');
-      parede([T, H, d], [x0 + T / 2, H / 2, zc], [int, edge, edge, edge, edge, edge], 'x');
-      parede([T, H, d], [x1 - T / 2, H / 2, zc], [edge, int, edge, edge, edge, edge], 'x');
-      // um dedo para trás do batente, para as duas beiradas não disputarem o mesmo lugar
-      const g = 0.008;
-      parede([sideW - g, H, T], [x0 + (sideW - g) / 2, H / 2, zf - T / 2], [edge, edge, edge, edge, edge, int], 'z');
-      parede([sideW - g, H, T], [x1 - (sideW - g) / 2, H / 2, zf - T / 2], [edge, edge, edge, edge, edge, int], 'z');
-      parede([openW + 2 * g, H - openH - F - g, T], [cx, F + openH + g + (H - openH - F - g) / 2, zf - T / 2], [edge, edge, edge, edge, edge, int], 'z');
-      b.box([w, 0.15, d], [cx, H + 0.075, zc], [edge, edge, edge, b.mat('#f2eee2', { emissive: '#3a3a36' }), edge, edge], { shadow: false });
-      b.casca([w - 0.04, 0.15, d - 0.04], [cx, H + 0.075, zc], 'y');
-    });
+    const vao: Vao = { eixo: 'z', p: zf - T, a0: v0, a1: v1, y0: F, y1: F + openH };
+    const s = (this.sala = b.sala(comodo, { x0: x0 + T, z0: zb + T, x1: x1 - T, z1: zf - T, y0: F, y1: H, vaos: [vao], corDaLampada: o.lampada, forca: o.forca }));
+    s.piso(...o.piso);
+    s.teto(...o.teto);
+    const rod = o.rodape ?? null;
+    s.parede('norte', o.paredes, [], rod);
+    s.parede('oeste', o.paredes, [], rod);
+    s.parede('leste', o.paredes, [], rod);
+    s.parede('sul', o.paredes, [[v0, v1, F, F + openH]], rod);
+    b.retrato(s, vao);
+    // física, e a sombra das paredes e do teto (o sol só entra pela porta)
+    const parede = (size: [number, number, number], pos: [number, number, number], fino: 'x' | 'z') => {
+      b.physics.addStaticBox(size, pos);
+      // (a sombra entra um pouco no teto, para não sobrar fresta)
+      b.casca([size[0], size[1] + 0.08, size[2]], [pos[0], pos[1] + 0.04, pos[2]], fino);
+    };
+    b.physics.addStaticBox([w, F, d], [cx, F / 2, zc]);
+    parede([w, H, T], [cx, H / 2, zb + T / 2], 'z');
+    parede([T, H, d], [x0 + T / 2, H / 2, zc], 'x');
+    parede([T, H, d], [x1 - T / 2, H / 2, zc], 'x');
+    parede([sideW, H, T], [x0 + sideW / 2, H / 2, zf - T / 2], 'z');
+    parede([sideW, H, T], [x1 - sideW / 2, H / 2, zf - T / 2], 'z');
+    parede([openW, H - openH - F, T], [cx, F + openH + (H - openH - F) / 2, zf - T / 2], 'z');
+    b.physics.addStaticBox([w, 0.15, d], [cx, H + 0.075, zc]);
+    b.casca([w - 0.04, 0.15, d - 0.04], [cx, H + 0.075, zc], 'y');
 
-    // porta de aço: topo fixo, "desce" escalando
-    const doorGeo = new THREE.BoxGeometry(openW, 1, 0.05);
-    doorGeo.translate(0, -0.5, 0);
-    const door = new THREE.Mesh(doorGeo, new THREE.MeshLambertMaterial({ map: steelDoorTexture() }));
-    door.position.set(cx, F + openH, zf - 0.07);
-    door.castShadow = true;
-    b.scene.add(door);
-    const doorCollider = b.physics.addStaticBox([openW, openH, 0.1], [cx, F + openH / 2, zf - 0.07]);
+    // porta de aço
+    let aco = portas.get(b.scene);
+    if (!aco) portas.set(b.scene, (aco = new PortasDeAco(b.scene)));
+    const porta = aco.nova(cx, openW, F + openH, openH, zf - 0.09);
+    const doorCollider = b.physics.addStaticBox([openW, openH, 0.1], [cx, F + openH / 2, zf - 0.09]);
 
-    // luzes (uma a cada ~5 m)
+    // luzes: uma fila a cada ~5 m; loja larga leva dois tubos por fila
     const n = Math.max(1, Math.round(d / 5));
-    for (let i = 0; i < n; i++) this.lights.push(new RoomLight(ctx, v(cx, H - 0.06, zb + (d / n) * (i + 0.5)), '#f4f7ff'));
+    for (let i = 0; i < n; i++) {
+      const z = zb + (d / n) * (i + 0.5);
+      const lado = w > 9.5 ? w / 4 : 0;
+      this.lights.push(new RoomLight(ctx, v(cx - lado, H - 0.06, z), o.lampada));
+      if (lado) {
+        s.lampada([cx + lado, H - 0.06, z]);
+        s.m.em(cx + lado, H - 0.06, z, 0, () => tubo(s.m));
+      }
+    }
 
     this.open = isOpenNow(this.info, ctx.clock);
     this.shut = this.open ? 0 : 1;
+    let posta = -1;
 
     ctx.ix.add({
       name: `${this.info.nome} (fechada)`,
@@ -168,8 +196,13 @@ export class Storefront {
       }
       const target = this.open ? 0 : 1;
       this.shut += THREE.MathUtils.clamp(target - this.shut, -dt * 0.8, dt * 0.8);
-      door.scale.y = THREE.MathUtils.lerp(0.08, openH, this.shut);
-      doorCollider.setEnabled(this.shut > 0.6);
+      if (this.shut !== posta) {
+        posta = this.shut;
+        aco.poe(porta, 1 - this.shut);
+        doorCollider.setEnabled(this.shut > 0.6);
+        s.luz.aberta.value = 1 - this.shut;
+        s.luz.ligado.value = this.open ? 1 : 0;
+      }
       for (const l of this.lights) if (l.on !== this.open) l.set(this.open);
     });
   }
@@ -179,50 +212,6 @@ export class Storefront {
   }
 }
 
-/** Fileiras de produtos coloridos numa prateleira (um InstancedMesh só). */
-export function shelfProducts(
-  b: PropCtx['b'],
-  x0: number,
-  x1: number,
-  z: number,
-  ys: number[],
-  colors: string[],
-  seed = 7,
-  /** Prateleira encostada numa parede lateral (fileira ao longo de z). */
-  alongZ = false,
-): void {
-  const geo = new THREE.BoxGeometry(1, 1, 1);
-  const mat = new THREE.MeshStandardMaterial({ roughness: 0.6 });
-  const count = ys.length * Math.ceil((x1 - x0) / 0.15);
-  const inst = new THREE.InstancedMesh(geo, mat, count);
-  const m = new THREE.Matrix4();
-  const col = new THREE.Color();
-  let k = 0;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (const y of ys) {
-    let x = x0;
-    while (x < x1 && k < count) {
-      const w = 0.12 + rnd() * 0.18;
-      const h = 0.15 + rnd() * 0.28;
-      const depth = 0.18 + rnd() * 0.15;
-      if (alongZ) {
-        m.makeScale(depth, h, w);
-        m.setPosition(z, y + h / 2, x + w / 2);
-      } else {
-        m.makeScale(w, h, depth);
-        m.setPosition(x + w / 2, y + h / 2, z);
-      }
-      inst.setMatrixAt(k, m);
-      inst.setColorAt(k, col.set(colors[Math.floor(rnd() * colors.length)]));
-      x += w + 0.03;
-      k++;
-    }
-  }
-  inst.count = k;
-  inst.castShadow = true;
-  b.scene.add(inst);
-}
-
 /** Ventilador de teto. Gira enquanto a loja está aberta e o interruptor ligado. */
 export class CeilingFan {
   enabled = true;
@@ -230,27 +219,10 @@ export class CeilingFan {
   private wasOn = false;
 
   constructor(ctx: PropCtx, pos: THREE.Vector3, power: () => boolean) {
-    const b = ctx.b;
-    const g = new THREE.Group();
-    g.position.copy(pos);
-    const metal = b.mat('#d9d6cc', { roughness: 0.4 });
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.35, 6), metal);
-    rod.position.y = 0.17;
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.12, 12), metal);
-    g.add(rod, hub);
-    const blades = new THREE.Group();
-    for (let i = 0; i < 3; i++) {
-      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.015, 0.13), b.mat('#8a5a35'));
-      bl.position.x = 0.36;
-      const arm = new THREE.Group();
-      arm.rotation.y = (i * Math.PI * 2) / 3;
-      arm.add(bl);
-      blades.add(arm);
-    }
-    blades.position.y = -0.04;
-    juntaObjeto(blades);
-    g.add(blades);
-    b.movel(g, [blades]);
+    const sala = ctx.b.salaEm(pos)!;
+    sala.m.em(pos.x, pos.y, pos.z, 0, () => hasteDeVentilador(sala.m, sala.o.y1 - pos.y));
+    const blades = sala.movel([pos.x, pos.y, pos.z], (m) => pasDeVentilador(m, '#a87b4e'));
+    ctx.b.scene.add(blades);
     const sound = ctx.audio.loop('fan', pos, 0.12, 5);
     const floor = new THREE.Vector3(pos.x, 0.16, pos.z);
     ctx.needs?.addSource('calor', floor, 3.5, -25, () => this.speed > 4);
@@ -268,10 +240,12 @@ export class CeilingFan {
 
 /** Interruptor de parede dos ventiladores de teto de uma loja. */
 export function fanSwitch(ctx: PropCtx, pos: THREE.Vector3, normalYaw: number, fans: CeilingFan[], power: () => boolean): void {
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.02), ctx.b.mat('#f3f0e6'));
-  plate.position.copy(pos);
-  plate.rotation.y = normalYaw;
-  ctx.b.fixa(plate);
+  const m = ctx.b.salaEm(pos)!.m;
+  m.em(pos.x, pos.y, pos.z, normalYaw, () => {
+    m.mat('liso', 0, { brilho: 0.3 });
+    m.bloco([0.09, 0.13, 0.012], [0, -0.065, 0], '#f3f0e6', { tapa: false });
+    m.cilindro(0.02, 0.018, 0.018, [0, -0.01, 0.01], '#cfcabc', { lados: 8, tapa: false });
+  });
   ctx.ix.add({
     name: 'Interruptor dos ventiladores',
     pos: pos.clone().add(new THREE.Vector3(Math.sin(normalYaw) * 0.3, 0, Math.cos(normalYaw) * 0.3)),

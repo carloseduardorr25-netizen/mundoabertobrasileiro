@@ -58,6 +58,10 @@ async function vive(page) {
     g.meter.kwh = 44.4;
     const p = (nome, d) => g.salvo.partes.get(nome).parte.volta(d);
     p('cartao', { unidades: 7 });
+    p('lanhouse', { credito: 90 });
+    p('fliperama', { jogadas: [3, 0, 1, 0], melhor: [12300, 0, 4500, 0] });
+    p('cabelo', { cor: 3, corte: 'raspado', bigode: true, semBone: true });
+    p('locadora', { filme: g.fita && 'cangaceiros', ate: 5, visto: true });
     p('roupa', { vestida: 2 });
     p('panela', { panela: { id: g.salvo.partes.get('panela') && 'arroz', left: 12, ready: false, over: 0 } });
     g.player.teleport(new g.player.root.position.constructor(-6.2, 1.4, 44));

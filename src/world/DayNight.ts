@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Ceu } from './Ceu';
 import type { GameClock } from '../core/GameClock';
 import type { AudioManager, LoopSound } from '../core/Audio';
+import { LUZ } from './city/luz';
 import { CAMADA_SOMBRA } from './city/sombras';
 
 /**
@@ -113,6 +114,7 @@ export class DayNight {
     // De noite a sombra não pesa nem é refeita, mas continua ligada: desligar faria a placa de vídeo
     // preparar de novo o desenho de tudo, e o jogo travava um instante no fim da tarde e ao amanhecer.
     light.shadow.intensity = dia ? 1 : 0;
+    LUZ.sol.value = dia ? 1 : 0;
     this.sombraEmVolta(dia ? this.sunDir : LUAR, focus);
     const mapa = this.renderer.shadowMap;
     mapa.autoUpdate = dia && !this.sombraAlternada;

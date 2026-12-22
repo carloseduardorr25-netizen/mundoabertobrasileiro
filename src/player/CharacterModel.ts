@@ -35,6 +35,10 @@ export interface Look {
   idosa?: boolean;
   /** Cabelo comprido solto (mulher; sem isso fica preso num coque). */
   solto?: boolean;
+  /** Corte: máquina baixinha ou mechas claras (sem isso, o cabelo normal). */
+  corte?: 'raspado' | 'luzes';
+  /** Tirou o boné (para mostrar o corte novo), mesmo com roupa de boné. */
+  semBone?: boolean;
 }
 
 export const OUTFITS: Outfit[] = [
@@ -175,13 +179,14 @@ export class CharacterModel {
       barriga: !!look.belly,
       saia: !!o.saia,
       manga,
-      cabeca: o.cap ? (o.touca ? 'touca' : 'bone') : mulher ? (look.solto ? 'solto' : 'coque') : 'curto',
+      cabeca: o.cap && (o.touca || !look.semBone) ? (o.touca ? 'touca' : 'bone') : mulher ? (look.solto ? 'solto' : 'coque') : 'curto',
     });
     const c = this.tela.getContext('2d')!;
     c.setTransform(this.nitidez, 0, 0, this.nitidez, 0, 0);
     pinta(c, {
       pele: look.skin,
       cabelo: look.hair,
+      corte: look.corte,
       mulher,
       bigode: !!look.mustache,
       idosa: !!look.idosa,
@@ -196,6 +201,16 @@ export class CharacterModel {
       chinelo: o.sandal ?? '#f2d21b',
     });
     this.mesh.material.map!.needsUpdate = true;
+  }
+
+  /** O que o salão mexe: cor do cabelo, corte, bigode e boné. */
+  get aparencia(): Pick<Look, 'hair' | 'corte' | 'mustache' | 'semBone'> {
+    const { hair, corte, mustache, semBone } = this.look;
+    return { hair, corte, mustache, semBone };
+  }
+  mudaAparencia(p: Partial<Pick<Look, 'hair' | 'corte' | 'mustache' | 'semBone'>>): void {
+    Object.assign(this.look, p);
+    this.setOutfit(this.outfit);
   }
 
   /** Troca a pele, o cabelo e o jeito (fregueses são sempre outros). */

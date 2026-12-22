@@ -6,7 +6,7 @@ import * as THREE from 'three';
  * Volume cai com a distância do jogador. O navegador só libera o som depois
  * de um toque ou clique, por isso `unlock()`.
  */
-export type LoopKind = 'water' | 'shower' | 'fan' | 'static' | 'tv' | 'flame' | 'radio' | 'crickets';
+export type LoopKind = 'water' | 'shower' | 'fan' | 'static' | 'tv' | 'flame' | 'radio' | 'crickets' | 'fliper';
 
 export class LoopSound {
   gain = 0;
@@ -285,7 +285,7 @@ export class AudioManager {
   }
 
   private buffer(kind: LoopKind): AudioBuffer {
-    const key: LoopKind = kind === 'radio' || kind === 'fan' || kind === 'crickets' ? kind : 'water';
+    const key: LoopKind = kind === 'radio' || kind === 'fan' || kind === 'crickets' || kind === 'fliper' ? kind : 'water';
     let b = this.buffers.get(key);
     if (b) return b;
     const ctx = this.ctx!;
@@ -311,6 +311,24 @@ export class AudioManager {
           }
         }
       }
+    } else if (key === 'fliper') {
+      // várias máquinas ao mesmo tempo: bipes, tirinhos e musiquinhas de onda quadrada
+      const len = rate * 6;
+      b = ctx.createBuffer(1, len, rate);
+      const d = b.getChannelData(0);
+      const toca = (ini: number, dur: number, f0: number, f1: number, amp: number) => {
+        const s0 = Math.floor(ini * rate);
+        const n = Math.floor(dur * rate);
+        let fase = 0;
+        for (let i = 0; i < n; i++) {
+          fase += (f0 + (f1 - f0) * (i / n)) / rate;
+          d[(s0 + i) % len] += (fase % 1 < 0.5 ? 1 : -1) * amp * (1 - i / n);
+        }
+      };
+      const escala = [262, 294, 330, 392, 440, 523, 587, 659];
+      for (let i = 0; i < 40; i++) toca(i * 0.15, 0.11, escala[(i * 5 + (i >> 3) * 3) % 8], escala[(i * 5 + (i >> 3) * 3) % 8], 0.035);
+      for (let i = 0; i < 14; i++) toca(Math.random() * 6, 0.18, 900 + Math.random() * 900, 180, 0.05);
+      for (let i = 0; i < 6; i++) for (let k = 0; k < 3; k++) toca(i + Math.random() * 0.3 + k * 0.07, 0.07, 988 + k * 330, 988 + k * 330, 0.045);
     } else if (key === 'fan') {
       // ruído marrom (grave) com leve pulsação das pás
       const len = rate * 2;

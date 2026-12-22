@@ -58,11 +58,16 @@ export class DetailCull {
     this.comodos.forEach((c, i) => {
       const v = dentro(c, jogador, 0.3) || dentro(c, cam, 0.3) || c.ve(cam);
       this.vendo[i] = v;
-      for (const m of c.malhas) m.visible = v;
+      // de longe (da rua) os detalhes miúdos ficam de fora
+      const perto = dentro(c, cam, 5) || dentro(c, jogador, 0.3);
+      for (const m of c.malhas) {
+        m.visible = v;
+        const g = (m as THREE.Mesh).geometry;
+        if (g.userData.longe !== undefined) g.setDrawRange(0, perto ? Infinity : (g.userData.longe as number));
+      }
       if (!c.tampa) return;
       c.tampa.visible = !v;
-      const k = c.luz();
-      c.tampa.material.color.setRGB(k, k * 0.94, k * 0.84);
+      c.tampa.material.color.setScalar(c.luz());
     });
     // quem saiu da cena volta ao normal (e é visto de novo se voltar)
     this.items = this.items.filter((it) => {

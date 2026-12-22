@@ -238,6 +238,155 @@
       "nome": "Sabonete",
       "tipo": "outro",
       "dica": "Usado no banho (o chuveiro de casa já tem um)."
+    },
+    "ficha": {
+      "nome": "Ficha de fliperama",
+      "tipo": "outro",
+      "dica": "Use numa máquina do Fliperama Turbo."
+    },
+    "refri_lata": {
+      "nome": "Guaraná em lata",
+      "tipo": "bebida",
+      "usar": "Beber",
+      "fala": "Tsss... Geladinho!",
+      "efeito": {
+        "sede": 25,
+        "calor": -5,
+        "diversao": 2
+      }
+    },
+    "salgadinho": {
+      "nome": "Salgadinho Crokão",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Ficou com os dedos amarelos.",
+      "efeito": {
+        "fome": 10,
+        "diversao": 4,
+        "sede": -4
+      }
+    },
+    "caldo": {
+      "nome": "Caldo de mocotó",
+      "tipo": "comida",
+      "usar": "Tomar",
+      "fala": "Caldo quente e forte. Suou, mas levantou!",
+      "efeito": {
+        "fome": 35,
+        "energia": 12,
+        "calor": 6
+      }
+    },
+    "espetinho": {
+      "nome": "Espetinho com farofa",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Espetinho na brasa com farofa, bom demais.",
+      "efeito": {
+        "fome": 30,
+        "diversao": 3
+      }
+    },
+    "tiragosto": {
+      "nome": "Macaxeira frita",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Macaxeira crocante por fora e macia por dentro.",
+      "efeito": {
+        "fome": 32,
+        "diversao": 5
+      }
+    },
+    "cerveja": {
+      "nome": "Cerveja Sertã",
+      "tipo": "bebida",
+      "usar": "Beber",
+      "fala": "Gelada! Mas agora nada de dirigir, viu?",
+      "efeito": {
+        "sede": 8,
+        "calor": -10,
+        "diversao": 10,
+        "energia": -8
+      }
+    },
+    "suco": {
+      "nome": "Suco de cajá",
+      "tipo": "bebida",
+      "usar": "Beber",
+      "fala": "Suco de cajá docinho e gelado.",
+      "efeito": {
+        "sede": 28,
+        "calor": -6,
+        "fome": 4
+      }
+    },
+    "soro": {
+      "nome": "Soro para beber",
+      "tipo": "bebida",
+      "usar": "Beber",
+      "fala": "Gosto de lágrima, mas funciona.",
+      "efeito": {
+        "sede": 30,
+        "energia": 8
+      }
+    },
+    "vitamina": {
+      "nome": "Vitamina C",
+      "tipo": "bebida",
+      "usar": "Tomar",
+      "fala": "Uma por dia. Mais disposição!",
+      "efeito": {
+        "energia": 20
+      }
+    },
+    "dor": {
+      "nome": "Remédio para dor",
+      "tipo": "outro",
+      "usar": "Tomar",
+      "fala": "Daqui a pouco passa.",
+      "efeito": {
+        "energia": 10
+      }
+    },
+    "antiacido": {
+      "nome": "Sal de fruta",
+      "tipo": "bebida",
+      "usar": "Tomar",
+      "fala": "Tchiii... Que alívio!",
+      "efeito": {
+        "sede": 6,
+        "energia": 5
+      }
+    },
+    "repelente": {
+      "nome": "Repelente",
+      "tipo": "outro",
+      "usar": "Passar",
+      "fala": "Muriçoca nenhuma chega perto. E ficou cheiroso.",
+      "efeito": {
+        "higiene": 8,
+        "diversao": 4
+      }
+    },
+    "protetor": {
+      "nome": "Protetor solar",
+      "tipo": "outro",
+      "usar": "Passar",
+      "fala": "Agora sim, dá pra encarar o sol.",
+      "efeito": {
+        "calor": -15,
+        "higiene": 5
+      }
+    },
+    "lenco": {
+      "nome": "Lenço umedecido",
+      "tipo": "outro",
+      "usar": "Usar",
+      "fala": "Um banho de gato, mas resolve.",
+      "efeito": {
+        "higiene": 20,
+        "calor": -4
+      }
     }
   },
   "receitas": [

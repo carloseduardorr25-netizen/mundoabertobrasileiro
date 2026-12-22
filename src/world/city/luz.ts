@@ -13,10 +13,10 @@ import { LAMPADA } from './Buildings';
 export const FUNDO_MAX = 4;
 /** Metros por ponto da imagem. */
 const M = 2.5;
-/** Quantos lugares fechados (casa, bodega, padaria) a luz da rua não alcança. */
+/** Quantos lugares fechados (casa, lojas) valem ao mesmo tempo para a luz da rua não entrar: os mais perto. */
 const FECHADOS = 4;
 /** Quantas luzes de dentro (lâmpada do teto, TV, fogão) valem ao mesmo tempo: as mais perto da câmera. */
-const DENTRO_MAX = 4;
+export const DENTRO_MAX = 4;
 
 export const LUZ = {
   tex: { value: null as THREE.Texture | null },
@@ -29,6 +29,12 @@ export const LUZ = {
   lamP: { value: Array.from({ length: DENTRO_MAX }, () => new THREE.Vector4()) },
   lamC: { value: Array.from({ length: DENTRO_MAX }, () => new THREE.Vector4()) },
   lamR: { value: Array.from({ length: DENTRO_MAX }, () => new THREE.Vector4()) },
+  /** 1 = lâmpada do teto que os móveis e as paredes já têm calculada (ver `dentro/sala.ts`). */
+  lamPronta: { value: new Array<number>(DENTRO_MAX).fill(0) },
+  /** 1 com o sol no céu, 0 de noite (o luar não entra nas casas). */
+  sol: { value: 1 },
+  /** Segundos de jogo, para o tremor das telas de tubo. */
+  tempo: { value: 0 },
   /** Farol do veículo que o jogador dirige: posição e força; direção. */
   farolP: { value: new THREE.Vector4() },
   farolD: { value: new THREE.Vector3(0, 0, 1) },
@@ -50,6 +56,8 @@ export function quartoComLuz(x0: number, z0: number, x1: number, z1: number): vo
 export class LuzDeDentro {
   readonly position = new THREE.Vector3();
   readonly color: THREE.Color;
+  /** Lâmpada do teto de um cômodo com a luz já calculada. */
+  pronta = false;
 
   constructor(
     cor: string,
@@ -82,6 +90,7 @@ export function acendeAsDePerto(camera: THREE.Vector3): void {
     // de dia a claridade que entra já faz a maior parte: a lâmpada só completa
     const k = (l.intensity / Math.PI) * (0.4 + 0.6 * LUZ.lamp.value);
     LUZ.lamC.value[i].set(l.color.r * k, l.color.g * k, l.color.b * k, l.queda);
+    LUZ.lamPronta.value[i] = l.pronta ? 1 : 0;
     LUZ.lamR.value[i].copy(quartos.find((q) => p.x > q.x && p.z > q.y && p.x < q.z && p.z < q.w) ?? EM_TODO_LUGAR);
   }
 }
@@ -271,13 +280,26 @@ export function luzNosObjetos(): void {
   };
 }
 
+const fechados: { q: THREE.Vector4; teto: number }[] = [];
+
 /**
  * Lugar fechado onde a luz da rua não entra e a do céu entra pela metade: retângulo de fora das
  * paredes e altura do teto. O limite fica no meio da parede (portas e fachada são rua) e um dedo
  * acima do teto (que é de dentro).
  */
-export function lugarFechado(i: number, x0: number, z0: number, x1: number, z1: number, teto: number): void {
+export function lugarFechado(x0: number, z0: number, x1: number, z1: number, teto: number): void {
   const p = 0.12;
-  LUZ.dentro.value[i]?.set(x0 + p, z0 + p, x1 - p, z1 - p);
-  LUZ.teto.value[i] = teto + 0.03;
+  fechados.push({ q: new THREE.Vector4(x0 + p, z0 + p, x1 - p, z1 - p), teto: teto + 0.03 });
+}
+
+/** Põe em uso os lugares fechados mais perto da câmera. */
+export function fechaOsDePerto(camera: THREE.Vector3): void {
+  const longe = (f: { q: THREE.Vector4 }) => Math.hypot(Math.max(f.q.x - camera.x, 0, camera.x - f.q.z), Math.max(f.q.y - camera.z, 0, camera.z - f.q.w));
+  const perto = fechados.map((f) => ({ f, d: longe(f) })).sort((a, b) => a.d - b.d);
+  for (let i = 0; i < FECHADOS; i++) {
+    const p = perto[i];
+    if (!p) continue;
+    LUZ.dentro.value[i].copy(p.f.q);
+    LUZ.teto.value[i] = p.f.teto;
+  }
 }

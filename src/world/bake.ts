@@ -292,7 +292,8 @@ export function juntaPlacas(scene: THREE.Scene, placas: THREE.Mesh[], fundos: { 
   if (abertos.length) junta(abertos, aceso);
   for (const c of comodos) {
     const lista = fundos.filter((f) => f.tampa === c).map((f) => f.m);
-    if (lista.length) c.tampa = junta(lista, new THREE.MeshBasicMaterial({ map: tex })) as Comodo['tampa'];
+    // (a foto do interior já tem as cores finais)
+    if (lista.length) c.tampa = junta(lista, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })) as Comodo['tampa'];
   }
   scene.remove(...todas);
 }

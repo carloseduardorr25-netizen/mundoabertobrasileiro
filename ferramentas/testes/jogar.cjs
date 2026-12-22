@@ -1,8 +1,9 @@
 // Joga de verdade: o boneco anda, abre porta, liga as coisas, compra, trabalha na padaria, paga o
 // aluguel, sobe a escada da laje e pula. Tudo pelos mesmos comandos de quem joga (andar, E e R).
-// uso: node jogar.cjs [casa | lojas | trabalho | rua]   (sem nada, tudo; dá para rodar as partes juntas)
+// uso: node jogar.cjs [partes]   (sem nada, tudo; dá para rodar as partes juntas, ex.: node jogar.cjs bar,salao)
+// partes: casa lojas trabalho rua fliperama bar lanhouse salao farmacia restaurante locadora
 const { chromium } = require('playwright');
-const so = process.argv[2];
+const so = process.argv[2]?.split(',');
 let falhas = 0;
 const erros = [];
 const confere = (nome, ok, mais = '') => {
@@ -55,7 +56,8 @@ async function abre(browser) {
       },
       /** Vira para o objeto e usa a ação que tem esse texto (E, R ou a que for). */
       async usa(nome, texto) {
-        const it = g.ix.list.find((i) => i.name === nome && Math.hypot(i.pos.x - g.player.feet().x, i.pos.z - g.player.feet().z) < 2.6);
+        const longe = (i) => Math.hypot(i.pos.x - g.player.feet().x, i.pos.z - g.player.feet().z);
+        const it = g.ix.list.filter((i) => i.name === nome && longe(i) < 2.6).sort((a, b) => longe(a) - longe(b))[0];
         if (!it) return { ok: false, porque: `não achei "${nome}" por perto` };
         let viu = '';
         for (let k = 0; k < 40; k++) {
@@ -216,6 +218,201 @@ async function lojas(browser) {
   await page.context().close();
 }
 
+/** Entra a pé numa loja da avenida, da calçada até o ponto dado. */
+async function entra(page, nome, x, dentro) {
+  await poe(page, x, 0.3, -5.4);
+  const r = await anda(page, [[x, -9.6], ...dentro]);
+  confere(`entra andando: ${nome}`, r.chegou, r.pe.join(' '));
+}
+/** Espera a tela escura de "passar o tempo" acabar. */
+const passou = (page) => page.waitForTimeout(3000);
+const estado = (page) => page.evaluate(() => {
+  const g = __game;
+  return { cents: g.wallet.cents, itens: Object.fromEntries(g.wallet.items), min: g.clock.minutes, div: g.needs.diversao, fome: g.needs.fome, sede: g.needs.sede, hig: g.needs.higiene, painel: g.panel.isOpen, senta: g.player.anchor?.kind };
+});
+const compra = (page, id) => page.evaluate(async (id) => {
+  const b = document.querySelector(`.panel:not(.hidden) .row button[data-id="${id}"]`);
+  if (!b) return 'sem botão: ' + [...document.querySelectorAll('.panel:not(.hidden) .row')].map((q) => q.textContent.trim().replace(/\s+/g, ' ')).join(' | ');
+  b.click();
+  await T.dorme(150);
+  return '';
+}, id);
+/** Dinheiro no bolso e as necessidades em ordem, para o teste não depender do que veio antes. */
+const prepara = (page) => page.evaluate(() => { __game.wallet.cents = 20000; Object.assign(__game.needs, { fome: 50, sede: 50, energia: 90, higiene: 60, diversao: 40, calor: 30 }); });
+
+async function fliperama(browser) {
+  const page = await abre(browser);
+  let r, a, b;
+  await hora(page, 17, 2);
+  await prepara(page);
+  await entra(page, 'fliperama', -45.5, [[-45.0, -10.6], [-43.4, -10.8]]);
+  confere('sem ficha, a máquina não liga', await page.evaluate(() => __game.wallet.count('ficha')) === 0);
+  confere('fala com Naldo', (r = await usa(page, 'Naldo (fichas)', 'Comprar fichas')).ok, texto(r));
+  a = await estado(page);
+  let f = await compra(page, 'ficha5');
+  await page.evaluate(() => T.fecha());
+  b = await estado(page);
+  confere('compra cinco fichas', !f && b.itens.ficha === 5 && b.cents < a.cents, f || `${b.itens.ficha} fichas por ${(a.cents - b.cents) / 100}`);
+  await poe(page, -48.7, 0.2, -11.4);
+  confere('joga Punho Turbo', (r = await usa(page, 'Punho Turbo', 'Jogar')).ok, texto(r));
+  await passou(page);
+  a = await estado(page);
+  confere('gasta uma ficha, passa o tempo e diverte', a.itens.ficha === 4 && a.min - b.min > 9 && a.div > b.div + 5, `${await aviso(page)}`);
+  await poe(page, -45.0, 0.2, -15.1);
+  confere('joga sinuca', (r = await usa(page, 'Mesa de sinuca', 'Jogar')).ok, texto(r));
+  await passou(page);
+  await poe(page, -45.6, 0.2, -12.5);
+  confere('joga totó', (r = await usa(page, 'Totó', 'Jogar')).ok, texto(r));
+  await passou(page);
+  confere('o totó gasta ficha', (await estado(page)).itens.ficha === 3);
+  await page.context().close();
+}
+
+async function bar(browser) {
+  const page = await abre(browser);
+  let r, a, f;
+  await hora(page, 18, 2);
+  await prepara(page);
+  await entra(page, 'bar', -36.6, [[-36.4, -12.4], [-35.6, -15.2]]);
+  confere('fala com Chico', (r = await usa(page, 'Chico', 'Pedir')).ok, texto(r));
+  f = (await compra(page, 'caldo')) || (await compra(page, 'refri_lata'));
+  await page.evaluate(() => T.fecha());
+  a = await estado(page);
+  confere('compra caldo e refrigerante', !f && a.itens.caldo === 1 && a.itens.refri_lata === 1, f);
+  await poe(page, -35.6, 0.2, -11.9);
+  await poe(page, -37.9, 0.2, -10.2);
+  confere('senta na cadeira do bar', (r = await usa(page, 'Cadeira do bar', 'Sentar')).ok && (await estado(page)).senta === 'sit', texto(r));
+  confere('come o que comprou, sentado', (r = await usa(page, 'Cadeira do bar', 'Comer')).ok && (await page.evaluate(() => __game.bag.isOpen)), texto(r));
+  f = await page.evaluate(async () => {
+    const f0 = __game.needs.fome;
+    const l = [...document.querySelectorAll('.panel:not(.hidden) .row')].find((q) => /caldo/i.test(q.textContent));
+    l?.querySelector('button')?.click();
+    await T.dorme(200);
+    return __game.needs.fome - f0;
+  });
+  confere('o caldo mata a fome', f > 10, f);
+  await page.evaluate(async () => { await T.fecha(); __game.player.standUp(); });
+  await poe(page, -38.0, 0.2, -12.6);
+  confere('entra no dominó', (r = await usa(page, 'Mesa de dominó', 'dominó')).ok, texto(r));
+  await passou(page);
+  await page.context().close();
+}
+
+async function lanhouse(browser) {
+  const page = await abre(browser);
+  let r, a, b, f;
+  await hora(page, 15, 2);
+  await prepara(page);
+  await entra(page, 'lan house', -17.3, [[-16.2, -11.4], [-15.4, -15.4]]);
+  confere('fala com Júnior', (r = await usa(page, 'Júnior (balcão)', 'Comprar tempo')).ok, texto(r));
+  f = await compra(page, 't60');
+  await page.evaluate(() => T.fecha());
+  confere('compra uma hora', !f && (await page.evaluate(() => __game.salvo.foto().partes.lanhouse.credito)) === 60, f || (await aviso(page)));
+  await poe(page, -19.6, 0.2, -12.2);
+  confere('senta no computador', (r = await usa(page, 'Computador', 'Sentar')).ok && (await estado(page)).senta === 'sit', texto(r));
+  a = await estado(page);
+  confere('joga em rede', (r = await usa(page, 'Computador', 'Jogar em rede')).ok, texto(r));
+  await passou(page);
+  b = await estado(page);
+  confere('gasta 30 minutos do tempo comprado', (await page.evaluate(() => __game.salvo.foto().partes.lanhouse.credito)) === 30 && b.min - a.min > 29 && b.div > a.div + 8, await aviso(page));
+  await page.evaluate(() => __game.player.standUp());
+  await page.context().close();
+}
+
+async function salao(browser) {
+  const page = await abre(browser);
+  let r, a, f;
+  await hora(page, 14, 2);
+  await prepara(page);
+  await entra(page, 'salão', -8.4, [[-8.2, -13.4], [-8.9, -13.6]]);
+  confere('fala com Netinha', (r = await usa(page, 'Netinha', 'Pedir')).ok, texto(r));
+  f = await compra(page, 'loiro');
+  await passou(page);
+  a = await page.evaluate(() => ({ ...__game.player.look.aparencia, dinheiro: __game.wallet.cents, painel: __game.panel.isOpen }));
+  confere('pinta o cabelo e sai sem o boné', !f && a.hair === '#cfa352' && a.semBone && a.dinheiro < 20000 && !a.painel, f || JSON.stringify(a));
+  await usa(page, 'Netinha', 'Pedir');
+  f = await compra(page, 'raspado');
+  await passou(page);
+  a = await page.evaluate(() => __game.player.look.aparencia);
+  confere('corta o cabelo', !f && a.corte === 'raspado', f || JSON.stringify(a));
+  await page.context().close();
+}
+
+async function farmacia(browser) {
+  const page = await abre(browser);
+  let r, a, f;
+  await hora(page, 12, 2);
+  await prepara(page);
+  await entra(page, 'farmácia', 0.5, [[1.8, -11], [1.6, -14.7], [0.2, -14.8]]);
+  confere('fala com Dona Lúcia', (r = await usa(page, 'Dona Lúcia', 'Comprar')).ok, texto(r));
+  f = await compra(page, 'soro');
+  await page.evaluate(() => T.fecha());
+  confere('compra soro', !f && (await estado(page)).itens.soro === 1, f);
+  await poe(page, 3.7, 0.2, -10.6);
+  confere('sobe na balança', (r = await usa(page, 'Balança', 'Subir')).ok, texto(r));
+  await poe(page, 3.5, 0.2, -13.1);
+  confere('mede a pressão', (r = await usa(page, 'Medir a pressão', 'Medir')).ok, texto(r) + ' · ' + (await aviso(page)));
+  await poe(page, 3.8, 0.2, -14.75);
+  a = await estado(page);
+  confere('bebe água de graça', (r = await usa(page, 'Bebedouro', 'Beber')).ok && (await estado(page)).sede > a.sede + 15, texto(r));
+  await page.context().close();
+}
+
+/** Serve-se, senta e come. */
+async function restaurante(browser) {
+  const page = await abre(browser);
+  let r, a, b, f;
+  await hora(page, 12, 2);
+  await prepara(page);
+  await entra(page, 'restaurante', 10.9, [[9.2, -9.9], [9.2, -12.7], [8.6, -14.8]]);
+  a = await estado(page);
+  confere('se serve no bufê', (r = await usa(page, 'Bufê self-service', 'Se servir')).ok && (await estado(page)).cents === a.cents - 500, texto(r));
+  await poe(page, 10.0, 0.2, -10.3);
+  confere('senta à mesa', (r = await usa(page, 'Cadeira do restaurante', 'Sentar')).ok && (await estado(page)).senta === 'sit', texto(r));
+  confere('come o prato', (r = await usa(page, 'Cadeira do restaurante', 'Comer')).ok, texto(r));
+  await passou(page);
+  b = await estado(page);
+  confere('mata a fome', b.fome > a.fome + 20, `${a.fome.toFixed(0)} -> ${b.fome.toFixed(0)}`);
+  await page.evaluate(() => __game.player.standUp());
+  await poe(page, 14.2, 0.2, -15.2);
+  confere('pede um prato no caixa', (r = await usa(page, 'Dona Raimunda', 'Pedir')).ok, texto(r));
+  f = await page.evaluate(async () => { const b = document.querySelector('.panel:not(.hidden) .row button'); const c = __game.wallet.cents; b.click(); await T.dorme(200); return c - __game.wallet.cents; });
+  confere('o prato sai pago e o painel fecha', f > 0 && !(await estado(page)).painel, `${f / 100}`);
+  await page.context().close();
+}
+
+/** Aluga, vê o filme na TV de casa e devolve com multa por atraso. */
+async function locadora(browser) {
+  const page = await abre(browser);
+  let r, a, b;
+  await hora(page, 12, 2);
+  await prepara(page);
+  await entra(page, 'locadora', 21.3, [[23, -11.4], [23.6, -14.9]]);
+  confere('fala com Cíntia', (r = await usa(page, 'Cíntia', 'Alugar')).ok, texto(r));
+  await page.evaluate(async () => { document.querySelector('.panel:not(.hidden) .row button').click(); await T.dorme(200); });
+  a = await page.evaluate(() => __game.fita.filme);
+  confere('aluga um filme', !!a, `${a?.nome} · ${await aviso(page)}`);
+  // sai a pé, com a fita na mão, e vê o filme em casa
+  await poe(page, -9.4, 0.5, 19.0);
+  await page.evaluate(() => { __game.needs.diversao = 30; });
+  r = await usa(page, 'TV', 'Ver');
+  await passou(page);
+  confere('vê o filme na TV de casa', r.ok && (await estado(page)).div > 40, `${texto(r)} · ${await aviso(page)}`);
+  await hora(page, 16, 6);
+  await prepara(page);
+  await poe(page, 23.6, 0.2, -14.9);
+  a = await estado(page);
+  confere('devolve o filme', (r = await usa(page, 'Cíntia', 'Devolver')).ok && (await page.evaluate(() => !__game.fita.filme)), texto(r));
+  b = await estado(page);
+  confere('paga a multa do atraso', b.cents < a.cents, `${(a.cents - b.cents) / 100} · ${await aviso(page)}`);
+  // fechada de madrugada: ninguém atende (com gente dentro, a loja espera a pessoa sair)
+  await poe(page, 21.3, 0.3, -5.4);
+  await hora(page, 27, 6);
+  await page.waitForTimeout(400);
+  confere('fechada, ninguém atende', await page.evaluate(() => !__game.ix.list.find((i) => i.name === 'Cíntia').actions().length));
+  await page.context().close();
+}
+
 async function trabalho(browser) {
   const page = await abre(browser);
   await hora(page, 9);
@@ -329,8 +526,8 @@ async function rua(browser) {
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  for (const [nome, fn] of Object.entries({ casa, lojas, trabalho, rua })) {
-    if (so && so !== nome) continue;
+  for (const [nome, fn] of Object.entries({ casa, lojas, trabalho, rua, fliperama, bar, lanhouse, salao, farmacia, restaurante, locadora })) {
+    if (so && !so.includes(nome)) continue;
     console.log('---', nome);
     await fn(browser);
   }

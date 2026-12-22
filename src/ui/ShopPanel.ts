@@ -4,6 +4,9 @@ export interface Product {
   id: string;
   nome: string;
   preco: number;
+  /** O que entra na sacola, se não for o próprio `id` (ex.: 5 fichas), e quantos. */
+  item?: string;
+  qtd?: number;
 }
 
 /**
@@ -39,6 +42,10 @@ export class ShopPanel {
     today?: number;
     greeting?: string;
     names: Record<string, string>;
+    /** Serviço (corte de cabelo, prato feito...): não entra na sacola, e o painel fecha ao escolher. */
+    servico?: string;
+    /** Texto no lugar da sacola, embaixo da lista. */
+    rodape?: string;
     onBuy?: (p: Product, fiado: boolean) => void;
     onClose?: () => void;
   }): void {
@@ -73,7 +80,7 @@ export class ShopPanel {
               <div class="row${hasFiado ? '' : ' nofiado'}">
                 <span class="name"></span>
                 <span class="price">${brl(p.preco)}</span>
-                <button data-i="${i}" data-f="0" ${w.canPay(p.preco) ? '' : 'disabled'}>Comprar</button>
+                <button data-i="${i}" data-id="${p.id}" data-f="0" ${w.canPay(p.preco) ? '' : 'disabled'}>${opts.servico ? 'Escolher' : 'Comprar'}</button>
                 ${hasFiado ? `<button data-i="${i}" data-f="1" class="fiado" ${!opts.fiadoBlock && room >= p.preco ? '' : 'disabled'}>Fiado</button>` : ''}
               </div>`,
               )
@@ -89,11 +96,11 @@ export class ShopPanel {
       this.root.querySelector('.panel-title')!.textContent = opts.title;
       this.root.querySelector('.panel-msg')!.textContent = message;
       this.root.querySelectorAll('.row .name').forEach((el, i) => {
-        const id = opts.products[i].id;
-        const n = w.count(id);
+        const p = opts.products[i];
+        const n = opts.servico ? 0 : w.count(p.item ?? p.id);
         el.textContent = n ? `${opts.products[i].nome} (tem ${n})` : opts.products[i].nome;
       });
-      this.root.querySelector('.panel-bag')!.textContent = bag ? `Na sacola: ${bag}` : 'Sacola vazia.';
+      this.root.querySelector('.panel-bag')!.textContent = opts.rodape ?? (bag ? `Na sacola: ${bag}` : 'Sacola vazia.');
 
       this.root.querySelectorAll<HTMLButtonElement>('.row button').forEach((b) =>
         b.addEventListener('click', () => {
@@ -112,7 +119,12 @@ export class ShopPanel {
           } else {
             return;
           }
-          w.addItem(p.id);
+          if (opts.servico) {
+            this.close();
+            opts.onBuy?.(p, fiado);
+            return;
+          }
+          w.addItem(p.item ?? p.id, p.qtd ?? 1);
           opts.onBuy?.(p, fiado);
           render();
         }),

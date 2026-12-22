@@ -20,6 +20,15 @@ import { TouchControls, isTouchDevice } from './ui/TouchControls';
 import { ShopPanel } from './ui/ShopPanel';
 import { Wallet, brl } from './economy/Wallet';
 import { buildBodega } from './world/Bodega';
+import { buildFliperama } from './world/comercio/Fliperama';
+import { buildBar } from './world/comercio/Bar';
+import { buildLanHouse } from './world/comercio/LanHouse';
+import { buildSalao } from './world/comercio/Salao';
+import { buildFarmacia } from './world/comercio/Farmacia';
+import { buildRestaurante } from './world/comercio/Restaurante';
+import { buildLocadora } from './world/comercio/Locadora';
+import { Locacao } from './economy/Locacao';
+import type { PlaceId } from './economy/Schedule';
 import { buildPadaria } from './world/Padaria';
 import { Job } from './economy/Jobs';
 import { BagPanel } from './ui/BagPanel';
@@ -36,12 +45,25 @@ import { groundHeight, terrainAt, setCity } from './world/Terrain';
 import { CityData } from './world/city/CityData';
 import { City } from './world/city/City';
 import { Lagoa } from './world/city/Lagoa';
-import { acendeAsDePerto, lugarFechado, luzNosObjetos } from './world/city/luz';
+import { LUZ, acendeAsDePerto, fechaOsDePerto, lugarFechado, luzNosObjetos } from './world/city/luz';
 import { Minimap } from './ui/Minimap';
 import { BigMap, type MapPoi } from './ui/BigMap';
 import { nomeDaVia } from './world/city/CityData';
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+
+/** Ícone de cada loja no mapa grande. */
+const NO_MAPA: Record<PlaceId, { cor: string; sigla: string }> = {
+  bodega: { cor: '#e67e22', sigla: 'B' },
+  padaria: { cor: '#c0392b', sigla: 'P' },
+  fliperama: { cor: '#1d2b4a', sigla: 'F' },
+  bar: { cor: '#7e231b', sigla: 'B' },
+  lanhouse: { cor: '#24507e', sigla: 'L' },
+  salao: { cor: '#c2185b', sigla: 'S' },
+  farmacia: { cor: '#1e7a3b', sigla: '+' },
+  restaurante: { cor: '#8a3f1c', sigla: 'R' },
+  locadora: { cor: '#5a4bb0', sigla: 'V' },
+};
 
 async function start(): Promise<void> {
   const loading = document.createElement('div');
@@ -140,6 +162,8 @@ async function start(): Promise<void> {
   salvo.parte('emprego', job, { importante: true });
   salvo.parte('luz', meter);
   salvo.parte('casa', household, { importante: true });
+  const fita = new Locacao();
+  salvo.parte('locadora', fita, { importante: true });
   const anyPanel = () => panel.isOpen || bag.isOpen || bigMap.isOpen;
   const ctx = {
     wallet,
@@ -149,6 +173,7 @@ async function start(): Promise<void> {
     needs,
     meter,
     openBag,
+    fita,
     salvo,
     b: builder,
     ix,
@@ -160,8 +185,18 @@ async function start(): Promise<void> {
     },
   };
   const house = buildPlayerHouse(builder, ctx);
-  const bodega = buildBodega(ctx, info.bodegaX);
-  const padaria = buildPadaria(ctx, info.padariaX);
+  const bodega = buildBodega(ctx, info.lojas.bodega);
+  const padaria = buildPadaria(ctx, info.lojas.padaria);
+  const { lojas } = info;
+  const comercio = [
+    buildFliperama(ctx, lojas.fliperama),
+    buildBar(ctx, lojas.bar),
+    buildLanHouse(ctx, lojas.lanhouse),
+    buildSalao(ctx, lojas.salao),
+    buildFarmacia(ctx, lojas.farmacia),
+    buildRestaurante(ctx, lojas.restaurante),
+    buildLocadora(ctx, lojas.locadora),
+  ];
   payphone(ctx, new THREE.Vector3(22, 1.45, 7.95));
   job.onEvent((msg) => hud.toast(msg, 6));
   buildSocorro(ctx, household, info.vizinha);
@@ -169,8 +204,7 @@ async function start(): Promise<void> {
   // cadeiras e bancos da rua: todos dá para sentar
   for (const st of builder.seats) seat(ctx, st.name, st.pos, st.yaw, () => [], 'Sentar', 0.6);
   // a luz dos postes não entra na casa nem nas lojas
-  lugarFechado(0, HOUSE.x0, HOUSE.z0, HOUSE.x1, HOUSE.z1, HOUSE.floor + HOUSE.wallH);
-  [bodega, padaria.store].forEach((s, i) => lugarFechado(i + 1, s.x0, s.zb, s.x1, s.zf, s.H));
+  lugarFechado(HOUSE.x0, HOUSE.z0, HOUSE.x1, HOUSE.z1, HOUSE.floor + HOUSE.wallH);
   const inHouse = (pp: THREE.Vector3) => meter.inside(pp);
   needs.onEvent((ev) => {
     if (ev.kind === 'warn') hud.toast(ev.text, 4);
@@ -200,7 +234,7 @@ async function start(): Promise<void> {
   const car = garage.add(new Vehicle(ctx, { id: 'fusca', kind: 'car', name: 'Fusca do primo Joca', color: '#c8262b', pos: new THREE.Vector3(2.4, 0, 31), heading: Math.PI }));
   const moto = garage.add(new Vehicle(ctx, { id: 'cinquentinha', kind: 'moto', name: 'Cinquentinha 50cc', color: '#7a1414', pos: new THREE.Vector3(-2.6, 0, 24.5), heading: Math.PI }));
   const traffic = new Traffic(ctx, garage);
-  const places = new Places(info.lojas);
+  const places = new Places([bodega, padaria.store, ...comercio]);
   const showMoney = () => {
     const d = wallet.totalDebt();
     hud.setMoney(brl(wallet.cents), d > 0 ? `Fiado: ${brl(d)}` : null);
@@ -214,7 +248,7 @@ async function start(): Promise<void> {
   cam.pitch = -0.3;
 
   // peças de cenário do começo do jogo: junta por material (menos chamadas de desenho no celular)
-  const baked = builder.bake(city.nearMat);
+  const baked = builder.bake(city.nearMat, renderer);
   // gente e carros longe da câmera somem (voltam ao chegar perto), e também os interiores vistos de fora
   const detail = new DetailCull(scene, touch ? 45 : 90, builder.comodos);
 
@@ -254,8 +288,7 @@ async function start(): Promise<void> {
     const pp = player.root.position;
     const pois: MapPoi[] = [
       { x: -11.5, z: 20, nome: 'Sua casa', cor: '#2e7d32' },
-      { x: info.bodegaX, z: -14, nome: 'Bodega do Seu Zé', cor: '#e67e22', sigla: 'B' },
-      { x: info.padariaX, z: -14, nome: 'Padaria Pão Quente', cor: '#c0392b', sigla: 'P' },
+      ...places.lojas.map((l) => ({ x: l.o.cx, z: -14, nome: l.info.nome, ...NO_MAPA[l.o.id] })),
     ];
     for (const v of garage.list) {
       if (v === drv) continue;
@@ -326,7 +359,7 @@ async function start(): Promise<void> {
   const safeCar = new Map<Vehicle, { pos: THREE.Vector3; heading: number }>();
   const CALCADA = new THREE.Vector3(-5.2, 1.65, 14);
   /** Onde aparecer quando o lugar salvo não serve: no trabalho, em casa ou na calçada (despejo). */
-  const abrigo = () => (job.onDuty ? new THREE.Vector3(info.padariaX + 1.5, 1.2, -11) : household.evicted ? CALCADA : house.spawn).clone();
+  const abrigo = () => (job.onDuty ? new THREE.Vector3(info.lojas.padaria + 1.5, 1.2, -11) : household.evicted ? CALCADA : house.spawn).clone();
   const medidor = new Medidor(renderer);
   salvo.parte('medidor', { guarda: () => ({ ligado: medidor.ligado }), volta: (d) => medidor.liga(d.ligado === true) });
   salvo.parte('veiculos', garage, { lugar: true });
@@ -513,7 +546,7 @@ async function start(): Promise<void> {
   let fpsTime = 0;
   let fps = 0;
   let wasPanel = false;
-  const INDOORS = new Set(['Sua casa (alugada)', 'Bodega do Seu Zé', 'Padaria Pão Quente']);
+  const INDOORS = new Set(['Sua casa (alugada)', ...places.lojas.map((l) => l.info.nome)]);
   let safeT = 0;
   let zoneName = '';
   let naSombra = false;
@@ -576,7 +609,6 @@ async function start(): Promise<void> {
     cam.nasAlturas = player.flying && player.altitude() > 25;
     touchUi?.setMode(!!drv, player.flying ? (player.landing ? 'pousando' : 'voando') : 'nao');
     ix.update(dt, player.feet(), player.facing);
-    places.update(dt, clock);
     const alvo = player.cameraTarget();
     cam.update(real, input, alvo);
     city.mostra(alvo, drv?.kind === 'car' ? 2.4 : drv ? 1.6 : 1.3);
@@ -606,7 +638,9 @@ async function start(): Promise<void> {
     // a sombra fica no chão embaixo de quem voa alto
     const focus = alt > 15 ? new THREE.Vector3(p.x, p.y - alt + 15, p.z) : p;
     dayNight.update(real, clock, focus, camera.position);
+    LUZ.tempo.value = (LUZ.tempo.value + dt) % 600;
     acendeAsDePerto(camera.position);
+    fechaOsDePerto(camera.position);
     city.setNight(dayNight.lampsOn ? 1 : 0, dayNight.windowsOn ? 1 : 0);
     // necessidades, luz e contas
     const hours = Math.max(0, clock.minutes - lastNeedMin) / 60;
@@ -742,7 +776,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor };
+  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas };
 }
 
 start().catch((err) => {

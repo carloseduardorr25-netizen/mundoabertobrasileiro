@@ -1,6 +1,6 @@
 // Peso na tela do celular contra o limite (150 desenhos e 300 mil triângulos) na cidade inteira:
 // os lugares do começo do jogo, por dentro e por fora, e ruas espalhadas pelo mapa, nas 4 direções.
-// uso: node limite.cjs [quantas ruas, 24] [parte/partes, 1/1] [hora, 7.5]
+// uso: node limite.cjs [quantas ruas, 24] [parte/partes, 1/1] [hora, 7.5] [dia, 0] (dia 2, 18.5h: todas as lojas abertas)
 const { chromium } = require('playwright');
 const DESENHOS = 150;
 const TRIANGULOS = 300000;
@@ -8,11 +8,14 @@ const LUGARES = [
   ['rua da casa', 0, 20], ['meio da rua', 0, 50], ['calçada da casa', -5, 19, 1.7], ['frente da bodega', 30, -6], ['frente da padaria', -27, -6],
   ['praça', 32, 16], ['avenida', 0, 0], ['sala', -9.5, 20, 1.75], ['quarto', -8.6, 25.5, 1.6], ['cozinha', -13.5, 15, 1.6],
   ['dentro da bodega', 30.5, -13, 1.35], ['dentro da padaria', -27, -11, 1.35], ['fundo da padaria', -27, -16, 1.35], ['campinho', -70, 55],
+  ['dentro do fliperama', -45.5, -12, 1.35], ['dentro do bar', -36.2, -12.4, 1.35], ['dentro da lan house', -17.3, -11, 1.35], ['dentro do salão', -8, -13, 1.35],
+  ['dentro da farmácia', 2.2, -12, 1.35], ['dentro do restaurante', 9.2, -12.6, 1.35], ['dentro da locadora', 23, -12.6, 1.35], ['calçada das lojas', -13, -6.5], ['calçada do bar', -36, -6.5],
 ];
 (async () => {
   const ruas = Number(process.argv[2] ?? 24);
   const [parte, partes] = (process.argv[3] ?? '1/1').split('/').map(Number);
   const hora = Number(process.argv[4] ?? 7.5);
+  const dia = Number(process.argv[5] ?? 0);
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   // metade do tamanho de um celular deitado: o peso é o mesmo e o teste anda mais depressa
   const ctx = await browser.newContext({ viewport: { width: 422, height: 195 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
@@ -32,11 +35,11 @@ const LUGARES = [
       return [`${q.nome ?? q.id}`, q.x[k], q.z[k]];
     });
   }, ruas);
-  await page.evaluate((hora) => {
+  await page.evaluate(([hora, dia]) => {
     const g = window.__game;
     g.needs.update = () => {};
     // a hora fica parada: a sombra muda de tamanho com o sol, e de noite as luzes acendem
-    g.clock.minutes = hora * 60;
+    g.clock.minutes = (dia * 24 + hora) * 60;
     g.clock.update = () => {};
     const r0 = g.renderer.render.bind(g.renderer);
     window.__pior = [0, 0];
@@ -46,7 +49,7 @@ const LUGARES = [
       window.__pior = [Math.max(window.__pior[0], r.calls), Math.max(window.__pior[1], r.triangles)];
       window.__quadros = (window.__quadros ?? 0) + 1;
     };
-  }, hora);
+  }, [hora, dia]);
   const todos = [...LUGARES, ...pontos].filter((_, i) => i % partes === parte - 1);
   const res = [];
   for (const [nome, x, z, y] of todos) {

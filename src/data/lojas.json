@@ -1,0 +1,155 @@
+{
+  "_comentario": "As sete lojas da avenida: donos, falas, preços (centavos, valores de 2004) e o que cada serviço faz nas necessidades.",
+  "fliperama": {
+    "dono": "Naldo",
+    "produtos": [
+      { "id": "ficha", "nome": "Ficha (1)", "preco": 25 },
+      { "id": "ficha5", "nome": "Fichas (5)", "preco": 100, "item": "ficha", "qtd": 5 },
+      { "id": "refri_lata", "nome": "Guaraná Tupã em lata", "preco": 120 },
+      { "id": "salgadinho", "nome": "Salgadinho Crokão", "preco": 80 }
+    ],
+    "maquinas": [
+      { "id": "punho", "nome": "Punho Turbo", "recorde": 88400, "dono": "KAK", "base": 9000 },
+      { "id": "galaxia", "nome": "Galáxia 2000", "recorde": 124500, "dono": "ZEH", "base": 14000 },
+      { "id": "rali", "nome": "Rali Sertão", "recorde": 65200, "dono": "BIA", "base": 7000 },
+      { "id": "bloco", "nome": "Cai-Bloco", "recorde": 41000, "dono": "NAL", "base": 5000 }
+    ],
+    "sinuca": 50,
+    "falas": [
+      "Ficha caiu na máquina, já era. Não devolvo não, visse?",
+      "O recorde da Galáxia é de um cabra lá do Montese. Ninguém bate!",
+      "Não bate no botão com a mão fechada, que quebra!",
+      "Sábado tem campeonato de Punho Turbo. O prêmio é um refrigerante."
+    ]
+  },
+  "bar": {
+    "dono": "Chico",
+    "produtos": [
+      { "id": "caldo", "nome": "Caldo de mocotó", "preco": 150 },
+      { "id": "espetinho", "nome": "Espetinho com farofa", "preco": 150 },
+      { "id": "tiragosto", "nome": "Macaxeira frita", "preco": 250 },
+      { "id": "refri_lata", "nome": "Guaraná Tupã em lata", "preco": 130 },
+      { "id": "agua", "nome": "Água mineral 500ml", "preco": 100 },
+      { "id": "cerveja", "nome": "Cerveja Sertã (600ml)", "preco": 250 }
+    ],
+    "falas": [
+      "Hoje o Verdão ganha, pode anotar!",
+      "Fiado aqui só depois de amanhã.",
+      "O caldo de mocotó levanta até defunto.",
+      "Se beber não dirige, viu? Deixa a moto aí que eu guardo."
+    ],
+    "turma": ["Seu Biu", "Galego"]
+  },
+  "lanhouse": {
+    "dono": "Júnior",
+    "produtos": [
+      { "id": "t30", "nome": "Meia hora", "preco": 75, "minutos": 30 },
+      { "id": "t60", "nome": "1 hora", "preco": 150, "minutos": 60 },
+      { "id": "t180", "nome": "Pacote de 3 horas", "preco": 350, "minutos": 180 }
+    ],
+    "falas": [
+      "A internet aqui é banda larga, macho: 512 k! Voa!",
+      "Sem gritaria na hora do Tiro Certo, que a vizinha reclama.",
+      "Corujão é sexta, da meia-noite até de manhã. Vou abrir ainda.",
+      "Não instala nada no meu computador, pelo amor de Deus."
+    ],
+    "jogo": [
+      "Tiro Certo em rede: teu time ganhou de 16 a 9! Teu tiro foi o último.",
+      "Tiro Certo em rede: apanhou feio dos meninos da rua de trás. 16 a 3.",
+      "Tiro Certo em rede: ficou campeirando na escada e ninguém te achou.",
+      "Corrida em rede: ultrapassou o Júnior na última curva!"
+    ],
+    "internet": [
+      "Você entrou no bate-papo. “gatinha_fortal” era o Júnior tirando onda.",
+      "Você mexeu no teu perfil da rede dos amigos e ganhou 3 recados.",
+      "Você viu um site de emprego: tão contratando na padaria da avenida.",
+      "Você baixou o toque novo de forró. Só faltam 4 horas pra terminar.",
+      "Você leu as notícias do Verdão. Vai ter clássico no domingo!"
+    ]
+  },
+  "salao": {
+    "dono": "Netinha",
+    "produtos": [
+      { "id": "social", "nome": "Corte social", "preco": 500 },
+      { "id": "raspado", "nome": "Passar a máquina", "preco": 300 },
+      { "id": "luzes", "nome": "Luzes", "preco": 1500 },
+      { "id": "preto", "nome": "Tintura preta", "preco": 1000 },
+      { "id": "castanho", "nome": "Tintura castanha", "preco": 1000 },
+      { "id": "ruivo", "nome": "Tintura acaju", "preco": 1000 },
+      { "id": "loiro", "nome": "Descolorir (loiro)", "preco": 1000 },
+      { "id": "bigode", "nome": "Deixar o bigode na régua", "preco": 300 },
+      { "id": "barba", "nome": "Fazer a barba e tirar o bigode", "preco": 300 },
+      { "id": "lavar", "nome": "Lavar o cabelo", "preco": 200 }
+    ],
+    "falas": [
+      "Menino, tu não sabe da maior: a filha da Dona Fátima vai casar!",
+      "Esse calor acaba com qualquer escova, viu?",
+      "Tão falando que vai abrir um mercado grande no bairro. Será?",
+      "Cabelo bom é cabelo cuidado. Vem aqui todo mês!"
+    ]
+  },
+  "farmacia": {
+    "dono": "Dona Lúcia",
+    "produtos": [
+      { "id": "soro", "nome": "Soro para beber (sachê)", "preco": 90 },
+      { "id": "vitamina", "nome": "Vitamina C (12 comprimidos)", "preco": 350, "item": "vitamina" },
+      { "id": "dor", "nome": "Remédio para dor", "preco": 120 },
+      { "id": "antiacido", "nome": "Sal de fruta", "preco": 80 },
+      { "id": "repelente", "nome": "Repelente", "preco": 480 },
+      { "id": "protetor", "nome": "Protetor solar", "preco": 950 },
+      { "id": "lenco", "nome": "Lenço umedecido", "preco": 250 },
+      { "id": "agua", "nome": "Água mineral 500ml", "preco": 110 }
+    ],
+    "falas": [
+      "Bebe água, meu filho. Esse sol não é brincadeira.",
+      "Cuidado com a dengue! Vira a boca das garrafas pra baixo.",
+      "Remédio não é bala. Toma só quando precisar.",
+      "Se a dor continuar, procura o posto de saúde, tá?"
+    ]
+  },
+  "restaurante": {
+    "dono": "Dona Raimunda",
+    "selfservice": { "id": "self", "nome": "Self-service à vontade", "preco": 500, "fome": 75, "sede": 5, "diversao": 6 },
+    "pratos": [
+      { "id": "pf", "nome": "Prato feito (arroz, feijão, carne)", "preco": 350, "fome": 60, "sede": 0, "diversao": 3 },
+      { "id": "baiao_carne", "nome": "Baião com carne de sol", "preco": 350, "fome": 65, "sede": 0, "diversao": 5 },
+      { "id": "panelada", "nome": "Panelada", "preco": 400, "fome": 70, "sede": 0, "diversao": 4 },
+      { "id": "peixe", "nome": "Peixe frito com baião", "preco": 450, "fome": 65, "sede": 0, "diversao": 7 },
+      { "id": "frango", "nome": "Frango à cabidela", "preco": 350, "fome": 62, "sede": 0, "diversao": 4 }
+    ],
+    "bebidas": [
+      { "id": "suco", "nome": "Suco de cajá", "preco": 80 },
+      { "id": "refri_lata", "nome": "Guaraná Tupã em lata", "preco": 130 },
+      { "id": "agua", "nome": "Água mineral 500ml", "preco": 100 }
+    ],
+    "falas": [
+      "A comida é feita no fogo de lenha, meu filho. Tem outro gosto!",
+      "Pode repetir o feijão que hoje eu deixo.",
+      "Quinta-feira é dia de panelada. Vem cedo que acaba!",
+      "Tá magrinho... Bota mais baião nesse prato."
+    ]
+  },
+  "locadora": {
+    "dono": "Cíntia",
+    "dias": 2,
+    "multaPorDia": 100,
+    "multaMaxima": 1000,
+    "filmes": [
+      { "id": "cangaceiros", "nome": "Cangaceiros do Espaço", "preco": 300, "critica": "Cangaceiro com arma de laser: filmão!" },
+      { "id": "mulher", "nome": "A Mulher de Branco", "preco": 200, "critica": "Que medo! Hoje você dorme de luz acesa." },
+      { "id": "duro", "nome": "Duro de Acordar", "preco": 200, "critica": "Tiro, explosão e um herói com sono. Bom demais." },
+      { "id": "casamento", "nome": "O Casamento da Minha Ex", "preco": 200, "critica": "Riu, chorou e riu de novo. Mas não conta pra ninguém." },
+      { "id": "verdao", "nome": "Verdão: O Filme", "preco": 300, "critica": "O gol do título aos 47 do segundo tempo... arrepia até hoje!" },
+      { "id": "peixeira", "nome": "Peixeira Veloz", "preco": 300, "critica": "Corrida de carro do começo ao fim. Deu vontade de dirigir." },
+      { "id": "detetive", "nome": "O Cachorro Detetive", "preco": 200, "critica": "O cachorro descobre tudo antes do delegado. Muito bom!" },
+      { "id": "lobisomem", "nome": "A Volta do Lobisomem", "preco": 200, "critica": "O lobisomem era o prefeito. Você já desconfiava." },
+      { "id": "forro", "nome": "Forró do Coração", "preco": 200, "critica": "Os dois terminam dançando agarradinho. Lindo." }
+    ],
+    "falas": [
+      "Rebobina a fita antes de devolver, senão eu cobro!",
+      "Cangaceiros do Espaço chegou semana passada e não para na prateleira.",
+      "DVD é caro, mas a imagem... parece que tu tá lá dentro.",
+      "Sexta e sábado acaba tudo. Vem cedo!"
+    ]
+  }
+}

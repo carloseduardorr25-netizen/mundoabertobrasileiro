@@ -8,11 +8,31 @@ import type { Hud } from '../ui/Hud';
 import type { GameClock } from '../core/GameClock';
 import { inteiro, type Salvo } from '../core/Salvo';
 import type { Outfit } from '../player/CharacterModel';
+import type { Locacao } from '../economy/Locacao';
 import type { Wallet } from '../economy/Wallet';
 import type { Needs } from '../economy/Needs';
 import type { PowerMeter } from '../economy/Household';
-import { juntaObjeto } from '../world/bake';
 import { LuzDeDentro } from '../world/city/luz';
+import {
+  cabecaDeVentilador,
+  chuveiro,
+  filtroDeBarro,
+  fogao,
+  folhaDeArmario,
+  geladeira,
+  guardaRoupa,
+  helice,
+  peDeVentilador,
+  placaDeLuz,
+  portaDaGeladeira,
+  roupaNoCabide,
+  som,
+  tvDeTubo,
+} from '../world/dentro/casa';
+import { torneira } from '../world/dentro/cozinha';
+import { PANO, tubo } from '../world/dentro/moveis';
+import { TELA_ACESA } from '../world/dentro/molde';
+import type { Sala } from '../world/dentro/sala';
 
 /** Tudo que um objeto usável precisa para funcionar. */
 export interface PropCtx {
@@ -28,6 +48,8 @@ export interface PropCtx {
   needs?: Needs;
   /** Medidor de luz da casa (conta de luz e corte). */
   meter?: PowerMeter;
+  /** Filme alugado na locadora (dá para ver na TV de casa). */
+  fita?: Locacao;
   /** Abre a sacola (para comer sentado à mesa). */
   openBag?: () => void;
   /** Onde cada objeto que muda registra o que guardar no jogo salvo. */
@@ -50,7 +72,7 @@ const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 export class RoomLight {
   on = false;
   private light: LuzDeDentro;
-  private lampMat: THREE.MeshStandardMaterial;
+  private sala: Sala;
 
   constructor(
     private ctx: PropCtx,
@@ -59,36 +81,30 @@ export class RoomLight {
     rotY = 0,
   ) {
     ctx.meter?.add(40, pos, () => this.on, () => this.set(false));
-    this.lampMat = new THREE.MeshStandardMaterial({ color: '#dfe3e6', emissive: '#000000', roughness: 0.4 });
-    const tube = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.06, 0.1), this.lampMat);
-    tube.position.copy(pos);
-    tube.rotation.y = rotY;
-    ctx.b.scene.add(tube);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.04, 0.16), ctx.b.mat('#f1f1ec'));
-    base.position.copy(pos).add(v(0, 0.04, 0));
-    base.rotation.y = rotY;
-    ctx.b.fixa(base);
+    this.sala = ctx.b.salaEm(pos)!;
+    this.sala.lampada([pos.x, pos.y, pos.z], rotY);
+    this.sala.m.em(pos.x, pos.y, pos.z, rotY, () => tubo(this.sala.m));
     this.light = new LuzDeDentro(color, 0, 10, 1.3);
     this.light.position.copy(pos).add(v(0, -0.25, 0));
+    // piso, paredes e móveis já têm a luz dela calculada; esta vale para gente e objetos
+    this.light.pronta = true;
   }
 
   set(on: boolean): void {
     if (on && this.ctx.meter && !this.ctx.meter.powered(this.pos)) on = false;
     this.on = on;
     this.light.intensity = on ? 14 : 0;
-    this.lampMat.emissive.set(on ? '#f4f7ff' : '#000000');
-    this.lampMat.emissiveIntensity = on ? 1.6 : 0;
+    this.sala.luz.acesa.value = on ? 1 : 0;
   }
 }
 
 /** Interruptor na parede. `normalYaw`: para onde a face do interruptor aponta. */
 export function lightSwitch(ctx: PropCtx, pos: THREE.Vector3, normalYaw: number, light: RoomLight, room: string): void {
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.02), ctx.b.mat('#f3f0e6'));
-  plate.position.copy(pos);
-  plate.rotation.y = normalYaw;
-  ctx.b.fixa(plate);
-  const key = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.02), ctx.b.mat('#d8d3c4'));
-  key.position.copy(pos).add(v(Math.sin(normalYaw) * 0.015, 0, Math.cos(normalYaw) * 0.015));
+  const sala = ctx.b.salaEm(pos)!;
+  const s = Math.sin(normalYaw);
+  const c = Math.cos(normalYaw);
+  sala.m.em(pos.x - s * 0.01, pos.y, pos.z - c * 0.01, normalYaw, () => placaDeLuz(sala.m, sala.o.y1 - pos.y - 0.06));
+  const key = sala.movel([pos.x + s * 0.004, pos.y, pos.z + c * 0.004], (m) => m.mat('liso', 0, { brilho: 0.3 }).bloco([0.028, 0.05, 0.016], [0, -0.025, 0], '#d8d3c4', { faces: 'fdecb', tapa: false }));
   key.rotation.y = normalYaw;
   ctx.b.scene.add(key);
   const point = pos.clone().add(v(Math.sin(normalYaw) * 0.25, -1.1, Math.cos(normalYaw) * 0.25));
@@ -254,16 +270,42 @@ export class Door {
     this.baseYaw = { '+x': 0, '-x': Math.PI, '+z': -Math.PI / 2, '-z': Math.PI / 2 }[closedDir];
     const h = 2.08;
     const mat = ctx.b.mat(color, { roughness: 0.7 });
-    const leaf = new THREE.Mesh(new THREE.BoxGeometry(width - 0.02, h, 0.05), mat);
-    leaf.position.set(width / 2, h / 2, 0);
-    leaf.castShadow = true;
-    leaf.receiveShadow = true;
-    this.pivot.add(leaf);
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), ctx.b.mat('#c9a646', { metalness: 0.7, roughness: 0.3 }));
-    knob.position.set(width - 0.12, 1.0, 0.05);
-    const knob2 = knob.clone();
-    knob2.position.z = -0.05;
-    this.pivot.add(knob, knob2);
+    const escuro = ctx.b.mat('#' + new THREE.Color(color).multiplyScalar(0.8).getHexString(), { roughness: 0.75 });
+    const peca = (w: number, a: number, d: number, x: number, y: number, m: THREE.Material) => {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(w, a, d), m);
+      p.position.set(x, y, 0);
+      p.castShadow = p.receiveShadow = true;
+      this.pivot.add(p);
+      return p;
+    };
+    // folha almofadada: montantes, travessas e quatro painéis rebaixados com o miolo saltado
+    const L = width - 0.02;
+    const e = 0.1;
+    peca(e, h, 0.045, 0.01 + e / 2, h / 2, mat);
+    peca(e, h, 0.045, 0.01 + L - e / 2, h / 2, mat);
+    peca(0.07, h - 0.2, 0.04, 0.01 + L / 2, h / 2, mat);
+    for (const [y, a] of [[0.1, 0.2], [1.0, 0.13], [h - 0.055, 0.11]]) peca(L - 2 * e, a, 0.044, 0.01 + L / 2, y, mat);
+    const pw = (L - 2 * e - 0.07) / 2;
+    for (const sx of [-1, 1]) {
+      for (const [y0, y1] of [[0.2, 0.935], [1.065, h - 0.11]]) {
+        const x = 0.01 + L / 2 + (sx * (pw + 0.07)) / 2;
+        peca(pw, y1 - y0, 0.018, x, (y0 + y1) / 2, escuro);
+        peca(pw - 0.09, y1 - y0 - 0.09, 0.034, x, (y0 + y1) / 2, mat);
+      }
+    }
+    // maçaneta com o espelho da fechadura, dos dois lados, e as dobradiças
+    const metal = ctx.b.mat('#c9a646', { metalness: 0.7, roughness: 0.3 });
+    for (const s of [-1, 1]) {
+      peca(0.04, 0.17, 0.008, width - 0.07, 1.0, metal).position.z = s * 0.026;
+      const eixo = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.05, 6), metal);
+      eixo.rotation.x = Math.PI / 2;
+      eixo.position.set(width - 0.07, 1.03, s * 0.045);
+      const alca = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.11, 6), metal);
+      alca.rotation.z = Math.PI / 2;
+      alca.position.set(width - 0.12, 1.03, s * 0.066);
+      this.pivot.add(eixo, alca);
+    }
+    for (const y of [0.25, 1.05, 1.85]) peca(0.02, 0.09, 0.056, 0.008, y, metal);
     this.pivot.position.copy(hinge);
     ctx.b.movel(this.pivot);
 
@@ -369,6 +411,7 @@ export class TubeTV {
   private c2d: CanvasRenderingContext2D;
   private tex: THREE.CanvasTexture;
   private screenMat: THREE.MeshBasicMaterial;
+  private screen: THREE.Mesh;
   private t = 0;
   private redraw = 0;
   private sound;
@@ -385,34 +428,16 @@ export class TubeTV {
     this.c2d = this.canvas.getContext('2d')!;
     this.tex = new THREE.CanvasTexture(this.canvas);
     this.tex.colorSpace = THREE.SRGBColorSpace;
-    this.screenMat = new THREE.MeshBasicMaterial({ color: '#0a0c0b' });
+    this.screenMat = new THREE.MeshBasicMaterial({ map: this.tex });
 
-    const g = new THREE.Group();
-    g.position.copy(pos);
-    g.rotation.y = yaw;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.58, 0.55), ctx.b.mat('#2a2a2c', { roughness: 0.5 }));
-    body.position.set(0, 0.29, -0.05);
-    body.castShadow = true;
-    const back = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.42, 0.3), ctx.b.mat('#2a2a2c'));
-    back.position.set(0, 0.27, -0.45);
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.41), this.screenMat);
-    screen.position.set(-0.04, 0.31, 0.226);
-    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.02, 10), ctx.b.mat('#888'));
-    knob.rotation.x = Math.PI / 2;
-    knob.position.set(0.3, 0.42, 0.23);
-    const knob2 = knob.clone();
-    knob2.position.y = 0.32;
-    // antena "chifre de boi" com palha de aço na ponta
-    const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.6), ctx.b.mat('#bbb', { metalness: 0.8 }));
-    ant.position.set(-0.12, 0.8, -0.2);
-    ant.rotation.z = 0.5;
-    const ant2 = ant.clone();
-    ant2.position.x = 0.12;
-    ant2.rotation.z = -0.5;
-    const bombril = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 5), ctx.b.mat('#b8b8b0', { metalness: 0.5, roughness: 0.9 }));
-    bombril.position.set(-0.26, 1.06, -0.2);
-    g.add(body, back, screen, knob, knob2, ant, ant2, bombril);
-    ctx.b.movel(g);
+    const sala = ctx.b.salaEm(pos)!;
+    sala.m.em(pos.x, pos.y, pos.z, yaw, () => tvDeTubo(sala.m));
+    // a imagem fica na frente do tubo apagado e só aparece ligada
+    this.screen = new THREE.Mesh(new THREE.PlaneGeometry(0.53, 0.4), this.screenMat);
+    this.screen.position.set(pos.x - 0.04 * Math.cos(yaw) + 0.226 * Math.sin(yaw), pos.y + 0.31, pos.z + 0.04 * Math.sin(yaw) + 0.226 * Math.cos(yaw));
+    this.screen.rotation.y = yaw;
+    this.screen.visible = false;
+    ctx.b.scene.add(this.screen);
     this.glow = new LuzDeDentro('#9fb8ff', 0, 4, 2);
     this.glow.position.copy(pos).add(v(Math.sin(yaw) * 0.6, 0.35, Math.cos(yaw) * 0.6));
     this.sound = ctx.audio.loop('tv', pos, 0.35, 9);
@@ -433,15 +458,14 @@ export class TubeTV {
   actions(): Action[] {
     const list: Action[] = [{ label: this.on ? 'Desligar a TV' : 'Ligar a TV', run: () => this.toggle() }];
     if (this.on) list.push({ label: 'Mudar de canal', run: () => this.next() });
+    else list.push(...(this.ctx.fita?.naTv(this.ctx, () => !this.on && this.toggle()) ?? []));
     return list;
   }
 
   toggle(): void {
     if (!this.on && !hasPower(this.ctx, this.glow.position)) return;
     this.on = !this.on;
-    this.screenMat.map = this.on ? this.tex : null;
-    this.screenMat.color.set(this.on ? '#ffffff' : '#0a0c0b');
-    this.screenMat.needsUpdate = true;
+    this.screen.visible = this.on;
     this.glow.intensity = this.on ? 1.2 : 0;
     this.applySound();
     this.ctx.audio.oneShot('click', this.glow.position);
@@ -545,7 +569,7 @@ export class TubeTV {
       c.fillRect(0, 100, W, 20);
       c.fillStyle = '#fff';
       c.font = 'bold 10px Arial';
-      const msg = 'FORTALEZA: CHUVA ALAGA RUAS NA PERIFERIA • ORKUT VIRA FEBRE NAS LAN HOUSES • ';
+      const msg = 'FORTALEZA: CHUVA ALAGA RUAS NA PERIFERIA • LAN HOUSE VIRA FEBRE NOS BAIRROS • ';
       c.fillText(msg + msg, -((t * 40) % 420), 114);
     } else {
       const img = c.createImageData(W, H);
@@ -565,39 +589,21 @@ export class TubeTV {
 /** Ventilador de pé: liga, 3 velocidades, hélice girando. */
 export class StandFan {
   speed = 0;
-  private blades = new THREE.Group();
-  private head = new THREE.Group();
+  private blades: THREE.Object3D;
+  private head: THREE.Object3D;
   private t = 0;
   private sound;
 
   constructor(ctx: PropCtx, pos: THREE.Vector3, yaw: number) {
-    const m = ctx.b.mat('#e8e6df', { roughness: 0.5 });
-    const blue = ctx.b.mat('#2f6fb5', { roughness: 0.4 });
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.05, 16), m);
-    base.position.copy(pos).add(v(0, 0.025, 0));
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.1), m);
-    pole.position.copy(pos).add(v(0, 0.6, 0));
-    ctx.b.fixa(base, pole);
-    this.head.position.copy(pos).add(v(0, 1.2, 0));
+    const sala = ctx.b.salaEm(pos)!;
+    sala.m.em(pos.x, pos.y, pos.z, yaw, () => peDeVentilador(sala.m));
+    const eixo: [number, number, number] = [pos.x, pos.y + 1.2, pos.z];
+    this.head = sala.movel(eixo, cabecaDeVentilador);
     this.head.rotation.y = yaw;
-    const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.16, 12), m);
-    motor.rotation.x = Math.PI / 2;
-    motor.position.z = -0.08;
-    const cage = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.008, 6, 24), m);
-    cage.position.z = 0.04;
-    this.head.add(motor, cage);
-    for (let i = 0; i < 3; i++) {
-      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.2, 0.01), blue);
-      bl.position.y = 0.1;
-      const holder = new THREE.Group();
-      holder.rotation.z = (i / 3) * Math.PI * 2;
-      holder.add(bl);
-      this.blades.add(holder);
-    }
-    this.blades.position.z = 0.04;
-    juntaObjeto(this.blades);
+    this.blades = sala.movel(eixo, (m) => helice(m, '#2f6fb5'));
+    this.blades.position.set(0, 0, 0.04);
     this.head.add(this.blades);
-    ctx.b.movel(this.head, [this.blades]);
+    ctx.b.scene.add(this.head);
     ctx.b.physics.addStaticCylinder(0.2, 1.2, [pos.x, pos.y + 0.6, pos.z]);
     this.sound = ctx.audio.loop('fan', this.head.position, 0.5, 8);
     ctx.meter?.add(60, pos, () => this.speed > 0, () => this.set(0));
@@ -640,30 +646,24 @@ export class StandFan {
 
 /** Aparelho de som 3 em 1 com rádio FM. */
 export function radio(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
-  const g = new THREE.Group();
-  g.position.copy(pos);
-  g.rotation.y = yaw;
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.26, 0.26), ctx.b.mat('#1f1f22', { roughness: 0.4 }));
-  body.position.y = 0.13;
-  const display = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.05), new THREE.MeshBasicMaterial({ color: '#102010' }));
-  display.position.set(0, 0.18, 0.131);
-  const spkMat = ctx.b.mat('#2b2b2e');
-  for (const sx of [-0.36, 0.36]) {
-    const s = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.32, 0.22), spkMat);
-    s.position.set(sx, 0.16, 0);
-    const cone = new THREE.Mesh(new THREE.CircleGeometry(0.07, 16), ctx.b.mat('#555'));
-    cone.position.set(sx, 0.17, 0.111);
-    g.add(s, cone);
-  }
-  g.add(body, display);
-  ctx.b.movel(g);
+  const sala = ctx.b.salaEm(pos)!;
+  sala.m.em(pos.x, pos.y, pos.z, yaw, () => som(sala.m));
+  const display = sala.movel([pos.x, pos.y, pos.z], (m) =>
+    m.aceso(TELA_ACESA, () => {
+      m.mat('liso');
+      m.quad([-0.1, 0.17, 0.1385], [0.1, 0.17, 0.1385], [0.1, 0.23, 0.1385], [-0.1, 0.23, 0.1385], '#1f7a2c');
+      for (let i = 0; i < 4; i++) m.quad([-0.075 + i * 0.035, 0.18, 0.139], [-0.053 + i * 0.035, 0.18, 0.139], [-0.053 + i * 0.035, 0.22, 0.139], [-0.075 + i * 0.035, 0.22, 0.139], '#8dff9a');
+    }),
+  );
+  display.rotation.y = yaw;
+  display.visible = false;
+  ctx.b.scene.add(display);
   const sound = ctx.audio.loop('radio', pos, 0.55, 14);
   let on = false;
-  const dispMat = display.material as THREE.MeshBasicMaterial;
   const turnOff = () => {
     on = false;
     ctx.audio.setOn(sound, false);
-    dispMat.color.set('#102010');
+    display.visible = false;
   };
   ctx.meter?.add(20, pos, () => on, turnOff);
   ctx.needs?.addSource('diversao', pos, 7, 10, () => on);
@@ -678,7 +678,7 @@ export function radio(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
           if (!on && !hasPower(ctx, pos)) return;
           on = !on;
           ctx.audio.setOn(sound, on);
-          dispMat.color.set(on ? '#58ff6a' : '#102010');
+          display.visible = on;
           ctx.audio.oneShot('click', pos);
           if (on) ctx.hud.toast('Rádio Verde FM 98,1 — só forró das antigas!');
         },
@@ -687,24 +687,21 @@ export function radio(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
   });
 }
 
-/** Torneira (pia da cozinha, pia do banheiro). */
-export function faucet(ctx: PropCtx, spout: THREE.Vector3, yaw: number, name: string): void {
-  const m = ctx.b.mat('#c9ccd0', { metalness: 0.8, roughness: 0.25 });
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.2), m);
-  const back = v(-Math.sin(yaw) * 0.1, 0, -Math.cos(yaw) * 0.1);
-  neck.position.copy(spout).add(back).add(v(0, -0.02, 0));
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.14), m);
-  arm.position.copy(spout).add(back.clone().multiplyScalar(0.5)).add(v(0, 0.07, 0));
-  arm.rotation.y = yaw;
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 8), ctx.b.mat('#d23a2e'));
-  handle.position.copy(neck.position).add(v(0, 0.1, 0));
+/** Torneira (pia da cozinha, pia do banheiro): o bico em `spout`; nasce na altura `base`, `vai` metros atrás dele. */
+export function faucet(ctx: PropCtx, spout: THREE.Vector3, yaw: number, name: string, base: number, vai: number): void {
+  const sala = ctx.b.salaEm(spout)!;
+  sala.m.em(spout.x, base, spout.z, yaw, () => torneira(sala.m, 0, 0, -vai, undefined, vai));
+  const handle = sala.movel([spout.x - Math.sin(yaw) * vai, base + 0.262, spout.z - Math.cos(yaw) * vai], (m) => {
+    m.mat('liso', 0, { brilho: 0.5 });
+    for (const a of [0, Math.PI / 2]) m.em(0, 0, 0, a, () => m.bloco([0.06, 0.012, 0.014], [0, 0, 0], '#d23a2e', { tapa: false }));
+    m.cilindro(0.014, 0.012, 0.02, [0, -0.002, 0], '#d23a2e', { lados: 7, tapa: false });
+  });
   const water = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.012, 0.018, 0.3, 8),
-    new THREE.MeshStandardMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.7, roughness: 0.05 }),
+    new THREE.CylinderGeometry(0.009, 0.014, 0.32, 8),
+    new THREE.MeshStandardMaterial({ color: '#d6eefa', transparent: true, opacity: 0.6, roughness: 0.05 }),
   );
-  water.position.copy(spout).add(v(0, -0.12, 0));
+  water.position.set(spout.x, base + 0.06, spout.z);
   water.visible = false;
-  ctx.b.fixa(neck, arm);
   ctx.b.scene.add(handle, water);
   const sound = ctx.audio.loop('water', spout, 0.35, 8);
   let open = false;
@@ -755,16 +752,8 @@ export function faucet(ctx: PropCtx, spout: THREE.Vector3, yaw: number, name: st
 
 /** Chuveiro elétrico com água caindo (partículas). */
 export function shower(ctx: PropCtx, head: THREE.Vector3, floorY: number): void {
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 0.16, 12), ctx.b.mat('#f2f2ee', { roughness: 0.4 }));
-  body.position.copy(head);
-  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.35), ctx.b.mat('#ddd'));
-  pipe.rotation.z = Math.PI / 2;
-  pipe.position.copy(head).add(v(-0.17, 0.08, 0));
-  // fios à mostra, como todo chuveiro elétrico que se preze
-  const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.9), ctx.b.mat('#1a1a1a'));
-  wire.position.copy(head).add(v(-0.3, 0.5, 0.05));
-  wire.rotation.z = 0.3;
-  ctx.b.fixa(body, pipe, wire);
+  const sala = ctx.b.salaEm(head)!;
+  sala.m.em(head.x, head.y, head.z, Math.PI / 2, () => chuveiro(sala.m, head.x - sala.o.x0));
 
   const N = 220;
   const pos = new Float32Array(N * 3);
@@ -838,14 +827,12 @@ export function shower(ctx: PropCtx, head: THREE.Vector3, floorY: number): void 
   });
 }
 
-/** Fogão de 4 bocas com chama azul. */
 /** Fogão de 4 bocas. Devolve quantas bocas estão acesas e onde fica a panela. */
 export function stove(ctx: PropCtx, pos: THREE.Vector3, yaw: number): { lit: () => number; pan: THREE.Mesh } {
   const f = { x: pos.x, z: pos.z, rotY: yaw };
-  const white = ctx.b.mat('#efeee8', { roughness: 0.35 });
-  ctx.b.box([0.6, 0.85, 0.6], [0, pos.y + 0.425, 0], white, { frame: f });
-  ctx.b.box([0.58, 0.02, 0.58], [0, pos.y + 0.86, 0], ctx.b.mat('#2a2a2a', { roughness: 0.3 }), { frame: f, collide: false });
-  ctx.b.box([0.5, 0.35, 0.02], [0, pos.y + 0.4, 0.305], ctx.b.mat('#1d1d1d', { roughness: 0.2 }), { frame: f, collide: false });
+  const sala = ctx.b.salaEm(pos)!;
+  sala.m.em(pos.x, pos.y, pos.z, yaw, () => fogao(sala.m));
+  ctx.b.physics.addStaticBox([0.6, 0.87, 0.6], [pos.x, pos.y + 0.435, pos.z], yaw);
   const burners: THREE.Vector3[] = [];
   const flames: THREE.Mesh[] = [];
   const flameMat = new THREE.MeshBasicMaterial({ color: '#4f8dff', transparent: true, opacity: 0.85 });
@@ -858,19 +845,22 @@ export function stove(ctx: PropCtx, pos: THREE.Vector3, yaw: number): { lit: () 
     const [wx, wz] = ctx.b.toWorld(f, lx, lz);
     const p = v(wx, pos.y + 0.875, wz);
     burners.push(p);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 6, 16), ctx.b.mat('#444', { metalness: 0.6 }));
-    ring.rotation.x = Math.PI / 2;
-    ring.position.copy(p);
     const flame = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.08, 12, 1, true), flameMat);
     flame.position.copy(p).add(v(0, 0.04, 0));
     flame.visible = false;
-    ctx.b.fixa(ring);
     ctx.b.scene.add(flame);
     flames.push(flame);
   }
   // panela na boca da frente
-  const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.12, 16), ctx.b.mat('#9aa0a6', { metalness: 0.7, roughness: 0.3 }));
-  pan.position.copy(burners[0]).add(v(0, 0.1, 0));
+  const p0 = burners[0];
+  const pan = sala.movel([p0.x, p0.y + 0.1, p0.z], (m) => {
+    m.mat('inox');
+    m.torno([[0.1, -0.078], [0.112, -0.066], [0.114, 0.056], [0.12, 0.06]], [0, 0, 0], '#d3d8dc', 14);
+    m.torno([[0.112, 0.06], [0.108, -0.05], [0.001, -0.05]], [0, 0, 0], '#a9b0b5', 14);
+    m.mat('liso');
+    m.cano([[0.112, 0.03, 0], [0.17, 0.035, 0], [0.3, 0.05, 0]], 0.011, '#1d1d1f', 6);
+  });
+  pan.rotation.y = yaw - 0.5;
   ctx.b.scene.add(pan);
   const glow = new LuzDeDentro('#6f9bff', 0, 2.5, 2);
   glow.position.copy(pos).add(v(0, 1.05, 0));
@@ -920,38 +910,34 @@ export function stove(ctx: PropCtx, pos: THREE.Vector3, yaw: number): { lit: () 
 /** Geladeira: abre a porta, luz acende dentro, dá para beber água gelada. */
 export function fridge(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
   const f = { x: pos.x, z: pos.z, rotY: yaw };
-  const white = ctx.b.mat('#f4f3ee', { roughness: 0.3 });
-  ctx.b.box([0.7, 1.7, 0.66], [0, pos.y + 0.85, -0.02], white, { frame: f });
-  // interior
-  ctx.b.box([0.6, 1.5, 0.02], [0, pos.y + 0.85, 0.3], ctx.b.mat('#dfe9ee', { emissive: '#000' }), { frame: f, collide: false });
-  // garrafa de água (de vidro, reaproveitada) e meia melancia
-  const [bx, bz] = ctx.b.toWorld(f, -0.15, 0.2);
-  const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.26, 10), new THREE.MeshStandardMaterial({ color: '#7fd0ff', transparent: true, opacity: 0.6 }));
-  bottle.position.set(bx, pos.y + 1.25, bz);
-  const [mx, mz] = ctx.b.toWorld(f, 0.12, 0.15);
-  const melon = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), ctx.b.mat('#2f7a2c'));
-  melon.rotation.x = Math.PI;
-  melon.position.set(mx, pos.y + 0.75, mz);
-  const melonTop = new THREE.Mesh(new THREE.CircleGeometry(0.13, 12), ctx.b.mat('#e0443a'));
-  melonTop.rotation.x = -Math.PI / 2;
-  melonTop.position.set(mx, pos.y + 0.751, mz);
-  ctx.b.scene.add(bottle);
-  ctx.b.fixa(melon, melonTop);
+  const sala = ctx.b.salaEm(pos)!;
+  sala.m.em(pos.x, pos.y, pos.z, yaw, () => {
+    const m = sala.m;
+    geladeira(m);
+    // garrafas de água de vidro, reaproveitadas
+    m.mat('liso', 0, { brilho: 0.8 });
+    for (const [x, z] of [[-0.02, 0.1], [0.08, 0.02]]) m.torno([[0.04, 0], [0.042, 0.16], [0.018, 0.21], [0.018, 0.26]], [x, 0.75, z], '#a9d8ea', 9);
+  });
+  {
+    const [cx, cz] = ctx.b.toWorld(f, 0, -0.02);
+    ctx.b.physics.addStaticBox([0.7, 1.7, 0.66], [cx, pos.y + 0.85, cz], yaw);
+  }
+  // meia melancia, enquanto tiver
+  const [mx, mz] = ctx.b.toWorld(f, 0.14, 0.08);
+  const melon = sala.movel([mx, pos.y + 0.43, mz], (m) => {
+    m.mat('tinta', 0, { brilho: 0.3 });
+    m.torno([[0.04, 0.005], [0.1, 0.035], [0.13, 0.09], [0.135, 0.13]], [0, 0, 0], '#2f7a2c', 14);
+    m.disco(0.134, [0, 0.13, 0], '#e8efc0', 14);
+    m.disco(0.12, [0, 0.131, 0], '#e0392f', 14);
+    for (let i = 0; i < 9; i++) m.fofo([0.009, 0.004, 0.014], [Math.sin(i * 2.4) * (0.03 + i * 0.008), 0.131, Math.cos(i * 2.4) * (0.03 + i * 0.008)], '#1d1512', { m: 1, tapa: false });
+  });
+  ctx.b.scene.add(melon);
 
   // porta com dobradiça do lado esquerdo (visto de frente)
-  const pivot = new THREE.Group();
-  const [hx, hz] = ctx.b.toWorld(f, -0.35, 0.33);
-  pivot.position.set(hx, pos.y, hz);
+  const [hx, hz] = ctx.b.toWorld(f, -0.35, 0.31);
+  const pivot = sala.movel([hx, pos.y, hz], portaDaGeladeira);
   pivot.rotation.y = yaw;
-  const door = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.7, 0.05), white);
-  door.position.set(0.35, 0.85, 0.025);
-  door.castShadow = true;
-  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.35, 0.04), ctx.b.mat('#bbb', { metalness: 0.6 }));
-  handle.position.set(0.62, 1.05, 0.07);
-  const magnet = new THREE.Mesh(new THREE.CircleGeometry(0.04, 10), ctx.b.mat('#ffd21f'));
-  magnet.position.set(0.3, 1.3, 0.051);
-  pivot.add(door, handle, magnet);
-  ctx.b.movel(pivot);
+  ctx.b.scene.add(pivot);
   const light = new LuzDeDentro('#eaf6ff', 0, 1.6, 2);
   const [lx, lz] = ctx.b.toWorld(f, 0, 0.1);
   light.position.set(lx, pos.y + 1.4, lz);
@@ -1000,6 +986,7 @@ export function fridge(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
               label: `Comer melancia (${melancia})`,
               run: () => {
                 melancia--;
+                melon.visible = melancia > 0;
                 ctx.needs?.add('fome', 10);
                 ctx.needs?.add('sede', 8);
                 ctx.needs?.add('calor', -8);
@@ -1024,19 +1011,8 @@ export function fridge(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
 
 /** Filtro de barro: o jeito cearense de ter água fresquinha. */
 export function clayFilter(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
-  const clay = ctx.b.mat('#b5653e', { roughness: 0.95 });
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.3, 14), clay);
-  top.position.copy(pos).add(v(0, 0.55, 0));
-  const lid = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), clay);
-  lid.position.copy(pos).add(v(0, 0.7, 0));
-  const bottom = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.15, 0.36, 14), clay);
-  bottom.position.copy(pos).add(v(0, 0.2, 0));
-  const tap = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.1), ctx.b.mat('#ddd', { metalness: 0.5 }));
-  tap.position.copy(pos).add(v(Math.sin(yaw) * 0.18, 0.1, Math.cos(yaw) * 0.18));
-  tap.rotation.y = yaw;
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.08, 10), ctx.b.mat('#e2c64a', { metalness: 0.6, roughness: 0.3 }));
-  cup.position.copy(pos).add(v(Math.cos(yaw) * 0.22, 0.04 + 0.0, -Math.sin(yaw) * 0.22));
-  ctx.b.fixa(top, lid, bottom, tap, cup);
+  const sala = ctx.b.salaEm(pos)!;
+  sala.m.em(pos.x, pos.y, pos.z, yaw, () => filtroDeBarro(sala.m));
   ctx.ix.add({
     name: 'Filtro de barro',
     pos: pos.clone().add(v(Math.sin(yaw) * 0.5, 0.4, Math.cos(yaw) * 0.5)),
@@ -1062,52 +1038,29 @@ export function clayFilter(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void 
  */
 export function wardrobe(ctx: PropCtx, pos: THREE.Vector3, yaw: number, outfits: Outfit[]): void {
   const f = { x: pos.x, z: pos.z, rotY: yaw };
-  const wood = ctx.b.mat('#8a5d3b', { roughness: 0.75 });
-  const dark = ctx.b.mat('#3b2616');
   const W = 1.4;
   const H = 2.0;
   const D = 0.6;
-  // caixa: fundo, laterais, topo, base (oca por dentro)
-  ctx.b.box([W, H, 0.04], [0, pos.y + H / 2, -D / 2 + 0.02], wood, { frame: f });
-  ctx.b.box([0.04, H, D], [-W / 2 + 0.02, pos.y + H / 2, 0], wood, { frame: f });
-  ctx.b.box([0.04, H, D], [W / 2 - 0.02, pos.y + H / 2, 0], wood, { frame: f });
-  ctx.b.box([W, 0.04, D], [0, pos.y + H - 0.02, 0], wood, { frame: f });
-  ctx.b.box([W, 0.1, D], [0, pos.y + 0.05, 0], wood, { frame: f });
-  ctx.b.box([W - 0.08, 1.9, 0.02], [0, pos.y + 1.0, -D / 2 + 0.05], dark, { frame: f, collide: false });
-  // colisor da frente (o personagem não entra no armário)
-  {
-    const [cx, cz] = ctx.b.toWorld(f, 0, D / 2 - 0.02);
-    ctx.b.physics.addStaticBox([W, H, 0.04], [cx, pos.y + H / 2, cz], yaw);
-  }
-  // cabide e roupas penduradas
-  ctx.b.box([W - 0.1, 0.02, 0.02], [0, pos.y + 1.75, 0], ctx.b.mat('#bbb', { metalness: 0.6 }), { frame: f, collide: false });
-  outfits.forEach((o, i) => {
-    const x = -W / 2 + 0.2 + i * ((W - 0.4) / Math.max(1, outfits.length - 1));
-    ctx.b.box([0.06, 0.75, 0.42], [x, pos.y + 1.35, 0], ctx.b.mat(o.shirtless ? '#e8e2d0' : o.shirt), { frame: f, collide: false });
+  const cor = '#b07a4a';
+  const sala = ctx.b.salaEm(pos)!;
+  // fechado para o personagem não entrar no armário
+  ctx.b.physics.addStaticBox([W, H, D], [pos.x, pos.y + H / 2, pos.z], yaw);
+  sala.m.em(pos.x, pos.y, pos.z, yaw, () => {
+    guardaRoupa(sala.m, W, H, D, cor);
+    outfits.forEach((o, i) => {
+      const x = -W / 2 + 0.2 + i * ((W - 0.4) / Math.max(1, outfits.length - 1));
+      roupaNoCabide(sala.m, x, H - 0.3, o.shirtless ? '#e8e2d0' : o.shirt, null);
+      roupaNoCabide(sala.m, x + 0.08, H - 0.3, o.shorts === '#2f4f86' ? '#ffffff' : o.shorts, o.shorts === '#2f4f86' ? PANO.jeans : null);
+    });
   });
-
-  // portas
-  const leaves: THREE.Group[] = [];
-  for (const side of [-1, 1]) {
-    const pivot = new THREE.Group();
+  // portas; a da direita tem espelho
+  const leaves = ([-1, 1] as const).map((side) => {
     const [hx, hz] = ctx.b.toWorld(f, side * (W / 2), D / 2);
-    pivot.position.set(hx, pos.y + 0.1, hz);
-    pivot.rotation.y = yaw;
-    const leaf = new THREE.Mesh(new THREE.BoxGeometry(W / 2 - 0.01, H - 0.12, 0.03), wood);
-    leaf.position.set(-side * (W / 4), (H - 0.12) / 2, 0.015);
-    leaf.castShadow = true;
-    const knob = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.12, 0.03), ctx.b.mat('#c9a646', { metalness: 0.7 }));
-    knob.position.set(-side * (W / 2 - 0.06), (H - 0.12) / 2, 0.04);
-    pivot.add(leaf, knob);
-    if (side > 0) {
-      // espelho na porta da direita
-      const mirror = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 1.2), ctx.b.mat('#cfe3ea', { metalness: 0.9, roughness: 0.05 }));
-      mirror.position.set(-W / 4, (H - 0.12) / 2 + 0.1, 0.032);
-      pivot.add(mirror);
-    }
-    ctx.b.movel(pivot);
-    leaves.push(pivot);
-  }
+    const leaf = sala.movel([hx, pos.y + 0.1, hz], (m) => folhaDeArmario(m, W / 2, H - 0.16, side > 0 ? -1 : 1, cor, side > 0));
+    leaf.rotation.y = yaw;
+    ctx.b.scene.add(leaf);
+    return leaf;
+  });
 
   let open = false;
   let angle = 0;
@@ -1139,6 +1092,8 @@ export function wardrobe(ctx: PropCtx, pos: THREE.Vector3, yaw: number, outfits:
         list.push({
           label: `Vestir: ${next.name}`,
           run: () => {
+            // roupa de boné: ele volta para a cabeça
+            ctx.player.look.mudaAparencia({ semBone: false });
             ctx.player.look.setOutfit(next);
             ctx.hud.toast(`Você vestiu: ${next.name}.`);
           },

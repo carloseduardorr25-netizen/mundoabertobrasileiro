@@ -58,7 +58,7 @@ export const EIXO_ESCALA = 200;
 const FORA_DA_PAREDE = 32000;
 
 /** Vértices com crescimento automático; no fim vira uma BufferGeometry. */
-class Lista {
+export class Lista {
   pos = new Float32Array(256 * 3);
   nor = new Int8Array(256 * 4);
   cor = new Uint8Array(256 * 4);

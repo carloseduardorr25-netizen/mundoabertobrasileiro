@@ -3,6 +3,8 @@ import type { Physics } from '../core/Physics';
 import { Atlas } from './atlas';
 import { bakeStatics, juntaObjeto, juntaPlacas } from './bake';
 import type { Comodo } from './comodos';
+import { fotografa, type Retrato } from './dentro/foto';
+import { Sala, type MedidaDaSala, type Vao } from './dentro/sala';
 import { Kit } from './Kit';
 import { CAMADA_SOMBRA } from './city/sombras';
 import { wallTexture } from './textures';
@@ -38,6 +40,8 @@ export class Builder {
   readonly kit: Kit;
   /** Interiores: só são desenhados quando dá para ver lá dentro. */
   readonly comodos: Comodo[] = [];
+  /** Interiores com os móveis e o piso numa malha só e a luz já calculada. */
+  readonly salas: Sala[] = [];
   /** Lugares para sentar na rua (cadeiras, bancos): viram interativos depois. */
   seats: { name: string; pos: THREE.Vector3; yaw: number }[] = [];
 
@@ -99,6 +103,46 @@ export class Builder {
     this.cascas.push(new THREE.Matrix4().makeScale(s.x, s.y, s.z).setPosition(...pos));
   }
 
+  /** Cria a sala de um cômodo (tudo que for parado dentro dela entra na malha dela). */
+  sala(c: Comodo, o: MedidaDaSala): Sala {
+    const s = new Sala(c, o);
+    this.salas.push(s);
+    return s;
+  }
+
+  /** A sala onde fica o ponto. */
+  salaEm(p: { x: number; y: number; z: number }): Sala | null {
+    return this.salas.find((s) => s.dentro(p)) ?? null;
+  }
+
+  /** O que se vê pela porta ou janela quando o interior não é desenhado: uma foto dele, tirada no `bake`. */
+  retrato(sala: Sala, vao: Vao, junto: Sala[] = [], prof = 0.02): void {
+    const tela = document.createElement('canvas');
+    const [w, h] = [vao.a1 - vao.a0, vao.y1 - vao.y0];
+    const k = Math.min(64, 380 / w);
+    tela.width = Math.round(w * k);
+    tela.height = Math.round(h * k);
+    this.retratos.push({ sala, vao, junto, tela });
+    const t = new THREE.CanvasTexture(tela);
+    t.colorSpace = THREE.SRGBColorSpace;
+    const { o } = sala;
+    const naX = vao.eixo === 'x';
+    const fora = Math.sign(vao.p - (naX ? (o.x0 + o.x1) / 2 : (o.z0 + o.z1) / 2));
+    const meio = (vao.a0 + vao.a1) / 2;
+    const p = vao.p - fora * prof;
+    this.fundo(w, h, naX ? [p, (vao.y0 + vao.y1) / 2, meio] : [meio, (vao.y0 + vao.y1) / 2, p], t, sala.comodo, naX ? (fora * Math.PI) / 2 : fora > 0 ? 0 : Math.PI);
+  }
+  private retratos: Retrato[] = [];
+
+  private fechaSalas(): void {
+    for (const s of this.salas) {
+      for (const m of s.fecha()) {
+        s.comodo.malhas.push(m);
+        this.scene.add(m);
+      }
+    }
+  }
+
   private fazCascas(): void {
     if (!this.cascas.length) return;
     const m = new THREE.InstancedMesh(this.boxGeo, new THREE.MeshBasicMaterial({ shadowSide: THREE.FrontSide }), this.cascas.length);
@@ -117,7 +161,7 @@ export class Builder {
    * Junta as peças de cenário por material (o que está dentro de um cômodo fica separado, para
    * sumir de longe). Chamar uma vez, depois de montar o mundo e antes do primeiro quadro.
    */
-  bake(acabamento: THREE.Material): { before: number; after: number } {
+  bake(acabamento: THREE.Material, renderer: THREE.WebGLRenderer): { before: number; after: number } {
     const kit = this.kit.pb.geometry();
     if (kit) {
       const m = new THREE.Mesh(kit, acabamento);
@@ -126,6 +170,9 @@ export class Builder {
       m.name = 'cenario';
       this.scene.add(m);
     }
+    this.fechaSalas();
+    fotografa(renderer, this.scene, this.retratos);
+    this.retratos = [];
     const placas = this.placas.filter((m) => m.parent === this.scene && m.visible);
     juntaPlacas(this.scene, placas, this.fundos, this.comodos, new Atlas());
     this.placas = [];

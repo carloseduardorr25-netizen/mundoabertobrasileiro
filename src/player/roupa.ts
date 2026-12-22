@@ -13,6 +13,7 @@ export interface Pintura {
   cabelo: string;
   mulher: boolean;
   bigode: boolean;
+  corte?: 'raspado' | 'luzes';
   idosa: boolean;
   /** Cor da camisa, do detalhe e da bermuda (ou saia). */
   camisa: string;
@@ -226,7 +227,7 @@ function rosto(c: C2, p: Pintura): void {
     dosDoisLados((s) => {
       // beirada rala antes do cabelo cheio
       forma(c, p.cabelo, meia.map(([x, y]) => [M + s * x * 0.985, y > 0 ? y + 2.6 : y]), 0.35);
-      forma(c, p.cabelo, meia.map(([x, y]) => [M + s * x, y]));
+      forma(c, p.cabelo, meia.map(([x, y]) => [M + s * x, y]), p.corte === 'raspado' ? 0.42 : 1);
     });
     const r = sorte(7);
     for (let i = 0; i < 170; i++) {
@@ -235,6 +236,11 @@ function rosto(c: C2, p: Pintura): void {
       c.strokeStyle = r() < 0.5 ? tom(p.cabelo, 1.22) : tom(p.cabelo, 0.6);
       c.globalAlpha = 0.28;
       c.lineWidth = 1;
+      if (p.corte === 'luzes' && i % 2) {
+        c.strokeStyle = '#e2bd72';
+        c.globalAlpha = 0.75;
+        c.lineWidth = 1.7;
+      }
       const d = Math.abs(x - M);
       if (d < 56 && y > alt(1.752)) continue;
       if (d > 62 && d < 80 && y > alt(1.668)) continue;

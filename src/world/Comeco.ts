@@ -5,7 +5,8 @@ import type { City } from './city/City';
 import { COL, cor } from './city/malha';
 import { casasComPorta, type CasaComPorta } from './city/portas';
 import { H_ALTA, chaoDoTrecho } from './city/trecho';
-import { FRENTE, Lojas, type Loja } from './lojas';
+import { FRENTE, FUNDO } from './lojas';
+import { placeInfo } from '../economy/Schedule';
 import { muralTexture } from './textures';
 
 /**
@@ -21,40 +22,37 @@ import { muralTexture } from './textures';
  */
 
 export interface WorldInfo {
-  lojas: Lojas;
-  /** Centro (x) do lote da bodega, frente em z = -9. */
-  bodegaX: number;
-  padariaX: number;
+  /** Centro (x) do lote de cada loja da avenida, com a frente em z = -9. */
+  lojas: Record<LojaId, number>;
   /** Casa da Dona Socorro: a vizinha do lado de baixo da casa do jogador. */
   vizinha: CasaComPorta | null;
   /** Áreas com nome, para mostrar onde o jogador está. */
   zones: { name: string; minX: number; maxX: number; minZ: number; maxZ: number }[];
 }
 
-const LOJAS: (Loja | { id: 'padaria'; largura: number })[] = [
-  { id: 'fliperama', nome: 'FLIPERAMA TURBO', sub: 'FICHAS • SINUCA', cor: '#4a78b4', barra: '#1d2b4a', bg: '#111', fg: '#ffd21f', largura: 9, dentro: 'telas' },
-  { id: 'bar', nome: 'BAR DO CHICO', sub: 'CERVEJA GELADA • FORRÓ', cor: '#d9584a', barra: '#7e231b', bg: '#f6e9c4', fg: '#b3261e', largura: 8, dentro: 'mesas' },
-  { id: 'padaria', largura: 10 },
-  { id: 'lanhouse', nome: 'LAN HOUSE CONECTA', sub: 'INTERNET • JOGOS • R$ 1,50/H', cor: '#9accde', barra: '#24507e', bg: '#0f2f66', fg: '#ffffff', largura: 9, andar: true, dentro: 'telas' },
-  { id: 'salao', nome: 'SALÃO DA NETINHA', sub: 'CORTE • ESCOVA • LUZES', cor: '#e3adc6', barra: '#a24a78', bg: '#ffffff', fg: '#c2185b', largura: 8, dentro: 'espelhos' },
-  { id: 'farmacia', nome: 'FARMÁCIA POPULAR', cor: '#efeadc', barra: '#1e7a3b', bg: '#1e7a3b', fg: '#ffffff', largura: 9, dentro: 'prateleiras' },
-  { id: 'restaurante', nome: 'RESTAURANTE SABOR', sub: 'SELF-SERVICE • PF • BAIÃO DE DOIS', cor: '#e59a5e', barra: '#8a3f1c', bg: '#fff3d6', fg: '#2f6a1f', largura: 11, andar: true, dentro: 'mesas' },
-  { id: 'locadora', nome: 'LOCADORA ESTRELA', sub: 'FITAS • DVD • LANÇAMENTOS', cor: '#7f7cc0', barra: '#2f2c70', bg: '#ffd400', fg: '#1d1a6b', largura: 9, dentro: 'prateleiras' },
-];
+/** Lojas da avenida, de oeste para leste, com a largura de cada uma (a bodega fica na esquina). */
+const LOJAS = [
+  ['fliperama', 9],
+  ['bar', 8],
+  ['padaria', 10],
+  ['lanhouse', 9],
+  ['salao', 8],
+  ['farmacia', 9],
+  ['restaurante', 11],
+  ['locadora', 9],
+  ['bodega', 8],
+] as const;
+export type LojaId = (typeof LOJAS)[number][0];
 
 export function montaComeco(b: Builder, city: City): WorldInfo {
-  // ---------- comércio do lado norte da avenida ----------
+  // ---------- comércio do lado norte da avenida (cada loja monta a sua fachada e o interior) ----------
   let x = -50;
-  let padariaX = 0;
-  const lojas: { loja: Loja; cx: number }[] = [];
-  for (const l of LOJAS) {
-    const cx = x + l.largura / 2;
-    // a padaria e a bodega (na esquina leste) têm interior: ver Padaria.ts e Bodega.ts
-    if (l.id === 'padaria') padariaX = cx;
-    else lojas.push({ loja: l as Loja, cx });
-    x += l.largura + 0.4;
+  const lojas = {} as Record<LojaId, number>;
+  for (const [id, largura] of LOJAS) {
+    if (id === 'bodega') x += 0.5;
+    lojas[id] = x + largura / 2;
+    x += largura + 0.4;
   }
-  const bodegaX = x + 4.5;
 
   // ---------- chão: avenida, Rua do Calçamento, calçadas e praça ----------
   // degraus da calçada alta na frente da casa do jogador (porta em z = 16,6) e de cada vizinho
@@ -83,14 +81,11 @@ export function montaComeco(b: Builder, city: City): WorldInfo {
   carroParado(b, 18, 4.3, -Math.PI / 2, '#3b7a3a');
 
   return {
-    lojas: new Lojas(b, lojas),
-    bodegaX,
-    padariaX,
+    lojas,
     vizinha: oeste[0] ?? null,
     zones: [
       { name: 'Sua casa (alugada)', minX: -16.5, maxX: -6.5, minZ: 13, maxZ: 27.3 },
-      { name: 'Bodega do Seu Zé', minX: bodegaX - 4, maxX: bodegaX + 4, minZ: -19, maxZ: FRENTE },
-      { name: 'Padaria Pão Quente', minX: padariaX - 5, maxX: padariaX + 5, minZ: -19, maxZ: FRENTE },
+      ...LOJAS.map(([id, w]) => ({ name: placeInfo(id).nome, minX: lojas[id] - w / 2, maxX: lojas[id] + w / 2, minZ: FUNDO, maxZ: FRENTE })),
       { name: 'Av. Sete de Setembro', minX: -110, maxX: 110, minZ: -20, maxZ: 9 },
       { name: 'Praça', minX: 20, maxX: 44, minZ: 9, maxZ: 27 },
       { name: 'Rua do Calçamento', minX: -6.5, maxX: 6.5, minZ: 9, maxZ: 93 },
