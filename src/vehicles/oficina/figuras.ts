@@ -5,6 +5,7 @@ import * as THREE from 'three';
  * pneu, tecido do banco. Tudo numa imagem só, para cada veículo ser um desenho só.
  */
 const LADO = 1024;
+const LARGO = 2048;
 /** Lugar de cada figura na folha (x, y, largura, altura em pontos, a partir de cima). */
 const LUGAR = {
   liso: [8, 8, 16, 16],
@@ -28,12 +29,29 @@ const LUGAR = {
   corrente: [440, 560, 64, 64],
   faixaMoto: [8, 728, 512, 96],
   borracha: [440, 632, 64, 64],
+  // (metade direita da folha: motos e bicicletas novas)
+  nomeTitania125: [1032, 8, 384, 96],
+  nomeTitania150: [1424, 8, 384, 96],
+  nomeTrovao: [1032, 112, 384, 96],
+  nomePopinha: [1424, 112, 384, 96],
+  nomeMagrela18: [1032, 216, 384, 96],
+  nomeMagrelaMotor: [1424, 216, 384, 96],
+  asa125: [1032, 320, 384, 160],
+  raio150: [1424, 320, 384, 160],
+  trovao300: [1032, 488, 384, 160],
+  gas: [1424, 488, 256, 128],
+  agua: [1688, 488, 256, 128],
+  risco: [1816, 8, 224, 96],
+  cilindrada125: [1816, 112, 96, 64],
+  cilindrada150: [1920, 112, 96, 64],
+  placaAluguel: [1816, 184, 160, 128],
+  painelDigital: [1816, 320, 224, 160],
 } as const;
 export type NomeFigura = keyof typeof LUGAR;
 
 /** Lugar de cada figura em u, v (com meio ponto de folga). */
 export const FIGURA = Object.fromEntries(
-  Object.entries(LUGAR).map(([k, [x, y, w, h]]) => [k, [(x + 1) / LADO, 1 - (y + h - 1) / LADO, (x + w - 1) / LADO, 1 - (y + 1) / LADO]]),
+  Object.entries(LUGAR).map(([k, [x, y, w, h]]) => [k, [(x + 1) / LARGO, 1 - (y + h - 1) / LADO, (x + w - 1) / LARGO, 1 - (y + 1) / LADO]]),
 ) as Record<NomeFigura, [number, number, number, number]>;
 
 type G = CanvasRenderingContext2D;
@@ -68,6 +86,23 @@ function placa(g: G, w: number, h: number, cidade: string, a: string, b: string,
     texto(g, a, w / 2, 56, w - 40);
     texto(g, b, w / 2, 102, w - 20);
   } else texto(g, `${a} ${b}`, w / 2, 60, w - 28);
+}
+
+/** Letreiro branco de uma linha (a tinta de quem cola dá a cor). */
+const letreiro = (t: string, tam = 64, fonte = 'italic 900', letra = '"Arial Black", Arial, sans-serif'): Desenho => (g, w, h) => {
+  g.fillStyle = '#fff';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = `${fonte} ${tam}px ${letra}`;
+  texto(g, t, w / 2, h / 2 + 2, w - 16);
+};
+/** Forma cheia ligando os pontos (de 0 a 1 na figura). */
+function forma(g: G, w: number, h: number, cor: string, pts: [number, number][]): void {
+  g.fillStyle = cor;
+  g.beginPath();
+  for (const [x, y] of pts) g.lineTo(x * w, y * h);
+  g.closePath();
+  g.fill();
 }
 
 const DESENHO: Record<NomeFigura, Desenho> = {
@@ -366,6 +401,91 @@ const DESENHO: Record<NomeFigura, Desenho> = {
     g.fillStyle = '#8a8a8a';
     for (let k = 0; k < 8; k++) g.fillRect(0, (k / 8) * h, w, h / 20);
   },
+  nomeTitania125: letreiro('TITÂNIA', 66),
+  nomeTitania150: letreiro('TITÂNIA 150', 60),
+  nomeTrovao: letreiro('TROVÃO 300', 62),
+  nomePopinha: letreiro('Popinha 100', 66, 'italic bold', 'Arial, sans-serif'),
+  nomeMagrela18: letreiro('MAGRELA 18', 60),
+  nomeMagrelaMotor: letreiro('MAGRELA MOTOR', 56),
+  // (nas faixas a frente da moto fica à esquerda)
+  asa125: (g, w, h) => {
+    forma(g, w, h, '#ffffff', [[0.02, 0.36], [0.5, 0.62], [0.98, 0.5], [0.99, 0.62], [0.55, 0.84], [0.3, 0.76]]);
+    forma(g, w, h, '#f0b21c', [[0.16, 0.6], [0.52, 0.88], [0.98, 0.66], [0.98, 0.74], [0.54, 0.98], [0.36, 0.92]]);
+    forma(g, w, h, '#1a1a1c', [[0.02, 0.3], [0.5, 0.56], [0.98, 0.44], [0.98, 0.47], [0.5, 0.6], [0.05, 0.36]]);
+  },
+  raio150: (g, w, h) => {
+    forma(g, w, h, '#a3131a', [[0.0, 0.2], [0.44, 0.52], [0.4, 0.3], [1, 0.62], [1, 0.74], [0.5, 0.6], [0.55, 0.8], [0.1, 0.44]]);
+    forma(g, w, h, '#16171a', [[0.04, 0.5], [0.5, 0.86], [0.54, 0.7], [1, 0.8], [1, 0.9], [0.6, 0.82], [0.56, 0.98], [0.3, 0.86]]);
+  },
+  trovao300: (g, w, h) => {
+    forma(g, w, h, '#d9a22b', [[0.02, 0.16], [0.52, 0.34], [0.44, 0.52], [0.99, 0.46], [0.36, 0.94], [0.45, 0.64], [0.12, 0.66], [0.26, 0.46]]);
+    forma(g, w, h, '#c8231c', [[0.1, 0.3], [0.44, 0.4], [0.36, 0.58], [0.78, 0.54], [0.44, 0.82], [0.52, 0.6], [0.22, 0.6], [0.32, 0.48]]);
+  },
+  gas: (g, w, h) => {
+    letreiro('GÁS', 84, '900')(g, w, h * 0.8);
+    g.font = 'bold 22px Arial, sans-serif';
+    texto(g, 'JANGADA · 3252-0013', w / 2, h * 0.84, w - 12);
+  },
+  agua: (g, w, h) => {
+    letreiro('ÁGUA', 78, '900')(g, w, h * 0.8);
+    g.font = 'bold 22px Arial, sans-serif';
+    texto(g, 'SERRA FRIA · 20 LITROS', w / 2, h * 0.84, w - 12);
+  },
+  risco: (g, w, h) => {
+    forma(g, w, h, '#ffffff', [[0, 0.1], [1, 0.34], [1, 0.5], [0.1, 0.36]]);
+    forma(g, w, h, 'rgba(255,255,255,0.75)', [[0.12, 0.5], [1, 0.62], [1, 0.72], [0.24, 0.68]]);
+    forma(g, w, h, 'rgba(255,255,255,0.55)', [[0.3, 0.8], [1, 0.84], [1, 0.9], [0.4, 0.92]]);
+  },
+  cilindrada125: letreiro('125', 48),
+  cilindrada150: letreiro('150', 48),
+  placaAluguel: (g, w, h) => {
+    g.fillStyle = '#a5161a';
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#f1eeee';
+    g.lineWidth = 3;
+    g.strokeRect(5, 5, w - 10, h - 10);
+    g.fillStyle = '#f6f3f3';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = 'bold 17px Arial, sans-serif';
+    texto(g, 'CE - FORTALEZA', w / 2, 21, w - 24);
+    g.font = 'bold 50px "Arial Narrow", Arial, sans-serif';
+    texto(g, 'HVE', w / 2, 56, w - 40);
+    texto(g, '2004', w / 2, 102, w - 20);
+  },
+  painelDigital: (g, w, h) => {
+    g.fillStyle = '#0d0e10';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#9fb7a4';
+    g.fillRect(w * 0.5, h * 0.2, w * 0.42, h * 0.5);
+    g.fillStyle = '#10150f';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = 'bold 44px monospace';
+    g.fillText('00', w * 0.71, h * 0.42);
+    g.font = 'bold 13px monospace';
+    g.fillText('km/h  12:00', w * 0.71, h * 0.62);
+    g.strokeStyle = g.fillStyle = '#f1f1ea';
+    for (let k = 0; k <= 12; k++) {
+      const a = Math.PI * (0.75 + (1.2 * k) / 12);
+      g.lineWidth = k % 2 ? 2 : 4;
+      g.strokeStyle = k > 9 ? '#e0331f' : '#f1f1ea';
+      g.beginPath();
+      g.moveTo(w * 0.25 + Math.cos(a) * 48, h * 0.5 + Math.sin(a) * 48);
+      g.lineTo(w * 0.25 + Math.cos(a) * 36, h * 0.5 + Math.sin(a) * 36);
+      g.stroke();
+    }
+    g.strokeStyle = '#e0451f';
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(w * 0.25, h * 0.5);
+    g.lineTo(w * 0.25 - 26, h * 0.5 + 26);
+    g.stroke();
+    for (const [k, cor] of ['#2faa4a', '#2f7fd0', '#e8a11c'].entries()) {
+      g.fillStyle = cor;
+      g.fillRect(w * (0.52 + k * 0.14), h * 0.8, 20, 10);
+    }
+  },
 };
 
 let folha: THREE.CanvasTexture | null = null;
@@ -373,7 +493,8 @@ let folha: THREE.CanvasTexture | null = null;
 export function folhaDeFiguras(): THREE.Texture {
   if (folha) return folha;
   const c = document.createElement('canvas');
-  c.width = c.height = LADO;
+  c.width = LARGO;
+  c.height = LADO;
   const g = c.getContext('2d')!;
   for (const [nome, [x, y, w, h]] of Object.entries(LUGAR) as unknown as [NomeFigura, number[]][]) {
     g.save();

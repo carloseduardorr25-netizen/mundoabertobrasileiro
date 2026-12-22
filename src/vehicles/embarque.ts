@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SENTADO, pontaDoPe, type Apoio, type CharacterModel } from '../player/CharacterModel';
+import type { V3 } from './oficina/conta';
 import { CAPO, PORTAS, TAMPA } from './oficina/fusca';
 
 /**
@@ -208,14 +209,14 @@ function emPe(p: Palco, x: number, z: number, rumo: number, abaixa = 0): { q: On
 }
 
 /** Pés e mãos de quem está dirigindo, em lugares do mundo. */
-function dirigindo(p: Palco): { q: Onde; pes: Par<Onde>; maos: Par<Onde>; pontas: Par<number>; tronco: number } {
+function dirigindo(p: Palco): { q: Onde; pes: Par<Onde>; maos: Par<Onde>; pontas: Par<number>; tronco: number; /** Frente dos pés no veículo. */ z: number } {
   const { assento: s } = p;
   const a = p.apoio();
   const onde = (k: 'pes' | 'maos', i: number): Onde => () => {
     const [x, y, z] = p.apoio()[k][i];
     return p.corpo(s.x + x, s.y + y, s.z + z);
   };
-  return { q: () => p.corpo(s.x, s.y, s.z), pes: [onde('pes', 0), onde('pes', 1)], maos: [onde('maos', 0), onde('maos', 1)], pontas: [pontaDoPe(a.pes[0][1]), pontaDoPe(a.pes[1][1])], tronco: a.tronco };
+  return { q: () => p.corpo(s.x, s.y, s.z), pes: [onde('pes', 0), onde('pes', 1)], maos: [onde('maos', 0), onde('maos', 1)], pontas: [pontaDoPe(a.pes[0][1]), pontaDoPe(a.pes[1][1])], tronco: a.tronco, z: s.z + a.pes[0][2] };
 }
 
 /** Arruma as listas "perto do veículo" e "longe" em esquerda e direita. */
@@ -274,8 +275,8 @@ export function entraNoCarro(p: Palco, s: 1 | -1): Roteiro {
   };
 }
 
-/** Subir na cinquentinha: segura o guidão e passa a perna por dentro, entre o escudo e o banco. */
-export function montaNaMoto(p: Palco, s: 1 | -1): Roteiro {
+/** Subir na cinquentinha ou na Popinha: segura o guidão e passa a perna por dentro, na altura `alto`, entre a frente e o banco. */
+export function montaNaMoto(p: Palco, s: 1 | -1, alto: number): Roteiro {
   const [ax, az] = LUGAR.moto;
   const f = dirigindo(p);
   const a = emPe(p, ax * s, az, -0.35 * s);
@@ -293,12 +294,42 @@ export function montaNaMoto(p: Palco, s: 1 | -1): Roteiro {
     pes: troca<Trilha>(
       s,
       [[0, a.pes[n]], [0.05, a.pes[n]], [0.18, () => a.pes[n]().lerp(b.pes[n](), 0.5).add(new THREE.Vector3(0, 0.05, 0))], [0.32, b.pes[n]], [1.2, b.pes[n]], [1.36, c(0.27, 0.36, 0.0)], [1.5, f.pes[n]]],
-      [[0, a.pes[l]], [0.2, a.pes[l]], [0.42, b.pes[l]], [0.5, b.pes[l]], [0.66, c(0.26, 0.42, 0.06)], [0.82, c(0.06, 0.66, 0.09)], [0.98, c(-0.14, 0.58, 0.09)], [1.16, f.pes[l]]],
+      [[0, a.pes[l]], [0.2, a.pes[l]], [0.42, b.pes[l]], [0.5, b.pes[l]], [0.66, c(0.26, 0.42, 0.06)], [0.82, c(0.06, alto, 0.09)], [0.98, c(-0.14, alto - 0.08, 0.09)], [1.16, f.pes[l]]],
     ),
     pontas: troca<Valores>(s, [[0, 0], [1.2, 0], [1.3, 0.35], [1.5, f.pontas[n]]], [[0.5, 0], [0.66, 0.4], [0.98, 0.3], [1.16, f.pontas[l]]]),
     maos: troca<Trilha>(s, [[0, null], [0.08, null], [0.36, f.maos[n]]], [[0, null], [0.14, null], [0.48, f.maos[l]]]),
     apoiado: [[1.02, 1], [1.4, 0]],
     sons: [[1.38, 'click', 'click']],
+    de: p.piso(ax * s, az),
+  };
+}
+
+/** Subir numa moto de tanque: segura o guidão, fica num pé só e passa a outra perna por cima do banco (`perna`: os três lugares do pé). */
+export function montaPorCima(p: Palco, s: 1 | -1, perna: [V3, V3, V3]): Roteiro {
+  const [ax, az] = LUGAR.moto;
+  const f = dirigindo(p);
+  const a = emPe(p, ax * s, az, -0.3 * s);
+  const b = emPe(p, 0.42 * s, -0.16, -0.06 * s);
+  const c = (x: number, y: number, z: number): Onde => () => p.corpo(x * s, y, z);
+  const [n, l] = s > 0 ? [0, 1] : [1, 0];
+  const { y, z } = p.assento;
+  const chao = b.pes[n];
+  return {
+    dura: 1.75,
+    quadril: [[0, a.q], [0.34, b.q], [0.5, b.q], [0.88, c(0.25, y + 0.09, z + 0.09)], [1.16, c(0.05, y + 0.035, z + 0.01)], [1.32, f.q]],
+    rumo: [[0, -0.3 * s], [0.4, -0.06 * s], [0.78, 0.14 * s], [1.18, 0]],
+    junto: [[0.5, 0], [1.24, 1]],
+    tronco: [[0, 0], [0.4, 0.3], [0.85, 0.46], [1.45, f.tronco]],
+    lado: [[0.4, 0], [0.82, -0.22 * s], [1.18, 0]],
+    pes: troca<Trilha>(
+      s,
+      [[0, a.pes[n]], [0.05, a.pes[n]], [0.18, () => a.pes[n]().lerp(chao(), 0.5).add(new THREE.Vector3(0, 0.05, 0))], [0.32, chao], [1.24, chao], [1.44, c(0.28, 0.34, f.z - 0.02)], [1.62, f.pes[n]]],
+      [[0, a.pes[l]], [0.2, a.pes[l]], [0.42, b.pes[l]], [0.5, b.pes[l]], [0.7, c(...perna[0])], [0.88, c(...perna[1])], [1.06, c(...perna[2])], [1.2, c(-0.27, 0.5, f.z)], [1.36, f.pes[l]]],
+    ),
+    pontas: troca<Valores>(s, [[0.4, 0], [0.9, 0.35], [1.24, 0.3], [1.62, f.pontas[n]]], [[0.5, 0], [0.7, 0.8], [1.06, 0.6], [1.36, f.pontas[l]]]),
+    maos: troca<Trilha>(s, [[0, null], [0.08, null], [0.36, f.maos[n]]], [[0, null], [0.14, null], [0.5, f.maos[l]]]),
+    apoiado: [[1.08, 1], [1.48, 0]],
+    sons: [[1.46, 'click', 'click']],
     de: p.piso(ax * s, az),
   };
 }

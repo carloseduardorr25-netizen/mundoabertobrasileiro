@@ -1,18 +1,32 @@
 import * as THREE from 'three';
 import type { Apoio } from '../../player/CharacterModel';
 import { CAMADA_SOMBRA } from '../../world/city/sombras';
+import { MAGRELA18, MAGRELA_MOTOR } from './bicicletas';
 import { CINQUENTINHA } from './cinquentinha';
 import { type Estado, FECHADO, type Ficha } from './ficha';
 import type { Nivel } from './forja';
 import { FUSCA } from './fusca';
 import { MAGRELA } from './magrela';
+import { MOTO_AGUA, MOTO_GAS, POPINHA, TITANIA125, TITANIA150, TROVAO } from './motos';
 import { Pintura } from './pintura';
 
 /**
  * Veículos desenhados do zero, em código. Cada um tem quatro versões da mesma peça, da mais
  * caprichada à mais simples; a lataria inteira é um desenho só e os vidros são outro.
  */
-export const FICHAS = { fusca: FUSCA, cinquentinha: CINQUENTINHA, bicicleta: MAGRELA } satisfies Record<string, Ficha>;
+export const FICHAS = {
+  fusca: FUSCA,
+  cinquentinha: CINQUENTINHA,
+  bicicleta: MAGRELA,
+  magrela18: MAGRELA18,
+  magrelaMotor: MAGRELA_MOTOR,
+  popinha: POPINHA,
+  titania125: TITANIA125,
+  titania150: TITANIA150,
+  trovao: TROVAO,
+  motoGas: MOTO_GAS,
+  motoAgua: MOTO_AGUA,
+} satisfies Record<string, Ficha>;
 export type NomeFeito = keyof typeof FICHAS;
 
 interface Malha {
@@ -47,6 +61,12 @@ export async function fabrica(celular: boolean, anda?: (f: number) => void): Pro
 const ALCANCE: Record<'celular' | 'computador', [Nivel, number][]> = {
   celular: [[1, 9], [2, 26]],
   computador: [[0, 14], [1, 30], [2, 60]],
+};
+
+/** Com muitos juntos, só os mais perto ganham o desenho caprichado: quantos podem ter cada versão (ou melhor). */
+const VAGAS: Record<'celular' | 'computador', [number, Nivel][]> = {
+  celular: [[2, 1], [5, 2]],
+  computador: [[4, 0], [9, 1], [16, 2]],
 };
 
 const todos: Feito[] = [];
@@ -103,8 +123,8 @@ export class Feito {
     return this.ficha.apoio(this.pecas, assento);
   }
 
-  /** Escolhe a versão pela distância da câmera (com folga, para não ficar trocando). */
-  nivela(d: number, celular: boolean): void {
+  /** Escolhe a versão pela distância da câmera (com folga, para não ficar trocando); `ordem` é a colocação dele, do mais perto (0) ao mais longe. */
+  nivela(d: number, celular: boolean, ordem = 0): void {
     let n: Nivel = 3;
     for (const [k, ate] of ALCANCE[celular ? 'celular' : 'computador']) {
       if (d < (this.nivel <= k ? ate * 1.12 : ate)) {
@@ -112,6 +132,7 @@ export class Feito {
         break;
       }
     }
+    n = Math.max(n, VAGAS[celular ? 'celular' : 'computador'].find(([q]) => ordem < q)?.[1] ?? 3) as Nivel;
     if (n === this.nivel) return;
     this.nivel = n;
     const m = malha(this.nome, n);
@@ -124,5 +145,6 @@ export class Feito {
 
 const L = new THREE.Vector3();
 export function nivelaFeitos(camera: THREE.Vector3, celular: boolean): void {
-  for (const f of todos) f.nivela(L.setFromMatrixPosition(f.pai.matrixWorld).distanceTo(camera), celular);
+  const fila = todos.map((f) => ({ f, d: L.setFromMatrixPosition(f.pai.matrixWorld).distanceTo(camera) })).sort((a, b) => a.d - b.d);
+  for (const [i, { f, d }] of fila.entries()) f.nivela(d, celular, i);
 }

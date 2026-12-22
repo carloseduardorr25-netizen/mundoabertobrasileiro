@@ -1,9 +1,10 @@
 // O jogo salvo: guarda sozinho, volta igual depois de fechar a página, em outro aparelho (internet
 // de mentira), com arquivo estragado, com o mapa trocado e "começar de novo".
-// uso: node salvar.cjs [parte] (aparelho | veiculos | novo | internet; sem nada, todas)
+// uso: node salvar.cjs [parte] (aparelho | veiculos | novo | internet; sem nada, todas); veiculos 1/2 faz metade
 const { chromium } = require('playwright');
 const URL = process.env.URL_JOGO || 'http://localhost:4173/';
 const so = process.argv[2];
+const [metade, metades] = (process.argv[3] ?? '1/1').split('/').map(Number);
 let falhas = 0;
 const confere = (nome, ok, mais = '') => {
   if (!ok) falhas++;
@@ -152,11 +153,12 @@ async function veiculos(browser) {
   const casos = [
     ['dirigindo o Fusca longe de casa', (g, V) => { g.city.prime(300, 160); g.car.place(new V(...g.pontoDaRua(300, 160)), 1.1); g.car.enter(); }, (a, d) => d.jogador.veiculo === 'fusca'],
     ['de bicicleta', (g) => g.bike.enter(), (a, d) => d.jogador.veiculo === 'bicicleta'],
+    ['na Moto do Gás', (g) => { const v = g.garage.list.find((q) => q.id === 'motoGas'); g.city.prime(v.position.x, v.position.z); v.enter(); }, (a, d) => d.jogador.veiculo === 'motoGas'],
     ['voando', (g) => g.player.flyTo(120, -90, 45), (a, d) => d.jogador.voando === true && d.jogador.y > 30],
     ['trabalhando na padaria', (g, V) => { g.job.hired = true; g.job.firstDay = 0; g.player.teleport(new V(g.padaria.store.x0 + 2, 1.4, -14)); g.job.start(g.clock); }, (a, d) => d.emprego.trabalhando === true],
     ['deitado na cama', (g) => g.ix.list.find((i) => /cama/i.test(i.name)).actions()[0].run(), () => true],
   ];
-  for (const [nome, monta, ok] of casos) {
+  for (const [nome, monta, ok] of casos.filter((_, i) => i % metades === metade - 1)) {
     let page = await abre(ctx);
     await page.evaluate((fonte) => {
       const g = window.__game;
@@ -211,8 +213,11 @@ async function novo(browser) {
   await page.tap('.ov-novo');
   await page.tap('.ov-sim');
   await page.waitForTimeout(400);
-  const d = diferencas(zero, await partes(page), 0.05);
+  const { mira, ...agora } = await partes(page);
+  delete zero.mira;
+  const d = diferencas(zero, agora, 0.05);
   confere('começou de novo igual ao primeiro dia', d.length === 0, d.join('; '));
+  confere('a mira é opção da pessoa: continua ligada', mira.ligada === true);
   confere('mostra "Começar"', (await botao(page))[0] === 'Começar', (await botao(page)).join(' | '));
   await page.tap('.ov-ir');
   await page.waitForTimeout(600);

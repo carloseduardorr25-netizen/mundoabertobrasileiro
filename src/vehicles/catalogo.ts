@@ -1,0 +1,94 @@
+import * as THREE from 'three';
+import type { V3 } from './oficina/conta';
+import type { NomeFeito } from './oficina';
+
+/** Família do veículo: decide a física, a câmera, os avisos e a cena de entrar. */
+export type VehicleKind = 'bike' | 'car' | 'moto';
+/** Duas rodas (inclina na curva, desce pelo lado). */
+export const twoWheels = (k: VehicleKind) => k !== 'car';
+
+export interface Spec {
+  /** Meias-medidas do colisor (largura, altura, comprimento). */
+  half: [number, number, number];
+  /** Velocidade máxima no asfalto (m/s). */
+  max: number;
+  reverse: number;
+  accel: number;
+  brake: number;
+  wheelBase: number;
+  steer: number;
+  /** Assento do motorista (local, altura do assento). */
+  seat: THREE.Vector3;
+  step: number;
+}
+
+/** Como a pessoa entra: pela porta, passando a perna por dentro, por cima do banco ou por trás do selim. */
+export type Entrada = { jeito: 'porta' } | { jeito: 'dentro'; alto: number } | { jeito: 'cima'; perna: [V3, V3, V3] } | { jeito: 'selim' };
+
+/** O que muda de um veículo para outro no jogo (o desenho fica na oficina). */
+export interface Modelo {
+  kind: VehicleKind;
+  /** Nome curto e a letra dele no mapa. */
+  nome: string;
+  sigla: string;
+  spec: Spec;
+  /** Som do motor: volume, até onde se ouve (m) e o grave da marcha lenta (Hz). Sem ele, é no pedal. */
+  motor?: [number, number, number];
+  entrada: Entrada;
+}
+
+const lugar = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+/** A perna passa por trás, por cima do banco do carona. */
+const POR_TRAS = (y: number): Entrada => ({ jeito: 'cima', perna: [[0.36, 0.6, -0.52], [0.1, y, -0.5], [-0.22, y - 0.18, -0.3]] });
+/** A perna passa entre o tanque e a carga. */
+const ENTRE: Entrada = { jeito: 'cima', perna: [[0.33, 0.62, 0.02], [0.06, 1.0, -0.1], [-0.22, 0.78, -0.06]] };
+
+export const MODELOS: Record<NomeFeito, Modelo> = {
+  bicicleta: {
+    kind: 'bike', nome: 'Magrela', sigla: 'B', entrada: { jeito: 'selim' },
+    spec: { half: [0.26, 0.5, 0.85], max: 8.5, reverse: 1.1, accel: 2.4, brake: 7, wheelBase: 1.05, steer: 0.45, seat: lugar(0, 0.955, -0.221), step: 0.36 },
+  },
+  // 18 marchas: mais leve e mais rápida que a Magrela
+  magrela18: {
+    kind: 'bike', nome: 'Magrela 18', sigla: 'B', entrada: { jeito: 'selim' },
+    spec: { half: [0.27, 0.5, 0.88], max: 10.8, reverse: 1.1, accel: 3, brake: 8.5, wheelBase: 1.08, steer: 0.46, seat: lugar(0, 0.957, -0.235), step: 0.36 },
+  },
+  magrelaMotor: {
+    kind: 'bike', nome: 'Magrela Motor', sigla: 'B', entrada: { jeito: 'selim' }, motor: [0.17, 24, 92],
+    spec: { half: [0.27, 0.5, 0.88], max: 10.5, reverse: 1.1, accel: 2.6, brake: 7, wheelBase: 1.08, steer: 0.45, seat: lugar(0, 0.955, -0.24), step: 0.36 },
+  },
+  // cinquentinha 50cc: uns 55 km/h no asfalto, sobe meio-fio, empurra para trás
+  cinquentinha: {
+    kind: 'moto', nome: 'Cinquentinha', sigla: 'M', entrada: { jeito: 'dentro', alto: 0.66 }, motor: [0.22, 28, 72],
+    spec: { half: [0.3, 0.55, 0.92], max: 15.5, reverse: 0.9, accel: 3.4, brake: 8.5, wheelBase: 1.22, steer: 0.5, seat: lugar(0, 0.76, -0.25), step: 0.3 },
+  },
+  popinha: {
+    kind: 'moto', nome: 'Popinha 100', sigla: 'M', entrada: { jeito: 'dentro', alto: 0.76 }, motor: [0.23, 29, 66],
+    spec: { half: [0.3, 0.55, 0.94], max: 18, reverse: 0.9, accel: 3.9, brake: 9, wheelBase: 1.21, steer: 0.5, seat: lugar(0, 0.768, -0.25), step: 0.3 },
+  },
+  titania125: {
+    kind: 'moto', nome: 'Titânia 125', sigla: 'M', entrada: POR_TRAS(1.02), motor: [0.26, 32, 58],
+    spec: { half: [0.32, 0.55, 1.0], max: 20.5, reverse: 0.9, accel: 4.4, brake: 9.5, wheelBase: 1.32, steer: 0.48, seat: lugar(0, 0.782, -0.265), step: 0.3 },
+  },
+  titania150: {
+    kind: 'moto', nome: 'Titânia 150', sigla: 'M', entrada: POR_TRAS(1.02), motor: [0.27, 33, 55],
+    spec: { half: [0.32, 0.55, 1.0], max: 22, reverse: 0.9, accel: 4.9, brake: 10.5, wheelBase: 1.32, steer: 0.48, seat: lugar(0, 0.782, -0.265), step: 0.3 },
+  },
+  trovao: {
+    kind: 'moto', nome: 'Trovão 300', sigla: 'M', entrada: POR_TRAS(1.09), motor: [0.34, 42, 43],
+    spec: { half: [0.33, 0.55, 1.03], max: 27, reverse: 0.9, accel: 6.6, brake: 12, wheelBase: 1.38, steer: 0.46, seat: lugar(0, 0.797, -0.28), step: 0.3 },
+  },
+  // carregadas: mais lentas (a caixa de bater não conta a carga, senão a pessoa não cabe do lado)
+  motoGas: {
+    kind: 'moto', nome: 'Moto do Gás', sigla: 'M', entrada: ENTRE, motor: [0.26, 32, 58],
+    spec: { half: [0.34, 0.58, 1.0], max: 17, reverse: 0.8, accel: 3.3, brake: 8, wheelBase: 1.32, steer: 0.46, seat: lugar(0, 0.79, -0.235), step: 0.3 },
+  },
+  motoAgua: {
+    kind: 'moto', nome: 'Moto da Água', sigla: 'M', entrada: ENTRE, motor: [0.26, 32, 58],
+    spec: { half: [0.34, 0.58, 1.0], max: 17, reverse: 0.8, accel: 3.3, brake: 8, wheelBase: 1.32, steer: 0.46, seat: lugar(0, 0.79, -0.235), step: 0.3 },
+  },
+  fusca: {
+    kind: 'car', nome: 'Fusquete', sigla: 'F', entrada: { jeito: 'porta' }, motor: [0.3, 35, 38],
+    spec: { half: [0.8, 0.6, 1.98], max: 17.5, reverse: 4.5, accel: 4.2, brake: 10, wheelBase: 2.45, steer: 0.62, seat: lugar(0.36, 0.43, -0.17), step: 0.28 },
+  },
+};

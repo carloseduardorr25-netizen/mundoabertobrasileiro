@@ -2,7 +2,7 @@
 
 Jogo de mundo aberto num bairro fictício de periferia de Fortaleza em 2004. Roda no navegador, no computador e no celular.
 
-**Fase atual:** a cidade inteira (3 × 2 km) está pronta por fora, e a casa, a bodega, a padaria e as sete lojas da avenida têm interior (entrega 3a). A 3b, dos 28 veículos feitos em código, começou: três estão prontos (Magrela, Cinquentinha e Fusquete), com animação de entrar e sair.
+**Fase atual:** a cidade inteira (3 × 2 km) está pronta por fora, e a casa, a bodega, a padaria e as sete lojas da avenida têm interior (entrega 3a). A 3b, dos 28 veículos feitos em código, está em andamento: onze estão prontos (o Fusquete, três bicicletas e sete motos), com animação de entrar e sair.
 
 - [Plano do mapa e das próximas entregas](docs/PLANO-DO-MAPA.md)
 - [Pesquisa e plano do jogo](docs/PLANO-DO-JOGO.md)
@@ -102,13 +102,15 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
   - Aluguel de R$ 150 por mês (o primeiro vence seg 08/03). Atrasou: multa de R$ 2 por dia; 10 dias de atraso: cadeado na porta.
   - Conta de luz: o medidor conta o que fica ligado na casa (o chuveiro elétrico pesa!). Leitura no dia 11/03 e a cada 30 dias,
     vence 7 dias depois; 10 dias de atraso: a Celuz corta a luz (religação R$ 5).
-- **Veículos** (Magrela, Fusquete e Cinquentinha são desenhados do zero em código, sem modelo 3D pronto):
+- **Veículos** (os onze são desenhados do zero em código, sem modelo 3D pronto; oito esperam em fila na beira do campinho):
   - **Sua Magrela**, a bicicleta na calçada da casa: pedala, freia, dá uma ré curtinha, tem campainha; desce da calçada alta
     e sobe pelos degraus. Pedalar cansa e dá sede.
   - **Fusquete do primo Joca** na rua de calçamento: motor com som de marchas, buzina, ré, freio de mão,
     faróis e lanternas acesos à noite, luz de freio. Sobe meio-fio baixo, mas não a calçada alta; bate em parede e poste.
   - **Cinquentinha Jangada 50** parada na rua, perto da sua casa: motor de 50cc, buzina, inclina nas curvas,
     chega a uns 50 km/h no asfalto, sobe meio-fio baixo (não a calçada alta) e sofre na areia.
+  - **Fila do campinho**: Magrela 18 (18 marchas), Magrela Motor (não cansa), Popinha 100, Titânia 125, Titânia 150,
+    Trovão 300 (a mais rápida, uns 95 km/h), Moto do Gás e Moto da Água (carregadas, mais lentas).
   - As rodas, os raios, o guidão, o volante e os pedais se mexem de verdade, e o personagem segura o guidão e pisa no
     pedal no lugar certo. Cada veículo tem quatro versões, da mais caprichada à mais simples, conforme a distância.
   - **Entrar e sair com animação**: no Fusquete a pessoa abre a porta, senta e bate a porta (pelos dois lados);

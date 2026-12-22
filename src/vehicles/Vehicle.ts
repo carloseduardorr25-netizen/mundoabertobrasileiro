@@ -9,8 +9,9 @@ import type { Player, PoseAnchor } from '../player/Player';
 import { groundHeight, terrainAt, type TerrainInfo } from '../world/Terrain';
 import { LUZ } from '../world/city/luz';
 import type { LuzesDosVeiculos } from './models';
-import { Cena, LUGAR, LUGAR_TAMPA, abreTampa, entraNoCarro, montaNaBicicleta, montaNaMoto, type Palco } from './embarque';
-import { Feito } from './oficina';
+import { MODELOS, twoWheels, type Modelo, type Spec, type VehicleKind } from './catalogo';
+import { Cena, LUGAR, LUGAR_TAMPA, abreTampa, entraNoCarro, montaNaBicicleta, montaNaMoto, montaPorCima, type Palco } from './embarque';
+import { Feito, type NomeFeito } from './oficina';
 import { lista, num, type Dados } from '../core/Salvo';
 
 /**
@@ -21,31 +22,6 @@ import { lista, num, type Dados } from '../core/Salvo';
  *
  * Eixos locais do veículo: +z = frente, +x = esquerda (lado do motorista).
  */
-export type VehicleKind = 'bike' | 'car' | 'moto';
-/** Duas rodas (inclina na curva, desce pelo lado). */
-export const twoWheels = (k: VehicleKind) => k !== 'car';
-
-interface Spec {
-  /** Meias-medidas do colisor (largura, altura, comprimento). */
-  half: [number, number, number];
-  /** Velocidade máxima no asfalto (m/s). */
-  max: number;
-  reverse: number;
-  accel: number;
-  brake: number;
-  wheelBase: number;
-  steer: number;
-  /** Assento do motorista (local, altura do assento). */
-  seat: THREE.Vector3;
-  step: number;
-}
-
-const SPECS: Record<VehicleKind, Spec> = {
-  bike: { half: [0.26, 0.5, 0.85], max: 8.5, reverse: 1.1, accel: 2.4, brake: 7, wheelBase: 1.05, steer: 0.45, seat: new THREE.Vector3(0, 0.955, -0.221), step: 0.36 },
-  // cinquentinha 50cc: uns 55 km/h no asfalto, sobe meio-fio, empurra para trás
-  moto: { half: [0.3, 0.55, 0.92], max: 15.5, reverse: 0.9, accel: 3.4, brake: 8.5, wheelBase: 1.22, steer: 0.5, seat: new THREE.Vector3(0, 0.76, -0.25), step: 0.3 },
-  car: { half: [0.8, 0.6, 1.98], max: 17.5, reverse: 4.5, accel: 4.2, brake: 10, wheelBase: 2.45, steer: 0.62, seat: new THREE.Vector3(0.36, 0.43, -0.17), step: 0.28 },
-};
 
 const GRAVITY = -18;
 const RAY_DOWN = { x: 1e-3, y: -1, z: 7e-4 };
@@ -60,7 +36,8 @@ export const KMH = 3.6;
 export interface VehicleOpts {
   /** Nome curto e fixo, para o jogo salvo saber qual é. */
   id: string;
-  kind: VehicleKind;
+  modelo: NomeFeito;
+  /** Nome que aparece para o jogador. */
   name: string;
   color: string;
   pos: THREE.Vector3;
@@ -69,6 +46,7 @@ export interface VehicleOpts {
 
 export class Vehicle {
   readonly id: string;
+  readonly modelo: Modelo;
   readonly kind: VehicleKind;
   readonly name: string;
   readonly spec: Spec;
@@ -118,9 +96,11 @@ export class Vehicle {
     o: VehicleOpts,
   ) {
     this.id = o.id;
-    this.kind = o.kind;
+    this.modelo = MODELOS[o.modelo];
+    const { kind } = this.modelo;
+    this.kind = kind;
     this.name = o.name;
-    this.spec = SPECS[o.kind];
+    this.spec = this.modelo.spec;
     this.heading = o.heading;
     const { physics } = ctx.b;
     const R = physics.R;
@@ -143,26 +123,27 @@ export class Vehicle {
     this.controller.setMaxSlopeClimbAngle((40 * Math.PI) / 180);
     this.controller.setSlideEnabled(true);
 
-    this.feito = new Feito(this.group, o.kind === 'car' ? 'fusca' : o.kind === 'moto' ? 'cinquentinha' : 'bicicleta', o.color);
-    if (o.kind === 'car') this.engine = ctx.audio.engine(0.3, 35, 38);
-    else if (o.kind === 'moto') this.engine = ctx.audio.engine(0.22, 28, 72);
+    this.feito = new Feito(this.group, o.modelo, o.color);
+    if (this.modelo.motor) this.engine = ctx.audio.engine(...this.modelo.motor);
+    // (na bicicleta a motor os pés descansam nos pedais parados)
+    if (!this.pedala) this.pedal = Math.PI / 2;
     ctx.b.scene.add(this.group);
     this.terrain = terrainAt(o.pos.x, o.pos.z);
 
-    const verb = o.kind === 'car' ? 'Entrar no carro' : o.kind === 'moto' ? 'Subir na moto' : 'Montar na bicicleta';
+    const verb = kind === 'car' ? 'Entrar no carro' : kind === 'moto' ? 'Subir na moto' : 'Montar na bicicleta';
     this.item = ctx.ix.add({
       name: o.name,
       pos: new THREE.Vector3(),
-      radius: o.kind === 'car' ? 1.6 : 1.3,
+      radius: kind === 'car' ? 1.6 : 1.3,
       actions: () => {
         if (this.cena) return [];
         if (this.driven) {
-          return o.kind === 'car'
+          return kind === 'car'
             ? [
                 { label: 'Sair do carro', run: () => this.sai() },
                 { label: 'Buzinar', run: () => this.horn() },
               ]
-            : o.kind === 'moto'
+            : kind === 'moto'
               ? [
                   { label: 'Descer da moto', run: () => this.sai() },
                   { label: 'Buzinar', run: () => this.horn() },
@@ -176,7 +157,7 @@ export class Vehicle {
         return [{ label: verb, run: () => this.entra() }];
       },
     });
-    if (o.kind === 'car') {
+    if (kind === 'car') {
       this.itensDasTampas = (['capo', 'tampa'] as const).map((qual) => {
         const nome = qual === 'capo' ? 'o porta-malas' : 'o capô do motor';
         return ctx.ix.add({
@@ -192,6 +173,11 @@ export class Vehicle {
       });
     }
     this.syncVisual(0);
+  }
+
+  /** Anda na força da perna (cansa e fica mais lento com fome e sono)? */
+  get pedala(): boolean {
+    return !this.modelo.motor;
   }
 
   private quat(): { x: number; y: number; z: number; w: number } {
@@ -291,7 +277,10 @@ export class Vehicle {
 
   private roteiro(s: 1 | -1) {
     const p = this.palco();
-    return this.kind === 'car' ? entraNoCarro(p, s) : this.kind === 'moto' ? montaNaMoto(p, s) : montaNaBicicleta(p, s);
+    const e = this.modelo.entrada;
+    if (e.jeito === 'porta') return entraNoCarro(p, s);
+    if (e.jeito === 'dentro') return montaNaMoto(p, s, e.alto);
+    return e.jeito === 'cima' ? montaPorCima(p, s, e.perna) : montaNaBicicleta(p, s);
   }
 
   /** Entra (ou monta) com a cena completa, pelo lado em que o jogador está. */
@@ -474,7 +463,7 @@ export class Vehicle {
 
     // velocidade ao longo da frente
     // a moto sofre na areia e no calçamento como a bicicleta, mas não cansa
-    const top = sp.max * (this.kind === 'car' ? t.car : t.bike) * (this.kind === 'bike' ? strength : 1);
+    const top = sp.max * (this.kind === 'car' ? t.car : t.bike) * (this.pedala ? strength : 1);
     this.braking = false;
     if (throttle > 0.05) {
       if (this.speed < -0.2) {
@@ -568,7 +557,7 @@ export class Vehicle {
     this.roll += (wantRoll - this.roll) * Math.min(1, dt * 14);
     this.body.setNextKinematicTranslation({ x: nx, y: ny, z: nz });
     this.body.setNextKinematicRotation(this.quat());
-    if (this.kind === 'bike') this.pedal += (Math.abs(this.speed) > 0.2 && throttle > 0.05 ? this.speed : this.speed * 0.15) * dt * 1.8;
+    if (this.pedala) this.pedal += (Math.abs(this.speed) > 0.2 && throttle > 0.05 ? this.speed : this.speed * 0.15) * dt * 1.8;
     // caiu por um buraco do mapa: volta para cima do chão
     const floor = groundHeight(p.x, p.z);
     if (p.y < floor - 5) {
@@ -623,9 +612,9 @@ export class Vehicle {
     return this.ctx.clock.hour < 5.6 || this.ctx.clock.hour > 17.7;
   }
 
-  /** Acende o farol deste veículo (de noite, quando não é a bicicleta). */
+  /** Acende o farol deste veículo (de noite, se ele tiver). */
   farol(): void {
-    const on = this.kind !== 'bike' && this.noite();
+    const on = this.feito.ficha.farois.length > 0 && this.noite();
     const p = this.position;
     const f = this.forward();
     const frente = this.spec.half[2];

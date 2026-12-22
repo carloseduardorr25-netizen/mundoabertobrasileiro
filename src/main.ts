@@ -39,10 +39,11 @@ import { Household, PowerMeter } from './economy/Household';
 import { buildSocorro } from './world/Neighbors';
 import { seat } from './interaction/props';
 import { Places } from './world/Places';
+import { MODELOS } from './vehicles/catalogo';
 import { Garage, Vehicle } from './vehicles/Vehicle';
 import { Traffic } from './vehicles/Traffic';
 import { carregaLeves, nivelaVeiculos, quemPrepara } from './vehicles/models';
-import { fabrica } from './vehicles/oficina';
+import { fabrica, type NomeFeito } from './vehicles/oficina';
 import { reflexoDoCeu } from './vehicles/oficina/pintura';
 import { groundHeight, terrainAt, setCity } from './world/Terrain';
 import { CityData } from './world/city/CityData';
@@ -68,6 +69,11 @@ const NO_MAPA: Record<PlaceId, { cor: string; sigla: string }> = {
   locadora: { cor: '#5a4bb0', sigla: 'V' },
 };
 
+/** Veículos novos e a cor de cada um, na ordem da fila. */
+const FILA: [NomeFeito, string][] = [
+  ['magrela18', '#1c7f4b'], ['magrelaMotor', '#8e1b1f'], ['popinha', '#1f4fa8'], ['titania125', '#b3131b'],
+  ['titania150', '#a9afb5'], ['trovao', '#16171a'], ['motoGas', '#e8eaec'], ['motoAgua', '#4aa3d6'],
+];
 const NECESSIDADES: [NeedId, Icone][] = [
   ['fome', 'comer'],
   ['sede', 'agua'],
@@ -246,9 +252,11 @@ async function start(): Promise<void> {
   });
   // veículos: sua bicicleta na calçada e o Fusquete do primo Joca na rua
   const garage = new Garage();
-  const bike = garage.add(new Vehicle(ctx, { id: 'bicicleta', kind: 'bike', name: 'Sua Magrela', color: '#1f5fbf', pos: new THREE.Vector3(-5.0, 0.45, 19.0), heading: 0 }));
-  const car = garage.add(new Vehicle(ctx, { id: 'fusca', kind: 'car', name: 'Fusquete do primo Joca', color: '#c8262b', pos: new THREE.Vector3(2.4, 0, 31), heading: Math.PI }));
-  const moto = garage.add(new Vehicle(ctx, { id: 'cinquentinha', kind: 'moto', name: 'Cinquentinha Jangada 50', color: '#7a1414', pos: new THREE.Vector3(-2.6, 0, 24.5), heading: Math.PI }));
+  const bike = garage.add(new Vehicle(ctx, { id: 'bicicleta', modelo: 'bicicleta', name: 'Sua Magrela', color: '#1f5fbf', pos: new THREE.Vector3(-5.0, 0.45, 19.0), heading: 0 }));
+  const car = garage.add(new Vehicle(ctx, { id: 'fusca', modelo: 'fusca', name: 'Fusquete do primo Joca', color: '#c8262b', pos: new THREE.Vector3(2.4, 0, 31), heading: Math.PI }));
+  const moto = garage.add(new Vehicle(ctx, { id: 'cinquentinha', modelo: 'cinquentinha', name: 'Cinquentinha Jangada 50', color: '#7a1414', pos: new THREE.Vector3(-2.6, 0, 24.5), heading: Math.PI }));
+  // os veículos novos esperam em fila na beira do campinho, de frente para a travessa
+  for (const [i, [modelo, color]] of FILA.entries()) garage.add(new Vehicle(ctx, { id: modelo, modelo, name: MODELOS[modelo].nome, color, pos: new THREE.Vector3(-56.1, cityData.heightAt(-56.1, 37.5 + i * 1.75), 37.5 + i * 1.75), heading: Math.PI / 2 }));
   const traffic = new Traffic(ctx, garage);
   const places = new Places([bodega, padaria.store, ...comercio]);
   const showMoney = () => {
@@ -305,9 +313,18 @@ async function start(): Promise<void> {
       { x: -11.5, z: 20, nome: 'Sua casa', cor: '#2e7d32' },
       ...places.lojas.map((l) => ({ x: l.o.cx, z: -14, nome: l.info.nome, ...NO_MAPA[l.o.id] })),
     ];
+    // veículos parados lado a lado viram uma marca só, com a quantidade
+    const filas: Vehicle[][] = [];
     for (const v of garage.list) {
       if (v === drv) continue;
-      pois.push({ x: v.position.x, z: v.position.z, nome: v.kind === 'car' ? 'Fusquete' : v.kind === 'moto' ? 'Cinquentinha' : 'Magrela', cor: '#1565c0', sigla: v.kind === 'car' ? 'F' : v.kind === 'moto' ? 'M' : 'B' });
+      const fila = filas.find((f) => f.some((q) => Math.hypot(q.position.x - v.position.x, q.position.z - v.position.z) < 3));
+      if (fila) fila.push(v);
+      else filas.push([v]);
+    }
+    for (const f of filas) {
+      const meio = f[Math.floor(f.length / 2)].position;
+      const [nome, sigla] = f.length > 1 ? [`${f.length} veículos`, String(f.length)] : [f[0].modelo.nome, f[0].modelo.sigla];
+      pois.push({ x: meio.x, z: meio.z, nome, cor: '#1565c0', sigla });
     }
     bigMap.open(pp.x, pp.z, drv ? drv.heading : player.facing, pois);
   };
@@ -727,7 +744,7 @@ async function start(): Promise<void> {
     player.speedMul = needs.speedFactor() * terrainAt(p.x, p.z).walk;
     // pedalar cansa e dá sede; dar uma volta de carro distrai
     if (drv && Math.abs(drv.speed) > 1) {
-      if (drv.kind === 'bike') {
+      if (drv.pedala) {
         needs.add('energia', -7 * hours);
         needs.add('sede', -5 * hours);
         needs.add('diversao', 4 * hours);
@@ -820,7 +837,7 @@ async function start(): Promise<void> {
         const back = safeCar.get(drv);
         if (back) drv.place(back.pos, back.heading);
         else drv.place(new THREE.Vector3(here.x, ground + 0.5, here.z), drv.heading);
-        hud.toast(lost ? 'O veículo caiu num buraco. Trouxemos de volta!' : drv.kind === 'bike' ? 'Água demais! Você empurrou a bicicleta de volta pra rua.' : 'O motor afogou! Um reboque trouxe de volta pra rua.', 4);
+        hud.toast(lost ? 'O veículo caiu num buraco. Trouxemos de volta!' : drv.pedala ? 'Água demais! Você empurrou a bicicleta de volta pra rua.' : 'O motor afogou! Um reboque trouxe de volta pra rua.', 4);
         return;
       }
     } else if (!player.anchor && (depth > 1.25 || lost)) {

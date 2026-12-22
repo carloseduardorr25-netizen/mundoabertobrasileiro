@@ -1,7 +1,7 @@
 # Bairro Real: plano do mapa
 
 > Documento de planejamento do mapa novo, feito a partir da imagem de referência "Bairro 2000 – Mapa Completo – Versão 2.0".
-> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1, 2 e 3a prontas. Da 3b saíram os 3 primeiros veículos, com o estilo e as animações aprovados, e a tela mais limpa com a opção de mira.**
+> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1, 2 e 3a prontas. Da 3b estão aprovados os 3 primeiros veículos e a tela mais limpa com a mira; o grupo 1 (mais 8, de duas rodas) espera aprovação.**
 
 O plano tem duas partes:
 
@@ -23,7 +23,7 @@ O plano tem duas partes:
 | Escala | **1 unidade = 1 m**. Eixos: x para leste, z para sul, y para cima |
 | Visual | **O mais realista possível**, dentro do limite do celular |
 | Ilha da lagoa | **Sem passarela.** Chega-se de pedalinho, barquinho, lancha ou helicóptero, que entram junto com os veículos (3b) |
-| Veículos | **Feitos do zero em código** na 3b, com **nomes parecidos, mas inventados**. Já são assim a Magrela, a Cinquentinha e o Fusquete; o modelo 3D dos carros da avenida fica só até o Unico |
+| Veículos | **Feitos do zero em código** na 3b, com **nomes parecidos, mas inventados**. Já são assim o Fusquete e as dez de duas rodas; o modelo 3D dos carros da avenida fica só até o Unico |
 | Caminhões | Dois: um pequeno, tipo HR, e um grande |
 
 ---
@@ -333,7 +333,7 @@ O teste `limite.cjs` mede mais 40 ruas espalhadas pela cidade, e nenhuma passa d
 | 1 | Terreno e ruas | Pronta e revisada |
 | 2 | Lotes, casas, árvores e postes | Pronta e revisada |
 | 3a | Casa, bodega, padaria e lojas dentro da Vila Nova | Pronta |
-| **3b** | **28 veículos feitos em código** | **3 prontos com estilo e animações aprovados; a tela nova e a mira esperam aprovação** |
+| **3b** | **28 veículos feitos em código** | **11 prontos: 3 aprovados e os 8 do grupo 1 esperando aprovação** |
 | 4 | Varandas e letreiros | |
 | 5 | Trânsito e ônibus | |
 | 6 | Serviços e moradores | |
@@ -441,6 +441,26 @@ A lista de 23 tinha 22 nomes. Com um caminhão a mais, os 3 barcos, o helicópte
 | 28 | Táxi amarelo e branco dos anos 2000 (sedã tipo Santana) | Táxi Santino | Leva passageiros com o taxímetro; também dá para pegar um e ser levado | Trabalho ou passagem |
 
 Os nomes, os preços e o jeito de conseguir são ideias: dá para mudar tudo antes de fazer cada um.
+
+**Em que ordem saem**
+
+| Grupo | Veículos | Situação |
+|---|---|---|
+| Teste | Magrela, Cinquentinha, Fusquete | Aprovados |
+| 1. Duas rodas | Magrela 18, Magrela Motor, Popinha 100, Titânia 125, Titânia 150, Trovão 300, Moto do Gás, Moto da Água | Prontas, esperando aprovação |
+| 2. Carros | Unico, Kombosa, Opalino 67, Golaço Bolinha, Táxi Santino, Viatura | A fazer |
+| 3. Grandes | Ambulância, Bombeiros, HT 100, HT 1600, Escolar, Circular, Carreta Vendaval | A fazer |
+| 4. Água e ar | Pedalinho, Barquinho, Lancha, Helicóptero | A fazer |
+
+Nesta etapa eles ficam prontos para dirigir e abrir. Os trabalhos (táxi, entregas, bombeiros) vêm depois dos 25.
+
+**Grupo 1: onde estão e o que mudou**
+
+- As oito esperam em fila na beira do campinho, de frente para a travessa, e aparecem no mapa grande.
+- Cada uma tem velocidade, freio, som e jeito de subir próprios: na Popinha a perna passa por dentro; nas Titânias e na Trovão, por cima do banco; na do Gás e na da Água, entre o tanque e a carga.
+- A Magrela Motor não cansa e tem farol.
+- Com muitos veículos juntos, só os mais perto ganham o desenho caprichado, para não pesar no celular.
+- O teste rápido (`volta.cjs`) confere cada veículo numa rua só: entrar e sair pelos dois lados, andar, frear, dar ré e dobrar.
 
 **Teste de estilo (aprovado): Magrela, Cinquentinha e Fusquete**
 
