@@ -94,7 +94,8 @@ uniform float uT, uDia;
 void main() {
   vec3 d = normalize(vD);
   float h = max(d.y, 0.0);
-  vec3 c = mix(uHor, uTopo, pow(h, 0.55));
+  // começa bem devagar no horizonte, para não marcar um risco onde o céu encontra a neblina
+  vec3 c = mix(uHor, uTopo, 1.0 - exp(-3.0 * h * h / (h + 0.06)));
   float s = max(dot(d, uDir), 0.0);
   c += uSol * uDia * (pow(s, 1200.0) * 4.0 + pow(s, 40.0) * 0.25 + pow(s, 6.0) * 0.08);
   // lua cheia do lado oposto ao sol

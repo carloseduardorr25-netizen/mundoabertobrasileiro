@@ -138,8 +138,8 @@ async function start(): Promise<void> {
   // cadeiras e bancos da rua: todos dá para sentar
   for (const st of builder.seats) seat(ctx, st.name, st.pos, st.yaw, () => [], 'Sentar', 0.6);
   // a luz dos postes não entra na casa nem nas lojas
-  lugarFechado(0, HOUSE.x0, HOUSE.z0, HOUSE.x1, HOUSE.z1);
-  [bodega, padaria.store].forEach((s, i) => lugarFechado(i + 1, s.x0, s.zb, s.x1, s.zf));
+  lugarFechado(0, HOUSE.x0, HOUSE.z0, HOUSE.x1, HOUSE.z1, HOUSE.floor + HOUSE.wallH);
+  [bodega, padaria.store].forEach((s, i) => lugarFechado(i + 1, s.x0, s.zb, s.x1, s.zf, s.H));
   const inHouse = (pp: THREE.Vector3) => meter.inside(pp);
   needs.onEvent((ev) => {
     if (ev.kind === 'warn') hud.toast(ev.text, 4);

@@ -23,6 +23,8 @@ export const LUZ = {
   ref: { value: new THREE.Vector4(0, 0, 1, 1) },
   lamp: { value: 0 },
   dentro: { value: Array.from({ length: FECHADOS }, () => new THREE.Vector4(1e6, 1e6, -1e6, -1e6)) },
+  /** Altura do teto de cada lugar fechado: em cima da laje já é rua. */
+  teto: { value: new Array<number>(FECHADOS).fill(-1e6) },
   /** Luzes de dentro: posição e alcance; cor (já com a força) e queda; e o cômodo que elas clareiam. */
   lamP: { value: Array.from({ length: DENTRO_MAX }, () => new THREE.Vector4()) },
   lamC: { value: Array.from({ length: DENTRO_MAX }, () => new THREE.Vector4()) },
@@ -77,7 +79,8 @@ export function acendeAsDePerto(camera: THREE.Vector3): void {
     }
     const { l } = acesas[i];
     p.set(l.position.x, l.position.y, l.position.z, l.alcance);
-    const k = l.intensity / Math.PI;
+    // de dia a claridade que entra já faz a maior parte: a lâmpada só completa
+    const k = (l.intensity / Math.PI) * (0.4 + 0.6 * LUZ.lamp.value);
     LUZ.lamC.value[i].set(l.color.r * k, l.color.g * k, l.color.b * k, l.queda);
     LUZ.lamR.value[i].copy(quartos.find((q) => p.x > q.x && p.z > q.y && p.x < q.z && p.z < q.w) ?? EM_TODO_LUGAR);
   }
@@ -193,6 +196,7 @@ export function comLuz(sh: Shader, modo: 'parede' | 'chao' | 'folha' | 'objeto')
   const objeto = modo === 'objeto';
   if (objeto) {
     sh.uniforms.uDentro = LUZ.dentro;
+    sh.uniforms.uTeto = LUZ.teto;
     sh.uniforms.uLamP = LUZ.lamP;
     sh.uniforms.uLamC = LUZ.lamC;
     sh.uniforms.uLamR = LUZ.lamR;
@@ -215,8 +219,7 @@ vWn = inverseTransformDirection(transformedNormal, viewMatrix);`,
     parede: `vec3 wn = normalize(vWn); ${le('vWp.xz + wn.xz * 1.6')} float hy = vPar.x < 8.9 ? smoothstep(10.0, 4.0, vPar.x) : 0.22; float nd = clamp(dot(wn.xz, L.rg * 2.0 - 1.0) * 0.8 + 0.3 + max(wn.y, 0.0) * 0.4, 0.0, 1.0); float f = L.b * nd * hy * 3.4;`,
     chao: `${le('vWp.xz')} float f = L.b * 1.7;`,
     folha: `${le('vWp.xz')} float f = L.b * 1.0;`,
-    objeto: `${le('vWp.xz')} vec3 wn = normalize(vWn); float nd = clamp(dot(wn.xz, L.rg * 2.0 - 1.0) * 0.55 + 0.35 + max(wn.y, 0.0) * 0.55, 0.0, 1.0); float f = L.b * nd * 1.9;
-for (int i = 0; i < ${FECHADOS}; i++) { vec4 q = uDentro[i]; if (vWp.x > q.x && vWp.z > q.y && vWp.x < q.z && vWp.z < q.w) f = 0.0; }`,
+    objeto: `${le('vWp.xz')} vec3 wn = normalize(vWn); float nd = clamp(dot(wn.xz, L.rg * 2.0 - 1.0) * 0.55 + 0.35 + max(wn.y, 0.0) * 0.55, 0.0, 1.0); float f = L.b * nd * 1.9 * (1.0 - coberto);`,
   }[modo];
   // farol: um cone de luz na frente do veículo (só pesa quando está aceso)
   const farol = `if (uFarolP.w > 0.0) {
@@ -243,16 +246,19 @@ uniform vec4 uLuz;
 uniform float uPoste;
 uniform vec4 uFarolP;
 uniform vec3 uFarolD;
-${objeto ? `uniform vec4 uDentro[${FECHADOS}];\nuniform vec4 uLamP[${DENTRO_MAX}];\nuniform vec4 uLamC[${DENTRO_MAX}];\nuniform vec4 uLamR[${DENTRO_MAX}];` : ''}
+${objeto ? `float coberto = 0.0;\nuniform vec4 uDentro[${FECHADOS}];\nuniform float uTeto[${FECHADOS}];\nuniform vec4 uLamP[${DENTRO_MAX}];\nuniform vec4 uLamC[${DENTRO_MAX}];\nuniform vec4 uLamR[${DENTRO_MAX}];` : ''}
 varying vec3 vWp;
 varying vec3 vWn;`;
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${decl}`).replace(
     '#include <emissivemap_fragment>',
     `#include <emissivemap_fragment>
+${objeto ? `for (int i = 0; i < ${FECHADOS}; i++) { vec4 q = uDentro[i]; if (vWp.x > q.x && vWp.z > q.y && vWp.x < q.z && vWp.z < q.w && vWp.y < uTeto[i]) coberto = 1.0; }` : ''}
 if (uPoste > 0.01) { ${luz} totalEmissiveRadiance += diffuseColor.rgb * ${COR} * (f * uPoste); }
 ${farol}
 ${objeto ? dentro : ''}`,
   );
+  // debaixo do teto entra só metade da claridade do céu (de dia)
+  if (objeto) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= 1.0 - coberto * 0.5 * (1.0 - uPoste);');
 }
 
 /**
@@ -265,7 +271,13 @@ export function luzNosObjetos(): void {
   };
 }
 
-/** Lugar fechado onde a luz da rua não entra (retângulo x0, z0, x1, z1). */
-export function lugarFechado(i: number, x0: number, z0: number, x1: number, z1: number): void {
-  LUZ.dentro.value[i]?.set(x0, z0, x1, z1);
+/**
+ * Lugar fechado onde a luz da rua não entra e a do céu entra pela metade: retângulo de fora das
+ * paredes e altura do teto. O limite fica no meio da parede (portas e fachada são rua) e um dedo
+ * acima do teto (que é de dentro).
+ */
+export function lugarFechado(i: number, x0: number, z0: number, x1: number, z1: number, teto: number): void {
+  const p = 0.12;
+  LUZ.dentro.value[i]?.set(x0 + p, z0 + p, x1 - p, z1 - p);
+  LUZ.teto.value[i] = teto + 0.03;
 }

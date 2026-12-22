@@ -202,11 +202,15 @@ export function buildPlayerHouse(b: Builder, ctx: PropCtx): { spawn: THREE.Vecto
     floorPlane(midX, x1, z0, z1, caquinhoTexture([3, 5]));
     floorPlane(x0, midX, z0, midZ, ceramicTexture([7, 10]));
     floorPlane(x0, midX, midZ, z1, azulejoTexture([9, 12], '#3f78b5'));
-    // paredes da rua e do quintal (só o lado de dentro aparece)
-    wallZ(fx, z0, midZ, frente.slice(0, 2), edge, sala);
-    wallZ(fx, midZ, z1, frente.slice(2), edge, quarto);
-    wallZ(bx, z0, midZ, fundos.slice(0, 1), cozinha, edge);
-    wallZ(bx, midZ, z1, fundos.slice(1), banheiro, edge);
+    // paredes da rua e do quintal (só o lado de dentro aparece); os vãos ficam um pouquinho maiores,
+    // para a beirada não disputar o mesmo lugar com o batente
+    const folga = (o: Opening): Opening => ({ a: o.a - 0.008, b: o.b + 0.008, bottom: o.bottom && o.bottom - 0.008, top: (o.top ?? 2.1) + 0.008 });
+    const daRua = frente.map(folga);
+    const doQuintal = fundos.map(folga);
+    wallZ(fx, z0, midZ, daRua.slice(0, 2), edge, sala);
+    wallZ(fx, midZ, z1, daRua.slice(2), edge, quarto);
+    wallZ(bx, z0, midZ, doQuintal.slice(0, 1), cozinha, edge);
+    wallZ(bx, midZ, z1, doQuintal.slice(1), banheiro, edge);
     wallX(z0 + T / 2, x0, midX, [], cozinha, edge);
     wallX(z0 + T / 2, midX, x1, [], sala, edge);
     wallX(z1 - T / 2, x0, midX, [], edge, banheiro);

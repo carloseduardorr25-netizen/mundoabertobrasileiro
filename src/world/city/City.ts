@@ -53,7 +53,7 @@ const CONCRETE_DARK = new THREE.Color(0.6, 0.6, 0.6);
 const CULVERT_DARK = new THREE.Color(0.11, 0.12, 0.13);
 const PLAIN = new THREE.Color(1, 1, 1);
 
-const GROUND_COLORS = ['#dcc596', '#7c9f4e', '#a57c55', '#5e7f39', '#b3aea3', '#ecdfb4', '#8e877c', '#6f6a4e'];
+const GROUND_COLORS = ['#dcc596', '#7a8a4b', '#a57c55', '#5f7139', '#b3aea3', '#ecdfb4', '#8e877c', '#6f6a4e'];
 /** A textura de detalhe do chão escurece um pouco: a cor do vértice compensa. */
 const DETAIL_GAIN = 1.12;
 
@@ -864,6 +864,43 @@ export class City {
 
   // ---------------------------------------------------------------- terreno
 
+  /**
+   * Cor do chão num ponto da grade. Na divisa da praia e do mato com o resto, mistura com os
+   * vizinhos (uns 10 m para cada lado): sem isso a divisa saía em dente de serra.
+   */
+  private corDoChao(gi: number, gj: number, type: number, col: THREE.Color): void {
+    const d = this.data;
+    const natural = (t: number) => t === 3 || t === 5;
+    let divisa = false;
+    for (let i = -2; i <= 2 && !divisa; i++) {
+      for (let j = -2; j <= 2; j++) {
+        const t = d.ground[THREE.MathUtils.clamp(gi + i, 0, d.nz - 1) * d.nx + THREE.MathUtils.clamp(gj + j, 0, d.nx - 1)] & 7;
+        if (t !== type && (natural(t) || natural(type))) {
+          divisa = true;
+          break;
+        }
+      }
+    }
+    if (!divisa) {
+      col.copy(this.groundCols[type]);
+      return;
+    }
+    const peso = [1, 4, 6, 4, 1];
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    for (let i = -2; i <= 2; i++) {
+      for (let j = -2; j <= 2; j++) {
+        const c = this.groundCols[d.ground[THREE.MathUtils.clamp(gi + i, 0, d.nz - 1) * d.nx + THREE.MathUtils.clamp(gj + j, 0, d.nx - 1)] & 7];
+        const p = (peso[i + 2] * peso[j + 2]) / 256;
+        r += c.r * p;
+        g += c.g * p;
+        b += c.b * p;
+      }
+    }
+    col.setRGB(r, g, b);
+  }
+
   private terrainGeometry(bx: number, bz: number): THREE.BufferGeometry {
     const d = this.data;
     const n = Math.round(d.blockSize / d.step);
@@ -894,9 +931,8 @@ export class City {
         const ddx = (hr - hl) / (2 * d.step);
         const ddz = (hd - hu) / (2 * d.step);
         const nl = Math.hypot(ddx, 1, ddz);
-        const byte = d.ground[k];
-        const type = byte & 7;
-        col.copy(this.groundCols[type]);
+        const type = d.ground[k] & 7;
+        this.corDoChao(gi, gj, type, col);
         // manchas de terra batida na grama e no mato
         if (type === 1 || type === 3) {
           const m = THREE.MathUtils.smoothstep(vnoise(x / 41 + 50, z / 41), 0.62, 0.85) * 0.55;

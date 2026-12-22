@@ -14,20 +14,20 @@ export interface Especie {
   raioTronco: number;
 }
 export const ESPECIES: Record<string, Especie> = {
-  oiti: { copa: [cor('#2f5d2a'), cor('#3a6b31')], tipo: 'redonda', tronco: 0.35, rx: 0.4, ry: 0.3, raioTronco: 0.2 },
-  nim: { copa: [cor('#4f7d36'), cor('#5c8a3d')], tipo: 'redonda', tronco: 0.42, rx: 0.33, ry: 0.28, raioTronco: 0.17 },
-  castanhola: { copa: [cor('#4e7a2e'), cor('#5f8a35'), cor('#9a5a2c')], tipo: 'camadas', tronco: 0.45, rx: 0.46, ry: 0.11, raioTronco: 0.22 },
-  cajueiro: { copa: [cor('#5b7a32'), cor('#68873a')], tipo: 'larga', tronco: 0.25, rx: 0.55, ry: 0.3, raioTronco: 0.2 },
-  mangueira: { copa: [cor('#24502a'), cor('#2e5c2f')], tipo: 'redonda', tronco: 0.3, rx: 0.46, ry: 0.38, raioTronco: 0.3 },
-  ficus: { copa: [cor('#2d5a2c'), cor('#356432')], tipo: 'redonda', tronco: 0.32, rx: 0.36, ry: 0.38, raioTronco: 0.2 },
+  oiti: { copa: [cor('#38592b'), cor('#436632')], tipo: 'redonda', tronco: 0.35, rx: 0.4, ry: 0.3, raioTronco: 0.2 },
+  nim: { copa: [cor('#556f35'), cor('#617c3c')], tipo: 'redonda', tronco: 0.42, rx: 0.33, ry: 0.28, raioTronco: 0.17 },
+  castanhola: { copa: [cor('#526f30'), cor('#617c36'), cor('#8a4a2a')], tipo: 'camadas', tronco: 0.45, rx: 0.46, ry: 0.11, raioTronco: 0.22 },
+  cajueiro: { copa: [cor('#5a7034'), cor('#667c3a')], tipo: 'larga', tronco: 0.25, rx: 0.55, ry: 0.3, raioTronco: 0.2 },
+  mangueira: { copa: [cor('#2c4a28'), cor('#36552d')], tipo: 'redonda', tronco: 0.3, rx: 0.46, ry: 0.38, raioTronco: 0.3 },
+  ficus: { copa: [cor('#33532b'), cor('#3c5d31')], tipo: 'redonda', tronco: 0.32, rx: 0.36, ry: 0.38, raioTronco: 0.2 },
   ipe_amarelo: { copa: [cor('#e3bd22'), cor('#d4a91a')], tipo: 'redonda', tronco: 0.42, rx: 0.36, ry: 0.27, raioTronco: 0.17 },
   ipe_rosa: { copa: [cor('#d57ab0'), cor('#c76aa2')], tipo: 'redonda', tronco: 0.42, rx: 0.36, ry: 0.27, raioTronco: 0.17 },
-  coqueiro: { copa: [cor('#3f8a3a'), cor('#4a9442')], tipo: 'palma', tronco: 1, rx: 0.3, ry: 0, raioTronco: 0.17 },
-  palmeira: { copa: [cor('#4d8f3f'), cor('#57994a')], tipo: 'palma', tronco: 1, rx: 0.32, ry: 0, raioTronco: 0.19 },
-  palmeira_imperial: { copa: [cor('#3d7f38'), cor('#478a40')], tipo: 'palma', tronco: 1, rx: 0.22, ry: 0, raioTronco: 0.22 },
-  carnauba: { copa: [cor('#6f8f6a'), cor('#7a9a72')], tipo: 'leque', tronco: 1, rx: 0.25, ry: 0, raioTronco: 0.16 },
-  bananeira: { copa: [cor('#83b54d'), cor('#78a845')], tipo: 'bananeira', tronco: 0.4, rx: 0.4, ry: 0, raioTronco: 0.13 },
-  mato: { copa: [cor('#6f8a3c'), cor('#7b9445')], tipo: 'moita', tronco: 0, rx: 0.6, ry: 0.4, raioTronco: 0 },
+  coqueiro: { copa: [cor('#577336'), cor('#657f3c')], tipo: 'palma', tronco: 1, rx: 0.3, ry: 0, raioTronco: 0.17 },
+  palmeira: { copa: [cor('#56743a'), cor('#617f42')], tipo: 'palma', tronco: 1, rx: 0.32, ry: 0, raioTronco: 0.19 },
+  palmeira_imperial: { copa: [cor('#4a6a34'), cor('#54743b')], tipo: 'palma', tronco: 1, rx: 0.22, ry: 0, raioTronco: 0.22 },
+  carnauba: { copa: [cor('#71856a'), cor('#7c9072')], tipo: 'leque', tronco: 1, rx: 0.25, ry: 0, raioTronco: 0.16 },
+  bananeira: { copa: [cor('#7f9c4a'), cor('#748f43')], tipo: 'bananeira', tronco: 0.4, rx: 0.4, ry: 0, raioTronco: 0.13 },
+  mato: { copa: [cor('#6c7c3e'), cor('#788645')], tipo: 'moita', tronco: 0, rx: 0.6, ry: 0.4, raioTronco: 0 },
 };
 
 /** Tronco de 5 lados, afinando de r0 a r1 e inclinado (lx, lz). */
@@ -56,17 +56,64 @@ function tronco(b: PB, x: number, y: number, z: number, r0: number, r1: number, 
 /** Pedaço da textura do galho (metade de cima, à esquerda), direto e espelhado. */
 const GALHO = [0.005, 0.503, 0.495, 0.503, 0.495, 0.998, 0.005, 0.998];
 const GALHO_ESPELHO = [0.495, 0.503, 0.005, 0.503, 0.005, 0.998, 0.495, 0.998];
-/** A palma: primeira e segunda metade (da base à ponta). */
-const PALMA_1 = [0.505, 0.502, 0.995, 0.502, 0.995, 0.75, 0.505, 0.75];
-const PALMA_2 = [0.505, 0.75, 0.995, 0.75, 0.995, 0.998, 0.505, 0.998];
-const FOLHA_1 = [0.62, 0.55, 0.88, 0.55, 0.88, 0.75, 0.62, 0.75];
-const FOLHA_2 = [0.62, 0.75, 0.88, 0.75, 0.88, 0.975, 0.62, 0.975];
+/** A palma de coqueiro em três pedaços, da base à ponta. */
+const PALMA = [0, 1, 2].map((i) => {
+  const [a, b] = [0.502 + i * 0.1653, 0.502 + (i + 1) * 0.1653];
+  return [0.503, a, 0.747, a, 0.747, b, 0.503, b];
+});
+const LEQUE = [0.753, 0.752, 0.997, 0.752, 0.997, 0.998, 0.753, 0.998];
+/** A folha de bananeira em dois pedaços. */
+const BANANA = [
+  [0.753, 0.503, 0.997, 0.503, 0.997, 0.63, 0.753, 0.63],
+  [0.753, 0.63, 0.997, 0.63, 0.997, 0.747, 0.753, 0.747],
+];
 
-/** Copa: `n` galhos recortados em volta do centro, os de cima deitados e os de baixo caídos. */
-function copa(lf: LF, cx: number, cy: number, cz: number, rx: number, ry: number, col: THREE.Color, rnd: () => number, n: number): void {
+/**
+ * Folha comprida em arco: sai de `p` para o lado `a`, começa inclinada `e0` e termina em `e1`
+ * (radianos acima da horizontal). `giro` deita a folha para um lado, para não sumir vista de perfil.
+ */
+function fronda(lf: LF, p: V3, a: number, comp: number, e0: number, e1: number, W: number, giro: number, uvs: number[][], cen: V3, cc: THREE.Color): void {
+  const ca = Math.cos(a);
+  const sa = Math.sin(a);
+  const n = uvs.length;
+  let ant = p;
+  let [antX, antY, antZ] = [0, 0, 0];
+  for (let i = 0; i <= n; i++) {
+    // lado da folha neste ponto: deitado, virado por `giro` em volta da nervura
+    const e = e0 + ((e1 - e0) * i) / n;
+    const lx = -sa * Math.cos(giro) - ca * Math.sin(e) * Math.sin(giro);
+    const ly = Math.cos(e) * Math.sin(giro);
+    const lz = ca * Math.cos(giro) - sa * Math.sin(e) * Math.sin(giro);
+    if (i > 0) {
+      const m = e0 + ((e1 - e0) * (i - 0.5)) / n;
+      const d = comp / n;
+      const q: V3 = [ant[0] + ca * Math.cos(m) * d, ant[1] + Math.sin(m) * d, ant[2] + sa * Math.cos(m) * d];
+      const k0 = i === 1 ? 0.7 : 0.95;
+      lf.card(
+        [
+          [ant[0] - antX * W, ant[1] - antY * W, ant[2] - antZ * W],
+          [ant[0] + antX * W, ant[1] + antY * W, ant[2] + antZ * W],
+          [q[0] + lx * W, q[1] + ly * W, q[2] + lz * W],
+          [q[0] - lx * W, q[1] - ly * W, q[2] - lz * W],
+        ],
+        uvs[i - 1], cen, cc, [k0, k0, 1, 1],
+      );
+      ant = q;
+    }
+    [antX, antY, antZ] = [lx, ly, lz];
+  }
+}
+
+/**
+ * Copa: `n` galhos recortados em volta do centro, os de cima deitados e os de baixo caídos. Se tiver
+ * `outra` cor, uma `parte` dos galhos sai com ela (folhas secas da castanhola).
+ */
+function copa(lf: LF, cx: number, cy: number, cz: number, rx: number, ry: number, col: THREE.Color, rnd: () => number, n: number, outra?: THREE.Color, parte = 0): void {
   const cen: V3 = [cx, cy - ry * 0.4, cz];
-  const cc = col.clone().multiplyScalar(1.9);
+  const verde = col.clone().multiplyScalar(1.9);
+  const seca = outra ? outra.clone().multiplyScalar(1.9) : verde;
   for (let i = 0; i < n; i++) {
+    const cc = parte && rnd() < parte ? seca : verde;
     const a = (i / n) * Math.PI * 2 * 1.618 + rnd() * 0.8;
     const e = i < n * 0.28 ? 0.75 : i < n * 0.7 ? 0.12 : -0.42;
     const d = i < n * 0.28 ? 0.18 : 0.5;
@@ -119,10 +166,11 @@ export function arvore(b: PB, lf: LF, x: number, y: number, z: number, sp: Espec
       const ht = h * sp.tronco;
       const rt = sp.raioTronco * (0.7 + h / 25);
       tronco(b, x, y - 0.2, z, rt, rt * 0.6, h * 0.9, 0, 0, COL.tronco);
-      const verm = rnd() < 0.25;
-      copa(lf, x, y + ht + h * 0.05, z, h * sp.rx, h * sp.ry * 1.1, verm ? sp.copa[2] : sp.copa[0], rnd, 6);
-      copa(lf, x, y + ht + h * 0.3, z, h * sp.rx * 0.72, h * sp.ry, sp.copa[1], rnd, 5);
-      copa(lf, x, y + h * 0.9, z, h * sp.rx * 0.45, h * sp.ry, verm ? sp.copa[2] : sp.copa[0], rnd, 4);
+      // uma em cada três está trocando de folha: galhos vermelhos espalhados
+      const seca = rnd() < 0.33 ? 0.3 : 0;
+      copa(lf, x, y + ht + h * 0.05, z, h * sp.rx, h * sp.ry * 1.1, sp.copa[0], rnd, 6, sp.copa[2], seca);
+      copa(lf, x, y + ht + h * 0.3, z, h * sp.rx * 0.72, h * sp.ry, sp.copa[1], rnd, 5, sp.copa[2], seca);
+      copa(lf, x, y + h * 0.9, z, h * sp.rx * 0.45, h * sp.ry, sp.copa[0], rnd, 4, sp.copa[2], seca);
       sombra.push({ x, y: y + ht + h * 0.12, z, rx: h * sp.rx * 0.92, ry: h * 0.16 });
       coll.cyl.push(x, y + 1.5, z, rt + 0.05, 1.5);
       break;
@@ -146,23 +194,41 @@ export function arvore(b: PB, lf: LF, x: number, y: number, z: number, sp: Espec
       const ty = y + h;
       const tz = z + lz;
       const L = h * sp.rx + 1.2;
-      const leque = sp.tipo === 'leque';
-      const n = leque ? 7 : 6;
-      for (let i = 0; i < n; i++) {
-        const a = rot + (i / n) * Math.PI * 2 + rnd() * 0.3;
-        const ca = Math.cos(a);
-        const sa = Math.sin(a);
-        const px = -sa;
-        const pz = ca;
-        const rise = leque ? 0.35 : 0.25;
-        const droop = leque ? 0.15 : 0.55;
-        const m: V3 = [tx + ca * L * 0.5, ty + L * rise, tz + sa * L * 0.5];
-        const e: V3 = [tx + ca * L, ty - L * droop * (0.7 + rnd() * 0.5), tz + sa * L];
-        const W = (leque ? 0.9 : 0.55) * 1.55;
-        const cc = tinta.clone().multiplyScalar(1.75);
-        const cen: V3 = [tx, ty - L * 0.9, tz];
-        lf.card([[tx - px * W, ty, tz - pz * W], [tx + px * W, ty, tz + pz * W], [m[0] + px * W, m[1], m[2] + pz * W], [m[0] - px * W, m[1], m[2] - pz * W]], PALMA_1, cen, cc, [0.75, 0.75, 1, 1]);
-        lf.card([[m[0] - px * W, m[1], m[2] - pz * W], [m[0] + px * W, m[1], m[2] + pz * W], [e[0] + px * W, e[1], e[2] + pz * W], [e[0] - px * W, e[1], e[2] - pz * W]], PALMA_2, cen, cc, [1, 1, 0.9, 0.9]);
+      const cc = tinta.clone().multiplyScalar(1.75);
+      if (sp.tipo === 'leque') {
+        // carnaúba: bola de leques duros na ponta dos talos
+        const cen: V3 = [tx, ty - 0.6, tz];
+        for (let i = 0; i < 17; i++) {
+          const el = 1.35 - (i / 16) * 2.0;
+          const az = rot + i * 2.4;
+          const d: V3 = [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)];
+          const giro = (rnd() - 0.5) * 1.6;
+          // lado do leque: deitado e virado um pouco em volta do talo
+          const lx = -Math.sin(az) * Math.cos(giro) - Math.cos(az) * Math.sin(el) * Math.sin(giro);
+          const ly = Math.cos(el) * Math.sin(giro);
+          const lz = Math.cos(az) * Math.cos(giro) - Math.sin(az) * Math.sin(el) * Math.sin(giro);
+          const R = 1.75 + rnd() * 0.3;
+          const W = R * 0.5;
+          const q = (s: number, t: number): V3 => [tx + d[0] * t + lx * s, ty + d[1] * t + ly * s, tz + d[2] * t + lz * s];
+          lf.card([q(-W, 0.05), q(W, 0.05), q(W, R), q(-W, R)], LEQUE, cen, cc, [0.72, 0.72, 1, 1]);
+        }
+        sombra.push({ x: tx, y: ty + 0.2, z: tz, rx: 1.5, ry: 1.3 });
+        coll.cyl.push(x, y + 1.5, z, rt + 0.05, 1.5);
+        break;
+      }
+      if (sp === ESPECIES.palmeira_imperial) {
+        // o palmito verde e liso entre o tronco e as folhas
+        tronco(b, tx, ty - 0.1, tz, rt * 0.9, rt * 0.5, 1.5, 0, 0, tinta);
+      }
+      const topo: V3 = [tx, ty + (sp === ESPECIES.palmeira_imperial ? 1.3 : 0), tz];
+      const cen: V3 = [tx, topo[1] - L * 0.9, tz];
+      // três voltas de folhas: as novas em pé, as do meio abertas e as velhas caídas
+      for (const [n, e0, e1, k] of [[3, 1.2, -0.15, 0.85], [4, 0.6, -0.8, 1], [3, 0, -1.25, 0.9]]) {
+        const a0 = rot + k * 7;
+        for (let i = 0; i < n; i++) {
+          const e = (rnd() - 0.5) * 0.25;
+          fronda(lf, topo, a0 + ((i + rnd() * 0.35) / n) * Math.PI * 2, L * k * (0.92 + rnd() * 0.16), e0 + e, e1 + e, 0.86, (rnd() - 0.5) * 1.1, PALMA, cen, cc);
+        }
       }
       sombra.push({ x: tx, y: ty, z: tz, rx: L * 0.62, ry: 0.35 });
       coll.cyl.push(x, y + 1.5, z, rt + 0.05, 1.5);
@@ -173,17 +239,9 @@ export function arvore(b: PB, lf: LF, x: number, y: number, z: number, sp: Espec
       tronco(b, x, y - 0.1, z, sp.raioTronco, sp.raioTronco * 0.8, ht + 0.1, 0, 0, sp.copa[1]);
       const cen: V3 = [x, y, z];
       const cc = tinta.clone().multiplyScalar(1.6);
-      for (let i = 0; i < 6; i++) {
-        const a = rot + (i / 6) * Math.PI * 2;
-        const ca = Math.cos(a);
-        const sa = Math.sin(a);
-        const L = h * 0.55;
-        const px = -sa * 0.28;
-        const pz = ca * 0.28;
-        const m: V3 = [x + ca * L * 0.45, y + ht + L * 0.55, z + sa * L * 0.45];
-        const e: V3 = [x + ca * L, y + ht + L * 0.45, z + sa * L];
-        lf.card([[x - px, y + ht, z - pz], [x + px, y + ht, z + pz], [m[0] + px, m[1], m[2] + pz], [m[0] - px, m[1], m[2] - pz]], FOLHA_1, cen, cc, [0.8, 0.8, 1, 1]);
-        lf.card([[m[0] - px, m[1], m[2] - pz], [m[0] + px, m[1], m[2] + pz], [e[0] + px * 0.6, e[1], e[2] + pz * 0.6], [e[0] - px * 0.6, e[1], e[2] - pz * 0.6]], FOLHA_2, cen, cc, [1, 1, 0.9, 0.9]);
+      for (let i = 0; i < 7; i++) {
+        const e = 1.25 - (i % 3) * 0.35;
+        fronda(lf, [x, y + ht, z], rot + i * 2.4, h * (0.5 + rnd() * 0.12), e, e - 1.35, 0.42, (rnd() - 0.5) * 0.9, BANANA, cen, cc);
       }
       sombra.push({ x, y: y + ht + h * 0.2, z, rx: h * 0.4, ry: h * 0.12 });
       coll.cyl.push(x, y + 1, z, 0.18, 1);

@@ -257,9 +257,9 @@ export function facTexture(): THREE.DataArrayTexture {
   return t;
 }
 /**
- * Recortes (folhas, grades e cercas) numa imagem só. Metade de cima: à esquerda um galho cheio, à
- * direita uma palma de coqueiro. Embaixo, duas faixas que se repetem a cada 4 m: grade de ferro e
- * cerca de estaca com arame.
+ * Recortes (folhas, grades e cercas) numa imagem só. Metade de cima: um galho cheio, uma palma de
+ * coqueiro, um leque de carnaúba e uma folha de bananeira. Embaixo, duas faixas que se repetem a
+ * cada 4 m: grade de ferro e cerca de estaca com arame.
  */
 export const RECORTE = {
   /** v (de baixo para cima) onde começa e termina cada faixa, com uma folga para não misturar. */
@@ -311,28 +311,91 @@ function pintaRecortes(): ImageData {
       folha(256 + Math.cos(a) * d, 256 + Math.sin(a) * d, a + (r() - 0.5) * 2.2, 26 + r() * 22, 7 + r() * 6, (p === 0 ? 105 : p === 1 ? 165 : 215) + r() * 40);
     }
   }
-  // palma: nervura no meio (de baixo para cima) e folíolos para os lados
-  const X = 768;
-  for (let i = 0; i < 64; i++) {
-    const t = i / 64;
-    const y = 506 - t * 496;
-    const len = 236 * Math.pow(Math.sin(Math.min(1, t * 1.08 + 0.1) * Math.PI), 0.6) + 14;
+  // palma de coqueiro (512..768): nervura no meio, da base à ponta, e folíolos virados para a ponta
+  for (let i = 0; i < 60; i++) {
+    const t = i / 60;
+    const y = 502 - t * 470;
+    const len = 122 * Math.pow(Math.min(1, Math.max(0, (t - 0.06) * 4.5)), 0.6) * (1 - 0.6 * t * t);
+    if (len < 6) continue;
     for (const s of [-1, 1]) {
-      const v = 135 + r() * 100;
-      g.strokeStyle = `rgb(${v * 0.95},${v},${v * 0.8})`;
-      g.lineWidth = 5.4 - t * 2;
+      const a = 1.0 - 0.4 * t + (r() - 0.5) * 0.14;
+      const dx = Math.sin(a) * len * s;
+      const dy = -Math.cos(a) * len;
+      const v = 125 + r() * 110;
+      const w = 5.4 - t * 1.8;
+      g.fillStyle = `rgb(${v * 0.98},${v},${v * 0.74})`;
       g.beginPath();
-      g.moveTo(X, y);
-      g.quadraticCurveTo(X + s * len * 0.55, y - 26, X + s * len * 0.98, y + 22 + r() * 22);
+      g.moveTo(640, y + w);
+      g.quadraticCurveTo(640 + dx * 0.55, y + dy * 0.45 + w, 640 + dx, y + dy * 0.8 + 6);
+      g.quadraticCurveTo(640 + dx * 0.5, y + dy * 0.45 - w, 640, y - w);
+      g.fill();
+    }
+  }
+  g.strokeStyle = '#d2cb92';
+  g.lineCap = 'round';
+  g.lineWidth = 7;
+  g.beginPath();
+  g.moveTo(640, 511);
+  g.lineTo(640, 300);
+  g.stroke();
+  g.lineWidth = 4;
+  g.beginPath();
+  g.moveTo(640, 300);
+  g.lineTo(640, 30);
+  g.stroke();
+  // leque de carnaúba (768..1024, em cima): o talo e as pontas abertas em volta
+  g.strokeStyle = '#b3ad83';
+  g.lineWidth = 7;
+  g.beginPath();
+  g.moveTo(896, 255);
+  g.lineTo(896, 146);
+  g.stroke();
+  for (let i = 0; i < 30; i++) {
+    folha(896, 146, -Math.PI / 2 + (i / 29 - 0.5) * 5.3, 104 + r() * 16, 12, 140 + (i % 2) * 42 + r() * 40);
+  }
+  // folha de bananeira (768..1024, embaixo): larga, com a nervura clara e rasgos na beira
+  g.save();
+  g.beginPath();
+  g.moveTo(896, 508);
+  g.bezierCurveTo(772, 470, 782, 300, 896, 262);
+  g.bezierCurveTo(1010, 300, 1020, 470, 896, 508);
+  g.clip();
+  const lam = g.createLinearGradient(780, 0, 1012, 0);
+  lam.addColorStop(0, '#c9d8a6');
+  lam.addColorStop(0.46, '#a9ba86');
+  lam.addColorStop(0.54, '#dbe6b8');
+  lam.addColorStop(1, '#b5c592');
+  g.fillStyle = lam;
+  g.fillRect(768, 256, 256, 256);
+  g.lineWidth = 1.4;
+  for (let y = 250; y < 520; y += 7) {
+    g.strokeStyle = r() < 0.5 ? 'rgba(60,80,30,0.3)' : 'rgba(255,255,220,0.25)';
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(896, y);
+      g.lineTo(896 + s * 128, y - 34);
       g.stroke();
     }
   }
-  g.strokeStyle = '#d8d2a0';
-  g.lineWidth = 7;
+  g.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 13; i++) {
+    const s = i % 2 ? 1 : -1;
+    const y = 296 + i * 14 + r() * 8;
+    const w = 3 + r() * 7;
+    g.beginPath();
+    g.moveTo(896 + s * (26 + r() * 40), y);
+    g.lineTo(896 + s * 128, y - 32 - w);
+    g.lineTo(896 + s * 128, y - 32 + w);
+    g.fill();
+  }
+  g.globalCompositeOperation = 'source-over';
+  g.strokeStyle = '#e6e6b4';
+  g.lineWidth = 6;
   g.beginPath();
-  g.moveTo(X, 510);
-  g.lineTo(X, 12);
+  g.moveTo(896, 510);
+  g.lineTo(896, 268);
   g.stroke();
+  g.restore();
   // grade: barras a cada 12,5 cm com ponta de lança e três travessas (a cor vem do vértice)
   g.save();
   g.beginPath();
@@ -409,7 +472,9 @@ function pintaRecortes(): ImageData {
 /** Regiões da imagem (x0, y0, x1, y1 em frações, de baixo para cima): cada uma guarda o seu "quanto é cheio". */
 const REGIOES: [number, number, number, number][] = [
   [0, 0.5, 0.5, 1],
-  [0.5, 0.5, 1, 1],
+  [0.5, 0.5, 0.75, 1],
+  [0.75, 0.75, 1, 1],
+  [0.75, 0.5, 1, 0.75],
   [0, 0.25, 1, 0.5],
   [0, 0, 1, 0.25],
 ];

@@ -291,9 +291,9 @@ const PAINT: Record<LayerName, Painter> = {
     }
   },
   grama: (g) => {
-    g.fillStyle = '#6e9a45';
+    g.fillStyle = '#6f8646';
     g.fillRect(0, 0, S, S);
-    speckle(g, 9000, ['#7eab52', '#5f8a3b', '#86b35a', '#557d33', '#93bb63'], 81, 2);
+    speckle(g, 9000, ['#7c9450', '#60773c', '#869c58', '#586d35', '#929f61'], 81, 2);
   },
   meio_fio: (g) => {
     g.fillStyle = '#d9d6cc';

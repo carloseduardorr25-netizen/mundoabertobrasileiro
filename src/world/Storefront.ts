@@ -98,9 +98,11 @@ export class Storefront {
       b.box([w, H, T], [cx, H / 2, zb + T / 2], [edge, edge, edge, edge, int, edge]);
       b.box([T, H, d], [x0 + T / 2, H / 2, zc], [int, edge, edge, edge, edge, edge]);
       b.box([T, H, d], [x1 - T / 2, H / 2, zc], [edge, int, edge, edge, edge, edge]);
-      b.box([sideW, H, T], [x0 + sideW / 2, H / 2, zf - T / 2], [edge, edge, edge, edge, edge, int]);
-      b.box([sideW, H, T], [x1 - sideW / 2, H / 2, zf - T / 2], [edge, edge, edge, edge, edge, int]);
-      b.box([openW, H - openH - F, T], [cx, F + openH + (H - openH - F) / 2, zf - T / 2], [edge, edge, edge, edge, edge, int]);
+      // um dedo para trás do batente, para as duas beiradas não disputarem o mesmo lugar
+      const g = 0.008;
+      b.box([sideW - g, H, T], [x0 + (sideW - g) / 2, H / 2, zf - T / 2], [edge, edge, edge, edge, edge, int]);
+      b.box([sideW - g, H, T], [x1 - (sideW - g) / 2, H / 2, zf - T / 2], [edge, edge, edge, edge, edge, int]);
+      b.box([openW + 2 * g, H - openH - F - g, T], [cx, F + openH + g + (H - openH - F - g) / 2, zf - T / 2], [edge, edge, edge, edge, edge, int]);
       b.box([w, 0.15, d], [cx, H + 0.075, zc], [edge, edge, edge, b.mat('#f2eee2', { emissive: '#3a3a36' }), edge, edge]);
     });
 

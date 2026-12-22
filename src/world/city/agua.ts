@@ -91,7 +91,7 @@ void main() {
   float fres = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
   vec3 R = reflect(-V, N);
   R.y = abs(R.y);
-  vec3 ceu = mix(uHor, uTopo, pow(R.y, 0.55));
+  vec3 ceu = mix(uHor, uTopo, 1.0 - exp(-3.0 * R.y * R.y / (R.y + 0.06)));
   float s = max(dot(R, uDir), 0.0);
   ceu += uSol * uDia * (pow(s, 260.0) * 2.2 + pow(s, 22.0) * 0.14);
   vec4 L = texture2D(tLuz, (p + uLuz.xy) * uLuz.zw);
@@ -116,6 +116,20 @@ void main() {
   #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
+
+/** Quantos metros o ponto está para dentro do contorno (0 se estiver fora). */
+function adentro(c: ArrayLike<number>, x: number, z: number): number {
+  let dentro = false;
+  let d2 = Infinity;
+  for (let i = 0, j = c.length - 2; i < c.length; j = i, i += 2) {
+    const [x0, z0, x1, z1] = [c[j], c[j + 1], c[i], c[i + 1]];
+    if (z1 > z !== z0 > z && x < ((x0 - x1) * (z - z1)) / (z0 - z1) + x1) dentro = !dentro;
+    const [ex, ez] = [x1 - x0, z1 - z0];
+    const t = Math.max(0, Math.min(1, ((x - x0) * ex + (z - z0) * ez) / (ex * ex + ez * ez || 1)));
+    d2 = Math.min(d2, (x0 + ex * t - x) ** 2 + (z0 + ez * t - z) ** 2);
+  }
+  return dentro ? Math.sqrt(d2) : 0;
+}
 
 export class Agua {
   readonly mesh: THREE.Mesh | null;
@@ -159,7 +173,8 @@ export class Agua {
         }
       }
     }
-    // riachos: uma fita acompanhando o leito, mais rasa nas beiras
+    // riachos: uma fita acompanhando o leito, mais rasa nas beiras, que some dentro da lagoa ou do mar
+    const margens = data.waters.flatMap((w) => w.polys.map((rings) => rings[0]));
     for (const r of data.rivers) {
       const n = r.x.length;
       const half = r.largura / 2 + 0.4;
@@ -172,9 +187,10 @@ export class Agua {
         dx /= l;
         dz /= l;
         const base = pos.length / 3;
+        const some = Math.max(0, 1 - Math.max(0, ...margens.map((m) => adentro(m, r.x[i], r.z[i]))) / 7);
         for (const o of [-1, 0, 1]) {
           pos.push(r.x[i] - dz * half * o, r.y[i], r.z[i] + dx * half * o);
-          tipo.push(2, o === 0 ? 0.7 : 0.05);
+          tipo.push(2, (o === 0 ? 0.7 : 0.05) * some);
         }
         if (i === 0) continue;
         const p = base - 3;
