@@ -20,6 +20,8 @@ export const P = { guidao: 1, rodaF: 2, rodaT: 3, pedivela: 4, pedalE: 5, pedalD
 /** Regulagem do guidão, para a mão alcançar bem. */
 const ALTO = 0.035;
 const PERTO = -0.02;
+/** Regulagem do selim (desce pelo cano), para o pé alcançar o pedal embaixo. */
+const SELIM: V3 = [0, -0.065, 0.0191];
 
 const TINTA: Tinta = { cor: '#ffffff', rug: 0.2, lataria: 1 };
 const BRANCO: Tinta = { cor: '#e9e6dc', rug: 0.3 };
@@ -64,16 +66,16 @@ export function fazMagrela(nivel: Nivel): { chapa: Forja; vidro: Forja | null } 
 
   // ------------------------------------------------------------ selim de mola
   f.tinta(CROMO);
-  f.tubo([[0, 0.79, -0.232], [0, 0.945, -0.2775]], 0.0125, s(8, 5, 3));
+  f.tubo([[0, 0.79, -0.232], [0, 0.945 + SELIM[1], -0.2775 + SELIM[2]]], 0.0125, s(8, 5, 3));
   f.tinta(COURO);
-  estofado(f, {
+  f.em(SELIM, [0, 0, 0], () => estofado(f, {
     z0: -0.115, z1: -0.405,
     topo: (t) => 1.0 + 0.012 * macio(0.45, 1, t) - 0.008 * macio(0.2, 0, t),
     fundo: (t) => lerp(0.968, 0.955, t),
     meia: (t) => lerp(0.021, 0.105, macio(0.15, 0.85, t)),
     n: s(16, 9, 5), m: s(16, 9, 5),
-  });
-  if (nivel < 3) {
+  }));
+  if (nivel < 3) f.em(SELIM, [0, 0, 0], () => {
     f.tinta(CROMO);
     f.dosDois(() => {
       if (perto) mola(f, [0.062, 0.9, -0.36], [0.062, 0.962, -0.37], 0.0165, 4, 0.0027);
@@ -81,7 +83,7 @@ export function fazMagrela(nivel: Nivel): { chapa: Forja; vidro: Forja | null } 
       cano(f, [[0.062, 0.902, -0.36], [0.03, 0.912, -0.31], [0.014, 0.945, -0.2], [0.008, 0.968, -0.135]], 0.0036, s(5, 3, 3), s(8, 4, 2));
     });
     f.em([0, 0.935, -0.274], [0.28, 0, 0], () => f.caixa(0.045, 0.026, 0.035, 0.006));
-  }
+  });
 
   // ------------------------------------------------------------ para-lamas e bagageiro
   paralamaArco(f, { y: RAIO, z: EIXO_T, raio: 0.36, de: 22, ate: 186, larg: () => 0.029, saia: () => 0.013, tinta: TINTA, n: s(24, 13, 7), m: s(6, 3, 2) });

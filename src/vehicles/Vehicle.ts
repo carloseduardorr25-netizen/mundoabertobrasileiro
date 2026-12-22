@@ -40,7 +40,7 @@ interface Spec {
 }
 
 const SPECS: Record<VehicleKind, Spec> = {
-  bike: { half: [0.26, 0.5, 0.85], max: 8.5, reverse: 1.1, accel: 2.4, brake: 7, wheelBase: 1.05, steer: 0.45, seat: new THREE.Vector3(0, 1.02, -0.24), step: 0.36 },
+  bike: { half: [0.26, 0.5, 0.85], max: 8.5, reverse: 1.1, accel: 2.4, brake: 7, wheelBase: 1.05, steer: 0.45, seat: new THREE.Vector3(0, 0.955, -0.221), step: 0.36 },
   // cinquentinha 50cc: uns 55 km/h no asfalto, sobe meio-fio, empurra para trás
   moto: { half: [0.3, 0.55, 0.92], max: 15.5, reverse: 0.9, accel: 3.4, brake: 8.5, wheelBase: 1.22, steer: 0.5, seat: new THREE.Vector3(0, 0.76, -0.25), step: 0.3 },
   car: { half: [0.8, 0.6, 1.98], max: 17.5, reverse: 4.5, accel: 4.2, brake: 10, wheelBase: 2.45, steer: 0.62, seat: new THREE.Vector3(0.36, 0.43, -0.17), step: 0.28 },

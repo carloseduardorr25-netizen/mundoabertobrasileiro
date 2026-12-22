@@ -400,8 +400,9 @@ export class CharacterModel {
     const q = J.quadril - SENTADO;
     for (const [c, k, p, [x, y, z]] of [[this.legR, this.kneeR, this.footR, a.pes[0]], [this.legL, this.kneeL, this.footL, a.pes[1]]] as [THREE.Bone, THREE.Bone, THREE.Bone, Ponto][]) {
       // o apoio é debaixo da frente do pé; o tornozelo fica acima e atrás
-      const ponta = THREE.MathUtils.clamp((-0.62 - y) * 2.4, 0, 0.45);
-      const giro = alcanca(c, k, COXA, CANELA, x - c.position.x, y + J.tornozelo + 0.09 * Math.sin(ponta) - q, z - 0.09 * Math.cos(ponta), 1, 0);
+      const ponta = THREE.MathUtils.clamp((-0.62 - y) * 2.4, 0, 0.55);
+      const [sen, cos] = [Math.sin(ponta), Math.cos(ponta)];
+      const giro = alcanca(c, k, COXA, CANELA, x - c.position.x, y + J.tornozelo * cos + 0.09 * sen - q, z + J.tornozelo * sen - 0.09 * cos, 1, 0);
       p.rotation.x = ponta - giro;
     }
     // ombro depois de inclinar o tronco
