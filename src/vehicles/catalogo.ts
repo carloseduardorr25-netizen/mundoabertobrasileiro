@@ -159,7 +159,7 @@ export const MODELOS: Record<NomeFeito, Modelo> = {
   },
   // (o colisor é só do cavalo; o reboque tem o dele)
   carreta: {
-    kind: 'car', nome: 'Carreta Vendaval', sigla: 'V', entrada: { jeito: 'cabine' }, motor: [0.5, 65, 23], camera: 14, mira: [2.8, -1.6], fala: ['Entrar na carreta', 'Sair da carreta'],
+    kind: 'car', nome: 'Carreta Vendaval', sigla: 'V', entrada: { jeito: 'cabine' }, motor: [0.5, 65, 23], camera: 15, mira: [2.8, -2], fala: ['Entrar na carreta', 'Sair da carreta'],
     spec: { half: [1.2, 1.3, 2.62], max: 18, reverse: 3.2, accel: 2.4, brake: 8, wheelBase: 3.52, steer: 0.7, seat: banco('carreta'), step: 0.36, eixos: [3.22, -0.3], centro: 1.64 },
   },
 };

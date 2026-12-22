@@ -19,7 +19,7 @@ export const NEUTRA: Tinta = { cor: '#ffffff', rug: 0.96 };
 export function rodaDeCaminhao(f: Forja, nivel: Nivel, o: { raio: number; largura: number; aro: number; tinta: Tinta; dupla?: boolean; calota?: Tinta }): void {
   const { raio: R, largura: w, aro: a } = o;
   const h = w / 2;
-  const seg = [32, 26, 14, 9][nivel];
+  const seg = [32, o.dupla ? 18 : 26, 14, 9][nivel];
   const antes = f.capricho;
   f.capricho = 1;
   const pneu = (x: number, frente: boolean) => {
@@ -56,7 +56,7 @@ export function rodaDeCaminhao(f: Forja, nivel: Nivel, o: { raio: number; largur
     f.quad(q[0], q[1], q[2], q[3]);
   }
   f.capricho = antes;
-  if (nivel > 1) return;
+  if (nivel > (o.dupla ? 0 : 1)) return;
   f.tinta(ACO);
   for (let k = 0; k < 10; k++) {
     const g = (k / 10) * Math.PI * 2;

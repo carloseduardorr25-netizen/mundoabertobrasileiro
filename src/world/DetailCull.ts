@@ -17,6 +17,8 @@ const HIDDEN = 1;
 /** Camada normal da peça: 0, ou outra que ela escolheu (a que só faz sombra). */
 const camada = (o: THREE.Object3D): number => (o.userData.camada as number | undefined) ?? 0;
 const MAX_R = 3.5;
+/** Maior raio que conta para aparecer de mais longe (ônibus e carreta somem quase junto com os carros). */
+const LONGE = 2.6;
 
 /**
  * Some com o que não dá para ver: os objetos pequenos que estão longe da câmera (gente, carros,
@@ -25,7 +27,7 @@ const MAX_R = 3.5;
  *
  * Usa a camada 1 (a câmera só desenha a 0), para não brigar com o `visible`
  * que o jogo liga e desliga. O cenário juntado e os blocos da cidade, que são
- * grandes, não entram; nem quem tem `userData.sempre`.
+ * grandes, não entram (só os veículos compridos); nem quem tem `userData.sempre`.
  */
 export class DetailCull {
   private items: Item[] = [];
@@ -103,7 +105,7 @@ export class DetailCull {
     });
     for (const it of this.items) {
       it.o.getWorldPosition(this.c).add(it.off);
-      let far = this.c.distanceTo(cam) - it.r > this.base + this.perMeter * it.r;
+      let far = this.c.distanceTo(cam) - it.r > this.base + this.perMeter * Math.min(it.r, LONGE);
       if (!far) {
         const k = comodoEm(this.comodos, this.c);
         if (k >= 0 && !this.vendo[k]) far = true;
@@ -128,7 +130,7 @@ export class DetailCull {
       if (this.box.isEmpty()) continue;
       const size = this.box.getSize(new THREE.Vector3());
       const r = size.length() / 2;
-      if (r > MAX_R) continue;
+      if (r > MAX_R && !o.userData.veiculo) continue;
       const off = this.box.getCenter(new THREE.Vector3()).sub(o.getWorldPosition(new THREE.Vector3()));
       this.items.push({ o, parts, r, off, hidden: false });
     }

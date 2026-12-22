@@ -148,6 +148,7 @@ export class Vehicle {
     if (this.feito.ficha.sirene) this.somDaSirene = ctx.audio.sirene();
     // (na bicicleta a motor os pés descansam nos pedais parados)
     if (!this.pedala) this.pedal = Math.PI / 2;
+    this.group.userData.veiculo = true;
     ctx.b.scene.add(this.group);
     this.terrain = terrainAt(o.pos.x, o.pos.z);
 
