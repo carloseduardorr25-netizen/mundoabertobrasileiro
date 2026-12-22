@@ -271,32 +271,20 @@ export class Minimap {
     // borda e o norte
     g.beginPath();
     g.arc(half, half, half - 1.5 * s, 0, Math.PI * 2);
-    g.lineWidth = 3 * s;
-    g.strokeStyle = 'rgba(15,15,15,0.85)';
+    g.lineWidth = 2 * s;
+    g.strokeStyle = 'rgba(15,15,15,0.55)';
     g.stroke();
     const nx = Math.sin(yaw);
     const ny = -Math.cos(yaw);
     const r = half - 9 * s;
     g.beginPath();
-    g.arc(half + nx * r, half + ny * r, 7 * s, 0, Math.PI * 2);
+    g.arc(half + nx * r, half + ny * r, 6 * s, 0, Math.PI * 2);
     g.fillStyle = '#1a1a1a';
     g.fill();
     g.fillStyle = '#ffffff';
-    g.font = `bold ${Math.round(10 * s)}px sans-serif`;
+    g.font = `bold ${Math.round(8.5 * s)}px sans-serif`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText('N', half + nx * r, half + ny * r + 0.5 * s);
-
-    // aviso de que dá para abrir o mapa grande
-    const tag = this.touch ? 'MAPA' : 'M · MAPA';
-    g.font = `bold ${Math.round(8.5 * s)}px sans-serif`;
-    const tw = g.measureText(tag).width + 8 * s;
-    const ty = S - 12 * s;
-    g.fillStyle = 'rgba(15,15,15,0.72)';
-    g.beginPath();
-    g.roundRect?.(half - tw / 2, ty - 6.5 * s, tw, 13 * s, 6.5 * s);
-    g.fill();
-    g.fillStyle = '#ffd21f';
-    g.fillText(tag, half, ty + 0.5 * s);
   }
 }

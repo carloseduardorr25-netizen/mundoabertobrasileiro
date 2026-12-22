@@ -4,7 +4,7 @@ import type { Needs } from '../economy/Needs';
 
 /**
  * Sacola: mostra o que o jogador carrega e deixa comer/beber.
- * Abre com I (computador) ou com o botão SACOLA (celular).
+ * Abre com I (computador) ou com o botão da sacola (celular).
  */
 export class BagPanel {
   private root: HTMLElement;

@@ -349,8 +349,8 @@ export class Traffic {
     }
   }
 
-  /** Texto do sinal à frente do jogador (para o HUD), ou null. */
-  ahead(): string | null {
+  /** O sinal à frente do jogador (cor e distância, para o HUD), ou null. */
+  ahead(): { cor: string; texto: string } | null {
     const v = this.garage.driving;
     if (!v) return null;
     const p = v.position;
@@ -360,7 +360,7 @@ export class Traffic {
       const dist = a.line - along(a, p.x, p.z);
       if (dist < -1 || dist > 35) continue;
       const sig = this.signalFor(a);
-      return `Sinal ${sig.toUpperCase()} a ${Math.max(0, Math.round(dist))} m`;
+      return { cor: sig, texto: `${Math.max(0, Math.round(dist))} m` };
     }
     return null;
   }

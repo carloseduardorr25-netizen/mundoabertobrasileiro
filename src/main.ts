@@ -13,7 +13,8 @@ import { HOUSE, buildPlayerHouse } from './world/PlayerHouse';
 import { FOOT_OFFSET, Player } from './player/Player';
 import { ThirdPersonCamera } from './player/ThirdPersonCamera';
 import { Interactions } from './interaction/Interaction';
-import { Hud } from './ui/Hud';
+import { Hud, type Aviso, type Necessidade } from './ui/Hud';
+import type { Icone } from './ui/icones';
 import { Medidor } from './ui/Medidor';
 import { Menu, type Resumo } from './ui/Menu';
 import { TouchControls, isTouchDevice } from './ui/TouchControls';
@@ -66,6 +67,15 @@ const NO_MAPA: Record<PlaceId, { cor: string; sigla: string }> = {
   restaurante: { cor: '#8a3f1c', sigla: 'R' },
   locadora: { cor: '#5a4bb0', sigla: 'V' },
 };
+
+const NECESSIDADES: [NeedId, Icone][] = [
+  ['fome', 'comer'],
+  ['sede', 'agua'],
+  ['energia', 'energia'],
+  ['higiene', 'banho'],
+  ['calor', 'calor'],
+  ['diversao', 'rir'],
+];
 
 async function start(): Promise<void> {
   const loading = document.createElement('div');
@@ -242,8 +252,7 @@ async function start(): Promise<void> {
   const traffic = new Traffic(ctx, garage);
   const places = new Places([bodega, padaria.store, ...comercio]);
   const showMoney = () => {
-    const d = wallet.totalDebt();
-    hud.setMoney(brl(wallet.cents), d > 0 ? `Fiado: ${brl(d)}` : null);
+    hud.setMoney(brl(wallet.cents));
   };
   wallet.onChange(showMoney);
   showMoney();
@@ -318,7 +327,7 @@ async function start(): Promise<void> {
   player.onLandRefused = (why) =>
     hud.toast(why === 'agua' ? 'Aqui é água funda: não dá pra pousar. Voe até a terra firme.' : 'Não tem lugar livre aqui pra pousar. Tente um pouco mais pro lado.', 3.5);
   const flyHelp = touch
-    ? 'Voando! SUBIR e DESCER mudam a altura; POUSAR desce. Toque no minimapa para abrir o mapa.'
+    ? 'Voando! As setas da direita sobem e descem; o botão com a borda amarela pousa. O minimapa abre o mapa.'
     : 'Voando! Espaço sobe, Shift desce, V pousa. M abre o mapa.';
   const toggleFly = (): void => {
     if (garage.driving) {
@@ -331,7 +340,7 @@ async function start(): Promise<void> {
         hud.toast('Pouso cancelado: continua voando.', 2.5);
       } else {
         player.land();
-        hud.toast(touch ? 'Pousando... (VOAR ou SUBIR continua no ar)' : 'Pousando... (V ou Espaço continua no ar)', 3);
+        hud.toast(touch ? 'Pousando... (a seta para cima continua no ar)' : 'Pousando... (V ou Espaço continua no ar)', 3);
       }
       return;
     }
@@ -351,7 +360,7 @@ async function start(): Promise<void> {
     city.prime(x, z, touch ? 260 : 330);
     cam.snap();
     cam.pitch = -0.75;
-    hud.toast(touch ? 'Você voou até o ponto marcado. POUSAR desce.' : 'Você voou até o ponto marcado. V pousa.', 4);
+    hud.toast(touch ? 'Você voou até o ponto marcado. O botão com a borda amarela pousa.' : 'Você voou até o ponto marcado. V pousa.', 4);
   };
 
   // ---------- jogo salvo ----------
@@ -367,6 +376,14 @@ async function start(): Promise<void> {
   /** Onde aparecer quando o lugar salvo não serve: no trabalho, em casa ou na calçada (despejo). */
   const abrigo = () => (job.onDuty ? new THREE.Vector3(info.lojas.padaria + 1.5, 1.2, -11) : household.evicted ? CALCADA : house.spawn).clone();
   const medidor = new Medidor(renderer);
+  // mira: com ela ligada, o ponto do meio da tela é o que vale para usar as coisas (sem os nomes)
+  let miraLigada = false;
+  const ligaMira = (sim: boolean): boolean => {
+    miraLigada = sim;
+    touchUi?.setMira(sim);
+    return sim;
+  };
+  salvo.parte('mira', { guarda: () => ({ ligada: miraLigada }), volta: (d) => ligaMira(d.ligada === true) });
   salvo.parte('medidor', { guarda: () => ({ ligado: medidor.ligado }), volta: (d) => medidor.liga(d.ligado === true) });
   salvo.parte('veiculos', garage, { lugar: true });
   salvo.parte(
@@ -430,8 +447,29 @@ async function start(): Promise<void> {
   /** O ponto em que o jogo está, para a tela de pausa (null: ainda não começou nenhum). */
   const resumo = (): Resumo | null =>
     started || salvo.carregado
-      ? { quando: `${clock.dateText()} · ${clock.timeText()}`, dinheiro: `${brl(wallet.cents)} no bolso`, lugar: lugarDe(player.root.position.x, player.root.position.z) }
+      ? {
+          quando: `${clock.dateText()} · ${clock.timeText()}`,
+          dinheiro: `${brl(wallet.cents)} no bolso`,
+          lugar: lugarDe(player.root.position.x, player.root.position.z),
+          necessidades: asNecessidades(),
+          contas: contasDeAgora(),
+        }
       : null;
+  const asNecessidades = (): Necessidade[] => NECESSIDADES.map(([id, icone]) => ({ id, icone, label: NEED_LABELS[id], value: needs.get(id), inverse: id === 'calor' }));
+  /** Tudo que se deve e o próximo turno, para a tela de pausa. */
+  const contasDeAgora = (): Aviso[] => {
+    const maiuscula = (t: string) => t[0].toUpperCase() + t.slice(1);
+    const aluguel = household.rentText(clock);
+    const luz = household.billText(clock);
+    const fiado = wallet.totalDebt();
+    return [
+      { texto: maiuscula(aluguel.text), grave: aluguel.late },
+      ...(luz ? [{ texto: maiuscula(luz), grave: /CORTADA|atrasada/.test(luz) }] : []),
+      ...(fiado > 0 ? [{ texto: `Fiado: ${brl(fiado)}`, grave: false }] : []),
+      ...(job.hired ? [{ texto: `Padaria: ${job.nextShiftText(clock).toLowerCase()}`, grave: false }] : []),
+    ];
+  };
+  const opcoes = () => ({ medidor: medidor.ligado, mira: miraLigada });
 
   let salvaT = 0;
   let ultimaNuvem = -Infinity;
@@ -475,20 +513,22 @@ async function start(): Promise<void> {
       if (!touch) input.lockPointer(renderer.domElement);
     },
     comecaDeNovo: () => {
-      const ligado = medidor.ligado;
+      const antes = opcoes();
       cofre.onChegou = (j) => salvo.depoisDe(j.n); // (o jogo antigo não volta mais)
       bigMap.clearMark();
       salvo.recomeca();
-      medidor.liga(ligado);
+      medidor.liga(antes.medidor);
+      ligaMira(antes.mira);
       assenta();
       started = true;
       salva(true);
-      menu.abre(null, ligado);
+      menu.abre(null, antes);
     },
     medidor: () => {
       medidor.liga(!medidor.ligado);
       return medidor.ligado;
     },
+    mira: () => ligaMira(!miraLigada),
   });
   let pausouEm = 0;
   const pausa = (): void => {
@@ -497,7 +537,7 @@ async function start(): Promise<void> {
     pausouEm = performance.now();
     salva(true);
     audio.silencio(true);
-    menu.abre(resumo(), medidor.ligado);
+    menu.abre(resumo(), opcoes());
     if (document.pointerLockElement) document.exitPointerLock();
   };
   // saiu do jogo (outro aplicativo, outra aba, fechou): guarda na hora
@@ -509,8 +549,11 @@ async function start(): Promise<void> {
   window.addEventListener('pagehide', () => salva(true));
   let wasLocked = false;
   document.addEventListener('pointerlockchange', () => {
-    if (input.pointerLocked) wasLocked = true;
-    else if (wasLocked && !anyPanel()) pausa();
+    if (input.pointerLocked) {
+      wasLocked = true;
+      // (o clique que prendeu o mouse também abriu um painel: solta, para dar para usar o painel)
+      if (anyPanel()) document.exitPointerLock();
+    } else if (wasLocked && !anyPanel()) pausa();
   });
   renderer.domElement.addEventListener('click', () => {
     if (!parado && !touch && !input.pointerLocked && !anyPanel()) input.lockPointer(renderer.domElement);
@@ -520,7 +563,7 @@ async function start(): Promise<void> {
   cofre.onChegou = (j) => {
     if (j.n <= salvo.carregado) return;
     continuaDe(j);
-    if (parado) menu.abre(resumo(), medidor.ligado);
+    if (parado) menu.abre(resumo(), opcoes());
     hud.toast('Achei o seu jogo salvo e continuei dele.', 5);
   };
 
@@ -539,7 +582,7 @@ async function start(): Promise<void> {
   loading.textContent = 'Preparando os desenhos...';
   await nextFrame();
   await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 6000))]);
-  menu.abre(resumo(), medidor.ligado);
+  menu.abre(resumo(), opcoes());
 
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -559,8 +602,9 @@ async function start(): Promise<void> {
   const INDOORS = new Set(['Sua casa (alugada)', ...places.lojas.map((l) => l.info.nome)]);
   let safeT = 0;
   let zoneName = '';
+  let mirando = false;
   let naSombra = false;
-  const needOrder: NeedId[] = ['fome', 'sede', 'energia', 'higiene', 'calor', 'diversao'];
+  let rodando = 0;
 
   function frame(now: number): void {
     const passou = (now - last) / 1000;
@@ -577,8 +621,12 @@ async function start(): Promise<void> {
     if (parado) {
       // nada: o menu está aberto
     } else if (!anyPanel()) {
-      if (input.justPressed('KeyE')) ix.trigger(0);
-      if (input.justPressed('KeyR')) ix.trigger(1);
+      if (input.justPressed('KeyE') || (mirando && input.justPressed('Mouse0'))) ix.trigger(0);
+      else if (input.justPressed('KeyR') || (mirando && input.justPressed('Mouse2'))) ix.trigger(1);
+      if (input.justPressed('KeyQ')) {
+        ligaMira(!miraLigada);
+        hud.toast(!miraLigada ? 'Mira desligada.' : touch ? 'Mira ligada: ponha o ponto no que quer usar e toque.' : 'Mira ligada: ponha o ponto no que quer usar e clique (ou E).', 3.5);
+      }
       if (input.justPressed('KeyI')) openBag();
       if (input.justPressed('KeyV')) toggleFly();
       if (input.justPressed('KeyM')) openMap();
@@ -619,7 +667,11 @@ async function start(): Promise<void> {
     cam.minPitch = player.flying ? -1.45 : -1.2;
     cam.nasAlturas = player.flying && player.altitude() > 25;
     touchUi?.setMode(!!drv, player.flying ? (player.landing ? 'pousando' : 'voando') : 'nao');
-    ix.update(dt, player.feet(), player.facing);
+    // a mira só vale andando a pé (sentado, dirigindo, voando ou com um painel aberto o ponto some)
+    mirando = miraLigada && !drv && !player.flying && !player.anchor && !anyPanel() && !parado;
+    player.olhar = mirando ? cam.pitch : null;
+    cam.perto = mirando ? 3.1 : Infinity;
+    ix.update(dt, player.feet(), player.facing, mirando ? { de: camera.position, dir: camera.getWorldDirection(new THREE.Vector3()) } : null);
     const alvo = player.cameraTarget();
     cam.update(real, input, alvo);
     city.mostra(alvo, drv?.kind === 'car' ? 2.4 : drv ? 1.6 : 1.3);
@@ -630,8 +682,12 @@ async function start(): Promise<void> {
 
     const actions = ix.current ? ix.current.actions().slice(0, 2) : [];
     const labels = actions.map((a) => a.label);
-    hud.setPrompt(ix.current ? ix.current.name : null, labels);
-    touchUi?.setActions(labels);
+    hud.setPonto(!mirando ? 'nao' : labels.length ? 'alvo' : 'livre', labels[0]);
+    // (com a mira os nomes não aparecem; dirigindo, o que fazer aparece só no começo e parado)
+    rodando = drv && Math.abs(drv.speed) > 1 ? rodando + real : 0;
+    hud.setPrompt(ix.current && !miraLigada && rodando < 3 ? ix.current.name : null, labels);
+    touchUi?.setActions(labels, miraLigada || !!drv);
+    if (touchUi) touchUi.toqueUsa = mirando && labels.length > 0;
 
     const p = player.root.position;
     const alt = player.flying ? player.altitude() : 0;
@@ -678,19 +734,16 @@ async function start(): Promise<void> {
       } else needs.add('diversao', (drv.kind === 'moto' ? 8 : 6) * hours);
     }
     if (drv) {
-      const ahead = traffic.ahead();
-      hud.setVehicle(`${Math.round(drv.kmh())} km/h`, [`${drv.kind === 'car' ? 'Fusquete' : drv.kind === 'moto' ? 'Cinquentinha' : 'Magrela'} · ${drv.terrain.nome}`, ...(ahead ? [ahead] : [])], !!ahead && ahead.includes('VERMELHO'));
-    } else if (player.flying) {
-      hud.setVehicle(`${Math.round(player.speed * 3.6)} km/h`, [`${player.landing ? 'Pousando' : 'Voando'} · ${Math.round(alt)} m de altura`]);
-    } else hud.setVehicle(null);
-    hud.setNeeds(needOrder.map((id) => ({ id, label: NEED_LABELS[id], value: needs.get(id), inverse: id === 'calor' })));
+      hud.setVehicle(drv.kmh(), traffic.ahead());
+    } else if (player.flying) hud.setVehicle(player.speed * 3.6, { cor: '', texto: `${Math.round(alt)} m de altura` });
+    else hud.setVehicle(null);
+    hud.setNeeds(asNecessidades());
     house.frontDoor.blockedMsg = household.evicted && !inHouse(player.feet()) ? 'Tem um cadeado na porta! Dona Socorro só tira quando você pagar o aluguel atrasado.' : null;
     if (house.frontDoor.blockedMsg && house.frontDoor.open) house.frontDoor.close();
-    const rent = household.rentText(clock);
-    hud.setClock(clock.timeText(), clock.dateText(), rent.text, rent.late, clock.speed > 1);
-    hud.setBill(household.billText(clock));
+    hud.setClock(clock.timeText(), clock.speed > 1);
     job.update(clock);
-    hud.setJob(job.hired ? `Padaria: ${job.nextShiftText(clock).toLowerCase()}` : null);
+    const turno = job.turnoPerto(clock);
+    hud.setAvisos(turno ? [turno, ...household.avisos(clock)] : household.avisos(clock));
 
     // onde estou: lugar com nome no começo do jogo, ou a rua e o bairro da cidade
     zoneT -= real;
@@ -787,7 +840,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas };
+  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, poeMira: ligaMira };
 }
 
 start().catch((err) => {

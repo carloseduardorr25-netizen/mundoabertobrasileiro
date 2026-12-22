@@ -1,4 +1,5 @@
 import type { Input } from '../core/Input';
+import { desenho, iconeDaAcao, type Icone } from './icones';
 
 /** Celular ou tablet? */
 export function isTouchDevice(): boolean {
@@ -10,7 +11,9 @@ export function isTouchDevice(): boolean {
  *  - metade esquerda da tela: analógico virtual (aparece onde o dedo toca;
  *    empurrar até a borda faz correr);
  *  - metade direita: arrastar gira a câmera; pinça aproxima/afasta;
- *  - botões: Pular e os dois botões de ação, que mostram o nome da ação.
+ *  - botões com desenhos: pular (ou freio, ou subir), as duas ações e, ao lado do minimapa, menu,
+ *    sacola, mira e voar;
+ *  - com a mira ligada, um toque curto na metade direita usa o que está no ponto.
  */
 export class TouchControls {
   private stick: HTMLElement;
@@ -19,6 +22,9 @@ export class TouchControls {
   private moveOrigin = { x: 0, y: 0 };
   private lookTouches = new Map<number, { x: number; y: number }>();
   private pinchDist = 0;
+  /** Toque curto na metade direita = usar (só com o ponto da mira na tela). */
+  toqueUsa = false;
+  private toque: { id: number; x: number; y: number; t: number } | null = null;
   readonly action1: HTMLButtonElement;
   readonly action2: HTMLButtonElement;
 
@@ -30,13 +36,14 @@ export class TouchControls {
       <div class="touch-zone touch-left"></div>
       <div class="touch-zone touch-right"></div>
       <div class="stick"><div class="stick-knob"></div></div>
-      <button class="tbtn tbtn-jump" aria-label="Pular">PULAR</button>
-      <button class="tbtn tbtn-a1 hidden" aria-label="Ação"></button>
-      <button class="tbtn tbtn-a2 hidden" aria-label="Ação 2"></button>
-      <button class="tbtn tbtn-bag" aria-label="Sacola">SACOLA</button>
-      <button class="tbtn tbtn-fly" aria-label="Voar">VOAR</button>
-      <button class="tbtn tbtn-menu" aria-label="Menu">MENU</button>
-      <button class="tbtn tbtn-down hidden" aria-label="Descer">DESCER</button>`;
+      <button class="tbtn tbtn-jump"></button>
+      <button class="tbtn tbtn-a1 hidden"></button>
+      <button class="tbtn tbtn-a2 hidden"></button>
+      <button class="tbtn mini tbtn-menu"></button>
+      <button class="tbtn mini tbtn-bag"></button>
+      <button class="tbtn mini tbtn-mira" aria-pressed="false"></button>
+      <button class="tbtn mini tbtn-fly"></button>
+      <button class="tbtn tbtn-down hidden"></button>`;
     document.body.appendChild(root);
     this.stick = root.querySelector('.stick')!;
     this.knob = root.querySelector('.stick-knob')!;
@@ -51,6 +58,14 @@ export class TouchControls {
     window.addEventListener('touchend', (e) => this.touchEnd(e));
     window.addEventListener('touchcancel', (e) => this.touchEnd(e));
 
+    const poe = (sel: string, icone: Icone, nome: string) => this.poe(root.querySelector(sel)!, icone, nome);
+    poe('.tbtn-jump', 'pular', 'Pular');
+    poe('.tbtn-menu', 'menu', 'Menu');
+    poe('.tbtn-bag', 'sacola', 'Sacola');
+    poe('.tbtn-mira', 'mira', 'Mira');
+    poe('.tbtn-fly', 'voar', 'Voar');
+    poe('.tbtn-down', 'descer', 'Descer');
+    this.button(root.querySelector('.tbtn-mira')!, 'KeyQ');
     this.button(root.querySelector('.tbtn-jump')!, 'Space');
     this.button(this.action1, 'KeyE');
     this.button(this.action2, 'KeyR');
@@ -58,6 +73,20 @@ export class TouchControls {
     this.button(root.querySelector('.tbtn-fly')!, 'KeyV');
     this.button(root.querySelector('.tbtn-menu')!, 'Menu');
     this.button(root.querySelector('.tbtn-down')!, 'FlyDown');
+  }
+
+  /** Desenho do botão, com o nome escrito embaixo só quando `escreve`. */
+  private poe(el: HTMLElement, icone: Icone, nome: string, escreve = false): void {
+    const chave = `${icone}|${nome}|${escreve}`;
+    if (el.dataset.chave === chave) return;
+    el.dataset.chave = chave;
+    el.setAttribute('aria-label', nome);
+    el.innerHTML = desenho(icone);
+    if (escreve) {
+      const s = document.createElement('span');
+      s.textContent = nome;
+      el.appendChild(s);
+    }
   }
 
   private button(el: HTMLElement, code: string): void {
@@ -80,31 +109,36 @@ export class TouchControls {
   }
 
   /**
-   * No veículo o botão de pular vira freio de mão; voando, vira SUBIR e aparece o DESCER.
+   * No veículo o botão de pular vira freio de mão; voando, vira subir e aparece o de descer.
    * `fly`: 'nao', 'voando' ou 'pousando'.
    */
   setMode(driving: boolean, fly: 'nao' | 'voando' | 'pousando'): void {
     const flying = fly === 'voando';
-    const set = (sel: string, t: string) => {
-      const el = document.querySelector(sel)!;
-      if (el.textContent !== t) el.textContent = t;
-    };
-    // (pousando: VOAR desiste do pouso e SUBIR também)
-    set('.tbtn-jump', driving ? 'FREIO' : fly !== 'nao' ? 'SUBIR' : 'PULAR');
-    set('.tbtn-fly', flying ? 'POUSAR' : 'VOAR');
+    const set = (sel: string, icone: Icone, nome: string) => this.poe(document.querySelector(sel)!, icone, nome);
+    // (pousando: Voar desiste do pouso e Subir também)
+    if (driving) set('.tbtn-jump', 'freio', 'Freio');
+    else if (fly !== 'nao') set('.tbtn-jump', 'subir', 'Subir');
+    else set('.tbtn-jump', 'pular', 'Pular');
+    if (flying) set('.tbtn-fly', 'pousar', 'Pousar');
+    else set('.tbtn-fly', 'voar', 'Voar');
     document.querySelector('.tbtn-fly')!.classList.toggle('hidden', driving);
     document.querySelector('.tbtn-down')!.classList.toggle('hidden', !flying);
     document.body.classList.toggle('flying', fly !== 'nao');
   }
 
-  /** Mostra os nomes das ações disponíveis nos botões. */
-  setActions(labels: string[]): void {
+  setMira(ligada: boolean): void {
+    const el = document.querySelector('.tbtn-mira')!;
+    if ((el.getAttribute('aria-pressed') === 'true') !== ligada) el.setAttribute('aria-pressed', String(ligada));
+  }
+
+  /** As ações de agora nos dois botões: desenho com o nome, ou só o desenho (mira ligada e dirigindo). */
+  setActions(labels: string[], soDesenho: boolean): void {
     for (const [btn, label] of [
       [this.action1, labels[0]],
       [this.action2, labels[1]],
     ] as const) {
       if (label) {
-        if (btn.textContent !== label) btn.textContent = label;
+        this.poe(btn, iconeDaAcao(label), label, !soDesenho);
         btn.classList.remove('hidden');
       } else {
         btn.classList.add('hidden');
@@ -128,6 +162,8 @@ export class TouchControls {
     e.preventDefault();
     for (const t of Array.from(e.changedTouches)) this.lookTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
     if (this.lookTouches.size === 2) this.pinchDist = this.currentPinch();
+    const t = e.changedTouches[0];
+    this.toque = this.lookTouches.size === 1 ? { id: t.identifier, x: t.clientX, y: t.clientY, t: performance.now() } : null;
   }
 
   private currentPinch(): number {
@@ -180,6 +216,13 @@ export class TouchControls {
         this.input.setVirtualMove(0, 0, false);
       }
       this.lookTouches.delete(t.identifier);
+      const q = this.toque;
+      if (q?.id !== t.identifier) continue;
+      this.toque = null;
+      if (this.toqueUsa && e.type === 'touchend' && performance.now() - q.t < 260 && Math.hypot(t.clientX - q.x, t.clientY - q.y) < 12) {
+        this.input.press('KeyE');
+        this.input.release('KeyE');
+      }
     }
   }
 }

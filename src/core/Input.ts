@@ -30,6 +30,17 @@ export class Input {
         this.addLook(e.movementX, e.movementY);
       }
     });
+    // cliques (para a mira): com o mouse preso valem na hora; sem ele, só o toque curto que não arrastou
+    let desce = { x: 0, y: 0, t: -1, b: -1 };
+    canvas.addEventListener('mousedown', (e) => {
+      if (this.pointerLocked) this.pressed.add(`Mouse${e.button}`);
+      else desce = { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button };
+    });
+    canvas.addEventListener('mouseup', (e) => {
+      if (!this.pointerLocked && e.button === desce.b && performance.now() - desce.t < 350 && Math.hypot(e.clientX - desce.x, e.clientY - desce.y) < 6) this.pressed.add(`Mouse${e.button}`);
+      desce.b = -1;
+    });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener(
       'wheel',
       (e) => {

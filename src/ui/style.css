@@ -1,115 +1,174 @@
+@font-face { font-family: 'Barlow Condensed'; font-weight: 500; font-display: swap; src: url('./fontes/barlow-condensed-500.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-display: swap; src: url('./fontes/barlow-condensed-700.woff2') format('woff2'); }
+
+:root { --letra: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif; --borda-e: max(12px, env(safe-area-inset-left)); --borda-d: max(14px, env(safe-area-inset-right));
+  --amarelo: #ffd21f; --bom: #8fe08b; --medio: #ffc35c; --ruim: #ff7463; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: 'Trebuchet MS', Arial, sans-serif; }
 #app, canvas { display: block; width: 100%; height: 100%; }
+.ic { display: block; width: 24px; height: 24px; }
 
-.hud { position: fixed; pointer-events: none; color: #fff; text-shadow: 0 2px 0 #000, 0 0 6px rgba(0,0,0,.6); }
-.hud-top-left { top: 14px; left: 16px; }
-.hud-top-right { top: 14px; right: 16px; text-align: right; }
-.hud-bottom-left { bottom: 14px; left: 16px; font-size: 13px; opacity: .9; }
-
-.title { font-size: 22px; font-weight: 900; letter-spacing: 1px; color: #ffd21f; }
-.subtitle { font-size: 13px; opacity: .85; }
-.zone { margin-top: 8px; font-size: 16px; font-weight: bold; }
-.clock { font-size: 26px; font-weight: 900; font-family: 'Courier New', monospace; }
-.money { font-size: 20px; color: #7dff7a; font-weight: 900; }
-.fiado { font-size: 13px; color: #ffcf6b; font-weight: 700; }
+/* ---------- a tela durante o jogo: hora e dinheiro sempre; o resto só quando precisa ---------- */
+.hud { position: fixed; z-index: 20; pointer-events: none; color: #fff; font-family: var(--letra); font-weight: 500; text-shadow: 0 1px 2px rgba(0,0,0,.75), 0 0 8px rgba(0,0,0,.35); }
+.hud-top-right { top: 12px; right: var(--borda-d); text-align: right; line-height: 1.1; }
+.clock { font-size: 20px; font-variant-numeric: tabular-nums; opacity: .9; }
+.money { font-size: 27px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.avisos { display: grid; justify-items: end; gap: 4px; margin-top: 6px; }
+.aviso { padding: 2px 8px 3px; border-radius: 6px; background: rgba(12,14,16,.5); font-size: 15px; }
+.aviso.grave { background: rgba(150,28,18,.72); }
+/* o nome do lugar: aparece ao chegar e some */
+.hud-top-left { left: 190px; top: 18px; }
+.zone { font-size: 22px; font-weight: 700; opacity: 0; transition: opacity .8s; }
+.zone.show { opacity: 1; transition-duration: .25s; }
 /* (números para os testes automáticos: quem joga vê o medidor, que liga no menu) */
 .debug { display: none; }
 
+/* necessidades: rodinhas embaixo do minimapa */
+.hud-needs { left: 16px; top: 186px; display: flex; flex-wrap: wrap; gap: 8px; width: 180px; }
+.need { position: relative; display: none; width: 38px; height: 38px; border-radius: 50%; background: rgba(12,14,16,.5); color: #fff; }
+.need.show { display: grid; place-items: center; animation: chega .25s ease-out; }
+.need .ic { width: 20px; height: 20px; }
+.need .anel { position: absolute; inset: 0; transform: rotate(-90deg); fill: none; stroke-width: 2.6; stroke-linecap: round; }
+.need .anel circle { stroke: rgba(255,255,255,.18); }
+.need .anel .cheio { stroke: var(--bom); transition: stroke-dasharray .4s; }
+.need[data-estado=medio] .cheio { stroke: var(--medio); }
+.need[data-estado=ruim] .cheio { stroke: var(--ruim); }
+.need[data-estado=ruim] { background: rgba(120,22,14,.72); animation: chega .25s ease-out, pulsa 1.6s ease-in-out infinite; }
+@keyframes chega { from { opacity: 0; transform: scale(.7); } }
+@keyframes pulsa { 50% { opacity: .55; } }
+
+/* o ponto da mira */
+.hud-ponto { left: 50%; top: 50%; width: 0; height: 0; display: none; }
+.hud-ponto[data-estado=livre], .hud-ponto[data-estado=alvo] { display: block; }
+.hud-ponto i { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.85);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.4); transition: left .1s, top .1s, width .1s, height .1s, background-color .1s; }
+.hud-ponto[data-estado=alvo] i { left: -11px; top: -11px; width: 22px; height: 22px; background: radial-gradient(circle, var(--amarelo) 0 3px, transparent 3.6px);
+  box-shadow: 0 0 0 2.5px var(--amarelo), 0 0 0 3.5px rgba(0,0,0,.35), inset 0 0 0 1px rgba(0,0,0,.35); }
+.hud-ponto span { position: absolute; left: 20px; top: -11px; font-size: 18px; font-weight: 700; line-height: 22px; white-space: nowrap; }
+
+/* a tela de pausa cobre tudo: o que é do jogo sai de trás dela */
+body.parado .hud, body.parado .touch-ui, body.parado .minimap { visibility: hidden; }
+
 .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
   padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
-  background: rgba(10,20,15,.6); color: #fff; cursor: pointer; }
+  background: rgba(8,12,14,.62); color: #fff; cursor: pointer; font-family: var(--letra); font-weight: 500; z-index: 70; }
 .overlay.hidden { display: none; }
-.overlay-box { text-align: center; padding: 24px 34px; border-radius: 12px; background: rgba(0,0,0,.72);
-  border: 2px solid #ffd21f; width: min(560px, 100%); max-height: 100%; overflow-y: auto; font-size: 16px; line-height: 1.4; }
+.overlay-box { text-align: center; padding: 24px 34px; border-radius: 16px; background: rgba(12,14,16,.82);
+  width: min(580px, 100%); max-height: 100%; overflow-y: auto; font-size: 18px; line-height: 1.35; }
 .overlay-box [hidden] { display: none !important; }
-.overlay-box h1 { margin: 0 0 6px; color: #ffd21f; font-size: 34px; letter-spacing: 2px; }
+.overlay-box h1 { margin: 0 0 6px; color: #ffd21f; font-size: 38px; font-weight: 700; letter-spacing: 1px; line-height: 1.1; }
 .overlay-box p { margin: 8px 0; }
-.overlay-box button { font-family: inherit; font-weight: bold; font-size: 15px; min-height: 44px; padding: 8px 14px; border-radius: 9px;
-  border: 2px solid rgba(255,255,255,.45); background: rgba(255,255,255,.1); color: #fff; cursor: pointer; }
+.overlay-box button { font-family: inherit; font-weight: 700; font-size: 17px; min-height: 44px; padding: 8px 16px; border-radius: 10px;
+  border: 0; background: rgba(255,255,255,.14); color: #fff; cursor: pointer; }
 .overlay-box button:hover { background: rgba(255,255,255,.2); }
 .overlay-box button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-.overlay-box .ov-ir { display: block; width: min(320px, 100%); min-height: 54px; margin: 14px auto 10px; font-size: 21px; font-weight: 900;
-  background: #ffd21f; border-color: #ffd21f; color: #1d1a0c; }
+.overlay-box .ov-ir { display: block; width: min(320px, 100%); min-height: 54px; margin: 14px auto 10px; font-size: 24px;
+  background: #ffd21f; color: #1d1a0c; }
 .overlay-box .ov-ir:hover { background: #ffe16a; }
-.ov-resumo { margin: 4px 0; }
-.ov-quando { font-size: 18px; font-weight: bold; }
-.ov-dinheiro { font-size: 20px; font-weight: 900; color: #7dff7a; }
-.ov-lugar { opacity: .9; }
+.ov-resumo { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 14px; margin: 2px 0; }
+.ov-quando { font-size: 19px; }
+.ov-dinheiro { font-size: 21px; font-weight: 700; color: var(--bom); }
+.ov-lugar { flex-basis: 100%; opacity: .8; }
+.ov-necessidades { flex-basis: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 18px; margin: 10px 0 6px; text-align: left; font-size: 16px; line-height: 1; }
+.ov-necessidades div { display: grid; grid-template-columns: 20px 62px 1fr; align-items: center; gap: 6px; }
+.ov-necessidades .ic { width: 20px; height: 20px; }
+.ov-necessidades i { height: 6px; border-radius: 3px; background: rgba(255,255,255,.18); overflow: hidden; }
+.ov-necessidades b { display: block; height: 100%; border-radius: 3px; background: var(--bom); }
+.ov-necessidades [data-estado=medio] b { background: var(--medio); }
+.ov-necessidades [data-estado=ruim] b { background: var(--ruim); }
+.ov-contas { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; font-size: 16px; opacity: .92; }
+.ov-contas .grave { color: var(--ruim); font-weight: 700; }
 .ov-opcoes, .ov-confirma { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-.ov-confirma p { flex-basis: 100%; margin: 12px 0 4px; font-size: 17px; }
-.ov-confirma .ov-sim { background: #a32a1c; border-color: #e0604f; }
-.overlay-box .ov-nota { margin: 10px 0 0; font-size: 13px; opacity: .8; }
+.ov-confirma p { flex-basis: 100%; margin: 12px 0 4px; font-size: 19px; }
+.overlay-box .ov-confirma .ov-sim { background: #a32a1c; }
+.overlay-box .ov-nota { margin: 10px 0 0; font-size: 15px; opacity: .7; }
 .ov-teclas { margin: 16px 0 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.25); display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px;
-  text-align: left; font-size: 13px; }
+  text-align: left; font-size: 16px; line-height: 1.2; }
 .ov-teclas div { display: flex; gap: 8px; align-items: baseline; }
-.ov-teclas dt { flex: none; min-width: 62px; padding: 1px 6px; border-radius: 4px; background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.35);
-  font-family: monospace; text-align: center; }
+.ov-teclas dt { flex: none; min-width: 62px; padding: 1px 7px; border-radius: 5px; background: rgba(255,255,255,.16);
+  text-align: center; }
 .ov-teclas dd { margin: 0; }
 .ov-teclas + .ov-opcoes { padding-top: 14px; border-top: 1px solid rgba(255,255,255,.25); }
 
 .loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #ffd21f;
   font-size: 22px; font-weight: bold; background: #10261a; }
 
-.hud-prompt { left: 50%; bottom: 22%; transform: translateX(-50%); padding: 8px 14px; border-radius: 8px;
-  background: rgba(0,0,0,.55); font-size: 15px; line-height: 1.6; opacity: 0; transition: opacity .15s; text-align: left; }
+.hud-prompt { left: 50%; bottom: 13%; transform: translateX(-50%); display: flex; gap: 18px; padding: 6px 14px 7px; border-radius: 10px;
+  background: rgba(12,14,16,.5); font-size: 18px; white-space: nowrap; opacity: 0; transition: opacity .15s; }
 .hud-prompt.show { opacity: 1; }
-.prompt-name { color: #ffd21f; font-weight: bold; font-size: 13px; }
-.hud-prompt kbd, .dica kbd { display: inline-block; min-width: 22px; padding: 1px 5px; margin: 0 2px; border-radius: 4px;
-  background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.4); font-family: monospace; text-align: center; }
-.hud-toast { left: 50%; top: 18%; transform: translateX(-50%); max-width: min(90vw, 560px); padding: 10px 16px; border-radius: 8px;
-  background: rgba(10,30,18,.8); border: 1px solid #ffd21f; font-size: 15px; text-align: center; opacity: 0; transition: opacity .3s; }
+.hud-prompt kbd { display: inline-block; min-width: 22px; padding: 0 6px; margin-right: 7px; border-radius: 5px; background: #fff; color: #14171a; font: inherit; font-weight: 700;
+  text-align: center; text-shadow: none; }
+.hud-toast { left: 50%; top: 15%; transform: translateX(-50%); width: max-content; max-width: min(90vw, 560px); padding: 7px 16px 8px; border-radius: 10px;
+  background: rgba(12,14,16,.72); font-size: 18px; line-height: 1.25; text-align: center; opacity: 0; transition: opacity .3s; }
 .hud-toast.show { opacity: 1; }
-.fade { position: fixed; inset: 0; background: #000; color: #ffd21f; font-size: 32px; font-weight: 900; display: flex;
+.fade { position: fixed; inset: 0; background: #000; color: #fff; font: 500 32px var(--letra); display: flex;
   align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity .7s; }
 .fade.show { opacity: 1; }
 
 /* ---------- celular ---------- */
+/* (o minimapa é pequeno; os quatro botões ficam num quadrado ao lado dele) */
 body.touch { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-body.touch .title { font-size: 17px; }
-body.touch .subtitle { font-size: 11px; }
-body.touch .money { font-size: 16px; }
-body.touch .zone { font-size: 13px; margin-top: 4px; }
-body.touch .hud-bottom-left { display: none; }
 .touch-ui { position: fixed; inset: 0; pointer-events: none; }
 .touch-zone { position: absolute; top: 0; bottom: 0; pointer-events: auto; }
 .touch-left { left: 0; width: 45%; }
 .touch-right { right: 0; width: 55%; }
 .stick { position: fixed; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%;
-  border: 2px solid rgba(255,255,255,.5); background: rgba(0,0,0,.18); display: none; pointer-events: none; }
+  border: 1.5px solid rgba(255,255,255,.4); background: rgba(0,0,0,.12); display: none; pointer-events: none; }
 .stick.active { display: block; }
 .stick.run { border-color: #ffd21f; }
-.stick-knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; border-radius: 50%;
-  background: rgba(255,255,255,.7); transform: translate(-50%, -50%); }
-.tbtn { position: fixed; pointer-events: auto; border: 2px solid rgba(255,255,255,.7); color: #fff; font-weight: 900;
-  background: rgba(0,0,0,.4); border-radius: 50%; font-family: inherit; touch-action: none; padding: 4px; line-height: 1.1; }
+.stick-knob { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; border-radius: 50%;
+  background: rgba(255,255,255,.55); transform: translate(-50%, -50%); }
+.tbtn { position: fixed; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; pointer-events: auto; padding: 4px; border: 0;
+  border-radius: 50%; background: rgba(12,14,16,.42); color: #fff; font-family: var(--letra); font-weight: 700; font-size: 13px; line-height: 1.02; touch-action: none; }
+.tbtn .ic { width: 30px; height: 30px; flex: none; }
 .tbtn.down { background: rgba(255,210,31,.6); }
 .tbtn.hidden { display: none; }
-.tbtn-jump { right: max(18px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom)); width: 74px; height: 74px; font-size: 12px; }
-.tbtn-a1 { right: calc(max(18px, env(safe-area-inset-right)) + 86px); bottom: max(30px, env(safe-area-inset-bottom)); width: 96px; height: 96px;
-  font-size: 12px; border-color: #ffd21f; background: rgba(60,40,0,.55); }
-.tbtn-a2 { right: max(18px, env(safe-area-inset-right)); bottom: calc(max(22px, env(safe-area-inset-bottom)) + 90px); width: 80px; height: 80px; font-size: 11px; }
+.tbtn-jump { right: max(18px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); width: 68px; height: 68px; }
+.tbtn-a1 { right: calc(max(18px, env(safe-area-inset-right)) + 80px); bottom: max(26px, env(safe-area-inset-bottom)); width: 84px; height: 84px;
+  box-shadow: inset 0 0 0 2px var(--amarelo); }
+.tbtn-a1 .ic { color: var(--amarelo); }
+.tbtn-a2 { right: max(18px, env(safe-area-inset-right)); bottom: calc(max(20px, env(safe-area-inset-bottom)) + 80px); width: 74px; height: 74px; font-size: 12px; }
+.tbtn-a1 span, .tbtn-a2 span { max-width: 92%; overflow-wrap: anywhere; }
+.tbtn-a1 .ic:not(:only-child), .tbtn-a2 .ic:not(:only-child) { width: 24px; height: 24px; }
+.tbtn-down { right: max(18px, env(safe-area-inset-right)); bottom: calc(max(20px, env(safe-area-inset-bottom)) + 80px); width: 68px; height: 68px; }
+body.flying .tbtn-a2 { display: none; }
+/* menu, sacola, mira e voar: pequenos, com a área do dedo maior que o desenho */
+.tbtn.mini { width: 40px; height: 40px; background: rgba(12,14,16,.36); }
+.tbtn.mini::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; }
+.tbtn.mini .ic { width: 21px; height: 21px; }
+.tbtn-menu, .tbtn-mira { left: calc(var(--borda-e) + 104px); }
+.tbtn-bag, .tbtn-fly { left: calc(var(--borda-e) + 150px); }
+.tbtn-menu, .tbtn-bag { top: 12px; }
+.tbtn-mira, .tbtn-fly { top: 58px; }
+.tbtn-mira[aria-pressed=true] { background: var(--amarelo); color: #1d1a0c; }
+body.flying .tbtn-fly { box-shadow: inset 0 0 0 2px var(--amarelo); }
+/* (dirigindo e voando não há o que mirar) */
+body.driving .tbtn-mira, body.flying .tbtn-mira { display: none; }
+body.flying .tbtn-fly { left: calc(var(--borda-e) + 104px); }
 
 /* camadas: controles de toque abaixo da tela de início e do escurecimento */
 .touch-ui { z-index: 10; }
-.hud { z-index: 20; }
 .fade { z-index: 40; }
-/* (acima dos painéis: ao sair do aplicativo com um deles aberto, a pausa fica por cima) */
-.overlay { z-index: 70; }
+/* (a tela de pausa fica acima dos painéis: ao sair do aplicativo com um deles aberto, ela cobre) */
 @media (max-height: 500px) {
-  .overlay-box { padding: 12px 20px; font-size: 14px; line-height: 1.3; }
-  .overlay-box h1 { font-size: 22px; margin-bottom: 2px; }
+  .overlay-box { padding: 10px 22px; font-size: 16px; line-height: 1.25; }
+  .overlay-box h1 { font-size: 24px; margin-bottom: 0; }
   .overlay-box p { margin: 5px 0; }
-  .overlay-box .ov-ir { min-height: 48px; margin: 8px auto; font-size: 18px; }
-  .overlay-box .ov-nota { margin-top: 6px; font-size: 12px; }
+  .overlay-box .ov-ir { min-height: 44px; margin: 8px auto; font-size: 20px; }
+  .overlay-box .ov-nota { margin-top: 6px; font-size: 13px; }
+  .ov-necessidades { margin: 6px 0 4px; font-size: 14px; }
+  .ov-contas { font-size: 14px; }
 }
-
-.date { font-size: 13px; opacity: .9; margin-bottom: 4px; }
-.rent { font-size: 13px; opacity: .9; }
-.rent.late { color: #ff6b5b; font-weight: bold; opacity: 1; }
-body.touch .clock { font-size: 20px; }
-body.touch .date, body.touch .rent { font-size: 11px; }
-body.touch .job { font-size: 11px; margin-top: 1px; }
+@media (max-height: 340px) {
+  .overlay-box { padding: 6px 22px; }
+  .overlay-box h1 { font-size: 20px; }
+  .overlay-box .ov-ir { margin: 5px auto 6px; }
+  .overlay-box .ov-nota { margin-top: 3px; }
+  .ov-necessidades { margin: 4px 0 3px; gap: 4px 18px; }
+}
+body.touch .clock { font-size: 17px; }
+body.touch .money { font-size: 22px; }
+body.touch .aviso { font-size: 13px; }
 
 /* ---------- painel de compras ---------- */
 .panel { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
@@ -137,7 +196,6 @@ body.touch .job { font-size: 11px; margin-top: 1px; }
 .panel .row.nofiado { grid-template-columns: minmax(0, 1fr) auto auto; }
 .panel .row .hint { font-size: 12px; color: #7a6a48; font-style: italic; max-width: 190px; text-align: right; }
 .panel .row.empty { display: block; padding: 14px 6px; color: #7a6a48; }
-.tbtn-bag { left: max(14px, env(safe-area-inset-left)); top: 96px; width: 78px; height: 40px; border-radius: 10px; font-size: 12px; }
 .panel-foot .leave { background: #6b5a3a; border-color: #6b5a3a; }
 @media (max-height: 500px) {
   .panel-status, .panel .row { font-size: 13px; }
@@ -147,61 +205,39 @@ body.touch .job { font-size: 11px; margin-top: 1px; }
 }
 
 /* emprego */
-.job { font-size: 13px; color: #9fd3ff; margin-top: 2px; }
-.hud-work { left: 50%; top: 10px; transform: translateX(-50%); width: min(92vw, 520px); padding: 8px 12px; border-radius: 8px;
-  background: rgba(20, 14, 6, .78); border: 2px solid #f2d07b; color: #fff; display: none; font-size: 14px; }
+.hud-work { left: 50%; top: 10px; transform: translateX(-50%); width: min(92vw, 520px); padding: 8px 14px; border-radius: 10px;
+  background: rgba(12,14,16,.66); display: none; font-size: 17px; line-height: 1.25; }
 .hud-work.show { display: block; }
-.work-head { font-size: 12px; font-weight: 900; color: #f2d07b; letter-spacing: .4px; }
-.work-line { margin-top: 3px; }
-.work-bar { height: 6px; background: rgba(255,255,255,.2); border-radius: 3px; margin-top: 4px; overflow: hidden; }
-.work-bar div { height: 100%; background: #6fd46b; transition: width .3s; }
-.work-bar div.low { background: #ff6b5b; }
-body.touch .hud-work { font-size: 12px; top: 6px; padding: 6px 10px; }
+.work-head { font-size: 14px; font-weight: 700; color: var(--medio); }
+.work-line { margin-top: 2px; }
+.work-bar { height: 5px; background: rgba(255,255,255,.2); border-radius: 3px; margin-top: 4px; overflow: hidden; }
+.work-bar div { height: 100%; background: var(--bom); transition: width .3s; }
+.work-bar div.low { background: var(--ruim); }
+body.touch .hud-work { font-size: 14px; top: 8px; padding: 6px 12px; }
 body.working .hud-toast { top: 32%; }
-body.touch .hud-work { width: min(50vw, 440px); }
-body.touch.working .hud-top-left .title, body.touch.working .hud-top-left .subtitle { display: none; }
-body.touch.working .tbtn-bag { top: 48px; }
 
-/* necessidades */
-.hud-needs { left: 16px; bottom: 46px; display: grid; grid-template-columns: repeat(3, 118px); gap: 4px 10px; }
-.need { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; }
-.need span { width: 52px; text-shadow: 0 1px 2px #000; }
-.need-bar { flex: 1; height: 7px; background: rgba(0,0,0,.45); border-radius: 4px; overflow: hidden; border: 1px solid rgba(255,255,255,.25); }
-.need-bar div { height: 100%; transition: width .4s; }
-.need.bad span { color: #ff7b6b; animation: needblink 1s infinite; }
-@keyframes needblink { 50% { opacity: .35; } }
-body.touch .hud-needs { left: max(14px, env(safe-area-inset-left)); top: 146px; bottom: auto; grid-template-columns: 1fr; gap: 3px; width: 128px; }
-body.touch.working .hud-needs { top: 96px; }
-body.touch .need { font-size: 10px; }
+/* velocidade (ou altura, voando) */
+.hud-vehicle { right: 18px; bottom: 16px; display: none; align-items: baseline; gap: 5px; line-height: 1; }
+body.driving .hud-vehicle { display: flex; }
+.hud-vehicle b { font-size: 46px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hud-vehicle small { font-size: 17px; opacity: .85; }
+.veh-sinal { order: -1; display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; font-size: 18px; }
+.veh-sinal[class*=' ']::before { content: ''; width: 13px; height: 13px; border-radius: 50%; background: #35c84a; box-shadow: 0 0 0 2px rgba(0,0,0,.45); }
+.veh-sinal.amarelo::before { background: #ffc21f; }
+.veh-sinal.vermelho::before { background: #ff3b28; }
+body.touch .hud-vehicle { right: auto; left: 50%; transform: translateX(-50%); bottom: auto; top: 10px; }
+body.touch .hud-vehicle b { font-size: 30px; }
+body.touch .hud-vehicle small, body.touch .veh-sinal { font-size: 14px; }
 
-/* veículo */
-.hud-vehicle { right: 16px; bottom: 16px; text-align: right; display: none; padding: 6px 12px; border-radius: 10px;
-  background: rgba(10, 12, 16, .62); border: 2px solid rgba(255,255,255,.25); min-width: 150px; }
-body.driving .hud-vehicle { display: block; }
-.veh-speed { font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 2px 3px #000; }
-.veh-line { font-size: 12px; font-weight: 700; color: #d9e6f2; }
-.veh-line.alert { color: #ff6b5b; animation: needblink 1s infinite; }
-body.touch .hud-vehicle { right: auto; left: 50%; transform: translateX(-50%); bottom: auto; top: 6px; min-width: 120px; text-align: center; padding: 3px 10px; }
-body.touch .veh-speed { font-size: 20px; }
-body.touch.driving .hud-top-left .title, body.touch.driving .hud-top-left .subtitle { display: none; }
-
-/* minimapa: embaixo do nome do lugar no computador; no canto de cima no celular */
-.minimap { position: fixed; z-index: 20; pointer-events: auto; cursor: pointer; left: 16px; top: 92px; width: 168px; height: 168px;
-  border-radius: 50%; box-shadow: 0 2px 10px rgba(0,0,0,.45); }
-body.touch .minimap { left: max(8px, env(safe-area-inset-left)); top: 8px; width: 104px; height: 104px; }
-body.touch .hud-top-left { left: calc(max(8px, env(safe-area-inset-left)) + 114px); top: 10px; }
-body.touch .tbtn-bag, body.touch.working .tbtn-bag { top: 120px; }
-body.touch .hud-needs, body.touch.working .hud-needs { top: 168px; }
-
-/* voo: VOAR/POUSAR ao lado da sacola; voando, DESCER fica em cima do SUBIR (no lugar da ação 2) */
-.tbtn-fly { left: calc(max(14px, env(safe-area-inset-left)) + 86px); top: 120px; width: 70px; height: 40px; border-radius: 10px; font-size: 12px;
-  border-color: #8fd3ff; background: rgba(0,40,70,.5); }
-body.flying .tbtn-fly { border-color: #ffd21f; }
-.tbtn-menu { left: calc(max(14px, env(safe-area-inset-left)) + 164px); top: 120px; width: 62px; height: 40px; border-radius: 10px; font-size: 12px; }
-/* (dirigindo não tem VOAR: o MENU encosta na sacola) */
-body.driving:not(.flying) .tbtn-menu { left: calc(max(14px, env(safe-area-inset-left)) + 86px); }
-.tbtn-down { right: max(18px, env(safe-area-inset-right)); bottom: calc(max(22px, env(safe-area-inset-bottom)) + 90px); width: 74px; height: 74px; font-size: 12px; }
-body.flying .tbtn-a2 { display: none; }
+/* minimapa no canto de cima */
+.minimap { position: fixed; z-index: 20; pointer-events: auto; cursor: pointer; left: 16px; top: 16px; width: 156px; height: 156px;
+  border-radius: 50%; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+body.touch .minimap { left: var(--borda-e); top: 8px; width: 94px; height: 94px; }
+body.touch .hud-top-left { left: calc(var(--borda-e) + 202px); top: 14px; }
+body.touch .zone { font-size: 17px; }
+body.touch .hud-needs { left: var(--borda-e); top: 112px; gap: 6px; width: 190px; }
+body.touch .need { width: 34px; height: 34px; }
+body.touch .need .ic { width: 18px; height: 18px; }
 
 /* ---------- mapa grande ---------- */
 .bigmap { position: fixed; inset: 0; z-index: 60; display: none; background: #8c8167; touch-action: none; user-select: none; -webkit-user-select: none;
@@ -258,30 +294,32 @@ body.flying .tbtn-a2 { display: none; }
   font: 11px/1.45 monospace; text-align: center; text-shadow: none; white-space: nowrap; }
 .medidor[hidden] { display: none; }
 .medidor div { overflow: hidden; text-overflow: ellipsis; }
-body.touch .medidor { left: max(8px, env(safe-area-inset-left)); transform: none; padding: 4px 8px; font-size: 10px; text-align: left; max-width: 178px; }
+body.touch .medidor { left: var(--borda-e); transform: none; padding: 4px 8px; font-size: 10px; text-align: left; max-width: min(178px, calc(100vw - 196px)); }
 .medidor div:first-child { font-size: 13px; font-weight: bold; color: #ffd21f; }
 .medidor[data-ritmo=bom] div:first-child { color: #7dff7a; }
 .medidor[data-ritmo=ruim] div:first-child { color: #ff8a7a; }
 
-/* ---------- celular em pé: os textos do alto dividem a largura ---------- */
+/* ---------- celular em pé ---------- */
 @media (orientation: portrait) {
-  body.touch .hud-top-left { max-width: calc(100vw - 114px - 162px); }
-  body.touch .title { font-size: 14px; letter-spacing: .5px; }
-  body.touch .hud-top-right { right: 10px; max-width: 142px; line-height: 1.25; }
-  body.touch .hud-top-right .job { font-size: 11px; margin-left: auto; max-width: calc(100vw - 258px); }
-  body.touch .hud-toast { top: 264px; width: 92vw; }
-  body.touch .hud-work { top: 262px; width: 92vw; }
-  body.touch.working .hud-toast { top: 370px; }
-  body.touch .hud-vehicle { left: auto; right: 10px; transform: none; top: 176px; }
-}
-/* celular deitado: o cartão do trabalho e os avisos não cobrem os botões */
-@media (orientation: landscape) {
+  body.touch .hud-needs { top: 134px; width: 240px; }
+  body.touch .hud-top-left { left: var(--borda-e); max-width: calc(100vw - 190px); top: 174px; }
+  body.touch .hud-vehicle { left: auto; right: var(--borda-d); transform: none; top: 174px; }
+  body.touch .hud-toast { top: 224px; width: 92vw; }
+  body.touch .hud-work { top: 184px; width: 92vw; }
+  body.touch.working .hud-toast { top: 310px; }
   body.touch.working .hud-top-left { display: none; }
-  /* (entre o minimapa e os textos da direita) */
-  body.touch .hud-work { left: calc(max(8px, env(safe-area-inset-left)) + 112px); right: calc(max(16px, env(safe-area-inset-right)) + 176px); width: auto; max-width: 440px; margin: 0 auto; transform: none; }
+  .ov-necessidades { grid-template-columns: repeat(2, 1fr); }
+}
+/* ---------- celular deitado: o cartão do trabalho e os avisos não cobrem os botões ---------- */
+@media (orientation: landscape) {
+  /* (entre os botões do canto e o dinheiro) */
+  body.touch .hud-work { left: calc(var(--borda-e) + 204px); right: calc(var(--borda-d) + 150px); width: auto; max-width: 460px; margin: 0 auto; transform: none; }
+  body.touch.working .hud-top-left { display: none; }
   /* (o nome da rua quebra em duas linhas antes do velocímetro, que fica no meio) */
-  body.touch.driving .hud-top-left { max-width: calc(50vw - 114px - max(8px, env(safe-area-inset-left)) - 92px); }
-  body.touch .hud-toast { top: 166px; max-width: calc(100vw - 300px); }
-  /* (dentro do aplicativo sobram uns 310 pontos de altura: o medidor fica em duas colunas, embaixo das barras) */
+  body.touch .hud-top-left { max-width: 300px; }
+  body.touch.driving .hud-top-left { max-width: calc(50vw - var(--borda-e) - 204px - 70px); }
+  body.touch .hud-toast { top: 112px; max-width: min(420px, calc(100vw - 420px)); }
+  body.touch.working .hud-toast { top: 140px; }
+  /* (dentro do aplicativo sobram uns 310 pontos de altura: o medidor fica em duas colunas, embaixo) */
   body.touch .medidor:not([hidden]) { display: grid; grid-template-columns: auto auto; column-gap: 14px; max-width: 360px; }
 }

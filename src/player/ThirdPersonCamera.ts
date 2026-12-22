@@ -30,6 +30,8 @@ export class ThirdPersonCamera {
   pitch = -0.25;
   private distance = 4.8;
   private wanted = 4.8;
+  /** Teto da distância sem mexer no que o jogador escolheu (com a mira ligada a câmera chega perto). */
+  perto = Infinity;
   /** Quanto a parede está puxando a câmera para perto (m): some aos poucos depois da quina. */
   private puxada = 0;
   private ombro = OMBRO;
@@ -96,7 +98,7 @@ export class ThirdPersonCamera {
     }
     this.pitch = THREE.MathUtils.clamp(this.pitch, this.minPitch, 0.6);
     this.wanted = THREE.MathUtils.clamp(this.wanted + wheel * (this.wanted > 9 ? 2.5 : 0.6), 2, this.maxDistance);
-    const wantNow = Math.max(this.wanted, this.minDistance);
+    const wantNow = Math.min(this.perto, Math.max(this.wanted, this.minDistance));
     this.distance += (wantNow - this.distance) * Math.min(1, dt * 4);
     // ponto que a câmera mira: um pouco acima da cabeça e para o lado (ombro). Com parede do lado
     // o ombro encolhe: senão a mira entrava na parede e a câmera pulava para dentro do boneco

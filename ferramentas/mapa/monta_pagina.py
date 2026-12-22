@@ -218,7 +218,7 @@ desemp = ''.join(f'<li><b>{e(a)}</b>{e(b)}</li>' for a, b in DESEMP)
 ENTREGAS = [
     ('Terreno e ruas (pronta)', 'O relevo e todas as ruas da cidade, com pontes, rotatórias, minimapa, mapa grande e voo. As 104 ruas de carro foram percorridas de ponta a ponta.'),
     ('Lotes, casas, árvores e postes (pronta)', 'As casas da cidade inteira, com muros, portões e quintais, e toda casa com saída para uma rua ou um beco.'),
-    ('O jogo atual na Vila Nova e os veículos', '3a, a próxima: casa com aluguel, bodega, padaria com trabalho e lojas dentro da Vila Nova. 3b: 27 veículos feitos do zero em código, com os barcos e o helicóptero que levam à ilha.'),
+    ('O jogo atual na Vila Nova e os veículos', '3a, a próxima: casa com aluguel, bodega, padaria com trabalho e lojas dentro da Vila Nova. 3b: 28 veículos feitos do zero em código, com o táxi, os barcos e o helicóptero que levam à ilha.'),
     ('Fachadas', 'Varandas, escadas de fora e os letreiros dos serviços.'),
     ('Trânsito e ônibus', 'Rotatórias, semáforos de ciclo curto, carros que não surgem do nada e as 4 linhas de ônibus, com a opção de pular a viagem.'),
     ('Serviços e moradores', f'Portas, horários e trabalhos dos {len(C["servicos"])} serviços; moradores com rotina de cada região; tutorial da padaria.'),

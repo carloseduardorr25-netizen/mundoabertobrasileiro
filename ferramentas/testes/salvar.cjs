@@ -56,6 +56,7 @@ async function vive(page) {
     g.household.rentPaidCount = 1;
     g.household.bill = { kwh: 31.5, amount: 1850, due: 17, issued: 10 };
     g.meter.kwh = 44.4;
+    g.poeMira(true);
     const p = (nome, d) => g.salvo.partes.get(nome).parte.volta(d);
     p('cartao', { unidades: 7 });
     p('lanhouse', { credito: 90 });
@@ -75,7 +76,7 @@ async function vive(page) {
 async function aparelho(browser) {
   const ctx = await celular(browser);
   let page = await abre(ctx, false);
-  confere('jogo novo mostra "Começar" e não oferece "Começar de novo"', JSON.stringify(await botao(page)) === '["Começar","Medidor: desligado"]', (await botao(page)).join(' | '));
+  confere('jogo novo mostra "Começar" e não oferece "Começar de novo"', JSON.stringify(await botao(page)) === '["Começar","Mira: desligada","Medidor: desligado"]', (await botao(page)).join(' | '));
   const parado = await page.evaluate(async () => {
     const g = window.__game;
     const a = [g.clock.minutes, g.needs.fome, g.player.position.y];
@@ -101,7 +102,7 @@ async function aparelho(browser) {
   await page.close();
 
   page = await abre(ctx, false);
-  confere('voltou: oferece "Continuar"', JSON.stringify(await botao(page)) === '["Continuar","Começar de novo","Medidor: desligado"]', await page.evaluate(() => document.querySelector('.ov-resumo').innerText.replace(/\n/g, ' | ')));
+  confere('voltou: oferece "Continuar"', JSON.stringify(await botao(page)) === '["Continuar","Mira: ligada","Medidor: desligado","Começar de novo"]', await page.evaluate(() => document.querySelector('.ov-resumo').innerText.replace(/\n/g, ' | ')));
   const depois = await partes(page);
   const d = diferencas(antes, depois);
   confere('voltou igual', d.length === 0, d.join('; '));

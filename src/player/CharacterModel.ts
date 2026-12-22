@@ -271,6 +271,14 @@ export class CharacterModel {
     this.head.rotation.x = Math.sin(t * 0.53) * 0.04;
   }
 
+  /** Soma um giro na cabeça (e um pouco no tronco) por cima da pose: `x` para baixo, `y` para a esquerda. */
+  olhaPara(x: number, y: number): void {
+    if (Math.abs(x) + Math.abs(y) < 0.002) return;
+    this.spine.rotation.y += y * 0.25;
+    this.head.rotation.x += x;
+    this.head.rotation.y += y * 0.75;
+  }
+
   /** Anda sozinho no passo de 1,4 m/s (NPCs). `t` em segundos. */
   walk(t: number): void {
     const dt = this.antes < 0 ? 0 : THREE.MathUtils.clamp(t - this.antes, 0, 0.1);

@@ -224,6 +224,14 @@ export class Job {
     this.warn(`Faltou no trabalho (${DAY_NAMES[this.weekdayOf(clock, day)]})`, clock);
   }
 
+  /** Falta pouco para o turno (até 2 horas) ou já passou da hora. */
+  turnoPerto(clock: GameClock): { texto: string; grave: boolean } | null {
+    const d = this.def;
+    if (!this.hired || this.onDuty || this.lastWorkedDay === clock.day || !this.isWorkday(clock, clock.day)) return null;
+    if (clock.hour < d.inicio - 2 || clock.hour >= d.fim) return null;
+    return clock.hour >= d.inicio ? { texto: 'Atrasado para o trabalho', grave: true } : { texto: `Trabalho às ${hourText(d.inicio)}`, grave: false };
+  }
+
   /** "Padaria: hoje às 6h" etc. */
   nextShiftText(clock: GameClock): string {
     const d = this.def;

@@ -1,3 +1,6 @@
+import { desenho } from './icones';
+import type { Aviso, Necessidade } from './Hud';
+
 /**
  * Tela de começo e de pausa. Com ela aberta o jogo fica parado. Tocar em qualquer lugar dela
  * (ou no botão grande) começa ou continua; os botões de baixo não.
@@ -7,6 +10,14 @@ export interface Resumo {
   quando: string;
   dinheiro: string;
   lugar: string;
+  necessidades: Necessidade[];
+  /** Aluguel, luz, fiado e trabalho. */
+  contas: Aviso[];
+}
+
+export interface Opcoes {
+  medidor: boolean;
+  mira: boolean;
 }
 
 export interface AcoesDoMenu {
@@ -15,6 +26,8 @@ export interface AcoesDoMenu {
   comecaDeNovo(): void;
   /** Liga ou desliga o medidor; devolve como ficou. */
   medidor(): boolean;
+  /** Liga ou desliga o ponto do meio da tela; devolve como ficou. */
+  mira(): boolean;
 }
 
 const TECLAS: [string, string][] = [
@@ -22,6 +35,7 @@ const TECLAS: [string, string][] = [
   ['Shift', 'correr'],
   ['Espaço', 'pular'],
   ['E e R', 'usar o que está perto'],
+  ['Q', 'mira: usar o que está no ponto, com E ou o clique'],
   ['Mouse', 'girar a câmera (ou Z e C)'],
   ['Rodinha', 'chegar perto e afastar'],
   ['I', 'sacola'],
@@ -35,7 +49,7 @@ const TECLAS: [string, string][] = [
 export class Menu {
   aberto = true;
   private root: HTMLElement;
-  private el: Record<'texto' | 'resumo' | 'ir' | 'opcoes' | 'confirma' | 'medidor' | 'novo', HTMLElement>;
+  private el: Record<'texto' | 'resumo' | 'ir' | 'opcoes' | 'confirma' | 'medidor' | 'mira' | 'novo', HTMLElement>;
   /** Perguntando se é para começar de novo: tocar fora não faz nada. */
   private perguntando = false;
 
@@ -52,7 +66,7 @@ export class Menu {
             <p>Você acabou de ficar desempregado, e o aluguel de <b>R$ 150</b> vence em <b>7 dias</b>.</p>
             <p>Na avenida tem a <b>bodega do Seu Zé</b> e a <b>Padaria Pão Quente</b>: peça emprego à Dona Fátima. Sua
               <b>bicicleta</b> está na calçada; a <b>cinquentinha</b> e o <b>Fusquete</b> do primo Joca, na rua.</p>
-            <p>Para conhecer a cidade, ${touch ? 'toque no <b>minimapa</b> e use <b>VOAR</b>' : 'aperte <b>M</b> para o mapa e <b>V</b> para voar'}.</p>
+            <p>Para conhecer a cidade, ${touch ? 'toque no <b>minimapa</b> e use o <b>botão das asas</b> para voar' : 'aperte <b>M</b> para o mapa e <b>V</b> para voar'}.</p>
           </div>
           <div class="ov-resumo"></div>
           <button class="ov-ir"></button>
@@ -63,16 +77,17 @@ export class Menu {
           </div>
           ${touch ? '' : `<dl class="ov-teclas">${TECLAS.map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('')}</dl>`}
           <div class="ov-opcoes">
-            <button class="ov-novo">Começar de novo</button>
+            <button class="ov-mira"></button>
             <button class="ov-medidor"></button>
+            <button class="ov-novo">Começar de novo</button>
           </div>
-          <p class="ov-nota">O jogo salva sozinho.</p>
+          <p class="ov-nota">${touch ? 'Toque no minimapa para abrir o mapa. ' : ''}O jogo salva sozinho.</p>
         </div>
       </div>`,
     );
     this.root = document.getElementById('hud-overlay')!;
     const q = (nome: string) => this.root.querySelector<HTMLElement>(`.ov-${nome}`)!;
-    this.el = { texto: q('texto'), resumo: q('resumo'), ir: q('ir'), opcoes: q('opcoes'), confirma: q('confirma'), medidor: q('medidor'), novo: q('novo') };
+    this.el = { texto: q('texto'), resumo: q('resumo'), ir: q('ir'), opcoes: q('opcoes'), confirma: q('confirma'), medidor: q('medidor'), mira: q('mira'), novo: q('novo') };
     this.root.addEventListener('click', () => {
       if (!this.perguntando) this.acoes.segue();
     });
@@ -87,14 +102,17 @@ export class Menu {
       this.pergunta(false);
       this.acoes.comecaDeNovo();
     });
-    botao('medidor', () => this.poeMedidor(this.acoes.medidor()));
+    botao('medidor', () => this.poe('medidor', this.acoes.medidor()));
+    botao('mira', () => this.poe('mira', this.acoes.mira()));
   }
 
   /** `resumo` é o ponto em que o jogo está; sem ele, é a primeira vez (mostra a história). */
-  abre(resumo: Resumo | null, medidor: boolean): void {
+  abre(resumo: Resumo | null, opcoes: Opcoes): void {
     this.aberto = true;
+    document.body.classList.add('parado');
     this.pergunta(false);
-    this.poeMedidor(medidor);
+    this.poe('medidor', opcoes.medidor);
+    this.poe('mira', opcoes.mira);
     this.el.texto.hidden = !!resumo;
     this.el.resumo.hidden = !resumo;
     this.el.novo.hidden = !resumo;
@@ -111,6 +129,24 @@ export class Menu {
         d.textContent = texto;
         this.el.resumo.appendChild(d);
       }
+      const nec = document.createElement('div');
+      nec.className = 'ov-necessidades';
+      for (const n of resumo.necessidades) {
+        const bom = n.inverse ? 100 - n.value : n.value;
+        const d = document.createElement('div');
+        d.dataset.estado = bom < 20 ? 'ruim' : bom < 45 ? 'medio' : 'bom';
+        d.innerHTML = `${desenho(n.icone)}<span>${n.label}</span><i><b style="width:${Math.round(n.value)}%"></b></i>`;
+        nec.appendChild(d);
+      }
+      const contas = document.createElement('div');
+      contas.className = 'ov-contas';
+      for (const c of resumo.contas) {
+        const d = document.createElement('span');
+        d.className = c.grave ? 'grave' : '';
+        d.textContent = c.texto;
+        contas.appendChild(d);
+      }
+      this.el.resumo.append(nec, contas);
     }
     this.root.classList.remove('hidden');
   }
@@ -123,11 +159,12 @@ export class Menu {
 
   fecha(): void {
     this.aberto = false;
+    document.body.classList.remove('parado');
     this.root.classList.add('hidden');
   }
 
-  private poeMedidor(ligado: boolean): void {
-    this.el.medidor.textContent = `Medidor: ${ligado ? 'ligado' : 'desligado'}`;
+  private poe(qual: 'medidor' | 'mira', ligado: boolean): void {
+    this.el[qual].textContent = qual === 'mira' ? `Mira: ${ligado ? 'ligada' : 'desligada'}` : `Medidor: ${ligado ? 'ligado' : 'desligado'}`;
   }
 
   private pergunta(sim: boolean): void {

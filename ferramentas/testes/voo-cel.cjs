@@ -20,7 +20,7 @@ const OUT = SAIDA + '/voocel-';
   const holdBtn = async (sel, ms) => { const c = await center(sel); await touch('touchStart', [{ x: c.x, y: c.y, id: 1 }]); await page.waitForTimeout(ms); await touch('touchEnd', []); };
   const st = () => E(() => {
     const g = window.__game, p = g.player.position;
-    const t = (s) => (document.querySelector(s) || {}).textContent;
+    const t = (s) => { const e = document.querySelector(s); return e && (e.getAttribute('aria-label') || e.textContent); };
     return { flying: g.player.flying, landing: g.player.landing, alt: +g.player.altitude().toFixed(1), x: +p.x.toFixed(1), z: +p.z.toFixed(1),
       jump: t('.tbtn-jump'), fly: t('.tbtn-fly'), downHidden: document.querySelector('.tbtn-down').classList.contains('hidden'),
       draw: g.renderer.info.render.calls, fog: Math.round(g.dayNight.fogFar), load: Math.round(g.city.opts.loadRadius), toast: t('#hud-toast') };

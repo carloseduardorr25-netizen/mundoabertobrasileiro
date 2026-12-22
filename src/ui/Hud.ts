@@ -1,114 +1,147 @@
-/** Textos em cima do jogo: lugar, hora, dinheiro, contas, ações disponíveis, avisos. */
+import { desenho, precoDaAcao, type Icone } from './icones';
+
+/** Quanto tempo (s) ficam na tela as coisas que só aparecem quando mudam. */
+const MOSTRA_LUGAR = 4.5;
+const MOSTRA_NECESSIDADE = 5;
+/** Abaixo disto (0 = péssimo, 100 = ótimo) a necessidade fica na tela até melhorar. */
+const ATENCAO = 45;
+const URGENTE = 20;
+
+export interface Necessidade {
+  id: string;
+  label: string;
+  icone: Icone;
+  value: number;
+  /** Quanto maior, pior (calor). */
+  inverse?: boolean;
+}
+
+/** Uma conta ou um turno que precisa de atenção agora. */
+export interface Aviso {
+  texto: string;
+  grave: boolean;
+}
+
+/**
+ * A tela em cima do jogo. Ficam sempre só a hora e o dinheiro (e o minimapa); o resto aparece quando
+ * muda ou quando precisa de atenção: o lugar ao chegar, as necessidades baixas, as contas perto de
+ * vencer. A lista completa está na tela de pausa.
+ */
 export class Hud {
-  private zone: HTMLElement;
-  private debug: HTMLElement;
-  private prompt: HTMLElement;
-  private toastEl: HTMLElement;
-  private fadeEl: HTMLElement;
+  private el: Record<'zone' | 'debug' | 'prompt' | 'toast' | 'fade' | 'clock' | 'money' | 'avisos' | 'work' | 'needs' | 'vehicle' | 'ponto', HTMLElement>;
   private toastTimer = 0;
   private lastPrompt = '';
 
   constructor(private touch: boolean) {
-    const html = `
-      <div class="hud hud-top-left">
-        <div class="title">BAIRRO REAL</div>
-        <div class="subtitle">Fortaleza, 2004</div>
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<div class="hud hud-top-left">
         <div class="zone" id="hud-zone"></div>
       </div>
+      <div class="hud hud-needs" id="hud-needs"></div>
       <div class="hud hud-top-right">
-        <div class="clock" id="hud-clock">07:30</div>
-        <div class="date" id="hud-date"></div>
-        <div class="money" id="hud-money">R$ 37,50</div>
-        <div class="fiado" id="hud-fiado"></div>
-        <div class="rent" id="hud-rent"></div>
-        <div class="job" id="hud-job"></div>
-        <div class="job" id="hud-bill"></div>
+        <div class="clock" id="hud-clock"></div>
+        <div class="money" id="hud-money"></div>
+        <div class="avisos" id="hud-avisos"></div>
       </div>
+      <div class="hud hud-ponto" id="hud-ponto"><i></i><span></span></div>
       <div class="hud hud-prompt" id="hud-prompt"></div>
       <div class="hud hud-toast" id="hud-toast"></div>
       <div class="hud hud-work" id="hud-work"></div>
-      <div class="hud hud-needs" id="hud-needs"></div>
       <div class="hud hud-vehicle" id="hud-vehicle"></div>
-      <div class="hud hud-bottom-left">
-        <div class="dica"><kbd>Esc</kbd> pausa e teclas</div>
-        <div class="debug" id="hud-debug"></div>
-      </div>
-      <div class="fade" id="hud-fade"></div>`;
-    document.body.insertAdjacentHTML('beforeend', html);
-    this.zone = document.getElementById('hud-zone')!;
-    this.debug = document.getElementById('hud-debug')!;
-    this.prompt = document.getElementById('hud-prompt')!;
-    this.toastEl = document.getElementById('hud-toast')!;
-    this.fadeEl = document.getElementById('hud-fade')!;
+      <div class="debug" id="hud-debug"></div>
+      <div class="fade" id="hud-fade"></div>`,
+    );
+    const e = (id: string) => document.getElementById(`hud-${id}`)!;
+    this.el = {
+      zone: e('zone'), debug: e('debug'), prompt: e('prompt'), toast: e('toast'), fade: e('fade'), clock: e('clock'), money: e('money'), avisos: e('avisos'), work: e('work'),
+      needs: e('needs'), vehicle: e('vehicle'), ponto: e('ponto'),
+    };
   }
 
-  private clockEl?: HTMLElement;
-  private dateEl?: HTMLElement;
-  private rentEl?: HTMLElement;
-
-  setClock(time: string, date: string, rent: string, late: boolean, fast: boolean): void {
-    this.clockEl ??= document.getElementById('hud-clock')!;
-    this.dateEl ??= document.getElementById('hud-date')!;
-    this.rentEl ??= document.getElementById('hud-rent')!;
-    const t = fast ? `${time} ⏩` : time;
-    if (this.clockEl.textContent !== t) this.clockEl.textContent = t;
-    if (this.dateEl.textContent !== date) this.dateEl.textContent = date;
-    if (this.rentEl.textContent !== rent) this.rentEl.textContent = rent;
-    this.rentEl.classList.toggle('late', late);
+  setClock(time: string, fast: boolean): void {
+    const t = fast ? `${time} »` : time;
+    if (this.el.clock.textContent !== t) this.el.clock.textContent = t;
   }
 
-  /** Dinheiro no bolso e quanto deve no fiado. */
-  setMoney(money: string, fiado: string | null): void {
-    document.getElementById('hud-money')!.textContent = money;
-    const f = document.getElementById('hud-fiado')!;
-    f.textContent = fiado ?? '';
-    f.style.display = fiado ? '' : 'none';
+  /** Dinheiro no bolso. */
+  setMoney(money: string): void {
+    this.el.money.textContent = money;
   }
 
+  private avisosKey = '';
+  setAvisos(avisos: Aviso[]): void {
+    const key = avisos.map((a) => `${a.texto}${a.grave}`).join('|');
+    if (key === this.avisosKey) return;
+    this.avisosKey = key;
+    this.el.avisos.replaceChildren(
+      ...avisos.map((a) => {
+        const d = document.createElement('div');
+        d.className = a.grave ? 'aviso grave' : 'aviso';
+        d.textContent = a.texto;
+        return d;
+      }),
+    );
+  }
+
+  private zoneTimer = 0;
+  /** O nome do lugar aparece ao chegar e some sozinho. */
   setZone(name: string): void {
-    if (this.zone.textContent !== name) this.zone.textContent = name;
+    const { zone } = this.el;
+    if (zone.textContent === name) return;
+    zone.textContent = name;
+    zone.classList.toggle('show', !!name);
+    clearTimeout(this.zoneTimer);
+    this.zoneTimer = window.setTimeout(() => zone.classList.remove('show'), MOSTRA_LUGAR * 1000);
   }
 
   setDebug(text: string): void {
-    this.debug.textContent = text;
+    this.el.debug.textContent = text;
   }
 
-  /** Mostra o nome do objeto e as ações (só no computador; no celular os botões mostram). */
+  /** O ponto da mira: desligado, ligado ou em cima de alguma coisa que dá para usar. */
+  setPonto(estado: 'nao' | 'livre' | 'alvo', acao = ''): void {
+    const { ponto } = this.el;
+    if (ponto.dataset.estado !== estado) ponto.dataset.estado = estado;
+    const preco = estado === 'alvo' ? precoDaAcao(acao) : '';
+    const texto = ponto.lastElementChild!;
+    if (texto.textContent !== preco) texto.textContent = preco;
+  }
+
+  /** O que dá para fazer aqui (só no computador; no celular os botões mostram). */
   setPrompt(name: string | null, labels: string[]): void {
     const key = name ? name + labels.join('|') : '';
     if (key === this.lastPrompt) return;
     this.lastPrompt = key;
+    const { prompt } = this.el;
     if (!name || this.touch) {
-      this.prompt.classList.remove('show');
+      prompt.classList.remove('show');
       return;
     }
-    this.prompt.replaceChildren();
-    const title = document.createElement('div');
-    title.className = 'prompt-name';
-    title.textContent = name;
-    this.prompt.appendChild(title);
-    labels.forEach((l, i) => {
-      const row = document.createElement('div');
-      const k = document.createElement('kbd');
-      k.textContent = i === 0 ? 'E' : 'R';
-      row.append(k, ` ${l}`);
-      this.prompt.appendChild(row);
-    });
-    this.prompt.classList.add('show');
+    prompt.replaceChildren(
+      ...labels.map((l, i) => {
+        const row = document.createElement('div');
+        const k = document.createElement('kbd');
+        k.textContent = i === 0 ? 'E' : 'R';
+        row.append(k, l);
+        return row;
+      }),
+    );
+    prompt.classList.add('show');
   }
 
   /** Mensagem rápida no alto da tela. `seconds`: quanto tempo fica. */
   toast(text: string, seconds = 3.2): void {
-    this.toastEl.textContent = text;
-    this.toastEl.classList.add('show');
+    this.el.toast.textContent = text;
+    this.el.toast.classList.add('show');
     clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), seconds * 1000);
+    this.toastTimer = window.setTimeout(() => this.el.toast.classList.remove('show'), seconds * 1000);
   }
 
   private workKey = '';
   /** Cartão do trabalho (pedido do freguês, o que está na mão). null esconde. */
   setWork(lines: string[] | null, patience: number | null): void {
-    const el = document.getElementById('hud-work')!;
+    const el = this.el.work;
     const key = lines ? lines.join('|') + (patience === null ? '' : Math.round(patience * 50)) : '';
     if (key === this.workKey) return;
     this.workKey = key;
@@ -133,64 +166,50 @@ export class Hud {
     });
   }
 
-  private needBars: Record<string, HTMLElement> = {};
-  /** Barras das necessidades. `inverse`: quanto maior, pior (calor). */
-  setNeeds(values: { id: string; label: string; value: number; inverse?: boolean }[]): void {
-    const root = document.getElementById('hud-needs')!;
+  private needEls: Record<string, { el: HTMLElement; anel: SVGCircleElement; antes: number; ate: number }> = {};
+  /** Necessidades em rodinhas: só aparece a que está baixa ou a que acabou de melhorar. */
+  setNeeds(values: Necessidade[]): void {
+    const agora = performance.now() / 1000;
     for (const n of values) {
-      let fill = this.needBars[n.id];
-      if (!fill) {
-        const row = document.createElement('div');
-        row.className = 'need';
-        const lab = document.createElement('span');
-        lab.textContent = n.label;
-        const bar = document.createElement('div');
-        bar.className = 'need-bar';
-        fill = document.createElement('div');
-        bar.appendChild(fill);
-        row.append(lab, bar);
-        root.appendChild(row);
-        this.needBars[n.id] = fill;
+      const bom = n.inverse ? 100 - n.value : n.value;
+      let q = this.needEls[n.id];
+      if (!q) {
+        const el = document.createElement('div');
+        el.className = 'need';
+        el.title = n.label;
+        el.innerHTML = `<svg class="anel" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14"/><circle class="cheio" cx="16" cy="16" r="14" pathLength="100"/></svg>${desenho(n.icone)}`;
+        this.el.needs.appendChild(el);
+        q = this.needEls[n.id] = { el, anel: el.querySelector('.cheio')!, antes: bom, ate: 0 };
       }
-      const good = n.inverse ? 100 - n.value : n.value;
-      fill.style.width = `${Math.round(n.value)}%`;
-      fill.style.background = good < 20 ? '#ff5b4b' : good < 45 ? '#ffc23d' : n.inverse ? '#ff9b3d' : '#6fd46b';
-      fill.parentElement!.parentElement!.classList.toggle('bad', good < 20);
+      if (bom > q.antes + 2) q.ate = agora + MOSTRA_NECESSIDADE;
+      // (subindo aos poucos, como no banho, continua à vista; caindo, acompanha)
+      if (bom > q.antes + 2 || bom < q.antes) q.antes = bom;
+      const mostra = bom < ATENCAO || agora < q.ate;
+      if (q.el.classList.contains('show') !== mostra) q.el.classList.toggle('show', mostra);
+      if (!mostra) continue;
+      const cheio = `${Math.round(bom)} 100`;
+      if (q.anel.getAttribute('stroke-dasharray') !== cheio) q.anel.setAttribute('stroke-dasharray', cheio);
+      const estado = bom < URGENTE ? 'ruim' : bom < ATENCAO ? 'medio' : 'bom';
+      if (q.el.dataset.estado !== estado) q.el.dataset.estado = estado;
     }
   }
 
-  setBill(text: string | null): void {
-    const el = document.getElementById('hud-bill')!;
-    const t = text ?? '';
-    if (el.textContent !== t) el.textContent = t;
-  }
-
-  /** Painel do veículo (velocímetro, chão, sinal), ou null a pé. */
-  setVehicle(speed: string | null, lines: string[] = [], alert = false): void {
-    const el = document.getElementById('hud-vehicle')!;
+  /** Velocidade e o sinal à frente (ou a altura, voando); null a pé. */
+  setVehicle(speed: number | null, sinal: { cor: string; texto: string } | null = null): void {
+    const el = this.el.vehicle;
     document.body.classList.toggle('driving', speed !== null);
-    if (speed === null) {
-      if (el.innerHTML) el.innerHTML = '';
-      return;
-    }
-    const html = `<div class="veh-speed">${speed}</div>${lines.map((l, i) => `<div class="veh-line${alert && i === lines.length - 1 ? ' alert' : ''}">${l}</div>`).join('')}`;
+    const html =
+      speed === null ? '' : `<b>${Math.round(speed)}</b><small>km/h</small>${sinal ? `<span class="veh-sinal${sinal.cor ? ` ${sinal.cor}` : ''}">${sinal.texto}</span>` : ''}`;
     if (el.innerHTML !== html) el.innerHTML = html;
-  }
-
-  /** Linha do emprego (próximo turno). */
-  setJob(text: string | null): void {
-    const el = document.getElementById('hud-job')!;
-    const t = text ?? '';
-    if (el.textContent !== t) el.textContent = t;
   }
 
   /** Escurece a tela, mostra um texto e volta. */
   fade(text: string, after: () => void): void {
-    this.fadeEl.textContent = text;
-    this.fadeEl.classList.add('show');
+    this.el.fade.textContent = text;
+    this.el.fade.classList.add('show');
     window.setTimeout(() => {
       after();
-      this.fadeEl.classList.remove('show');
+      this.el.fade.classList.remove('show');
     }, 1800);
   }
 }

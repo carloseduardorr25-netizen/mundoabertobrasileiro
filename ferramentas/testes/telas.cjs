@@ -5,7 +5,7 @@
 const { chromium } = require('playwright');
 const SAIDA = process.env.SAIDA || require('os').tmpdir(); // onde ficam os prints
 const [w = '809', h = '317', escala = '1'] = process.argv.slice(2);
-const NO_JOGO = ['.minimap', '.hud-top-left', '.hud-top-right', '.tbtn', '.hud-needs', '.hud-vehicle', '.hud-work', '.hud-toast.show', '.medidor'];
+const NO_JOGO = ['.minimap', '.hud-top-left', '.hud-top-right', '.tbtn', '.hud-needs', '.hud-vehicle', '.hud-work', '.hud-toast.show', '.medidor', '.hud-ponto'];
 const NO_MAPA = ['.bm-title', '.bm-hint', '.bm-close', '.bm-tools button', '.bm-info.show'];
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -34,8 +34,8 @@ const NO_MAPA = ['.bm-title', '.bm-hint', '.bm-close', '.bm-tools button', '.bm-
         let b = e.getBoundingClientRect();
         // blocos sem fundo: vale o que está escrito dentro, não a caixa toda
         if (e.matches('.hud-top-left, .hud-top-right, .hud-needs')) {
-          const f = [...e.querySelectorAll('*')].filter((x) => x.matches('.need-bar') || (!x.children.length && x.textContent.trim())).map((x) => {
-            if (x.matches('.need-bar')) return x.getBoundingClientRect();
+          const f = [...e.querySelectorAll('*')].filter((x) => x.matches('.need.show, .aviso') || (!x.children.length && x.textContent.trim() && +getComputedStyle(x).opacity > 0)).map((x) => {
+            if (x.matches('.need, .aviso')) return x.getBoundingClientRect();
             const r = document.createRange();
             r.selectNodeContents(x);
             return r.getBoundingClientRect();
@@ -43,7 +43,7 @@ const NO_MAPA = ['.bm-title', '.bm-hint', '.bm-close', '.bm-tools button', '.bm-
           if (!f.length) continue;
           b = { left: Math.min(...f.map((q) => q.left)), right: Math.max(...f.map((q) => q.right)), top: Math.min(...f.map((q) => q.top)), bottom: Math.max(...f.map((q) => q.bottom)) };
         }
-        const nome = (e.id || e.className).toString().split(' ').pop() + (e.matches('button') ? ` (${e.textContent.trim().slice(0, 14)})` : '');
+        const nome = (e.id || e.className).toString().split(' ').pop() + (e.matches('button') ? ` (${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 14)})` : '');
         caixas.push({ nome, l: b.left, r: b.right, t: b.top, b: b.bottom });
       }
       const falhas = [];
@@ -82,11 +82,16 @@ const NO_MAPA = ['.bm-title', '.bm-hint', '.bm-close', '.bm-tools button', '.bm-
   await cabe('inicio', '.overlay-box', ['.ov-ir']);
   await page.tap('#hud-overlay');
   await espera(1500);
-  // o pior caso do canto direito: fiado, aluguel, emprego e conta de luz ao mesmo tempo
+  // o pior caso: aluguel atrasado, conta de luz vencendo e turno perto, com todas as necessidades baixas
   await E(() => {
     const g = window.__game;
     g.wallet.addDebt('bodega', 1250, 0);
-    g.household.bill = { kwh: 30, amount: 1850, due: 17, issued: 10 };
+    g.household.rentDue = g.clock.day - 1;
+    g.household.bill = { kwh: 30, amount: 1850, due: g.clock.day, issued: 0 };
+    Object.assign(g.needs, { fome: 15, sede: 30, energia: 25, higiene: 30, calor: 75, diversao: 20 });
+    g.needs.update = () => {};
+    g.job.turnoPerto = () => ({ texto: 'Atrasado para o trabalho', grave: true });
+    window.__game.poeMira(true);
     g.job.hired = true;
     g.job.firstDay = 1;
     g.medidor.liga(true);
@@ -98,7 +103,7 @@ const NO_MAPA = ['.bm-title', '.bm-hint', '.bm-close', '.bm-tools button', '.bm-
   await confere('aviso', NO_JOGO);
   await E(() => window.__game.input.press('Menu'));
   await espera(400);
-  await cabe('menu', '.overlay-box', ['.ov-ir', '.ov-novo']);
+  await cabe('menu', '.overlay-box', ['.ov-ir', '.ov-novo', '.ov-mira', '.ov-medidor']);
   await page.tap('.ov-novo');
   await espera(300);
   await cabe('comecar-de-novo', '.overlay-box', ['.ov-sim', '.ov-nao']);
@@ -144,8 +149,10 @@ const NO_MAPA = ['.bm-title', '.bm-hint', '.bm-close', '.bm-tools button', '.bm-
     await espera(200);
   }
   await vai(-27, -16);
-  await E(() => { const g = window.__game; g.job.firstDay = 0; g.job.start(g.clock); });
+  // (na hora do turno, para o cartão com o pedido aparecer)
+  await E(() => { const g = window.__game; g.clock.minutes = (3 * 24 + 6.2) * 60; g.job.turnoPerto = () => null; g.job.firstDay = 0; g.job.start(g.clock); });
   await espera(7000);
+  if (!(await E(() => document.querySelector('.hud-work').classList.contains('show')))) diz('cartão do trabalho', ['não apareceu']);
   await confere('trabalho', NO_JOGO);
   await E(() => window.__game.input.press('KeyM'));
   await espera(1200);

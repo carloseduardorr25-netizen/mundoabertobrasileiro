@@ -2,7 +2,7 @@
 
 Jogo de mundo aberto num bairro fictício de periferia de Fortaleza em 2004. Roda no navegador, no computador e no celular.
 
-**Fase atual:** a cidade inteira (3 × 2 km) está pronta por fora, e a casa, a bodega, a padaria e as sete lojas da avenida têm interior (entrega 3a). A 3b, dos 27 veículos feitos em código, começou: três estão prontos (Magrela, Cinquentinha e Fusquete), com animação de entrar e sair.
+**Fase atual:** a cidade inteira (3 × 2 km) está pronta por fora, e a casa, a bodega, a padaria e as sete lojas da avenida têm interior (entrega 3a). A 3b, dos 28 veículos feitos em código, começou: três estão prontos (Magrela, Cinquentinha e Fusquete), com animação de entrar e sair.
 
 - [Plano do mapa e das próximas entregas](docs/PLANO-DO-MAPA.md)
 - [Pesquisa e plano do jogo](docs/PLANO-DO-JOGO.md)
@@ -25,21 +25,23 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
 |---|---|---|
 | W A S D / setas | Dedo no lado esquerdo (analógico) | Andar (empurre até a borda para correr) |
 | Shift | — | Correr |
-| Espaço | Botão PULAR | Pular / levantar |
-| E | Botão amarelo | Ação principal (o nome aparece na tela) |
+| Espaço | Botão das duas setas | Pular / levantar |
+| E | Botão amarelo | Ação principal (o nome aparece na tela, menos com a mira ligada) |
 | R | Botão menor | Segunda ação |
+| Q | Botão da mira | Liga e desliga o ponto no meio da tela |
+| Clique / clique direito (com a mira) | Toque curto no lado direito / botão menor | Usar o que está no ponto / segunda ação |
 | Mouse | Arrastar no lado direito | Girar a câmera |
 | Z / C | — | Girar a câmera sem mouse |
 | Rodinha | Pinça com dois dedos | Aproximar / afastar a câmera |
-| I | Botão SACOLA | Ver o que você tem |
+| I | Botão da sacola | Ver o que você tem |
 | M | Tocar no minimapa | Mapa grande da cidade |
-| V | Botão VOAR / POUSAR | Voar para conhecer a cidade |
-| Espaço / Shift (voando) | SUBIR / DESCER | Mudar a altura |
-| Esc | Botão MENU | Pausa, medidor de velocidade e começar de novo |
+| V | Botão das asas | Voar para conhecer a cidade |
+| Espaço / Shift (voando) | Seta para cima / para baixo | Mudar a altura |
+| Esc | Botão dos três traços | Pausa: necessidades, contas, mira, medidor de velocidade e começar de novo |
 | Segurar T | — | Acelerar o tempo 40x (para testar) |
 | W / S (no veículo) | Analógico para frente / para trás | Acelerar / frear e dar ré |
 | A / D (no veículo) | Analógico para os lados | Virar |
-| Espaço (no veículo) | Botão FREIO | Freio de mão |
+| Espaço (no veículo) | Botão do freio | Freio de mão |
 | E / R (no veículo) | Botões de ação | Sair / buzinar (ou campainha) |
 
 ## O que já tem
@@ -50,7 +52,9 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
   - árvores, postes com fios, água com ondas e nuvens; à noite os postes iluminam a rua e as paredes;
   - **mapa grande** com os nomes das ruas e dos bairros, minimapa e **voo** para ver tudo de cima.
 - **O jogo salva sozinho**, no aparelho e, quando a página está aberta no Claude, também na internet.
-- **Medidor de velocidade** (liga no MENU): mostra os quadros por segundo e o peso da cena no seu aparelho.
+- **Medidor de velocidade** (liga na tela de pausa): mostra os quadros por segundo e o peso da cena no seu aparelho.
+- **Tela limpa**: só minimapa, hora e dinheiro. O nome da rua, as necessidades baixas e as contas perto de vencer aparecem quando precisa; tudo junto fica na tela de pausa.
+- **Mira** (opção): um ponto no meio da tela mostra para onde o personagem olha; é só pôr em cima e tocar, sem nomes na tela.
 - Personagem em terceira pessoa: anda, corre, pula, sobe degraus, senta e deita.
 - **Casa alugada do jogador (nº 47)**, com sala, quarto, cozinha e banheiro. Tudo funciona:
   - luz de cada cômodo no interruptor; portas que abrem e fecham (a da rua tranca);
@@ -61,7 +65,7 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
   - rede que balança e cama: deitar e cochilar;
   - guarda-roupa que abre (E) e troca a roupa do personagem (R).
 - **Relógio do jogo**: 1 dia = 48 minutos reais. Começa na segunda, 01/03/2004, às 7h30.
-  O aluguel de R$ 150 vence na segunda seguinte (08/03); o HUD avisa quando vence e quando atrasa.
+  O aluguel de R$ 150 vence na segunda seguinte (08/03); a tela avisa quando falta pouco e quando atrasa.
 - **Dia e noite de Fortaleza**: sol nasce ~5h30 e se põe ~17h30, céu de entardecer, estrelas,
   postes que acendem às 17h45, janelas das casas acesas à noite, grilos.
 - **Dormir** na cama ou na rede: à noite até as 6h; de dia, cochilo de 2 horas.
@@ -71,7 +75,7 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
   Se você estiver dentro na hora de fechar, ele avisa e espera você sair.
   Também tem: freezer de picolé (a tampa abre), caderno de fiado para conferir a dívida,
   rádio no forró e ventilador de teto. Fiado com mais de 7 dias sem pagar: Seu Zé não vende mais fiado até quitar.
-- **Sacola** (tecla I ou botão SACOLA): mostra o que você comprou; dá para comer e beber.
+- **Sacola** (tecla I ou botão da sacola): mostra o que você comprou; dá para comer e beber.
 - **Cozinhar em casa**: com fogo aceso, a panela faz cuscuz (flocão), cuscuz com ovo,
   café passado (café + açúcar) e baião de dois (arroz + feijão). Esqueceu no fogo? Queima.
 - **Orelhão** da praça: com cartão telefônico (da bodega) dá para ligar para a mãe e para o primo.
@@ -86,7 +90,7 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
   - A padaria toda funciona: banquinhos nas mesinhas (sentado dá para pedir café com leite ou abrir a sacola),
     prateleira de pacotes e vitrine de doces (paga no caixa), forno com fornada (o cesto de pão acaba!),
     geladeira de bebidas para o freguês (leite, água, achocolatado, guaraná), pia para lavar as mãos, interruptor dos ventiladores. Sujo, a Dona Fátima não deixa trabalhar.
-- **Necessidades** (barras no canto): fome, sede, energia, higiene, calor e diversão.
+- **Necessidades** (rodinhas embaixo do minimapa quando estão baixas; todas na tela de pausa): fome, sede, energia, higiene, calor e diversão.
   - Comida e bebida da sacola, água do filtro, água gelada e melancia da geladeira matam fome e sede.
   - Cama/rede repõem energia; chuveiro (entre debaixo dele) e pia limpam e refrescam.
   - Ventilador, sombra de árvore, ventilador de teto das lojas e picolé aliviam o calor.
@@ -113,8 +117,8 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
     o porta-malas fica na frente e o motor atrás. Andando com a tampa aberta, ela bate e fecha.
   - **Terrenos diferentes**: asfalto é liso e rápido; calçamento trepida e segura a velocidade;
     areia derrapa e prende (até a pé você anda um pouco mais devagar); calçada é para ir devagar.
-  - **Semáforo** no cruzamento da avenida com a Rua do Calçamento, com linhas de parada. O HUD mostra a
-    velocidade, o chão e o sinal à frente. Parar e esperar abrir é reconhecido; avançar o vermelho é contado
+  - **Semáforo** no cruzamento da avenida com a Rua do Calçamento, com linhas de parada. A tela mostra a
+    velocidade, a cor do sinal à frente e a distância. Parar e esperar abrir é reconhecido; avançar o vermelho é contado
     (a polícia vai usar isso numa etapa futura).
   - **Trânsito na avenida**: carros que param no vermelho, mantêm distância do da frente, diminuem na lombada,
     param para você (a pé ou de veículo) e buzinam se você ficar no meio da pista.
@@ -133,7 +137,7 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
   - **Farmácia Popular** (Dona Lúcia): soro, vitamina e outros, balança, pressão e água de graça.
   - **Restaurante Sabor** (Dona Raimunda): sirva-se no bufê ou peça um prato no caixa, sente e coma.
   - **Locadora Estrela** (Cíntia): alugue um filme, veja na TV de casa e devolva no prazo, senão paga multa.
-- **Dinheiro**: começa com R$ 37,50; o HUD mostra o dinheiro e quanto deve no fiado.
+- **Dinheiro**: começa com R$ 37,50; fica sempre na tela, e o fiado aparece na pausa e na sacola.
 - Sons gerados no próprio código (água, ventilador, TV, rádio, descarga, portas).
 - **O começo do jogo, na Vila Nova:** avenida com comércio, Rua do Calçamento com calçada alta,
   campinho cercado de casas, praça, orelhão, ponto de ônibus, banca e uma escada que sobe para uma laje.

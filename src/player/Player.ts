@@ -149,7 +149,18 @@ export class Player {
       let diff = want - this.facing;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       this.facing += diff * Math.min(1, TURN_RATE * dt);
+      this.virando = false;
     }
+    // com a mira ligada e parado: a cabeça acompanha o ponto e, se ele for longe, o corpo vira junto
+    let resto = 0;
+    if (this.olhar !== null) {
+      resto = Math.atan2(Math.sin(camYaw + Math.PI - this.facing), Math.cos(camYaw + Math.PI - this.facing));
+      if (amount <= 0.05) {
+        if (Math.abs(resto) > 0.6) this.virando = true;
+        else if (Math.abs(resto) < 0.06) this.virando = false;
+        if (this.virando) this.facing += THREE.MathUtils.clamp(resto * 9, -7, 7) * dt;
+      }
+    } else this.virando = false;
 
     // aceleração suave
     const desired = dir.lengthSq() > 0 ? target : 0;
@@ -186,8 +197,20 @@ export class Player {
     this.noAr = this.grounded ? 0 : this.noAr + dt;
     if (this.noAr > 0.12) this.look.pose('ar', dt, () => this.look.pula());
     else if (horiz > 0.12) this.look.pose('anda', dt, () => this.look.anda(horiz * dt, horiz));
+    else if (this.virando) this.look.pose('anda', dt, () => this.look.anda(0.6 * dt, 0.6));
     else this.look.pose('parado', dt, () => this.look.idle(this.t));
+    // (olhando para trás do ombro a cabeça volta para a frente)
+    const lado = this.olhar === null || Math.abs(resto) > 1.9 ? 0 : THREE.MathUtils.clamp(resto, -0.9, 0.9);
+    const alto = this.olhar === null ? 0 : THREE.MathUtils.clamp(-this.olhar * 0.75, -0.4, 0.6);
+    this.cabeca.x += (alto - this.cabeca.x) * Math.min(1, dt * 10);
+    this.cabeca.y += (lado - this.cabeca.y) * Math.min(1, dt * 10);
+    this.look.olhaPara(this.cabeca.x, this.cabeca.y);
   }
+
+  /** Mira ligada: a inclinação da câmera (rad); null desligada. */
+  olhar: number | null = null;
+  private virando = false;
+  private cabeca = new THREE.Vector2();
 
   /** Há quanto tempo está sem chão (um degrau não conta como pulo). */
   private noAr = 0;

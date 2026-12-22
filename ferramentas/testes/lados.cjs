@@ -24,7 +24,7 @@ const { chromium } = require('playwright');
         g.player.facing = Math.atan2(-l.x * side, -l.z * side);
       }, [name, side]);
       await page.waitForTimeout(1200);
-      const prompt = await E(() => ((document.querySelector('.hud-prompt, #hud-prompt, .prompt') || {}).textContent || '').trim());
+      const prompt = await E(() => (document.querySelector('.tbtn-a1')?.getAttribute('aria-label') || document.querySelector('#hud-prompt').textContent || '').trim());
       if (process.argv[2] === 'celular') {
         // botão de ação da tela de toque
         const btn = await page.$('.tbtn-a1');

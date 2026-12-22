@@ -1,7 +1,7 @@
 # Bairro Real: plano do mapa
 
 > Documento de planejamento do mapa novo, feito a partir da imagem de referência "Bairro 2000 – Mapa Completo – Versão 2.0".
-> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1, 2 e 3a prontas. Da 3b saíram os 3 primeiros veículos, com o estilo aprovado, e as animações de entrar, montar e abrir as tampas.**
+> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1, 2 e 3a prontas. Da 3b saíram os 3 primeiros veículos, com o estilo e as animações aprovados, e a tela mais limpa com a opção de mira.**
 
 O plano tem duas partes:
 
@@ -333,7 +333,7 @@ O teste `limite.cjs` mede mais 40 ruas espalhadas pela cidade, e nenhuma passa d
 | 1 | Terreno e ruas | Pronta e revisada |
 | 2 | Lotes, casas, árvores e postes | Pronta e revisada |
 | 3a | Casa, bodega, padaria e lojas dentro da Vila Nova | Pronta |
-| **3b** | **27 veículos feitos em código** | **3 prontos com estilo aprovado; as animações esperam aprovação** |
+| **3b** | **28 veículos feitos em código** | **3 prontos com estilo e animações aprovados; a tela nova e a mira esperam aprovação** |
 | 4 | Varandas e letreiros | |
 | 5 | Trânsito e ônibus | |
 | 6 | Serviços e moradores | |
@@ -344,7 +344,7 @@ O teste `limite.cjs` mede mais 40 ruas espalhadas pela cidade, e nenhuma passa d
 
 - **O que tem:** o relevo e todas as ruas da cidade, em blocos de 250 m, com minimapa.
 - **Teste:** as 104 ruas de carro com mais de 120 m foram percorridas de ponta a ponta sem cair nem travar.
-- **Voo** (tecla V ou botão VOAR): Espaço ou SUBIR sobe, Shift ou DESCER desce, V ou POUSAR pousa.
+- **Voo** (tecla V ou botão das asas): Espaço ou a seta para cima sobe, Shift ou a seta para baixo desce, V ou o mesmo botão pousa.
 - **Mapa grande** (tecla M ou tocar no minimapa): arrastar, pinça ou rodinha, nomes das ruas e dos bairros, marcar um ponto e "Voar até aqui".
 - **Pontes:** as 8 ruas que cruzam riacho passam por **pontes de asfalto** com mureta e calçada, e o riacho corre por baixo. A Rua dos Açaís ganhou um **bueiro**.
 - **Encontros de rua:** são uma peça só, sem mato nem areia no asfalto.
@@ -405,9 +405,9 @@ O que foi feito:
 
 Ficam para depois: jogar de verdade nas máquinas e nos computadores, e emprego nessas lojas.
 
-### 3b. Os 27 veículos
+### 3b. Os 28 veículos
 
-A lista de 23 tinha 22 nomes. Com um caminhão a mais, os 3 barcos e o helicóptero, são 27.
+A lista de 23 tinha 22 nomes. Com um caminhão a mais, os 3 barcos, o helicóptero e o táxi, são 28.
 
 | # | Veículo | Nome no jogo (ideia) | O que faz | Como consegue |
 |---|---|---|---|---|
@@ -438,6 +438,7 @@ A lista de 23 tinha 22 nomes. Com um caminhão a mais, os 3 barcos e o helicópt
 | 25 | Barquinho | Barquinho | Lagoa e ilha | Aluguel no cais |
 | 26 | Lancha | Lancha | Lagoa e ilha, mais rápida | Compra ou aluguel |
 | 27 | Helicóptero | Helicóptero | Voa pela cidade e pousa na ilha | No alto de um prédio |
+| 28 | Táxi amarelo e branco dos anos 2000 (sedã tipo Santana) | Táxi Santino | Leva passageiros com o taxímetro; também dá para pegar um e ser levado | Trabalho ou passagem |
 
 Os nomes, os preços e o jeito de conseguir são ideias: dá para mudar tudo antes de fazer cada um.
 
@@ -459,7 +460,7 @@ Os nomes, os preços e o jeito de conseguir são ideias: dá para mudar tudo ant
 | Cinquentinha | 18 mil (antes 50 mil) | 10 mil | 1,6 mil |
 | Magrela | 11 mil | 6 mil | 1,2 mil |
 
-**Animações e tampas (prontas, esperando aprovação)**
+**Animações e tampas (aprovadas)**
 
 | O quê | Como é |
 |---|---|
@@ -473,15 +474,32 @@ Os nomes, os preços e o jeito de conseguir são ideias: dá para mudar tudo ant
 - Quem está no lugar apertado, sem espaço para a porta ou para as pernas, entra e sai direto, sem animação.
 - O veículo só anda depois que a pessoa senta. Andando com uma tampa aberta, ela bate e fecha.
 - O que só aparece com algo aberto (batentes, porta-malas e motor) só é desenhado nessa hora.
-- Os outros 24 veículos usam o mesmo sistema: cada ficha diz onde ficam as portas, as tampas e os apoios.
+- Os outros 25 veículos usam o mesmo sistema: cada ficha diz onde ficam as portas, as tampas e os apoios.
 
 **Como vai ser feito**
 
 - Todos são **desenhados do zero em código**, sem usar os modelos 3D enviados antes.
-- Primeiro saíram o Fusca, a Cinquentinha e a bicicleta simples, para aprovar o estilo, e depois as animações. Só depois da aprovação das animações vêm os outros 24.
+- Primeiro saíram o Fusca, a Cinquentinha e a bicicleta simples, para aprovar o estilo, e depois as animações. Antes dos outros 25 vem a tela mais limpa com a mira (abaixo), e eles só começam depois que ela for aprovada.
 - Cada veículo é uma ficha: medidas, peças, cores, motor, lugares e uso. Um só código monta e dirige todos (`src/vehicles/oficina/`).
 - Cada um tem uma versão detalhada de perto, uma simples de longe e física leve. A meta é de uns 10 mil triângulos no celular.
 - Barcos só andam na água; o helicóptero usa os controles do voo.
+- O táxi é um sedã quadrado amarelo com faixa branca, luminoso "TÁXI" no teto, taxímetro no painel e placa vermelha de aluguel, como nas cidades brasileiras dos anos 2000. O nome é inventado.
+
+**Tela mais limpa e mira (prontas, esperando aprovação)**
+
+| O quê | Antes | Agora |
+|---|---|---|
+| Sempre na tela | Nome do jogo, rua, hora, data, dinheiro, aluguel, luz, emprego, 6 barras e botões com texto | Minimapa, hora e dinheiro (no celular, mais os botões, só com desenho) |
+| Nome da rua ou do lugar | Sempre | Aparece ao chegar e some em 4,5 s |
+| Fome, sede, energia, higiene, calor e diversão | 6 barras sempre | Uma rodinha para o que está baixo ou acabou de melhorar |
+| Aluguel, luz e emprego | Sempre | Só faltando 2 dias, no dia ou atrasado; o turno, 2 horas antes |
+| Dirigindo | Caixa com nome, piso e aviso do sinal | Velocidade, cor do sinal e distância |
+| Tela de pausa | Dia, dinheiro e lugar | Também as 6 necessidades, todas as contas e o próximo turno |
+
+- **Mira** (botão ao lado do minimapa, tecla Q ou tela de pausa): põe um ponto no meio da tela, para onde o personagem olha. Nenhum nome aparece.
+- Com o ponto em cima de algo que dá para usar, ele vira um círculo amarelo. Aí é só tocar na tela (ou clicar, ou E). A segunda ação fica no botão menor (ou clique direito, ou R).
+- Com a mira ligada, a câmera chega mais perto, a cabeça acompanha o ponto e o corpo vira junto.
+- O jogo guarda se a mira está ligada.
 
 ### 4. Varandas e letreiros
 

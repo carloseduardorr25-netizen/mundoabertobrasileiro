@@ -190,6 +190,21 @@ export class Household {
     return { text: `aluguel ${v} vence em ${d} dias`, late: false };
   }
 
+  /** O que está para vencer (faltando até 2 dias) ou atrasado: só isso aparece durante o jogo. */
+  avisos(clock: GameClock): { texto: string; grave: boolean }[] {
+    const lista: { texto: string; grave: boolean }[] = [];
+    const quando = (d: number) => (d < 0 ? `atrasado há ${-d} ${d === -1 ? 'dia' : 'dias'}` : d === 0 ? 'vence hoje' : d === 1 ? 'vence amanhã' : `vence em ${d} dias`);
+    const aluguel = this.rentDue - clock.day;
+    if (this.evicted) lista.push({ texto: 'Despejo: pague o aluguel', grave: true });
+    else if (aluguel <= 2) lista.push({ texto: `Aluguel ${quando(aluguel)}`, grave: aluguel <= 0 });
+    if (this.bill) {
+      const luz = this.bill.due - clock.day;
+      if (this.meter.cut) lista.push({ texto: 'Luz cortada', grave: true });
+      else if (luz <= 2) lista.push({ texto: `Luz: ${luz < 0 ? 'conta atrasada' : quando(luz)}`, grave: luz < 0 });
+    }
+    return lista;
+  }
+
   billText(clock: GameClock): string | null {
     if (!this.bill) return null;
     const late = clock.day > this.bill.due;

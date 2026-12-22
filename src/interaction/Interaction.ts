@@ -6,7 +6,8 @@ import type { Physics } from '../core/Physics';
  * Sistema de interação: todo objeto usável (interruptor, sofá, chuveiro...)
  * se registra aqui com um ponto no mundo e uma lista de ações. A cada quadro
  * o sistema escolhe o objeto mais próximo à frente do jogador e mostra as
- * ações: a 1ª na tecla E (ou botão de ação), a 2ª na tecla R.
+ * ações: a 1ª na tecla E (ou botão de ação), a 2ª na tecla R. Com a mira ligada,
+ * vale o objeto em que o ponto do meio da tela está.
  */
 export interface Action {
   label: string;
@@ -22,6 +23,17 @@ export interface Interactable {
   /** Ações disponíveis agora (podem mudar com o estado do objeto). */
   actions: () => Action[];
 }
+
+/** De onde sai e para onde vai a linha do ponto do meio da tela. */
+export interface Mira {
+  de: THREE.Vector3;
+  dir: THREE.Vector3;
+}
+
+/** Com a mira dá para usar de um pouco mais longe do que só chegando perto. */
+const BRACO = 0.35;
+const P = new THREE.Vector3();
+const Q = new THREE.Vector3();
 
 export class Interactions {
   private list: Interactable[] = [];
@@ -47,15 +59,19 @@ export class Interactions {
     this.updaters.push(fn);
   }
 
-  update(dt: number, feet: THREE.Vector3, facing: number): void {
+  update(dt: number, feet: THREE.Vector3, facing: number, mira: Mira | null = null): void {
     for (const u of this.updaters) u(dt);
     if (this.locked) {
       this.current = this.locked;
       return;
     }
+    const chest = new THREE.Vector3(feet.x, feet.y + 1.2, feet.z);
+    if (mira) {
+      this.current = this.miradoPor(mira, feet, chest);
+      return;
+    }
     const fx = Math.sin(facing);
     const fz = Math.cos(facing);
-    const chest = new THREE.Vector3(feet.x, feet.y + 1.2, feet.z);
     let best: Interactable | null = null;
     let bestScore = Infinity;
     for (const it of this.list) {
@@ -74,6 +90,37 @@ export class Interactions {
       bestScore = score;
     }
     this.current = best;
+  }
+
+  /** O objeto ao alcance que está embaixo do ponto (ou o mais perto dele). */
+  private miradoPor({ de, dir }: Mira, feet: THREE.Vector3, chest: THREE.Vector3): Interactable | null {
+    // (a linha começa a valer na altura do personagem: o que está entre ele e a câmera não conta)
+    const t0 = Math.max(0, P.copy(chest).sub(de).dot(dir) - 0.25);
+    const inicio = de.clone().addScaledVector(dir, t0);
+    this.ray.origin = { x: inicio.x, y: inicio.y, z: inicio.z };
+    this.ray.dir = { x: dir.x, y: dir.y, z: dir.z };
+    const bate = this.physics.world.castRay(this.ray, 6, true, undefined, undefined, this.exclude());
+    const ponto = bate ? inicio.clone().addScaledVector(dir, bate.timeOfImpact) : null;
+    let best: Interactable | null = null;
+    let bestScore = 1;
+    for (const it of this.list) {
+      const raio = it.radius ?? 1.3;
+      const dy = it.pos.y - feet.y;
+      if (Math.hypot(it.pos.x - feet.x, it.pos.z - feet.z) > raio + BRACO || dy < -0.6 || dy > 2.4) continue;
+      // distância do objeto até a linha, ou até onde ela bate (em coisa grande o ponto do objeto fica longe da linha)
+      const t = Math.max(0, P.copy(it.pos).sub(inicio).dot(dir));
+      let d = Q.copy(inicio).addScaledVector(dir, t).distanceTo(it.pos);
+      if (ponto) d = Math.min(d, ponto.distanceTo(it.pos) * 0.8);
+      // coisa grande (carro, gente atrás do balcão) tem mais folga; a que já está na mira não troca à toa
+      const folga = 0.5 + Math.max(0, raio - 1.2) * 0.6;
+      const score = d / folga - (it === this.current ? 0.12 : 0);
+      if (score >= bestScore) continue;
+      if (it.actions().length === 0) continue;
+      if (!this.visible(chest, it.pos)) continue;
+      best = it;
+      bestScore = score;
+    }
+    return best;
   }
 
   /** Não deixa usar um interruptor do outro lado da parede. */
