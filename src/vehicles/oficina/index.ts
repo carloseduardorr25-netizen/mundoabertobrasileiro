@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Apoio } from '../../player/CharacterModel';
 import { CAMADA_SOMBRA } from '../../world/city/sombras';
 import { CINQUENTINHA } from './cinquentinha';
-import type { Estado, Ficha } from './ficha';
+import { type Estado, FECHADO, type Ficha } from './ficha';
 import type { Nivel } from './forja';
 import { FUSCA } from './fusca';
 import { MAGRELA } from './magrela';
@@ -18,6 +18,7 @@ export type NomeFeito = keyof typeof FICHAS;
 interface Malha {
   chapa: THREE.BufferGeometry;
   vidro: THREE.BufferGeometry | null;
+  aberto: THREE.BufferGeometry | null;
 }
 const malhas = new Map<string, Malha>();
 
@@ -25,8 +26,8 @@ function malha(nome: NomeFeito, nivel: Nivel): Malha {
   const ch = `${nome}/${nivel}`;
   let m = malhas.get(ch);
   if (!m) {
-    const { chapa, vidro } = FICHAS[nome].faz(nivel);
-    m = { chapa: chapa.pronta(), vidro: vidro?.pronta() ?? null };
+    const { chapa, vidro, aberto } = (FICHAS[nome] as Ficha).faz(nivel);
+    m = { chapa: chapa.pronta(), vidro: vidro?.pronta() ?? null, aberto: aberto?.pronta() ?? null };
     malhas.set(ch, m);
   }
   return m;
@@ -56,6 +57,8 @@ export class Feito {
   readonly pecas: THREE.Matrix4[];
   private chapa: THREE.Mesh;
   private vidro: THREE.Mesh;
+  /** Interior das portas e tampas: só aparece com alguma aberta. */
+  private aberto: THREE.Mesh | null = null;
   private nivel: Nivel = 3;
 
   constructor(
@@ -77,15 +80,23 @@ export class Feito {
     // só a câmera da sombra vê esta
     const sombra = new THREE.Mesh(longe.chapa, new THREE.MeshBasicMaterial());
     sombra.castShadow = true;
+    sombra.customDepthMaterial = pintura.sombra;
     sombra.layers.set(CAMADA_SOMBRA);
     sombra.userData.camada = CAMADA_SOMBRA;
     pai.add(this.chapa, this.vidro, sombra);
-    this.mexe({ vira: 0, roda: 0, pedal: 0, parado: true, tomba: 0 });
+    if (longe.aberto) {
+      this.aberto = new THREE.Mesh(longe.aberto, pintura.chapa);
+      this.aberto.name = `por dentro: ${nome}`;
+      this.aberto.receiveShadow = true;
+      pai.add(this.aberto);
+    }
+    this.mexe(FECHADO);
     todos.push(this);
   }
 
   mexe(e: Estado): void {
     this.ficha.mexe(this.pecas, e);
+    if (this.aberto) this.aberto.visible = e.portaE + e.portaD + e.capo + e.tampa > 0;
   }
 
   apoio(assento: THREE.Vector3): Apoio {
@@ -107,6 +118,7 @@ export class Feito {
     this.chapa.geometry = m.chapa;
     this.vidro.visible = !!m.vidro;
     if (m.vidro) this.vidro.geometry = m.vidro;
+    if (this.aberto && m.aberto) this.aberto.geometry = m.aberto;
   }
 }
 

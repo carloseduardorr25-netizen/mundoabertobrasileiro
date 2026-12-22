@@ -1,6 +1,7 @@
 import { type V2, type V3, contorno, curva1, lerp, linha, macio, menos, passos, soma } from './conta';
 import { CAPRICHO, Forja, type Nivel, type Tinta } from './forja';
-import { Lataria, type Recorte, fresta, friso, meiaCana, picota } from './lataria';
+import { Lataria, type Pt, type Recorte, fresta, friso, meiaCana, picota } from './lataria';
+import { fazAberto } from './fusca-aberto';
 import { CHAO, type Ficha, giraEm, rodando } from './ficha';
 import { ACO, BORRACHA, CROMO, ESCURO, PRETO, rodaDeCarro } from './roda';
 
@@ -13,7 +14,9 @@ export const EIXO_T = -1.155;
 export const RODA_Y = 0.316;
 export const RODA_X = 0.655;
 /** Peças que se mexem. */
-export const P = { frenteE: 1, frenteD: 2, tras: 3, volante: 4 };
+export const P = { frenteE: 1, frenteD: 2, tras: 3, volante: 4, portaE: 5, portaD: 6, capo: 7, tampa: 8 };
+/** Peças que trocam de lado no espelho. */
+export const ESPELHO = { [P.frenteE]: P.frenteD, [P.portaE]: P.portaD };
 export const VOLANTE = { p: [0.36, 0.925, 0.31] as V3, giro: 0.5 };
 
 const TINTA: Tinta = { cor: '#ffffff', rug: 0.16, lataria: 1 };
@@ -115,7 +118,7 @@ const malha = (t: number[], k: (i: number) => number): number[] => {
   return out;
 };
 
-export function fazFusca(nivel: Nivel): { chapa: Forja; vidro: Forja | null } {
+export function fazFusca(nivel: Nivel): { chapa: Forja; vidro: Forja | null; aberto: Forja } {
   const f = new Forja();
   const g = new Forja();
   const perto = nivel < 2;
@@ -137,18 +140,37 @@ export function fazFusca(nivel: Nivel): { chapa: Forja; vidro: Forja | null } {
     { vista: 'lado', cont: PORTA, onde: faixa(8.5, 15.5, 2.6, 6) },
     { vista: 'lado', cont: QUEBRA, onde: faixa(14.5, 19.5, 2.6, 6) },
   ];
+  const curvas = [4, 2, 1, 1][nivel];
+  const abre: Recorte[] = [
+    { vista: 'lado', cont: riscoDaPorta(curvas), onde: faixa(8, 16, 2.6, 8) },
+    { vista: 'malha', cont: riscoDoCapo(curvas > 2 ? 2 : 1), onde: [0, 1, 0, 1] },
+    { vista: 'malha', cont: riscoDaTampa(curvas > 2 ? 2 : 1), onde: [0, 1, 0, 1] },
+  ];
   const nu = nivel === 3 ? tu.filter((_, i) => ![1, 4, 10, 13, 15, 18, 22].includes(i)) : malha(tu, (i) => (fino && (i < 11 || i > 14) ? 2 : 1));
   const nv = nivel === 3 ? tv.filter((_, j) => ![1, 6].includes(j)) : malha(tv, (j) => (fino ? [3, 2, 2, 2, 1, 2, 1, 1][j] : j < 1 ? 2 : 1));
   const inicio = f.pontos;
+  let [vidros, porta, capo, tampa]: [Pt[][][], Pt[][], Pt[][], Pt[][]] = [[], [], [], []];
   f.dosDois(() => {
     f.tinta(TINTA);
-    const vidros = c.chapa(f, nu, nv, cortes);
-    // vidros um dedo para dentro
+    const partes = c.chapa(f, nu, nv, [...cortes, ...abre]);
+    [porta, capo, tampa] = partes.splice(cortes.length);
+    vidros = partes;
+    for (const [q, p] of [[P.portaE, porta], [P.capo, capo], [P.tampa, tampa]] as const) {
+      f.peca = q;
+      c.solda(f, p);
+    }
+    // vidros um dedo para dentro (o terceiro é o da porta)
     const v = perto ? g : f;
     v.tinta(perto ? VIDRO : VIDRO_LONGE, perto ? 0.4 : 1);
-    if (perto) g.dosDois(() => vidros.forEach((p) => c.solda(g, p, { afasta: -0.007 })));
-    else vidros.forEach((p) => c.solda(f, p, { afasta: -0.004 }));
-  });
+    const poe = () =>
+      vidros.forEach((p, i) => {
+        v.peca = i === 2 ? P.portaE : 0;
+        c.solda(v, p, { afasta: perto ? -0.007 : -0.004 });
+      });
+    if (perto) g.dosDois(poe, ESPELHO);
+    else poe();
+    f.peca = g.peca = 0;
+  }, ESPELHO);
 
   // riscos inteiros (os dois lados) das janelas da frente e de trás: a borracha dá a volta
   const meio = (cont: V2[], onde: [number, number, number, number]) => {
@@ -169,9 +191,11 @@ export function fazFusca(nivel: Nivel): { chapa: Forja; vidro: Forja | null } {
     borracha(meio(PARABRISA, cortes[0].onde));
     borracha(meio(TRASEIRO, cortes[1].onde));
     f.dosDois(() => {
-      borracha(c.risca('lado', picota(PORTA, fino ? 0.1 : 0.2, true), cortes[2].onde));
       borracha(c.risca('lado', picota(QUEBRA, fino ? 0.1 : 0.2, true), cortes[3].onde));
-    });
+      f.peca = P.portaE;
+      borracha(c.risca('lado', picota(PORTA, fino ? 0.1 : 0.2, true), cortes[2].onde));
+      f.peca = 0;
+    }, ESPELHO);
   }
 
   // ------------------------------------------------------------ para-lamas
@@ -265,9 +289,10 @@ export function fazFusca(nivel: Nivel): { chapa: Forja; vidro: Forja | null } {
     f.em([RODA_X, RODA_Y, z], [0, 0, 0], () => rodaDeCarro(f, nivel, { raio: RODA_Y, largura: 0.152, aro: 0.196, roda, calota: 0.112 }));
     f.peca = 0;
   };
-  f.dosDois(() => fazRoda(EIXO_F, P.frenteE), { [P.frenteE]: P.frenteD });
+  f.dosDois(() => fazRoda(EIXO_F, P.frenteE), ESPELHO);
   f.dosDois(() => fazRoda(EIXO_T, P.tras));
 
+  const aberto = fazAberto(nivel, c, { vidro: vidros[2], porta, capo, tampa });
   if (nivel === 3) {
     // de longe bastam os faróis e as lanternas pintados
     f.dosDois(() => {
@@ -277,42 +302,54 @@ export function fazFusca(nivel: Nivel): { chapa: Forja; vidro: Forja | null } {
       f.em([0.605, 0.6, -1.782], [0, Math.PI, 0], () => f.disco(0.085, 8));
     });
     f.sombreia((p, n) => 1 - 0.45 * macio(0.5, 0.1, p[1]) * macio(0.7, -0.3, n[1]), inicio);
-    return { chapa: f, vidro: null };
+    return { chapa: f, vidro: null, aberto };
   }
   detalhes(f, g, c, perto, faixa);
   // claridade: escurece embaixo e nas dobras viradas para o chão
   f.sombreia((p, n, peca) => (peca === P.volante ? 1 : 1 - 0.42 * macio(0.55, 0.1, p[1]) * macio(0.75, -0.35, n[1])), inicio);
-  if (perto) dentro(f, c, cortes);
+  if (perto) dentro(f, c, [...cortes, abre[0]]);
   g.tinta({ cor: '#000000', rug: 1 }, 0.72);
   g.peca = CHAO;
   g.adesivo([0, 0.018, 0.04], 2.0, 4.5, [0, 1, 0], [0, 0, 1], 'sombra');
-  return { chapa: f, vidro: g };
+  return { chapa: f, vidro: g, aberto };
 }
 
 function detalhes(f: Forja, g: Forja, c: Lataria, perto: boolean, faixa: (i0: number, i1: number, j0: number, j1: number) => [number, number, number, number]): void {
   const k = perto ? 1 : 0.45;
   const s = (n: number) => Math.max(6, Math.round(n * k));
 
-  // frestas: porta, capô e tampa do motor
+  // frestas: porta, capô e tampa do motor (cada uma vai com a peça dela)
   f.tinta(ESCURO);
   f.dosDois(() => {
-    const porta = contorno([[0.668, 0.985, 0.02], [0.655, 0.352, 0.06], [-0.285, 0.347, 0.06], [-0.285, 1.387, 0.03], [0.06, 1.385, 0.6], [0.26, 1.368, 0.3], [0.42, 1.29, 0.14]], perto ? 4 : 2);
-    friso(f, c.risca('lado', picota(porta, 0.08, true), faixa(8, 16, 2.6, 8)), fresta(0.006), { fecha: true });
-    const capo: V2[] = [[7.9, 0], [7.88, 1], [7.8, 2], [7.6, 2.75], [7.2, 3.02], [6.5, 3.1], [5.5, 3.1], [4.5, 3.05], [3.5, 3], [2.6, 2.9], [1.9, 2.6], [1.5, 2], [1.32, 1], [1.28, 0]];
-    friso(f, c.segue(densa(capo, perto ? 4 : 2)), fresta(0.006));
-    const tampa: V2[] = [[20.05, 0], [20.03, 1], [20.05, 2], [20.25, 2.5], [20.8, 2.68], [21.5, 2.72], [22.4, 2.7], [23.1, 2.5], [23.4, 2], [23.5, 1], [23.52, 0]];
-    friso(f, c.segue(densa(tampa, perto ? 4 : 2)), fresta(0.006));
-  });
+    f.peca = P.portaE;
+    friso(f, c.risca('lado', picota(riscoDaPorta(perto ? 4 : 2), 0.08, true), faixa(8, 16, 2.6, 8)), fresta(0.006), { fecha: true });
+    f.peca = P.capo;
+    friso(f, c.segue(riscoDoCapo(perto ? 4 : 2)), fresta(0.006));
+    f.peca = P.tampa;
+    friso(f, c.segue(riscoDaTampa(perto ? 4 : 2)), fresta(0.006));
+    f.peca = 0;
+    // dobradiças da porta
+    f.tinta(TINTA);
+    for (const y of [0.52, 0.86]) f.tubo([[DOBRADICA.porta.p[0] - (y > 0.8 ? 0.01 : -0.004), y - 0.03, 0.676], [DOBRADICA.porta.p[0] - (y > 0.8 ? 0.012 : -0.004), y + 0.03, 0.676]], 0.011, s(6), { tampas: true });
+  }, ESPELHO);
 
-  // calha do teto e frisos cromados
+  // calha do teto e frisos cromados (o da cintura vai em três pedaços: o do meio é da porta)
   f.dosDois(() => {
     f.tinta(TINTA);
     friso(f, c.segue(passos(s(20), 9.6, 17.8).map((i) => [i, 3] as V2)), meiaCana(0.022, 0.016, 2), { tampas: true });
     f.tinta(CROMO);
-    friso(f, c.segue(passos(s(24), 7.75, 19.4).map((i) => [i, 5.08] as V2)), meiaCana(0.015, 0.006, perto ? 3 : 2), { tampas: true });
-  });
+    const LINHA = 5.08;
+    const [a, b] = [0.664, -0.285].map((z) => c.costela(z, LINHA, 8, 18));
+    for (const [de, ate, peca, n] of [[7.75, a - 0.02, 0, 4], [a + 0.02, b - 0.02, P.portaE, 12], [b + 0.02, 19.4, 0, 10]]) {
+      f.peca = peca;
+      friso(f, c.segue(passos(Math.max(3, Math.round(n * k)), de, ate).map((i) => [i, LINHA] as V2)), meiaCana(0.015, 0.006, perto ? 3 : 2), { tampas: true });
+    }
+    f.peca = 0;
+  }, ESPELHO);
   f.tinta(CROMO);
+  f.peca = P.capo;
   friso(f, c.segue(passos(s(14), 7.7, 3.7).map((i) => [i, 0] as V2)), meiaCana(0.013, 0.005, perto ? 3 : 2), { tampas: true });
+  f.peca = 0;
 
   // faróis: aro cromado, espelho e vidro
   f.dosDois(() => {
@@ -345,6 +382,7 @@ function detalhes(f: Forja, g: Forja, c: Lataria, perto: boolean, faixa: (i0: nu
   // emblema, puxador do capô, placas
   const bico = c.segue([[3.2, 0], [1.75, 0]]);
   f.tinta(CROMO);
+  f.peca = g.peca = P.capo;
   f.em(soma(bico[0].p, bico[0].n, 0.004), [Math.atan2(-bico[0].n[1], bico[0].n[2]), 0, 0], () => {
     f.disco(0.042, s(20), undefined, 0.006);
   });
@@ -352,6 +390,7 @@ function detalhes(f: Forja, g: Forja, c: Lataria, perto: boolean, faixa: (i0: nu
   g.em(soma(bico[0].p, bico[0].n, 0.0115), [Math.atan2(-bico[0].n[1], bico[0].n[2]), 0, 0], () => g.adesivo([0, 0, 0], 0.074, 0.074, [0, 0, 1], [0, 1, 0], 'emblema'));
   f.tinta(CROMO);
   f.tubo(linha([[-0.055, 0.545, 1.822], [-0.04, 0.548, 1.846], [0, 0.55, 1.852], [0.04, 0.548, 1.846], [0.055, 0.545, 1.822]], 8), 0.008, perto ? 6 : 4, { tampas: true });
+  f.peca = 0;
   f.tinta({ cor: '#ffffff', rug: 0.5 });
   const chapa = (y: number, z: number, n: V3) => {
     f.adesivo([0, y, z], 0.4, 0.13, n, [0, 1, 0], 'placaCarro');
@@ -361,6 +400,7 @@ function detalhes(f: Forja, g: Forja, c: Lataria, perto: boolean, faixa: (i0: nu
     f.tinta({ cor: '#ffffff', rug: 0.5 });
   };
   chapa(0.335, 1.985, [0, 0, 1]);
+  f.peca = g.peca = P.tampa;
   chapa(0.545, -1.795, [0, 0.24, -0.97]);
   // luz da placa e trinco da tampa
   const luz = c.segue([[21.75, 0], [23.25, 0]]);
@@ -373,14 +413,18 @@ function detalhes(f: Forja, g: Forja, c: Lataria, perto: boolean, faixa: (i0: nu
   f.tinta(ESCURO);
   f.dosDois(() => {
     const n = perto ? 9 : 5;
+    f.peca = 0;
     for (let q = 0; q < n; q++) friso(f, c.segue([[19.35, 0.25 + (q * 2.0) / n], [19.5, 0.25 + (q * 2.0) / n], [19.72, 0.25 + (q * 2.0) / n]]), fresta(perto ? 0.012 : 0.02));
+    f.peca = P.tampa;
     for (const [a, b] of [[0.3, 0.95], [1.2, 1.9]]) for (let q = 0; q < (perto ? 6 : 2); q++) friso(f, c.segue([[20.45, lerp(a, b, q / (perto ? 5 : 2))], [20.6, lerp(a, b, q / (perto ? 5 : 2))], [20.8, lerp(a, b, q / (perto ? 5 : 2))]]), fresta(perto ? 0.011 : 0.02));
   });
   if (perto) {
     // o relevo claro ao lado de cada fresta
     f.tinta(TINTA);
     f.dosDois(() => {
+      f.peca = 0;
       for (let q = 0; q < 9; q++) friso(f, c.segue([[19.33, 0.33 + (q * 2.0) / 9], [19.5, 0.33 + (q * 2.0) / 9], [19.74, 0.33 + (q * 2.0) / 9]]), meiaCana(0.009, 0.006, 2));
+      f.peca = P.tampa;
       for (const [a, b] of [[0.3, 0.95], [1.2, 1.9]]) for (let q = 0; q < 6; q++) friso(f, c.segue([[20.43, lerp(a, b, q / 5) + 0.07], [20.6, lerp(a, b, q / 5) + 0.07], [20.82, lerp(a, b, q / 5) + 0.07]]), meiaCana(0.009, 0.006, 2));
     });
     // letreiro cromado na tampa
@@ -390,6 +434,8 @@ function detalhes(f: Forja, g: Forja, c: Lataria, perto: boolean, faixa: (i0: nu
     const m = c.segue([[21.9, -1.75 + 3.5]])[0];
     g.adesivo([-m.p[0], m.p[1] + 0.003, m.p[2] - 0.003], 0.09, 0.036, [-m.n[0], m.n[1], m.n[2]], [0, 1, 0], 'letreiroMotor');
   }
+
+  f.peca = g.peca = 0;
 
   // escapamento: duas ponteiras
   f.dosDois(() => {
@@ -405,7 +451,8 @@ function detalhes(f: Forja, g: Forja, c: Lataria, perto: boolean, faixa: (i0: nu
   f.tubo([[-0.56, RODA_Y, EIXO_T], [0.56, RODA_Y, EIXO_T]], 0.035, 6);
   f.tubo([[-0.56, RODA_Y - 0.03, EIXO_F], [0.56, RODA_Y - 0.03, EIXO_F]], 0.045, 6);
 
-  // maçanetas, retrovisores, limpadores e antena
+  // maçanetas, retrovisores (vão com a porta), limpadores e antena
+  f.peca = P.portaE;
   f.dosDois(() => {
     const [a, b] = c.risca('lado', [[-0.255, 0.885], [-0.125, 0.885]], faixa(12, 16, 4, 7));
     f.tinta(CROMO);
@@ -420,7 +467,8 @@ function detalhes(f: Forja, g: Forja, c: Lataria, perto: boolean, faixa: (i0: nu
       f.tinta(CROMO);
       f.em([0, 0, -0.002], [0, Math.PI, 0], () => f.disco(0.0515, s(18), undefined, 0.02));
     });
-  });
+  }, ESPELHO);
+  f.peca = 0;
   if (perto) {
     f.tinta(PRETO);
     for (const x of [0.1, -0.34]) {
@@ -436,11 +484,13 @@ function detalhes(f: Forja, g: Forja, c: Lataria, perto: boolean, faixa: (i0: nu
     f.bola([-0.618, 1.622, 0.6], 0.005, 6, 4);
   }
   // divisão do vidro da porta (o quebra-vento)
+  f.peca = P.portaE;
   f.dosDois(() => {
     f.tinta(CROMO);
     const r = c.risca('lado', [[0.335, 1.025], [0.33, 1.15], [0.325, 1.305]], faixa(8.5, 15.5, 2.6, 6));
     friso(f, r, meiaCana(0.016, 0.005, 2));
-  });
+  }, ESPELHO);
+  f.peca = 0;
 }
 
 /** Junta pontos entre os do risco, para ele acompanhar a curva da chapa. */
@@ -453,19 +503,24 @@ function dentro(f: Forja, c: Lataria, cortes: Recorte[]): void {
   const desde = f.pontos;
   const nu = c.tu.slice(9, 21);
   f.dosDois(() => {
-    f.tinta(FORRO);
-    c.chapa(f, nu, c.tv.slice(0, 6), cortes, { afasta: -0.028, vira: true });
-    f.tinta({ cor: '#4a382c', rug: 0.8 });
-    c.chapa(f, nu, c.tv.slice(5), cortes, { afasta: -0.028, vira: true });
-  });
+    for (const [t, nv] of [[FORRO, c.tv.slice(0, 6)], [{ cor: '#5c4535', rug: 0.8 }, c.tv.slice(5)]] as const) {
+      f.tinta(t);
+      const porta = c.chapa(f, nu, nv, cortes, { afasta: -0.028, vira: true })[cortes.length - 1];
+      f.peca = P.portaE;
+      c.solda(f, porta, { afasta: -0.045, vira: true });
+      f.peca = 0;
+    }
+  }, ESPELHO);
   // assoalho e túnel
   f.tinta({ cor: '#1b1a19', rug: 0.95 });
-  f.em([0, 0.24, -0.05], [0, 0, 0], () => f.caixa(1.24, 0.03, 1.6, 0.01));
+  f.em([0, 0.24, 0.05], [0, 0, 0], () => f.caixa(1.24, 0.03, 1.8, 0.01));
   f.em([0, 0.3, -0.05], [0, 0, 0], () => f.caixa(0.2, 0.16, 1.55, 0.05));
   f.tinta({ cor: '#3a3a3b', rug: 0.7 });
   for (const x of [0.22, 0.34, 0.47]) f.em([x, 0.31, 0.56], [-0.7, 0, 0], () => f.caixa(0.06, 0.09, 0.012, 0.004));
   f.tinta({ cor: '#1b1a19', rug: 0.95 });
-  f.em([0, 0.62, 0.78], [-0.35, 0, 0], () => f.caixa(1.16, 0.6, 0.04, 0.01));
+  f.em([0, 0.58, 0.79], [-0.35, 0, 0], () => f.caixa(1.2, 0.72, 0.04, 0.01));
+  // laterais dos pés, na frente da porta
+  f.dosDois(() => f.em([0.568, 0.5, 0.77], [0, 0, 0], () => f.caixa(0.03, 0.54, 0.24, 0.01)));
   f.em([0, 0.88, -1.02], [0.1, 0, 0], () => f.caixa(0.96, 0.04, 0.26, 0.01));
   // painel na cor do carro, com o relógio grande na frente do volante
   f.tinta(TINTA);
@@ -527,10 +582,22 @@ function dentro(f: Forja, c: Lataria, cortes: Recorte[]): void {
   f.tubo([[VOLANTE.p[0], VOLANTE.p[1], VOLANTE.p[2] + 0.02], [VOLANTE.p[0], 0.72, 0.72]], 0.02, 8);
 
   // dentro do carro é mais escuro, ainda mais perto do chão
-  f.sombreia((p) => 0.3 + 0.4 * macio(0.35, 1.2, p[1]), desde);
+  f.sombreia((p, _, peca) => (peca === P.portaE || peca === P.portaD ? 0.85 : 0.4 + 0.34 * macio(0.35, 1.2, p[1])), desde);
 }
 
 const COLUNA: V3 = [0, Math.sin(VOLANTE.giro), -Math.cos(VOLANTE.giro)];
+/** Dobradiças: por onde passa o eixo e quanto abre (rad). */
+const DOBRADICA = { porta: { p: [0.664, 0, 0.672] as V3, abre: 1.12 }, capo: { p: [0, 1.004, 0.925] as V3, abre: 0.98 }, tampa: { p: [0, 1.012, -1.252] as V3, abre: 0.86 } };
+
+/** Onde as mãos pegam: maçaneta, quina de cima da porta, alça de puxar por dentro e a ponta de cada tampa. */
+export const PORTAS = { porta: [P.portaE, P.portaD], macaneta: [0.695, 0.885, -0.19], quina: [0.6, 1.03, -0.262], alca: [0.595, 0.838, 0.1] } as const;
+export const CAPO = { peca: P.capo, ponta: [0.11, 0.535, 1.835] } as const;
+export const TAMPA = { peca: P.tampa, ponta: [0.12, 0.46, -1.8] } as const;
+/** Risco da porta visto de lado (z, y): acompanha o arco da janela em cima e o estribo embaixo. */
+export const riscoDaPorta = (seg: number): V2[] => contorno([[0.668, 0.985, 0.02], [0.655, 0.352, 0.06], [-0.285, 0.347, 0.06], [-0.285, 1.387, 0.03], [0.06, 1.385, 0.6], [0.26, 1.368, 0.3], [0.42, 1.29, 0.14]], seg);
+/** Metade do risco das duas tampas, em (costela, linha): o porta-malas, na frente, e o motor, atrás. */
+export const riscoDoCapo = (k: number): V2[] => densa([[7.9, 0], [7.88, 1], [7.8, 2], [7.6, 2.75], [7.2, 3.02], [6.5, 3.1], [5.5, 3.1], [4.5, 3.05], [3.5, 3], [2.6, 2.9], [1.9, 2.6], [1.5, 2], [1.32, 1], [1.28, 0]], k);
+export const riscoDaTampa = (k: number): V2[] => densa([[20.05, 0], [20.03, 1], [20.05, 2], [20.25, 2.5], [20.8, 2.68], [21.5, 2.72], [22.4, 2.7], [23.1, 2.5], [23.4, 2], [23.5, 1], [23.52, 0]], k);
 
 export const FUSCA: Ficha = {
   faz: fazFusca,
@@ -545,6 +612,11 @@ export const FUSCA: Ficha = {
     rodando(m[P.tras], [0, RODA_Y, EIXO_T], e.roda);
     // o volante dá bem mais volta que a roda
     giraEm(m[P.volante], VOLANTE.p, COLUNA, -e.vira * 3);
+    const { porta, capo, tampa } = DOBRADICA;
+    giraEm(m[P.portaE], porta.p, [0, 1, 0], -porta.abre * e.portaE);
+    giraEm(m[P.portaD], [-porta.p[0], 0, porta.p[2]], [0, 1, 0], porta.abre * e.portaD);
+    giraEm(m[P.capo], capo.p, [1, 0, 0], -capo.abre * e.capo);
+    giraEm(m[P.tampa], tampa.p, [1, 0, 0], tampa.abre * e.tampa);
     m[CHAO].identity();
   },
   apoio(m, a) {

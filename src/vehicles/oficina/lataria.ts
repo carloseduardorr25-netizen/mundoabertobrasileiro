@@ -7,13 +7,14 @@ const EIXO: Record<Vista, [0 | 1 | 2, 0 | 1 | 2]> = { lado: [2, 1], frente: [0, 
 
 /** Janela, tampa ou recorte: contorno (sem reentrâncias) riscado de uma vista. */
 export interface Recorte {
-  vista: Vista;
+  /** `malha`: riscado na própria chapa, com o contorno em (costela, linha). */
+  vista: Vista | 'malha';
   cont: V2[];
   /** Trecho da chapa onde ele vale (u0, u1, v0, v1): a mesma vista pega a frente e a traseira. */
   onde: [number, number, number, number];
 }
 
-interface Pt {
+export interface Pt {
   u: number;
   v: number;
 }
@@ -121,6 +122,22 @@ export class Lataria {
     return this.tv[k] + (this.tv[k + 1] - this.tv[k]) * (j - k);
   }
 
+  /** O contrário de `u` e `v`: em que costela e em que linha um ponto está. */
+  private conta(t: number[], q: number): number {
+    let k = 0;
+    while (k < t.length - 2 && q > t[k + 1]) k++;
+    return k + (q - t[k]) / (t[k + 1] - t[k]);
+  }
+  /** Costela (quebrada) em que a linha `j` passa pela altura `z` do comprimento, entre `de` e `ate`. */
+  costela(z: number, j: number, de: number, ate: number): number {
+    for (let k = 0; k < 24; k++) {
+      const m = (de + ate) / 2;
+      if (this.em(this.u(m), this.v(j))[2] > z) de = m;
+      else ate = m;
+    }
+    return de;
+  }
+
   /** Um risco dado pela costela e pela linha de cada ponto. */
   segue(pts: V2[]): { p: V3; n: V3 }[] {
     return pts.map(([i, j]) => ({ p: this.em(this.u(i), this.v(j)), n: this.normal(this.u(i), this.v(j)) }));
@@ -156,7 +173,14 @@ export class Lataria {
       }
     }
     cortes.forEach((c, k) => {
-      const [ea, eb] = EIXO[c.vista];
+      const { vista } = c;
+      const lugar =
+        vista === 'malha'
+          ? (q: Pt): V2 => [this.conta(this.tu, q.u), this.conta(this.tv, q.v)]
+          : (q: Pt): V2 => {
+              const p = this.em(q.u, q.v);
+              return [p[EIXO[vista][0]], p[EIXO[vista][1]]];
+            };
       const [u0, u1, v0, v1] = c.onde;
       const n = c.cont.length;
       let area = 0;
@@ -169,8 +193,8 @@ export class Lataria {
       for (const pol of fora) {
         const um = (pol[0].u + pol[2 % pol.length].u) / 2;
         const vm = (pol[0].v + pol[2 % pol.length].v) / 2;
-        const ps = pol.map((q) => this.em(q.u, q.v));
-        if (um < u0 || um > u1 || vm < v0 || vm > v1 || ps.every((p) => p[ea] < cx[0]) || ps.every((p) => p[ea] > cx[1]) || ps.every((p) => p[eb] < cx[2]) || ps.every((p) => p[eb] > cx[3])) {
+        const ps = pol.map(lugar);
+        if (um < u0 || um > u1 || vm < v0 || vm > v1 || ps.every((p) => p[0] < cx[0]) || ps.every((p) => p[0] > cx[1]) || ps.every((p) => p[1] < cx[2]) || ps.every((p) => p[1] > cx[3])) {
           sobra.push(pol);
           continue;
         }
@@ -184,8 +208,8 @@ export class Lataria {
           const nx = (-(B[1] - A[1]) / l) * s;
           const ny = ((B[0] - A[0]) / l) * s;
           const dist = (q: Pt) => {
-            const p = this.em(q.u, q.v);
-            return (p[ea] - A[0]) * nx + (p[eb] - A[1]) * ny;
+            const p = lugar(q);
+            return (p[0] - A[0]) * nx + (p[1] - A[1]) * ny;
           };
           const [de, fo] = divide(resto, dist);
           if (fo.length > 2) lascas.push(fo);

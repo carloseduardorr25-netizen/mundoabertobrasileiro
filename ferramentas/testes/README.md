@@ -26,7 +26,7 @@ SAIDA=/tmp/fotos node vistas.cjs teste -150,100,60,0.6,-0.55,70
 |---|---|---|---|
 | `jogar.cjs` | Joga de verdade, com os mesmos comandos de quem joga: usa a casa toda, compra e deve na bodega, trabalha um turno na padaria, paga o aluguel, entra e usa as sete lojas da avenida, anda, corre, pula e sobe a escada da laje | `node jogar.cjs` ou as partes que quiser: `casa`, `lojas`, `trabalho`, `rua`, `fliperama`, `bar`, `lanhouse`, `salao`, `farmacia`, `restaurante`, `locadora` (ex.: `node jogar.cjs bar,salao`) | todos `OK` |
 | `portas.cjs` | De dentro da casa e das lojas só é desenhado o que aparece pelas portas e janelas. Compara a imagem com e sem esse corte, em 24 olhares por cômodo | `node portas.cjs` | `tudo certo` |
-| `limite.cjs` | O peso no celular contra o limite, nas 4 direções: os lugares do começo do jogo e mais ruas espalhadas pela cidade | `node limite.cjs 40` (quantas ruas), `node limite.cjs 40 1/2` (só metade), `node limite.cjs 0 1/1 16.5` (outra hora do dia), `node limite.cjs 0 1/2 18.5 2` (dia 2, com todas as lojas abertas), `LADOS=8 node limite.cjs` (8 direções em vez de 4) | `0 acima do limite` |
+| `limite.cjs` | O peso no celular contra o limite, nas 4 direções: os lugares do começo do jogo e mais ruas espalhadas pela cidade | `node limite.cjs 40` (quantas ruas), `node limite.cjs 40 1/2` (só metade), `node limite.cjs 0 1/1 16.5` (outra hora do dia), `node limite.cjs 0 1/2 18.5 2` (dia 2, com todas as lojas abertas), `LADOS=8 node limite.cjs` (8 direções em vez de 4), `ABERTO=1 node limite.cjs 0` (com o porta-malas e o motor do Fusquete abertos) | `0 acima do limite` |
 | `andar.cjs` | O boneco sobe a pé todos os becos, escadarias e trilhas, da ponta mais baixa à mais alta | `node andar.cjs` (todos), `node andar.cjs beco`, `node andar.cjs todos 1/3` | 128 caminhos, todos completos |
 | `salvar.cjs` | O jogo salvo: volta igual depois de fechar a página, em outro aparelho, com arquivo estragado e com o mapa trocado | `node salvar.cjs` ou uma parte: `aparelho`, `veiculos`, `novo`, `internet` | `tudo certo` |
 | `regras.cjs` | O jogo aberto com as mesmas regras de segurança da página do aplicativo (não pode buscar nada de fora nem `data:`): os veículos têm de chegar inteiros | `node regras.cjs` | `tudo certo` |
@@ -45,7 +45,8 @@ SAIDA=/tmp/fotos node vistas.cjs teste -150,100,60,0.6,-0.55,70
 | `rua.cjs` | Prints no meio de uma rua de cada região, olhando ao longo dela | `node rua.cjs prefixo vilanova:2 morro:3 centro:1 praia:0 [--hora=21] [--celular]` | — |
 | `voo.cjs` | Voo no computador: decolar, subir, pousar (terra, água, perto da casa) e o mapa grande | `node voo.cjs` | `erros []` |
 | `voo-cel.cjs` | Voo e mapa no celular: botões, tocar no minimapa, pinça, marcar e voar até lá | `node voo-cel.cjs` | `erros []` |
-| `lados.cjs` | Entra e sai de cada veículo pelos dois lados | `node lados.cjs celular` | todos `entrou: true saiu: true` |
+| `lados.cjs` | Entra e sai de cada veículo pelos dois lados, com as animações em tempo de jogo | `node lados.cjs celular`, `node lados.cjs computador car` (só um: `bike`, `car` ou `moto`) | todos `entrou: true saiu: true` |
+| `cenas.cjs` | Animações dos veículos: mão na maçaneta, no guidão e nas tampas, pausa, lugar apertado, salvar no meio, sair em lugar livre, tampas que batem andando | `node cenas.cjs entrar`, `node cenas.cjs tampas` | `tudo certo` |
 | `maos.cjs` | As mãos chegam ao guidão ou ao volante e os pés aos pedais, com a direção reta e virada | `node maos.cjs` | `tudo certo` |
 | `carga.cjs` | Carrega o jogo e mede a cidade em volta do início | `node carga.cjs celular` | — |
 | `praca.cjs` | Pouso do voo em cima da praça perto da casa e controles de subir e descer | `node praca.cjs` | `erros []` |
@@ -60,4 +61,12 @@ O [`estudio.cjs`](../veiculos/estudio.cjs) desenha só o veículo, sem abrir o j
 node ferramentas/veiculos/estudio.cjs saida.png 2 960x600 '[{"veiculo":"fusca","volta":35,"nivel":0},{"veiculo":"bicicleta","volta":90,"nivel":1}]'
 ```
 
-`volta` é o lado de onde se olha, em graus (0 = de frente); `nivel` vai de 0 (perto, no computador) a 3 (longe). Com `"modo":"verso"` as partes do avesso aparecem em rosa.
+`volta` é o lado de onde se olha, em graus (0 = de frente); `nivel` vai de 0 (perto, no computador) a 3 (longe). Com `"modo":"verso"` as partes do avesso aparecem em rosa. Para ver aberto, junte o estado das peças, de 0 a 1: `"estado":{"portaE":1,"capo":1,"tampa":1}` (`capo` é a tampa da frente, `tampa` é a do motor).
+
+O [`cena.cjs`](../veiculos/cena.cjs) mostra uma animação quadro a quadro, dentro do jogo, com o personagem:
+
+```bash
+node ferramentas/veiculos/cena.cjs saida.png 4 480x420 '{"v":"car","lado":1,"cena":"entra","t":[0.4,0.8,1.2,1.6],"de":[3.7,1.75,-1.6],"para":[0.75,0.82,0.1]}'
+```
+
+`v` é `car`, `moto` ou `bike`; `cena` é `entra`, `capo` ou `tampa`; `t` são os segundos da animação; `de` e `para` são a câmera e o alvo nas medidas do veículo (esquerda, cima, frente).

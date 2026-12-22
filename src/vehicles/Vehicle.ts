@@ -9,6 +9,7 @@ import type { Player, PoseAnchor } from '../player/Player';
 import { groundHeight, terrainAt, type TerrainInfo } from '../world/Terrain';
 import { LUZ } from '../world/city/luz';
 import type { LuzesDosVeiculos } from './models';
+import { Cena, LUGAR, LUGAR_TAMPA, abreTampa, entraNoCarro, montaNaBicicleta, montaNaMoto, type Palco } from './embarque';
 import { Feito } from './oficina';
 import { lista, num, type Dados } from '../core/Salvo';
 
@@ -98,8 +99,17 @@ export class Vehicle {
   driven = false;
   terrain: TerrainInfo;
   readonly item: Interactable;
+  private itensDasTampas: Interactable[] = [];
   private seatWorld = new THREE.Vector3();
   private anchor: PoseAnchor | null = null;
+  /** Cena em andamento: entrando, saindo ou mexendo numa tampa. */
+  private cena: Cena | null = null;
+  private acabou: (() => void) | null = null;
+  /** Porta que a cena está mexendo. */
+  private ladoDaPorta: 'portaE' | 'portaD' = 'portaE';
+  /** Porta-malas (na frente) e tampa do motor (atrás): quanto está aberto agora e para onde vai. */
+  readonly tampas = { capo: { abre: 0, alvo: 0 }, tampa: { abre: 0, alvo: 0 } };
+  private daCena: 'capo' | 'tampa' | null = null;
   /** Avisado quando o jogador entra ou sai. */
   onDrive: ((v: Vehicle, driving: boolean) => void) | null = null;
 
@@ -145,26 +155,42 @@ export class Vehicle {
       pos: new THREE.Vector3(),
       radius: o.kind === 'car' ? 1.6 : 1.3,
       actions: () => {
+        if (this.cena) return [];
         if (this.driven) {
           return o.kind === 'car'
             ? [
-                { label: 'Sair do carro', run: () => this.leave() },
+                { label: 'Sair do carro', run: () => this.sai() },
                 { label: 'Buzinar', run: () => this.horn() },
               ]
             : o.kind === 'moto'
               ? [
-                  { label: 'Descer da moto', run: () => this.leave() },
+                  { label: 'Descer da moto', run: () => this.sai() },
                   { label: 'Buzinar', run: () => this.horn() },
                 ]
               : [
-                  { label: 'Descer da bicicleta', run: () => this.leave() },
+                  { label: 'Descer da bicicleta', run: () => this.sai() },
                   { label: 'Tocar a campainha', run: () => this.horn() },
                 ];
         }
         if (ctx.player.anchor) return [];
-        return [{ label: verb, run: () => this.enter() }];
+        return [{ label: verb, run: () => this.entra() }];
       },
     });
+    if (o.kind === 'car') {
+      this.itensDasTampas = (['capo', 'tampa'] as const).map((qual) => {
+        const nome = qual === 'capo' ? 'o porta-malas' : 'o capô do motor';
+        return ctx.ix.add({
+          name: qual === 'capo' ? 'Porta-malas' : 'Motor',
+          pos: new THREE.Vector3(),
+          radius: 1.25,
+          actions: () => {
+            if (this.driven || this.cena || ctx.player.anchor || Math.abs(this.speed) > 0.1) return [];
+            const abre = !this.tampas[qual].alvo;
+            return [{ label: `${abre ? 'Abrir' : 'Fechar'} ${nome}`, run: () => this.mexeTampa(qual, abre) }];
+          },
+        });
+      });
+    }
     this.syncVisual(0);
   }
 
@@ -220,9 +246,151 @@ export class Vehicle {
     this.ctx.audio.oneShot(this.kind === 'car' ? 'horn' : this.kind === 'moto' ? 'horn2' : 'bell', this.position);
   }
 
+  // ------------------------------------------------------------- entrar, sair e abrir
+
+  /** Chão do mundo (metros à esquerda e à frente do veículo). */
+  private piso(x: number, z: number): THREE.Vector3 {
+    const p = this.position;
+    const f = this.forward();
+    const l = this.left();
+    const [wx, wz] = [p.x + l.x * x + f.x * z, p.z + l.z * x + f.z * z];
+    const top = p.y + 0.9 + Math.abs(z) * Math.abs(Math.sin(this.pitch));
+    return new THREE.Vector3(wx, this.chaoEm(wx, top, wz) ?? groundHeight(wx, wz), wz);
+  }
+
+  private palco(): Palco {
+    const { group, feito } = this;
+    return {
+      assento: this.spec.seat,
+      piso: (x, z) => this.piso(x, z),
+      corpo: (x, y, z, peca) => {
+        const v = new THREE.Vector3(x, y, z);
+        if (peca) v.applyMatrix4(feito.pecas[peca]);
+        return v.applyQuaternion(group.quaternion).add(group.position);
+      },
+      apoio: () => feito.apoio(this.spec.seat),
+      giro: () => group.quaternion.clone(),
+      rumo: this.heading,
+    };
+  }
+
+  /** Dá para ficar de pé neste lugar ao lado do veículo? */
+  private cabe(x: number, z: number): boolean {
+    const { player, b } = this.ctx;
+    const p = this.piso(x, z);
+    if (Math.abs(p.y - this.position.y) > 0.45 || !player.fits(p)) return false;
+    // nada sólido entre ele e o veículo
+    const o = this.position.setY(p.y + 0.9);
+    const d = p.clone().setY(o.y).sub(o);
+    const len = d.length();
+    d.divideScalar(len);
+    const R = b.physics.R;
+    return !b.physics.world.castRay(new R.Ray(o, d), len, true, R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, player.collider, undefined, (c) => c.handle !== this.collider.handle && c.isEnabled());
+  }
+
+  private roteiro(s: 1 | -1) {
+    const p = this.palco();
+    return this.kind === 'car' ? entraNoCarro(p, s) : this.kind === 'moto' ? montaNaMoto(p, s) : montaNaBicicleta(p, s);
+  }
+
+  /** Entra (ou monta) com a cena completa, pelo lado em que o jogador está. */
+  entra(): void {
+    const { player } = this.ctx;
+    if (this.driven || this.cena || player.anchor) return;
+    const pes = player.root.position.clone();
+    const s = pes.clone().sub(this.position).dot(this.left()) >= 0 ? 1 : -1;
+    const [x, z] = LUGAR[this.kind];
+    // apertado demais para a cena: entra de uma vez
+    if (!this.cabe(x * s, z)) {
+      this.enter();
+      return;
+    }
+    const rumo = player.facing;
+    this.senta();
+    this.ladoDaPorta = s > 0 ? 'portaE' : 'portaD';
+    this.speed = 0;
+    this.cena = new Cena(this.palco(), this.roteiro(s), false, { pes, rumo });
+    this.acabou = null;
+  }
+
+  /** Sai (ou desce) com a cena completa: pela esquerda, ou pela direita se não couber. */
+  sai(): void {
+    if (!this.driven || !this.anchor || this.cena || !this.devagar()) return;
+    const [x, z] = LUGAR[this.kind];
+    const s = ([1, -1] as const).find((q) => this.cabe(x * q, z));
+    if (!s) {
+      this.leave();
+      return;
+    }
+    this.speed = 0;
+    this.vel.set(0, 0, 0);
+    this.ladoDaPorta = s > 0 ? 'portaE' : 'portaD';
+    const cena = (this.cena = new Cena(this.palco(), this.roteiro(s), true));
+    this.acabou = () => this.levanta(cena.fim, cena.rumoFim);
+  }
+
+  /** Abre ou fecha o porta-malas (na frente) ou a tampa do motor (atrás). */
+  mexeTampa(qual: 'capo' | 'tampa', abre: boolean): void {
+    const { player, ix, audio } = this.ctx;
+    if (this.kind !== 'car' || this.cena) return;
+    const t = this.tampas[qual];
+    if (t.alvo === Number(abre)) return;
+    t.alvo = Number(abre);
+    const z = LUGAR_TAMPA[qual];
+    const longe = player.root.position.distanceTo(this.piso(0, z)) > 2.5;
+    if (longe || player.anchor || !this.cabe(0, z)) {
+      if (abre) audio.oneShot('click', this.position);
+      return;
+    }
+    const pes = player.root.position.clone();
+    const rumo = player.facing;
+    const cena = new Cena(this.palco(), abreTampa(this.palco(), qual), !abre, { pes, rumo });
+    const item = this.itensDasTampas[qual === 'capo' ? 0 : 1];
+    player.takePose({
+      kind: 'sit',
+      pos: cena.fim.clone().setY(cena.fim.y + 0.45),
+      yaw: rumo,
+      exit: cena.fim,
+      locked: true,
+      cena: () => this.cena,
+      onExit: () => {
+        this.cena = null;
+        this.daCena = null;
+        ix.locked = null;
+      },
+    });
+    ix.locked = item;
+    this.cena = cena;
+    this.daCena = qual;
+    this.acabou = () => {
+      player.facing = cena.rumoFim;
+      player.standUp();
+    };
+  }
+
+  /** A cena anda no tempo do jogo: sons, porta, tampa e o fim dela. */
+  private passaCena(dt: number): void {
+    const { cena } = this;
+    if (!cena) return;
+    const { sons, acabou } = cena.passa(dt);
+    for (const som of sons) this.ctx.audio.oneShot(som, this.position);
+    if (this.daCena) this.tampas[this.daCena].abre = cena.tampa;
+    if (!acabou) return;
+    const fim = this.acabou;
+    this.cena = this.acabou = null;
+    this.daCena = null;
+    fim?.();
+  }
+
+  /** Vai para o volante (ou o selim) na hora, sem a cena: jogo salvo, lugar apertado. */
   enter(): void {
+    if (this.driven || this.ctx.player.anchor) return;
+    this.senta();
+    this.ctx.audio.oneShot(this.kind === 'car' ? 'door' : 'click', this.position);
+  }
+
+  private senta(): void {
     const ctx = this.ctx;
-    if (this.driven || ctx.player.anchor) return;
     this.anchor = {
       kind: 'sit',
       pos: this.seatWorld,
@@ -230,7 +398,9 @@ export class Vehicle {
       exit: this.position,
       locked: true,
       veiculo: { corpo: this.group, assento: this.spec.seat, apoio: () => this.feito.apoio(this.spec.seat) },
+      cena: () => this.cena,
       onExit: () => {
+        this.cena = this.acabou = null;
         this.driven = false;
         this.anchor = null;
         ctx.ix.locked = null;
@@ -241,24 +411,30 @@ export class Vehicle {
     ctx.player.takePose(this.anchor);
     ctx.ix.locked = this.item;
     this.driven = true;
-    ctx.audio.oneShot(this.kind === 'car' ? 'door' : 'click', this.position);
     this.onDrive?.(this, true);
   }
 
-  leave(): void {
-    const ctx = this.ctx;
-    if (!this.driven || !this.anchor) return;
+  /** Dá para sair com o veículo nesta velocidade? */
+  private devagar(): boolean {
     const limit = this.kind === 'car' ? 1.5 : this.kind === 'moto' ? 2.5 : 3;
-    if (Math.abs(this.speed) > limit) {
-      ctx.hud.toast(this.kind === 'car' ? 'Pare o carro antes de sair! (segure S ou Espaço)' : 'Freia primeiro! (S ou Espaço)', 2.5);
-      return;
-    }
+    if (Math.abs(this.speed) <= limit) return true;
+    this.ctx.hud.toast(this.kind === 'car' ? 'Pare o carro antes de sair! (segure S ou Espaço)' : 'Freia primeiro! (S ou Espaço)', 2.5);
+    return false;
+  }
+
+  /** Sai na hora, sem a cena. */
+  leave(): void {
+    if (!this.driven || !this.anchor || !this.devagar()) return;
     const side = this.spec.half[0] + 0.55;
-    this.anchor.exit = this.position.add(this.left().multiplyScalar(side));
-    this.anchor.exit.y = this.position.y;
-    ctx.player.facing = this.heading;
-    if (this.kind === 'car') ctx.audio.oneShot('door', this.position);
-    ctx.player.standUp();
+    if (this.kind === 'car') this.ctx.audio.oneShot('door', this.position);
+    this.levanta(this.position.add(this.left().multiplyScalar(side)).setY(this.position.y), this.heading);
+  }
+
+  private levanta(onde: THREE.Vector3, rumo: number): void {
+    if (!this.anchor) return;
+    this.anchor.exit = onde.clone();
+    this.ctx.player.facing = rumo;
+    this.ctx.player.standUp();
   }
 
   private lean(): number {
@@ -286,7 +462,7 @@ export class Vehicle {
     let throttle = 0;
     let steerIn = 0;
     let hand = false;
-    if (input && this.driven) {
+    if (input && this.driven && !this.cena) {
       const mv = input.move();
       throttle = mv.y;
       steerIn = mv.x;
@@ -402,9 +578,24 @@ export class Vehicle {
     }
   }
 
+  /** Altura do chão fixo embaixo de um ponto (null = buraco). */
+  private chaoEm(x: number, top: number, z: number): number | null {
+    const P = this.ctx.b.physics;
+    // (raio levemente inclinado: o Rapier erra o campo de alturas com raio vertical exatamente
+    // em cima de uma linha da grade)
+    const ray = new P.R.Ray({ x, y: top, z }, RAY_DOWN);
+    const hit = P.world.castRay(ray, 4.5, true, P.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, undefined, (c) => {
+      const parent = c.parent();
+      return !parent || parent.isFixed();
+    });
+    // o chão do mapa vale sempre, mesmo se o raio escapar
+    const gy = groundHeight(x, z);
+    const hy = hit ? top - hit.timeOfImpact * RAY_DOWN_Y : null;
+    return hy === null ? (gy <= top ? gy : null) : Math.max(hy, gy);
+  }
+
   /** Chão fixo sob o veículo (null = buraco): altura, inclinação entre frente e traseira e de um lado ao outro. */
   private groundAt(x: number, z: number, y: number): { y: number; pitch: number; roll: number } | null {
-    const P = this.ctx.b.physics;
     const f = this.forward();
     const l = this.left();
     const hz = this.spec.half[2] * 0.8;
@@ -415,17 +606,7 @@ export class Vehicle {
       const ox = x + f.x * hz * k + l.x * hx * q;
       const oz = z + f.z * hz * k + l.z * hx * q;
       const top = y + this.spec.step + 0.25 + hz * Math.abs(Math.sin(this.pitch)) + hx * Math.abs(Math.sin(this.roll));
-      // (raio levemente inclinado: o Rapier erra o campo de alturas com raio vertical exatamente
-      // em cima de uma linha da grade)
-      const ray = new P.R.Ray({ x: ox, y: top, z: oz }, RAY_DOWN);
-      const hit = P.world.castRay(ray, 4.5, true, P.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, undefined, (c) => {
-        const parent = c.parent();
-        return !parent || parent.isFixed();
-      });
-      // o chão do mapa vale sempre, mesmo se o raio escapar
-      const gy = groundHeight(ox, oz);
-      const hy = hit ? top - hit.timeOfImpact * RAY_DOWN_Y : null;
-      hs.push(hy === null ? (gy <= top ? gy : null) : Math.max(hy, gy));
+      hs.push(this.chaoEm(ox, top, oz));
     }
     const [fr, mid, rear, esq = null, dir = null] = hs;
     let best = mid;
@@ -468,12 +649,23 @@ export class Vehicle {
     const now = performance.now() / 1000;
     const jig = rough * 0.025 * Math.sin(now * 47) + (this.shakeT > 0 ? Math.sin(now * 60) * 0.04 * this.shakeT : 0);
     this.group.position.set(p.x, p.y + jig, p.z);
-    const parked = twoWheels(this.kind) && !this.driven && Math.abs(this.speed) < 0.1;
-    this.group.rotation.set(-this.pitch + rough * 0.012 * Math.sin(now * 31), this.heading, parked ? (this.kind === 'moto' ? -0.09 : -0.14) : twoWheels(this.kind) ? -this.lean() : this.roll + rough * 0.015 * Math.sin(now * 23), 'YXZ');
+    this.passaCena(dt);
+    const { cena, tampas } = this;
+    // no pezinho a moto fica tombada; subindo nela, ela levanta junto com a pessoa
+    const parked = twoWheels(this.kind) ? (cena ? cena.apoiado : !this.driven && Math.abs(this.speed) < 0.1 ? 1 : 0) : 0;
+    this.group.rotation.set(-this.pitch + rough * 0.012 * Math.sin(now * 31), this.heading, twoWheels(this.kind) ? parked * (this.kind === 'moto' ? -0.09 : -0.14) - this.lean() * (1 - parked) : this.roll + rough * 0.015 * Math.sin(now * 23), 'YXZ');
+    // as tampas mexem com a cena ou sozinhas; andando, elas batem e fecham
+    for (const [nome, q] of Object.entries(tampas)) {
+      if (this.driven && Math.abs(this.speed) > 1.2) q.alvo = 0;
+      if (nome === this.daCena || q.abre === q.alvo) continue;
+      q.abre = THREE.MathUtils.clamp(q.abre + Math.sign(q.alvo - q.abre) * dt * 2.2, 0, 1);
+      if (q.abre === 0) this.ctx.audio.oneShot('door', p);
+    }
+    const porta = cena && !this.daCena ? cena.porta : 0;
     this.roda = (this.roda + (this.speed * dt) / this.feito.ficha.raio) % (Math.PI * 2);
-    this.feito.mexe({ vira: this.steer, roda: this.roda, pedal: this.pedal, parado: parked, tomba: twoWheels(this.kind) ? this.group.rotation.z : 0 });
+    this.feito.mexe({ vira: this.steer, roda: this.roda, pedal: this.pedal, parado: parked, tomba: twoWheels(this.kind) ? this.group.rotation.z : 0, portaE: this.ladoDaPorta === 'portaE' ? porta : 0, portaD: this.ladoDaPorta === 'portaD' ? porta : 0, capo: tampas.capo.abre, tampa: tampas.tampa.abre });
     if (this.engine) {
-      this.engine.on = this.driven;
+      this.engine.on = this.driven && !this.cena;
       this.engine.pos.copy(p);
       // quatro marchas: a rotação sobe e cai a cada troca
       const g = (Math.abs(this.speed) / this.spec.max) * 4;
@@ -485,6 +677,8 @@ export class Vehicle {
     const pl = this.ctx.player as Player | undefined;
     if (pl && (pl.position.x - p.x) * door.x + (pl.position.z - p.z) * door.z < 0) door.negate();
     this.item.pos.set(p.x + door.x, p.y + (this.kind === 'car' ? 0.9 : 0.75), p.z + door.z);
+    const f = this.forward();
+    this.itensDasTampas.forEach((it, i) => it.pos.copy(p).addScaledVector(f, i ? -2.15 : 2.15).setY(p.y + 0.8));
   }
 }
 
@@ -527,6 +721,7 @@ export class Garage {
     for (const v of this.list) {
       v.place(v.position, v.heading); // (parado: só assim dá para descer)
       v.leave();
+      for (const t of Object.values(v.tampas)) t.abre = t.alvo = 0;
       const [x, y, z, rumo] = lista(d[v.id]).map((q) => num(q, NaN));
       if (Number.isFinite(x + y + z + rumo)) v.place(new THREE.Vector3(x, y, z), rumo);
     }

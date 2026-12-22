@@ -1,0 +1,363 @@
+import * as THREE from 'three';
+import { SENTADO, pontaDoPe, type Apoio, type CharacterModel } from '../player/CharacterModel';
+import { CAPO, PORTAS, TAMPA } from './oficina/fusca';
+
+/**
+ * Cenas do jogador com os veículos: entrar pela porta, montar nas duas rodas, abrir as tampas.
+ * Cada cena é um roteiro com a hora em que o quadril, os pés, as mãos e as peças do veículo passam
+ * por cada lugar. De trás para a frente, o mesmo roteiro serve para sair (e para fechar).
+ */
+
+/** Um lugar do mundo; é função porque a porta, o guidão e o próprio veículo se mexem. */
+type Onde = () => THREE.Vector3;
+/** Passagens de um lugar: [hora em segundos, onde]. `null` = mão solta ao lado do corpo. */
+type Trilha = [number, Onde | null][];
+type Valores = [number, number][];
+type Par<T> = [T, T];
+export type Som = 'click' | 'door';
+
+/** O que a cena sabe do veículo. Medidas dele: x esquerda, y cima, z frente. */
+export interface Palco {
+  assento: THREE.Vector3;
+  /** Chão do mundo naquele lugar ao lado do veículo. */
+  piso(x: number, z: number): THREE.Vector3;
+  /** Lugar da carroceria (ou de uma peça que se mexe) agora. */
+  corpo(x: number, y: number, z: number, peca?: number): THREE.Vector3;
+  apoio(): Apoio;
+  /** Giro da carroceria agora e para onde o veículo aponta. */
+  giro(): THREE.Quaternion;
+  rumo: number;
+}
+
+interface Roteiro {
+  dura: number;
+  /** Lugar do quadril (a altura de quem está em pé é `SENTADO` acima do chão). */
+  quadril: Trilha;
+  /** Para onde o corpo olha, a partir do rumo do veículo (rad). */
+  rumo: Valores;
+  /** 0 = de pé no chão; 1 = acompanha a carroceria. */
+  junto: Valores;
+  tronco: Valores;
+  lado?: Valores;
+  /** Primeiro o pé e a mão esquerdos (lado de x positivo), depois os direitos. */
+  pes: Par<Trilha>;
+  pontas?: Par<Valores>;
+  maos: Par<Trilha>;
+  /** Peças do veículo. */
+  porta?: Valores;
+  tampa?: Valores;
+  apoiado?: Valores;
+  /** [hora, som indo, som voltando]. */
+  sons: [number, Som | null, Som | null][];
+  /** Onde os pés estão no começo do roteiro. */
+  de: THREE.Vector3;
+}
+
+/** Curva macia que passa por todos os valores sem passar do ponto. */
+function curva(t: number[], y: number[], v: number): number {
+  const n = t.length;
+  if (v <= t[0]) return y[0];
+  if (v >= t[n - 1]) return y[n - 1];
+  let i = 0;
+  while (v > t[i + 1]) i++;
+  const inclina = (k: number): number => {
+    if (k <= 0 || k >= n - 1) return 0;
+    const a = (y[k] - y[k - 1]) / (t[k] - t[k - 1]);
+    const b = (y[k + 1] - y[k]) / (t[k + 1] - t[k]);
+    return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+  };
+  const h = t[i + 1] - t[i];
+  const s = (v - t[i]) / h;
+  const [s2, s3] = [s * s, s * s * s];
+  return y[i] * (2 * s3 - 3 * s2 + 1) + inclina(i) * h * (s3 - 2 * s2 + s) + y[i + 1] * (3 * s2 - 2 * s3) + inclina(i + 1) * h * (s3 - s2);
+}
+const valor = (l: Valores | undefined, t: number, seNao = 0): number => (l ? curva(l.map((q) => q[0]), l.map((q) => q[1]), t) : seNao);
+function lugar(l: Trilha, t: number, solta: Onde): THREE.Vector3 {
+  const ts = l.map((q) => q[0]);
+  // só os quatro pontos em volta da hora entram na conta
+  let i = 0;
+  while (i < l.length - 2 && t > ts[i + 1]) i++;
+  const de = Math.max(0, i - 1);
+  const perto = l.slice(de, i + 3).map((q) => (q[1] ?? solta)());
+  const tt = ts.slice(de, i + 3);
+  return new THREE.Vector3(...([0, 1, 2] as const).map((e) => curva(tt, perto.map((p) => p.getComponent(e)), t)));
+}
+
+const CIMA = new THREE.Vector3(0, 1, 0);
+const VELOCIDADE = 2.3;
+
+export class Cena {
+  /** Hora do roteiro. */
+  private t: number;
+  private anda: { de: THREE.Vector3; meio: THREE.Vector3; dura: number; t: number; rumo: number } | null = null;
+  private quadril = new THREE.Vector3();
+  private pe = new THREE.Vector3();
+  private olha = 0;
+  private junto = 0;
+  readonly fim: THREE.Vector3;
+
+  constructor(
+    private palco: Palco,
+    private r: Roteiro,
+    /** De trás para a frente (sair, fechar). */
+    readonly volta: boolean,
+    /** Onde o jogador está agora (pés) e para onde olha: ele vai andando até o começo do roteiro. */
+    vindo: { pes: THREE.Vector3; rumo: number } | null = null,
+  ) {
+    this.t = volta ? r.dura : 0;
+    this.fim = r.de;
+    if (vindo) {
+      const d = vindo.pes.distanceTo(r.de);
+      // sai primeiro para o lado e depois segue ao longo do veículo
+      const f = new THREE.Vector3(Math.sin(palco.rumo), 0, Math.cos(palco.rumo));
+      const meio = r.de.clone().addScaledVector(f, vindo.pes.clone().sub(r.de).dot(f));
+      if (d > 0.08) this.anda = { de: vindo.pes.clone(), meio, dura: Math.max(0.25, d / VELOCIDADE), t: 0, rumo: vindo.rumo };
+    }
+    this.passa(0);
+  }
+
+  /** Anda no tempo; devolve os sons que passaram e se acabou. */
+  passa(dt: number): { sons: Som[]; acabou: boolean } {
+    const a = this.anda;
+    if (a) {
+      a.t += dt;
+      if (a.t < a.dura) return { sons: [], acabou: false };
+      this.anda = null;
+      dt = 0;
+    }
+    const antes = this.t;
+    const { r, volta } = this;
+    this.t = THREE.MathUtils.clamp(antes + (volta ? -dt * 1.08 : dt), 0, r.dura);
+    const sons = r.sons.filter(([h]) => (volta ? h < antes && h >= this.t : h > antes && h <= this.t)).map((q) => (volta ? q[2] : q[1]));
+    return { sons: sons.filter((q) => q !== null), acabou: volta ? this.t <= 0 : this.t >= r.dura };
+  }
+
+  get porta(): number {
+    return valor(this.r.porta, this.t);
+  }
+  get tampa(): number {
+    return valor(this.r.tampa, this.t);
+  }
+  get apoiado(): number {
+    return valor(this.r.apoiado, this.t, 1);
+  }
+  /** Rumo do corpo no começo do roteiro (é como ele fica depois de sair). */
+  get rumoFim(): number {
+    return this.palco.rumo + this.r.rumo[0][1];
+  }
+
+  /** Põe o corpo no lugar e faz a pose desta hora. */
+  poe(root: THREE.Object3D, modelo: THREE.Object3D, look: CharacterModel, dt: number): void {
+    const { palco, r, t, anda } = this;
+    if (anda) {
+      // caminho macio: do lugar dele, por fora, até o começo do roteiro
+      const k = Math.min(1, anda.t / anda.dura);
+      const em = (q: number) => anda.de.clone().multiplyScalar((1 - q) * (1 - q)).addScaledVector(anda.meio, 2 * q * (1 - q)).addScaledVector(r.de, q * q);
+      const p = em(k);
+      const passo = root.position.distanceTo(p);
+      const d = em(Math.min(1, k + 0.05)).sub(em(Math.max(0, k - 0.05)));
+      const alvo = k > 0.72 ? this.rumoFim : Math.atan2(d.x, d.z);
+      anda.rumo += Math.atan2(Math.sin(alvo - anda.rumo), Math.cos(alvo - anda.rumo)) * Math.min(1, dt * 11);
+      root.position.copy(p);
+      modelo.rotation.set(0, anda.rumo, 0);
+      this.quadril.copy(p).setY(p.y + SENTADO);
+      look.pose('anda', dt, () => look.anda(Math.min(0.1, passo), VELOCIDADE * 0.8));
+      return;
+    }
+    const nada: Onde = () => this.quadril;
+    this.quadril.copy(lugar(r.quadril, t, nada));
+    this.junto = valor(r.junto, t);
+    this.olha = valor(r.rumo, t);
+    const giro = new THREE.Quaternion().setFromAxisAngle(CIMA, palco.rumo + this.olha);
+    const preso = palco.giro().multiply(new THREE.Quaternion().setFromAxisAngle(CIMA, this.olha));
+    giro.slerp(preso, this.junto);
+    const doMundo = giro.clone().invert();
+    const visto = (p: THREE.Vector3): [number, number, number] => {
+      p.sub(this.quadril).applyQuaternion(doMundo);
+      return [p.x, p.y, p.z];
+    };
+    const solta = (i: number): Onde => () => new THREE.Vector3(i ? -0.25 : 0.25, 0.005, 0.05).applyQuaternion(giro).add(this.quadril);
+    const pes = r.pes.map((l) => visto(lugar(l, t, nada))) as Apoio['pes'];
+    const maos = r.maos.map((l, i) => visto(lugar(l, t, solta(i)))) as Apoio['maos'];
+    const a: Apoio = { pes, maos, tronco: valor(r.tronco, t), lado: valor(r.lado, t), pontas: r.pontas ? [valor(r.pontas[0], t), valor(r.pontas[1], t)] : [0, 0] };
+    root.position.copy(this.pe.set(0, -SENTADO, 0).applyQuaternion(giro).add(this.quadril));
+    modelo.quaternion.copy(giro);
+    look.pose('cena', dt, () => look.monta(a));
+  }
+
+  /** Ponto que a câmera acompanha: em pé, a mesma altura de quem anda; sentado, a de quem dirige. */
+  mira(): THREE.Vector3 {
+    return this.quadril.clone().setY(this.quadril.y + 0.3 + 0.25 * this.junto);
+  }
+}
+
+// ------------------------------------------------------------------ roteiros
+
+/** De pé com o quadril em (x, z), virado para `rumo`: o quadril e os dois pés. */
+function emPe(p: Palco, x: number, z: number, rumo: number, abaixa = 0): { q: Onde; pes: Par<Onde> } {
+  const chao = p.piso(x, z);
+  const q = chao.clone().setY(chao.y + SENTADO - abaixa);
+  const pe = (l: number): Onde => {
+    const [s, c] = [Math.sin(rumo), Math.cos(rumo)];
+    const onde = p.piso(x + c * 0.11 * l + s * 0.09, z - s * 0.11 * l + c * 0.09);
+    // (no meio-fio cada pé fica na altura dele)
+    onde.y = THREE.MathUtils.clamp(onde.y, chao.y - 0.2, chao.y + 0.2);
+    return () => onde.clone();
+  };
+  return { q: () => q.clone(), pes: [pe(1), pe(-1)] };
+}
+
+/** Pés e mãos de quem está dirigindo, em lugares do mundo. */
+function dirigindo(p: Palco): { q: Onde; pes: Par<Onde>; maos: Par<Onde>; pontas: Par<number>; tronco: number } {
+  const { assento: s } = p;
+  const a = p.apoio();
+  const onde = (k: 'pes' | 'maos', i: number): Onde => () => {
+    const [x, y, z] = p.apoio()[k][i];
+    return p.corpo(s.x + x, s.y + y, s.z + z);
+  };
+  return { q: () => p.corpo(s.x, s.y, s.z), pes: [onde('pes', 0), onde('pes', 1)], maos: [onde('maos', 0), onde('maos', 1)], pontas: [pontaDoPe(a.pes[0][1]), pontaDoPe(a.pes[1][1])], tronco: a.tronco };
+}
+
+/** Arruma as listas "perto do veículo" e "longe" em esquerda e direita. */
+const troca = <T>(s: number, perto: T, longe: T): Par<T> => (s > 0 ? [perto, longe] : [longe, perto]);
+
+/** Onde a pessoa para antes de cada cena (x já com o lado). */
+export const LUGAR = { car: [1.18, -0.42], moto: [0.66, -0.12], bike: [0.64, -0.12] } as const;
+
+/** Entrar no carro pela porta do lado `s` (1 = motorista, −1 = carona, que passa para o outro banco). */
+export function entraNoCarro(p: Palco, s: 1 | -1): Roteiro {
+  const [ax, az] = LUGAR.car;
+  const f = dirigindo(p);
+  const a = emPe(p, ax * s, az, -1.25 * s);
+  const b = emPe(p, 0.95 * s, -0.03, -0.55 * s, 0.03);
+  const { porta, macaneta, quina, alca } = PORTAS;
+  const c = (x: number, y: number, z: number): Onde => () => p.corpo(x * s, y, z);
+  const naPorta = ([x, y, z]: readonly number[]): Onde => () => p.corpo(x * s, y, z, s > 0 ? porta[0] : porta[1]);
+  const [n, l] = s > 0 ? [0, 1] : [1, 0];
+  const y = p.assento.y;
+  const z = p.assento.z;
+  const x = p.assento.x;
+  const carona = s < 0;
+  const dura = carona ? 3.05 : 2.4;
+  const pePerto: Trilha = [[0, a.pes[n]], [0.5, a.pes[n]], [0.7, () => a.pes[n]().lerp(b.pes[n](), 0.5).add(new THREE.Vector3(0, 0.07, 0))], [0.9, b.pes[n]], [1.4, b.pes[n]], [1.58, c(0.84, 0.46, 0.3)], [1.72, c(0.58, 0.44, 0.44)], [1.88, c(x + 0.1, 0.28, 0.4)]];
+  const peLonge: Trilha = [[0, a.pes[l]], [0.68, a.pes[l]], [0.9, c(0.84, 0.46, 0.2)], [1.02, c(0.62, 0.47, 0.32)], [1.2, c(x + 0.02, 0.275, 0.4)], [1.55, c(x + 0.02, 0.275, 0.4)]];
+  const maoPerto: Trilha = [[0, null], [0.24, naPorta(macaneta)], [0.6, naPorta(macaneta)], [0.92, naPorta(quina)], [1.42, naPorta(quina)], [1.72, naPorta(alca)], [2.12, naPorta(alca)]];
+  const maoLonge: Trilha = [[0, null], [0.72, null]];
+  const quadril: Trilha = [[0, a.q], [0.48, a.q], [0.98, b.q], [1.14, c(0.87, y + 0.24, z + 0.1)], [1.32, c(0.68, y + 0.11, z + 0.04)], [1.52, c(x + 0.1, y + 0.03, z)], [1.7, c(x, y, z)]];
+  if (carona) {
+    // passa por cima do câmbio para o banco do motorista
+    maoLonge.push([1.15, c(0.02, 0.985, 0.6)], [2.2, c(0.02, 0.985, 0.6)], [2.6, f.maos[l]]);
+    quadril.push([2.12, c(x, y, z)], [2.5, () => p.corpo(0, y + 0.07, z + 0.02)], [2.85, f.q]);
+    pePerto.push([2.4, c(x + 0.1, 0.28, 0.4)], [2.62, () => p.corpo(0, 0.45, 0.4)], [2.9, f.pes[n]]);
+    peLonge.push([2.15, c(x + 0.02, 0.275, 0.4)], [2.38, () => p.corpo(0.06, 0.45, 0.4)], [2.65, f.pes[l]]);
+    maoPerto.push([2.55, null], [2.95, f.maos[n]]);
+  } else {
+    maoLonge.push([1.12, f.maos[l]]);
+    pePerto.push([1.95, f.pes[n]]);
+    peLonge.push([1.75, f.pes[l]]);
+    maoPerto.push([2.38, f.maos[n]]);
+  }
+  const seg = carona ? 0.35 : 0;
+  return {
+    dura,
+    quadril,
+    rumo: [[0, -1.25 * s], [0.45, -1.25 * s], [0.95, -0.55 * s], [1.3, -0.4 * s], [1.65, 0]],
+    junto: [[0.95, 0], [1.65, 1]],
+    tronco: [[0, 0], [0.25, 0.12], [0.6, 0.04], [0.9, 0.14], [1.15, 0.78], [1.46, 0.66], [1.72, 0.08], [2.1, 0.02], [2.35 + seg, carona ? 0.5 : f.tronco], ...(carona ? ([[2.95, f.tronco]] as Valores) : [])],
+    lado: [[1.04, 0], [1.32, 0.42 * s], [1.5, 0.24 * s], [1.72, -0.16 * s], [1.85, -0.16 * s], [2.15, 0]],
+    pes: troca(s, pePerto, peLonge),
+    pontas: [[[1.6, 0], [2.1, f.pontas[0]]], [[1.6, 0], [2.1, f.pontas[1]]]],
+    maos: troca(s, maoPerto, maoLonge),
+    porta: [[0.26, 0], [0.86, 1], [1.72, 1], [2.12, 0]],
+    sons: [[0.26, 'click', 'door'], [2.1, 'door', 'click']],
+    de: p.piso(ax * s, az),
+  };
+}
+
+/** Subir na cinquentinha: segura o guidão e passa a perna por dentro, entre o escudo e o banco. */
+export function montaNaMoto(p: Palco, s: 1 | -1): Roteiro {
+  const [ax, az] = LUGAR.moto;
+  const f = dirigindo(p);
+  const a = emPe(p, ax * s, az, -0.35 * s);
+  const b = emPe(p, 0.42 * s, -0.12, -0.12 * s);
+  const c = (x: number, y: number, z: number): Onde => () => p.corpo(x * s, y, z);
+  const [n, l] = s > 0 ? [0, 1] : [1, 0];
+  const { y, z } = p.assento;
+  return {
+    dura: 1.6,
+    quadril: [[0, a.q], [0.34, b.q], [0.5, b.q], [0.85, c(0.3, y + 0.075, z + 0.08)], [1.12, c(0.05, y + 0.02, z)], [1.25, f.q]],
+    rumo: [[0, -0.35 * s], [0.4, -0.12 * s], [1, 0]],
+    junto: [[0.5, 0], [1.2, 1]],
+    tronco: [[0, 0], [0.4, 0.26], [0.85, 0.2], [1.45, f.tronco]],
+    lado: [[0.4, 0], [0.75, -0.14 * s], [1.15, 0]],
+    pes: troca<Trilha>(
+      s,
+      [[0, a.pes[n]], [0.05, a.pes[n]], [0.18, () => a.pes[n]().lerp(b.pes[n](), 0.5).add(new THREE.Vector3(0, 0.05, 0))], [0.32, b.pes[n]], [1.2, b.pes[n]], [1.36, c(0.27, 0.36, 0.0)], [1.5, f.pes[n]]],
+      [[0, a.pes[l]], [0.2, a.pes[l]], [0.42, b.pes[l]], [0.5, b.pes[l]], [0.66, c(0.26, 0.42, 0.06)], [0.82, c(0.06, 0.66, 0.09)], [0.98, c(-0.14, 0.58, 0.09)], [1.16, f.pes[l]]],
+    ),
+    pontas: troca<Valores>(s, [[0, 0], [1.2, 0], [1.3, 0.35], [1.5, f.pontas[n]]], [[0.5, 0], [0.66, 0.4], [0.98, 0.3], [1.16, f.pontas[l]]]),
+    maos: troca<Trilha>(s, [[0, null], [0.08, null], [0.36, f.maos[n]]], [[0, null], [0.14, null], [0.48, f.maos[l]]]),
+    apoiado: [[1.02, 1], [1.4, 0]],
+    sons: [[1.38, 'click', 'click']],
+    de: p.piso(ax * s, az),
+  };
+}
+
+/** Montar na bicicleta: segura o guidão e passa a perna por trás do selim. */
+export function montaNaBicicleta(p: Palco, s: 1 | -1): Roteiro {
+  const [ax, az] = LUGAR.bike;
+  const f = dirigindo(p);
+  const a = emPe(p, ax * s, az, -0.3 * s);
+  const b = emPe(p, 0.38 * s, -0.12, -0.05 * s);
+  const c = (x: number, y: number, z: number): Onde => () => p.corpo(x * s, y, z);
+  const [n, l] = s > 0 ? [0, 1] : [1, 0];
+  const { y, z } = p.assento;
+  const chao = b.pes[n];
+  return {
+    dura: 1.7,
+    quadril: [[0, a.q], [0.34, b.q], [0.5, b.q], [0.85, c(0.24, y - 0.05, z + 0.08)], [1.12, c(0.05, y + 0.02, z + 0.02)], [1.28, f.q]],
+    rumo: [[0, -0.3 * s], [0.4, -0.05 * s], [0.75, 0.16 * s], [1.15, 0]],
+    junto: [[0.5, 0], [1.2, 1]],
+    tronco: [[0, 0], [0.4, 0.3], [0.8, 0.5], [1.4, f.tronco]],
+    lado: [[0.4, 0], [0.8, -0.2 * s], [1.15, 0]],
+    pes: troca<Trilha>(
+      s,
+      [[0, a.pes[n]], [0.05, a.pes[n]], [0.18, () => a.pes[n]().lerp(chao(), 0.5).add(new THREE.Vector3(0, 0.05, 0))], [0.32, chao], [1.18, () => chao().add(new THREE.Vector3(0, 0.03, 0))], [1.38, c(0.2, 0.3, 0.02)], [1.56, f.pes[n]]],
+      [[0, a.pes[l]], [0.2, a.pes[l]], [0.42, b.pes[l]], [0.5, b.pes[l]], [0.68, c(0.36, 0.62, -0.62)], [0.86, c(0.12, 1.06, -0.64)], [1.02, c(-0.2, 0.9, -0.44)], [1.18, c(-0.24, 0.66, -0.1)], [1.34, f.pes[l]]],
+    ),
+    pontas: troca<Valores>(s, [[0.4, 0], [0.9, 0.55], [1.18, 0.75], [1.56, f.pontas[n]]], [[0.5, 0], [0.68, 0.9], [1.02, 0.8], [1.34, f.pontas[l]]]),
+    maos: troca<Trilha>(s, [[0, null], [0.08, null], [0.36, f.maos[n]]], [[0, null], [0.14, null], [0.48, f.maos[l]]]),
+    apoiado: [[0.95, 1], [1.4, 0]],
+    sons: [[1.38, 'click', 'click']],
+    de: p.piso(ax * s, az),
+  };
+}
+
+/** Onde ficar para abrir o porta-malas (na frente) e a tampa do motor (atrás). */
+export const LUGAR_TAMPA = { capo: 2.4, tampa: -2.42 } as const;
+
+/** Abrir uma tampa do carro: abaixa, puxa pela ponta e acompanha com as duas mãos. */
+export function abreTampa(p: Palco, qual: 'capo' | 'tampa'): Roteiro {
+  const z = LUGAR_TAMPA[qual];
+  const s = Math.sign(z);
+  const rumo = s > 0 ? Math.PI : 0;
+  const { peca, ponta } = qual === 'capo' ? CAPO : TAMPA;
+  const a = emPe(p, 0, z, rumo);
+  const perto = emPe(p, 0, z - s * 0.1, rumo, qual === 'capo' ? 0.12 : 0.2);
+  const alto = emPe(p, 0, z - s * 0.02, rumo);
+  // o corpo está virado para o carro: a mão esquerda fica do lado dele
+  const mao = (l: number): Onde => () => p.corpo(ponta[0] * l * -s, ponta[1], ponta[2], peca);
+  const m = (l: number): Trilha => [[0, null], [0.34, mao(l)], [1.02, mao(l)], [1.3, null]];
+  return {
+    dura: 1.3,
+    quadril: [[0, a.q], [0.36, perto.q], [0.85, alto.q], [1.3, a.q]],
+    rumo: [[0, rumo]],
+    junto: [[0, 0]],
+    tronco: [[0, 0], [0.36, qual === 'capo' ? 0.72 : 0.85], [0.8, 0.12], [1.05, 0.04], [1.3, 0]],
+    pes: [[[0, a.pes[0]]], [[0, a.pes[1]]]],
+    maos: [m(1), m(-1)],
+    tampa: [[0.38, 0], [0.98, 1]],
+    sons: [[0.38, 'click', 'door']],
+    de: p.piso(0, z),
+  };
+}

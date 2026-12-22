@@ -2,7 +2,7 @@
 
 Jogo de mundo aberto num bairro fictício de periferia de Fortaleza em 2004. Roda no navegador, no computador e no celular.
 
-**Fase atual:** a cidade inteira (3 × 2 km) está pronta por fora, e a casa, a bodega, a padaria e as sete lojas da avenida têm interior (entrega 3a). A próxima é a 3b: os 27 veículos feitos em código, quando for pedida.
+**Fase atual:** a cidade inteira (3 × 2 km) está pronta por fora, e a casa, a bodega, a padaria e as sete lojas da avenida têm interior (entrega 3a). A 3b, dos 27 veículos feitos em código, começou: três estão prontos (Magrela, Cinquentinha e Fusquete), com animação de entrar e sair.
 
 - [Plano do mapa e das próximas entregas](docs/PLANO-DO-MAPA.md)
 - [Pesquisa e plano do jogo](docs/PLANO-DO-JOGO.md)
@@ -107,6 +107,10 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
     chega a uns 50 km/h no asfalto, sobe meio-fio baixo (não a calçada alta) e sofre na areia.
   - As rodas, os raios, o guidão, o volante e os pedais se mexem de verdade, e o personagem segura o guidão e pisa no
     pedal no lugar certo. Cada veículo tem quatro versões, da mais caprichada à mais simples, conforme a distância.
+  - **Entrar e sair com animação**: no Fusquete a pessoa abre a porta, senta e bate a porta (pelos dois lados);
+    na moto e na bicicleta, segura o guidão e passa a perna. Sem espaço em volta, entra direto.
+  - **Porta-malas e motor do Fusquete** abrem e fecham com E (ou o botão na tela): como no carro de verdade,
+    o porta-malas fica na frente e o motor atrás. Andando com a tampa aberta, ela bate e fecha.
   - **Terrenos diferentes**: asfalto é liso e rápido; calçamento trepida e segura a velocidade;
     areia derrapa e prende (até a pé você anda um pouco mais devagar); calçada é para ir devagar.
   - **Semáforo** no cruzamento da avenida com a Rua do Calçamento, com linhas de parada. O HUD mostra a

@@ -107,6 +107,8 @@ export class Pintura {
   readonly tinta = { value: new THREE.Color() };
   readonly chapa: THREE.MeshStandardMaterial;
   readonly vidro: THREE.MeshStandardMaterial;
+  /** Só para a sombra no chão: mexe as peças do mesmo jeito. */
+  readonly sombra = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
 
   constructor(cor: string) {
     this.tinta.value.set(cor);
@@ -127,5 +129,12 @@ export class Pintura {
     };
     this.chapa = faz(false);
     this.vidro = faz(true);
+    this.sombra.onBeforeCompile = (sh) => {
+      sh.uniforms.uPecas = this.pecas;
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', `#include <common>\nattribute vec4 acab;\nuniform mat4 uPecas[${PECAS}];`)
+        .replace('#include <begin_vertex>', 'vec3 transformed = (uPecas[int(acab.w * 255.0 + 0.5)] * vec4(position, 1.0)).xyz;');
+    };
+    this.sombra.customProgramCacheKey = () => 'veiculo-sombra';
   }
 }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Physics } from '../core/Physics';
 import type { Input } from '../core/Input';
+import type { Cena } from '../vehicles/embarque';
 import { CharacterModel, OUTFITS, SENTADO, type Apoio } from './CharacterModel';
 import { groundHeight } from '../world/Terrain';
 
@@ -38,6 +39,8 @@ export interface PoseAnchor {
   locked?: boolean;
   /** No veículo o corpo acompanha a carroceria (ladeira e curva): lugar do assento nela, pés e mãos. */
   veiculo?: { corpo: THREE.Object3D; assento: THREE.Vector3; apoio: () => Apoio };
+  /** Cena em andamento (entrar, sair, abrir uma tampa): é ela que põe o corpo no lugar. */
+  cena?: () => Cena | null;
 }
 
 /**
@@ -368,7 +371,10 @@ export class Player {
   private poseVisual(a: PoseAnchor): void {
     const sway = a.sway ? a.sway() : new THREE.Vector3();
     const dt = 1 / 60;
-    if (a.veiculo) {
+    const cena = a.cena?.();
+    if (cena) {
+      cena.poe(this.root, this.model, this.look, dt);
+    } else if (a.veiculo) {
       const { corpo, assento, apoio } = a.veiculo;
       const p = this.root.position.copy(assento);
       p.y -= SENTADO;
@@ -475,8 +481,15 @@ export class Player {
     return a.exit;
   }
 
+  /** Entrando, saindo ou mexendo num veículo? */
+  get emCena(): boolean {
+    return !!this.anchor?.cena?.();
+  }
+
   /** Ponto que a câmera acompanha. */
   cameraTarget(): THREE.Vector3 {
+    const cena = this.anchor?.cena?.();
+    if (cena) return cena.mira();
     if (this.anchor) {
       return this.anchor.pos.clone().add(new THREE.Vector3(0, this.anchor.kind === 'sit' ? 0.55 : 0.4, 0));
     }

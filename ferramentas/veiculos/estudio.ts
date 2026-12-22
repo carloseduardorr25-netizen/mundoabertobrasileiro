@@ -2,19 +2,12 @@
 // Quem abre é o estudio.cjs.
 import * as THREE from 'three';
 import { Pintura } from '../../src/vehicles/oficina/pintura';
-import { fazFusca } from '../../src/vehicles/oficina/fusca';
-import { fazCinquentinha } from '../../src/vehicles/oficina/cinquentinha';
-import { fazMagrela } from '../../src/vehicles/oficina/magrela';
+import { FICHAS, type NomeFeito } from '../../src/vehicles/oficina';
+import { FECHADO, type Estado } from '../../src/vehicles/oficina/ficha';
 import { LUZ } from '../../src/world/city/luz';
 
-const FAZ: Record<string, (n: 0 | 1 | 2 | 3) => { chapa: { pronta(): THREE.BufferGeometry; triangulos: number }; vidro: { pronta(): THREE.BufferGeometry; triangulos: number } | null }> = {
-  fusca: fazFusca,
-  cinquentinha: fazCinquentinha,
-  bicicleta: fazMagrela,
-};
-
 interface Foto {
-  veiculo: string;
+  veiculo: NomeFeito;
   nivel?: 0 | 1 | 2 | 3;
   cor?: string;
   /** Volta em graus (0 = de frente, 90 = lado do motorista), altura em graus, distância, para onde olha. */
@@ -24,6 +17,8 @@ interface Foto {
   mira?: [number, number, number];
   fov?: number;
   modo?: 'verso' | 'fio' | 'barro';
+  /** Portas e tampas abertas, guidão virado... */
+  estado?: Partial<Estado>;
 }
 
 const w = window as unknown as { foto: (o: Foto, larg: number, alt: number) => unknown };
@@ -38,7 +33,7 @@ const branco = new THREE.DataTexture(new Uint8Array([127, 127, 0, 0]), 1, 1);
 branco.needsUpdate = true;
 LUZ.tex.value = branco;
 
-const prontos = new Map<string, { grupo: THREE.Group; ms: number; tri: [number, number] }>();
+const prontos = new Map<string, { grupo: THREE.Group; aberto: THREE.Mesh | null; pecas: THREE.Matrix4[]; ms: number; tri: number[] }>();
 
 w.foto = (o, larg, alt) => {
   const scene = new THREE.Scene();
@@ -60,16 +55,23 @@ w.foto = (o, larg, alt) => {
   let m = prontos.get(ch);
   if (!m) {
     const t = performance.now();
-    const { chapa, vidro } = FAZ[o.veiculo](o.nivel ?? 0);
+    const { chapa, vidro, aberto } = FICHAS[o.veiculo].faz(o.nivel ?? 0) as ReturnType<(typeof FICHAS)['fusca']['faz']>;
     const pintura = new Pintura(o.cor ?? '#c8262b');
     const grupo = new THREE.Group();
     const corpo = new THREE.Mesh(chapa.pronta(), pintura.chapa);
     corpo.receiveShadow = true;
     grupo.add(corpo);
     if (vidro) grupo.add(new THREE.Mesh(vidro.pronta(), pintura.vidro));
-    m = { grupo, ms: Math.round(performance.now() - t), tri: [chapa.triangulos, vidro?.triangulos ?? 0] };
+    const dentro = aberto ? new THREE.Mesh(aberto.pronta(), pintura.chapa) : null;
+    if (dentro) grupo.add(dentro);
+    for (const q of grupo.children) q.castShadow = q !== grupo.children[1];
+    corpo.customDepthMaterial = pintura.sombra;
+    m = { grupo, aberto: dentro, pecas: pintura.pecas.value, ms: Math.round(performance.now() - t), tri: [chapa.triangulos, vidro?.triangulos ?? 0, aberto?.triangulos ?? 0] };
     prontos.set(ch, m);
   }
+  const e = { ...FECHADO, ...o.estado };
+  FICHAS[o.veiculo].mexe(m.pecas, e);
+  if (m.aberto) m.aberto.visible = e.portaE + e.portaD + e.capo + e.tampa > 0;
   scene.add(m.grupo);
   if (o.modo) {
     scene.overrideMaterial = o.modo === 'verso' ? new THREE.MeshBasicMaterial({ color: '#ff00ff', side: THREE.BackSide }) : new THREE.MeshLambertMaterial({ color: '#d8d8d8', wireframe: o.modo === 'fio' });

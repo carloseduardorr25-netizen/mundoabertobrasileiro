@@ -612,7 +612,8 @@ async function start(): Promise<void> {
     // dirigindo: câmera atrás do veículo, mais longe no carro
     const drv = garage.driving;
     cam.follow = drv && Math.abs(drv.speed) > 0.5 && drv.speed > -0.5 ? drv.heading + Math.PI : null;
-    cam.minDistance = drv ? (drv.kind === 'car' ? 6.8 : drv.kind === 'moto' ? 5.0 : 4.6) : player.flying ? 6 : 0;
+    // (durante a cena de entrar ela fica perto, para dar para ver)
+    cam.minDistance = drv && !player.emCena ? (drv.kind === 'car' ? 6.8 : drv.kind === 'moto' ? 5.0 : 4.6) : player.flying ? 6 : 0;
     // voando: dá para afastar bem e olhar quase reto para baixo
     cam.maxDistance = player.flying ? 30 : 9;
     cam.minPitch = player.flying ? -1.45 : -1.2;

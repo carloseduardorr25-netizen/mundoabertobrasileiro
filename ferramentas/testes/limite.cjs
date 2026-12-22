@@ -1,6 +1,7 @@
 // Peso na tela do celular contra o limite (150 desenhos e 300 mil triângulos) na cidade inteira:
 // os lugares do começo do jogo, por dentro e por fora, e ruas espalhadas pelo mapa, nas 4 direções.
 // uso: node limite.cjs [quantas ruas, 24] [parte/partes, 1/1] [hora, 7.5] [dia, 0] (dia 2, 18.5h: todas as lojas abertas)
+// com ABERTO=1 o carro fica com o porta-malas e o motor abertos, e entram na lista os lugares em volta dele
 const { chromium } = require('playwright');
 const DESENHOS = 150;
 const TRIANGULOS = 300000;
@@ -52,7 +53,13 @@ const LUGARES = [
       window.__quadros = (window.__quadros ?? 0) + 1;
     };
   }, [hora, dia]);
-  const todos = [...LUGARES, ...pontos].filter((_, i) => i % partes === parte - 1);
+  const emVolta = process.env.ABERTO ? await page.evaluate(() => {
+    const v = window.__game.car;
+    for (const t of Object.values(v.tampas)) t.abre = t.alvo = 1;
+    const p = v.position, l = v.left(), f = v.forward();
+    return [['frente do carro aberto', 0, 3.2], ['atrás do carro aberto', 0, -3.2], ['lado do carro aberto', 2.2, 0]].map(([n, x, z]) => [n, p.x + l.x * x + f.x * z, p.z + l.z * x + f.z * z]);
+  }) : [];
+  const todos = [...LUGARES, ...emVolta, ...pontos].filter((_, i) => i % partes === parte - 1);
   const res = [];
   for (const [nome, x, z, y] of todos) {
     await page.evaluate(([x, z, y]) => {

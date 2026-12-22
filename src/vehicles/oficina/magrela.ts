@@ -242,7 +242,7 @@ export const MAGRELA: Ficha = {
     const [dy, dz] = [braco * (1 - Math.cos(e.pedal)), -braco * Math.sin(e.pedal)];
     m[P.pedalE].makeTranslation(0, dy, dz);
     m[P.pedalD].makeTranslation(0, -dy, -dz);
-    giraEm(m[P.descanso], PEZINHO, [1, 0, 0], e.parado ? 0 : 1.35);
+    giraEm(m[P.descanso], PEZINHO, [1, 0, 0], 1.35 * (1 - e.parado));
     giraEm(m[CHAO], [0, 0, 0], [0, 0, 1], -e.tomba);
   },
   apoio(m, a) {

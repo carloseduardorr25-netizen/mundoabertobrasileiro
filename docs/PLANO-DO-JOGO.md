@@ -427,5 +427,5 @@ Cada etapa termina com algo **jogável e testável no navegador**.
 - [x] Mapa, entrega 2: casas, árvores e postes na cidade inteira
 - [x] Revisão das entregas 1 e 2: bairro completo perto da casa, ilha maior, becos, acabamento realista, jogo que salva sozinho e metade do peso no celular
 - [x] Entrega 3a: casa, bodega, padaria e as sete lojas da avenida com interior, dono e uso, dentro da Vila Nova
-- [ ] Entrega 3b: 27 veículos feitos do zero em código (prontos: Magrela, Cinquentinha e Fusquete, esperando aprovação do estilo)
+- [ ] Entrega 3b: 27 veículos feitos do zero em código (prontos: Magrela, Cinquentinha e Fusquete, com animação de entrar, montar e abrir porta-malas e motor)
 - [ ] Entregas 4 a 8: fachadas, trânsito, serviços e moradores, natureza e marcos (ver [PLANO-DO-MAPA.md](PLANO-DO-MAPA.md))

@@ -1,10 +1,11 @@
-// Entra em cada veículo pelos dois lados (motorista e carona) e sai parado.
+// Entra em cada veículo pelos dois lados (motorista e carona) e sai parado, com as cenas em tempo de jogo.
+// uso: node lados.cjs [computador | celular] [bike | car | moto]
 const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = process.argv[2] === 'celular'
     ? await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true })
-    : await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    : await browser.newContext({ viewport: { width: 640, height: 360 } });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
@@ -13,7 +14,7 @@ const { chromium } = require('playwright');
   await page.waitForFunction(() => window.__game, null, { timeout: 60000 });
   await page.click('#hud-overlay');
   const E = (f, a) => page.evaluate(f, a);
-  for (const name of ['bike', 'car', 'moto']) {
+  for (const name of process.argv[3] ? [process.argv[3]] : ['bike', 'car', 'moto']) {
     for (const side of [1, -1]) {
       await E(([name, side]) => {
         const g = window.__game, v = g[name];
@@ -29,11 +30,12 @@ const { chromium } = require('playwright');
         const btn = await page.$('.tbtn-a1');
         if (btn) await btn.tap(); else await page.keyboard.press('KeyE');
       } else await page.keyboard.press('KeyE');
-      await page.waitForTimeout(900);
-      const inside = await E(([name]) => window.__game.garage.driving === window.__game[name], [name]);
+      // espera a cena de entrar (ou montar) acabar, e depois a de sair
+      const fim = (dentro) => page.waitForFunction(([n, d]) => { const g = window.__game; return !g[n].cena && g.garage.driving === (d ? g[n] : null); }, [name, dentro], { timeout: 30000 }).then(() => true, () => false);
+      const inside = await fim(true);
       await page.keyboard.press('KeyE');
-      await page.waitForTimeout(1200);
-      const out = await E(() => window.__game.garage.driving === null);
+      const out = await fim(false);
+      await page.waitForTimeout(300);
       console.log(name.padEnd(5), side > 0 ? 'motorista' : 'carona   ', 'aviso:', JSON.stringify(prompt.slice(0, 50)), 'entrou:', inside, 'saiu:', out);
     }
   }

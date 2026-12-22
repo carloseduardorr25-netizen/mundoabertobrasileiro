@@ -1,7 +1,7 @@
 # Bairro Real: plano do mapa
 
 > Documento de planejamento do mapa novo, feito a partir da imagem de referência "Bairro 2000 – Mapa Completo – Versão 2.0".
-> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1, 2 e 3a prontas. Da 3b saíram os 3 primeiros veículos, que esperam aprovação do estilo.**
+> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1, 2 e 3a prontas. Da 3b saíram os 3 primeiros veículos, com o estilo aprovado, e as animações de entrar, montar e abrir as tampas.**
 
 O plano tem duas partes:
 
@@ -333,7 +333,7 @@ O teste `limite.cjs` mede mais 40 ruas espalhadas pela cidade, e nenhuma passa d
 | 1 | Terreno e ruas | Pronta e revisada |
 | 2 | Lotes, casas, árvores e postes | Pronta e revisada |
 | 3a | Casa, bodega, padaria e lojas dentro da Vila Nova | Pronta |
-| **3b** | **27 veículos feitos em código** | **3 prontos, esperando aprovação do estilo** |
+| **3b** | **27 veículos feitos em código** | **3 prontos com estilo aprovado; as animações esperam aprovação** |
 | 4 | Varandas e letreiros | |
 | 5 | Trânsito e ônibus | |
 | 6 | Serviços e moradores | |
@@ -441,7 +441,7 @@ A lista de 23 tinha 22 nomes. Com um caminhão a mais, os 3 barcos e o helicópt
 
 Os nomes, os preços e o jeito de conseguir são ideias: dá para mudar tudo antes de fazer cada um.
 
-**Teste de estilo (pronto): Magrela, Cinquentinha e Fusquete**
+**Teste de estilo (aprovado): Magrela, Cinquentinha e Fusquete**
 
 | Veículo | O que tem |
 |---|---|
@@ -455,14 +455,30 @@ Os nomes, os preços e o jeito de conseguir são ideias: dá para mudar tudo ant
 
 | Triângulos | Computador, de perto | Celular, de perto | Longe |
 |---|---|---|---|
-| Fusquete | 29 mil | 16 mil | 1,7 mil |
+| Fusquete | 34 mil (49 mil com algo aberto) | 19 mil (26 mil com algo aberto) | 2,4 mil |
 | Cinquentinha | 18 mil (antes 50 mil) | 10 mil | 1,6 mil |
 | Magrela | 11 mil | 6 mil | 1,2 mil |
+
+**Animações e tampas (prontas, esperando aprovação)**
+
+| O quê | Como é |
+|---|---|
+| Entrar no carro | Vai até a porta, puxa a maçaneta, abre, põe o pé dentro, abaixa a cabeça, senta, pega no puxador e bate a porta (2,4 s). Pela porta do carona, passa para o banco do motorista (3 s) |
+| Montar na moto | Segura o guidão, passa a perna entre o escudo e o selim, senta e recolhe o cavalete (1,6 s) |
+| Montar na bicicleta | Segura o guidão, passa a perna por trás do selim, senta e recolhe o descanso (1,7 s) |
+| Sair | O mesmo caminho ao contrário, um pouco mais depressa |
+| Porta-malas do Fusquete (na frente) | Abre com a mão na tampa. Dentro: estepe, tanque de gasolina, caixa de ferramentas, galão de água, macaco, triângulo e flanela |
+| Motor do Fusquete (atrás) | Abre com a mão na tampa. Dentro: motor 1300 com ventoinha, dínamo, correia, filtro de ar, carburador, bobina, distribuidor e mangueiras |
+
+- Quem está no lugar apertado, sem espaço para a porta ou para as pernas, entra e sai direto, sem animação.
+- O veículo só anda depois que a pessoa senta. Andando com uma tampa aberta, ela bate e fecha.
+- O que só aparece com algo aberto (batentes, porta-malas e motor) só é desenhado nessa hora.
+- Os outros 24 veículos usam o mesmo sistema: cada ficha diz onde ficam as portas, as tampas e os apoios.
 
 **Como vai ser feito**
 
 - Todos são **desenhados do zero em código**, sem usar os modelos 3D enviados antes.
-- Primeiro saíram o Fusca, a Cinquentinha e a bicicleta simples, para aprovar o estilo. Só depois da aprovação vêm os outros 24.
+- Primeiro saíram o Fusca, a Cinquentinha e a bicicleta simples, para aprovar o estilo, e depois as animações. Só depois da aprovação das animações vêm os outros 24.
 - Cada veículo é uma ficha: medidas, peças, cores, motor, lugares e uso. Um só código monta e dirige todos (`src/vehicles/oficina/`).
 - Cada um tem uma versão detalhada de perto, uma simples de longe e física leve. A meta é de uns 10 mil triângulos no celular.
 - Barcos só andam na água; o helicóptero usa os controles do voo.

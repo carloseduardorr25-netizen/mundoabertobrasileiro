@@ -339,7 +339,7 @@ export const CINQUENTINHA: Ficha = {
     giraEm(m[P.guidao], COLUNA.p, COLUNA.d, -e.vira);
     rodando(m[P.rodaF], [0, RAIO, EIXO_F], e.roda, m[P.guidao]);
     rodando(m[P.rodaT], [0, RAIO, EIXO_T], e.roda);
-    giraEm(m[P.descanso], PEZINHO, [1, 0, 0], e.parado ? 0 : 1.3);
+    giraEm(m[P.descanso], PEZINHO, [1, 0, 0], 1.3 * (1 - e.parado));
     giraEm(m[CHAO], [0, 0, 0], [0, 0, 1], -e.tomba);
   },
   apoio(m, a) {

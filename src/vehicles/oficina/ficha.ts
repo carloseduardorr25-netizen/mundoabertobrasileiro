@@ -18,15 +18,22 @@ export interface Estado {
   roda: number;
   /** Volta do pedal (rad). */
   pedal: number;
-  /** Parado no pezinho. */
-  parado: boolean;
+  /** Quanto está apoiado no pezinho (0 a 1). */
+  parado: number;
   /** Quanto está tombado de lado (rad). */
   tomba: number;
+  /** Portas (esquerda e direita), porta-malas e tampa do motor: 0 fechado, 1 aberto. */
+  portaE: number;
+  portaD: number;
+  capo: number;
+  tampa: number;
 }
+export const FECHADO: Estado = { vira: 0, roda: 0, pedal: 0, parado: 1, tomba: 0, portaE: 0, portaD: 0, capo: 0, tampa: 0 };
 
 /** Tudo que o jogo precisa saber de um veículo feito em código. */
 export interface Ficha {
-  faz(nivel: Nivel): { chapa: Forja; vidro: Forja | null };
+  /** Lataria, vidros e o que só aparece com alguma porta ou tampa aberta. */
+  faz(nivel: Nivel): { chapa: Forja; vidro: Forja | null; aberto?: Forja };
   /** Raio da roda (m). */
   raio: number;
   farois: Luz[];
