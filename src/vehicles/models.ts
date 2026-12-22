@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CAMADA_SOMBRA } from '../world/city/sombras';
 
 /**
@@ -86,11 +86,33 @@ interface Inteiro {
 const loader = new GLTFLoader();
 const cache = new Map<NomeModelo, Promise<Inteiro>>();
 
+/**
+ * Baixa o arquivo do modelo. Os pontos e as fotos vêm escritos dentro dele (`data:`), e a página do
+ * jogo não deixa buscar endereços assim: cada parte vira antes um arquivo na memória (`blob:`).
+ */
+async function abre(nome: NomeModelo): Promise<GLTF> {
+  const r = await fetch(`${import.meta.env.BASE_URL}models/${nome}.gltf.json`);
+  if (!r.ok) throw new Error(`${nome}: ${r.status}`);
+  const d = (await r.json()) as { buffers?: { uri?: string }[]; images?: { uri?: string }[] };
+  const partes: string[] = [];
+  for (const p of [...(d.buffers ?? []), ...(d.images ?? [])]) {
+    const m = /^data:([^;,]*);base64,/.exec(p.uri ?? '');
+    if (!m) continue;
+    p.uri = URL.createObjectURL(new Blob([bytes(p.uri!.slice(m[0].length))], { type: m[1] }));
+    partes.push(p.uri);
+  }
+  try {
+    return await loader.parseAsync(d as unknown as string, '');
+  } finally {
+    partes.forEach((u) => URL.revokeObjectURL(u));
+  }
+}
+
 /** Carrega o modelo inteiro uma vez e já deixa centralizado, no chão, na escala e virado para +z. */
 function inteiro(nome: NomeModelo): Promise<Inteiro> {
   let p = cache.get(nome);
   if (!p) {
-    p = loader.loadAsync(`${import.meta.env.BASE_URL}models/${nome}.gltf.json`).then((g) => {
+    p = abre(nome).then((g) => {
       const { length, yaw } = FICHAS[nome];
       const dentro = g.scene;
       dentro.rotation.y = yaw;
@@ -139,6 +161,12 @@ let alcance = ALCANCE.computador;
 const BAIXA = 45;
 
 const todas: Carroceria[] = [];
+
+/** Deixa a placa de vídeo preparar o desenho antes de ele aparecer (o jogo diz como). */
+let prepara: (o: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>) => Promise<unknown> = () => Promise.resolve();
+export function quemPrepara(fn: typeof prepara): void {
+  prepara = fn;
+}
 
 /** O desenho de um veículo, que troca de versão conforme a distância da câmera. */
 export class Carroceria {
@@ -203,8 +231,13 @@ export class Carroceria {
     r.visible = false;
     // se o veículo está escondido por estar longe, a peça nova nasce escondida também
     r.layers.mask = this.simples.layers.mask;
-    this.rica = r;
+    r.name = this.nome;
     this.pai.add(r);
+    // só entra na troca depois de preparada: aparecer antes travaria a tela um instante
+    const pronta = () => {
+      this.rica = r;
+    };
+    prepara(r).then(pronta, pronta);
   }
 }
 

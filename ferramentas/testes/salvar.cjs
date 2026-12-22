@@ -33,6 +33,10 @@ async function abre(ctx, comeca = true) {
 const celular = (browser) => browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
 const partes = (page) => page.evaluate(() => window.__game.salvo.foto().partes);
 const botao = (page) => page.evaluate(() => [...document.querySelectorAll('.overlay-box button')].filter((b) => b.offsetParent).map((b) => b.textContent));
+/** Espera o jogo gravar (de 5 em 5 segundos do jogo, que demoram mais com a máquina ocupada). */
+async function gravou(certo) {
+  for (let i = 0; i < 60 && !(await certo()); i++) await new Promise((r) => setTimeout(r, 500));
+}
 const guardado = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('bairro-real:jogo') || 'null'));
 
 /** Mexe em tudo o que o jogo salva (as partes escondidas dentro dos objetos, pela porta do próprio salvo). */
@@ -250,7 +254,7 @@ async function internet(browser) {
   let ctx = await naInternet(browser, nuvem);
   let page = await abre(ctx);
   await vive(page);
-  await page.waitForTimeout(6500);
+  await gravou(() => nuvem.doc?.partes.carteira.dinheiro === 123456);
   confere('foi para a internet, no lugar particular da pessoa', nuvem.doc?.partes.carteira.dinheiro === 123456, await page.evaluate(() => window.__caminho));
   const poucas = nuvem.gravou;
   await page.waitForTimeout(6000);
@@ -290,7 +294,7 @@ async function internet(browser) {
   ctx = await naInternet(browser, outra, { nega: true });
   page = await abre(ctx);
   await vive(page);
-  await page.waitForTimeout(5500);
+  await gravou(async () => (await guardado(page))?.partes.carteira.dinheiro === 123456);
   confere('sem permissão da internet: guarda só no aparelho, sem erro', outra.doc === null && (await guardado(page))?.partes.carteira.dinheiro === 123456);
   await ctx.close();
 }

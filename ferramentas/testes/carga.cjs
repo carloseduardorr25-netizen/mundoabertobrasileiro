@@ -11,8 +11,9 @@ const mobile = process.argv[2] === 'celular';
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  // (avisos do desenho por processador destas máquinas de teste não contam)
   page.on('console', (m) => {
-    if (m.type() === 'error' || (m.type() === 'warning' && !m.text().includes('deprecated') && !m.text().includes('GPU stall'))) errors.push(m.text());
+    if (m.type() === 'error' || (m.type() === 'warning' && !m.text().includes('deprecated') && !m.text().includes('GPU stall') && !m.text().includes('KHR_parallel_shader_compile'))) errors.push(m.text());
   });
   const t0 = Date.now();
   await page.goto(process.env.URL_JOGO || 'http://localhost:4173/');

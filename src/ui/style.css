@@ -109,6 +109,7 @@ body.touch .hud-bottom-left { display: none; }
 .rent.late { color: #ff6b5b; font-weight: bold; opacity: 1; }
 body.touch .clock { font-size: 20px; }
 body.touch .date, body.touch .rent { font-size: 11px; }
+body.touch .job { font-size: 11px; margin-top: 1px; }
 
 /* ---------- painel de compras ---------- */
 .panel { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
@@ -226,7 +227,7 @@ body.flying .tbtn-a2 { display: none; }
 .bm-legend .sq.agua { background: #4f8fb3; }
 .bm-legend .sq.verde { background: #7fae5f; }
 .bm-tools { position: absolute; right: max(12px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 8px; }
-.bm-tools button { width: 50px; height: 50px; border-radius: 12px; border: 2px solid rgba(255,255,255,.4); background: rgba(18,18,18,.8); color: #fff;
+.bm-tools button { width: 50px; height: 50px; padding: 0; border-radius: 12px; border: 2px solid rgba(255,255,255,.4); background: rgba(18,18,18,.8); color: #fff;
   font-size: 24px; font-weight: 800; cursor: pointer; line-height: 1; }
 .bm-tools .bm-tint { font-size: 9px; letter-spacing: .3px; }
 .bm-tools .bm-tint.on { background: #ffd21f; color: #1a1a1a; border-color: #ffd21f; }
@@ -245,6 +246,11 @@ body.flying .tbtn-a2 { display: none; }
 }
 @media (max-height: 500px) {
   .bm-legend { display: none; }
+}
+/* (tela baixa: os botões descem para não encostar no ✕) */
+@media (max-height: 400px) {
+  .bm-tools { top: auto; bottom: max(12px, env(safe-area-inset-bottom)); transform: none; gap: 7px; }
+  .bm-tools button { height: 46px; }
 }
 
 /* ---------- medidor (liga no menu) ---------- */
@@ -271,7 +277,11 @@ body.touch .medidor { left: max(8px, env(safe-area-inset-left)); transform: none
 /* celular deitado: o cartão do trabalho e os avisos não cobrem os botões */
 @media (orientation: landscape) {
   body.touch.working .hud-top-left { display: none; }
+  /* (entre o minimapa e os textos da direita) */
+  body.touch .hud-work { left: calc(max(8px, env(safe-area-inset-left)) + 112px); right: calc(max(16px, env(safe-area-inset-right)) + 176px); width: auto; max-width: 440px; margin: 0 auto; transform: none; }
   /* (o nome da rua quebra em duas linhas antes do velocímetro, que fica no meio) */
   body.touch.driving .hud-top-left { max-width: calc(50vw - 114px - max(8px, env(safe-area-inset-left)) - 92px); }
   body.touch .hud-toast { top: 166px; max-width: calc(100vw - 300px); }
+  /* (dentro do aplicativo sobram uns 310 pontos de altura: o medidor fica em duas colunas, embaixo das barras) */
+  body.touch .medidor:not([hidden]) { display: grid; grid-template-columns: auto auto; column-gap: 14px; max-width: 360px; }
 }

@@ -295,6 +295,9 @@ O programa confere os 6.246 contornos de lotes, quarteirões, regiões e serviç
 | Colisão | Chão a até 150 m do jogador; casas, muros, árvores e postes a até 92 m |
 | Sombra | Do sol, a até 34 m no celular (48 m no computador) |
 | Luz da noite | Um mapa de luz da cidade inteira no lugar de lâmpadas de verdade |
+| Sem travadinhas | Tudo o que a placa de vídeo precisa preparar fica pronto na tela de carregar. Nada é preparado no meio do jogo, nem ao anoitecer |
+| Dentro do aplicativo | A página não deixa o jogo buscar nada de fora. Tudo vem em arquivos dela mesma, e o teste `regras.cjs` abre o jogo com as mesmas regras |
+| Telas pequenas | Num celular deitado, dentro do aplicativo sobram uns 809 × 317 pontos para o jogo. O teste `telas.cjs` confere que nada se cobre nesse e em outros tamanhos |
 | Limite no celular | Até **150 peças desenhadas e 300 mil triângulos** na tela |
 | Meta | 30 quadros por segundo num celular intermediário e 60 no computador. O medidor do MENU mostra a velocidade real |
 

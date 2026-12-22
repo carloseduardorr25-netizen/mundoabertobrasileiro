@@ -31,7 +31,7 @@ import { seat } from './interaction/props';
 import { Places } from './world/Places';
 import { Garage, Vehicle } from './vehicles/Vehicle';
 import { Traffic } from './vehicles/Traffic';
-import { carregaLeves, nivelaVeiculos } from './vehicles/models';
+import { carregaLeves, nivelaVeiculos, quemPrepara } from './vehicles/models';
 import { groundHeight, terrainAt, setCity } from './world/Terrain';
 import { CityData } from './world/city/CityData';
 import { City } from './world/city/City';
@@ -79,6 +79,17 @@ async function start(): Promise<void> {
   // a neblina fecha antes do fim da câmera; no celular enxerga um pouco menos
   const fogFar = touch ? 330 : 460;
   const camera = new THREE.PerspectiveCamera(touch ? 68 : 62, window.innerWidth / window.innerHeight, 0.25, fogFar + 40);
+
+  // o modelo de um veículo chega no meio do jogo: a placa de vídeo prepara o desenho e as fotos dele
+  // aos poucos, antes de ele aparecer
+  quemPrepara(async (o) => {
+    await renderer.compileAsync(o, camera, scene);
+    for (const foto of new Set([o.material.map, o.material.metalnessMap, o.material.roughnessMap])) {
+      if (!foto) continue;
+      renderer.initTexture(foto);
+      await nextFrame();
+    }
+  });
 
   // ---------- mundo, jogador, interação ----------
   luzNosObjetos();
@@ -480,6 +491,11 @@ async function start(): Promise<void> {
     city.prime(player.position.x, player.position.z);
     assenta();
   }
+  // a placa de vídeo prepara todos os desenhos agora, e não na primeira vez que cada um aparece
+  // (se demorar demais, o jogo abre assim mesmo)
+  loading.textContent = 'Preparando os desenhos...';
+  await nextFrame();
+  await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 6000))]);
   menu.abre(resumo(), medidor.ligado);
 
   window.addEventListener('resize', () => {

@@ -85,7 +85,6 @@ export class DayNight {
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.04;
     scene.add(this.sun, this.sun.target);
-    renderer.shadowMap.autoUpdate = !sombraAlternada;
     this.crickets = audio.loop('crickets', new THREE.Vector3(), 0.22, 1e9);
   }
 
@@ -111,9 +110,14 @@ export class DayNight {
       light.color.copy(COLORS.moon);
       light.intensity = 0.6 * (1 - this.daylight);
     }
-    light.castShadow = dia;
+    // De noite a sombra não pesa nem é refeita, mas continua ligada: desligar faria a placa de vídeo
+    // preparar de novo o desenho de tudo, e o jogo travava um instante no fim da tarde e ao amanhecer.
+    light.shadow.intensity = dia ? 1 : 0;
     this.sombraEmVolta(dia ? this.sunDir : LUAR, focus);
-    if (this.sombraAlternada && this.quadro++ % 2 === 0) this.renderer.shadowMap.needsUpdate = true;
+    const mapa = this.renderer.shadowMap;
+    mapa.autoUpdate = dia && !this.sombraAlternada;
+    if (this.quadro === 0 || (dia && this.quadro % 2 === 0)) mapa.needsUpdate = true;
+    this.quadro++;
 
     this.hemi.color.copy(COLORS.hemiSkyNight).lerp(COLORS.hemiSkyDay, this.daylight);
     this.hemi.groundColor.copy(COLORS.hemiGroundNight).lerp(COLORS.hemiGroundDay, this.daylight);
