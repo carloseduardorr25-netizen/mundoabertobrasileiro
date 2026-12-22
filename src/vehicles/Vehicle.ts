@@ -278,7 +278,8 @@ export class Vehicle {
   private cabe(x: number, z: number): boolean {
     const { player, b } = this.ctx;
     const p = this.piso(x, z);
-    if (Math.abs(p.y - this.position.y) > 0.45 || !player.fits(p)) return false;
+    // (na ladeira o chão da frente já é mais alto ou mais baixo que o do meio do veículo)
+    if (Math.abs(p.y - this.position.y - z * Math.sin(this.pitch)) > 0.45 || !player.fits(p)) return false;
     // nada sólido entre ele e o veículo
     const o = this.position.setY(p.y + 0.9);
     const d = p.clone().setY(o.y).sub(o);
@@ -336,15 +337,15 @@ export class Vehicle {
     const t = this.tampas[qual];
     if (t.alvo === Number(abre)) return;
     t.alvo = Number(abre);
-    const z = LUGAR_TAMPA[qual];
-    const longe = player.root.position.distanceTo(this.piso(0, z)) > 2.5;
-    if (longe || player.anchor || !this.cabe(0, z)) {
+    // na ladeira forte a caixa do carro fica torta: um passo mais para trás
+    const z = [1, 1.05, 1.1].map((k) => LUGAR_TAMPA[qual] * k).find((q) => this.cabe(0, q));
+    if (!z || player.anchor || player.root.position.distanceTo(this.piso(0, z)) > 2.5) {
       if (abre) audio.oneShot('click', this.position);
       return;
     }
     const pes = player.root.position.clone();
     const rumo = player.facing;
-    const cena = new Cena(this.palco(), abreTampa(this.palco(), qual), !abre, { pes, rumo });
+    const cena = new Cena(this.palco(), abreTampa(this.palco(), qual, z), !abre, { pes, rumo });
     const item = this.itensDasTampas[qual === 'capo' ? 0 : 1];
     player.takePose({
       kind: 'sit',

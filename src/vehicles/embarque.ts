@@ -336,14 +336,13 @@ export function montaNaBicicleta(p: Palco, s: 1 | -1): Roteiro {
 /** Onde ficar para abrir o porta-malas (na frente) e a tampa do motor (atrás). */
 export const LUGAR_TAMPA = { capo: 2.4, tampa: -2.42 } as const;
 
-/** Abrir uma tampa do carro: abaixa, puxa pela ponta e acompanha com as duas mãos. */
-export function abreTampa(p: Palco, qual: 'capo' | 'tampa'): Roteiro {
-  const z = LUGAR_TAMPA[qual];
+/** Abrir uma tampa do carro, de pé em `z`: abaixa, puxa pela ponta e acompanha com as duas mãos. */
+export function abreTampa(p: Palco, qual: 'capo' | 'tampa', z: number = LUGAR_TAMPA[qual]): Roteiro {
   const s = Math.sign(z);
   const rumo = s > 0 ? Math.PI : 0;
   const { peca, ponta } = qual === 'capo' ? CAPO : TAMPA;
   const a = emPe(p, 0, z, rumo);
-  const perto = emPe(p, 0, z - s * 0.1, rumo, qual === 'capo' ? 0.12 : 0.2);
+  const perto = emPe(p, 0, LUGAR_TAMPA[qual] - s * 0.1, rumo, qual === 'capo' ? 0.12 : 0.2);
   const alto = emPe(p, 0, z - s * 0.02, rumo);
   // o corpo está virado para o carro: a mão esquerda fica do lado dele
   const mao = (l: number): Onde => () => p.corpo(ponta[0] * l * -s, ponta[1], ponta[2], peca);
