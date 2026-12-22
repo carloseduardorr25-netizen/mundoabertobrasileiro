@@ -114,7 +114,7 @@ function bagagem(h: Forja, nivel: Nivel): void {
 }
 
 /** Motor 1300 a ar: ventoinha, dínamo, correia, filtro de ar, bobina, distribuidor e velas. */
-function motor(h: Forja, nivel: Nivel): void {
+export function motor(h: Forja, nivel: Nivel): void {
   const seg = nivel === 0 ? 22 : 12;
   // caixa da ventoinha
   h.tinta(LATA);

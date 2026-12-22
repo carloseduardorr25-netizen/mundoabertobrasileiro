@@ -74,6 +74,10 @@ const FILA: [NomeFeito, string][] = [
   ['magrela18', '#1c7f4b'], ['magrelaMotor', '#8e1b1f'], ['popinha', '#1f4fa8'], ['titania125', '#b3131b'],
   ['titania150', '#a9afb5'], ['trovao', '#16171a'], ['motoGas', '#e8eaec'], ['motoAgua', '#4aa3d6'],
 ];
+/** Carros à espera do dono, estacionados na outra beira do campinho. */
+const CARROS: [NomeFeito, string][] = [
+  ['unico', '#8a1a22'], ['golaco', '#1f5fa8'], ['kombosa', '#b5532c'], ['opalino', '#1f4a34'], ['santino', '#f2b705'], ['viatura', '#f1f0ea'],
+];
 const NECESSIDADES: [NeedId, Icone][] = [
   ['fome', 'comer'],
   ['sede', 'agua'],
@@ -257,6 +261,8 @@ async function start(): Promise<void> {
   const moto = garage.add(new Vehicle(ctx, { id: 'cinquentinha', modelo: 'cinquentinha', name: 'Cinquentinha Jangada 50', color: '#7a1414', pos: new THREE.Vector3(-2.6, 0, 24.5), heading: Math.PI }));
   // os veículos novos esperam em fila na beira do campinho, de frente para a travessa
   for (const [i, [modelo, color]] of FILA.entries()) garage.add(new Vehicle(ctx, { id: modelo, modelo, name: MODELOS[modelo].nome, color, pos: new THREE.Vector3(-56.1, cityData.heightAt(-56.1, 37.5 + i * 1.75), 37.5 + i * 1.75), heading: Math.PI / 2 }));
+  // e os carros ficam enfileirados do outro lado, entre a calçada e a linha do campo
+  for (const [i, [modelo, color]] of CARROS.entries()) garage.add(new Vehicle(ctx, { id: modelo, modelo, name: MODELOS[modelo].nome, color, pos: new THREE.Vector3(-82.9, cityData.heightAt(-82.9, 37 + i * 6.7), 37 + i * 6.7), heading: Math.PI }));
   const traffic = new Traffic(ctx, garage);
   const places = new Places([bodega, padaria.store, ...comercio]);
   const showMoney = () => {
@@ -317,7 +323,7 @@ async function start(): Promise<void> {
     const filas: Vehicle[][] = [];
     for (const v of garage.list) {
       if (v === drv) continue;
-      const fila = filas.find((f) => f.some((q) => Math.hypot(q.position.x - v.position.x, q.position.z - v.position.z) < 3));
+      const fila = filas.find((f) => f.some((q) => Math.hypot(q.position.x - v.position.x, q.position.z - v.position.z) < (q.kind === 'car' && v.kind === 'car' ? 7.5 : 3)));
       if (fila) fila.push(v);
       else filas.push([v]);
     }
@@ -678,7 +684,7 @@ async function start(): Promise<void> {
     const drv = garage.driving;
     cam.follow = drv && Math.abs(drv.speed) > 0.5 && drv.speed > -0.5 ? drv.heading + Math.PI : null;
     // (durante a cena de entrar ela fica perto, para dar para ver)
-    cam.minDistance = drv && !player.emCena ? (drv.kind === 'car' ? 6.8 : drv.kind === 'moto' ? 5.0 : 4.6) : player.flying ? 6 : 0;
+    cam.minDistance = drv && !player.emCena ? (drv.kind === 'car' ? (drv.modelo.camera ?? 6.8) : drv.kind === 'moto' ? 5.0 : 4.6) : player.flying ? 6 : 0;
     // voando: dá para afastar bem e olhar quase reto para baixo
     cam.maxDistance = player.flying ? 30 : 9;
     cam.minPitch = player.flying ? -1.45 : -1.2;

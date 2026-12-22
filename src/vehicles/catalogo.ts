@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { V3 } from './oficina/conta';
-import type { NomeFeito } from './oficina';
+import { FICHAS, type NomeFeito } from './oficina';
 
 /** Família do veículo: decide a física, a câmera, os avisos e a cena de entrar. */
 export type VehicleKind = 'bike' | 'car' | 'moto';
@@ -35,6 +35,8 @@ export interface Modelo {
   /** Som do motor: volume, até onde se ouve (m) e o grave da marcha lenta (Hz). Sem ele, é no pedal. */
   motor?: [number, number, number];
   entrada: Entrada;
+  /** A que distância a câmera acompanha (m), nos maiores. */
+  camera?: number;
 }
 
 const lugar = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -42,6 +44,9 @@ const lugar = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const POR_TRAS = (y: number): Entrada => ({ jeito: 'cima', perna: [[0.36, 0.6, -0.52], [0.1, y, -0.5], [-0.22, y - 0.18, -0.3]] });
 /** A perna passa entre o tanque e a carga. */
 const ENTRE: Entrada = { jeito: 'cima', perna: [[0.33, 0.62, 0.02], [0.06, 1.0, -0.1], [-0.22, 0.78, -0.06]] };
+
+/** Assento desenhado na ficha do carro. */
+const banco = (n: 'unico' | 'kombosa' | 'opalino' | 'golaco' | 'santino' | 'viatura') => lugar(...FICHAS[n].assento);
 
 export const MODELOS: Record<NomeFeito, Modelo> = {
   bicicleta: {
@@ -90,5 +95,30 @@ export const MODELOS: Record<NomeFeito, Modelo> = {
   fusca: {
     kind: 'car', nome: 'Fusquete', sigla: 'F', entrada: { jeito: 'porta' }, motor: [0.3, 35, 38],
     spec: { half: [0.8, 0.6, 1.98], max: 17.5, reverse: 4.5, accel: 4.2, brake: 10, wheelBase: 2.45, steer: 0.62, seat: lugar(0.36, 0.43, -0.17), step: 0.28 },
+  },
+  unico: {
+    kind: 'car', nome: 'Unico', sigla: 'U', entrada: { jeito: 'porta' }, motor: [0.28, 35, 46],
+    spec: { half: [0.78, 0.6, 1.86], max: 20.5, reverse: 4.8, accel: 4.6, brake: 11, wheelBase: 2.36, steer: 0.62, seat: banco('unico'), step: 0.28 },
+  },
+  // carrega muito: arranca devagar
+  kombosa: {
+    kind: 'car', nome: 'Kombosa', sigla: 'K', entrada: { jeito: 'porta' }, motor: [0.33, 40, 36], camera: 7.8,
+    spec: { half: [0.86, 0.88, 2.26], max: 18, reverse: 4.3, accel: 3.5, brake: 9.5, wheelBase: 2.4, steer: 0.62, seat: banco('kombosa'), step: 0.28 },
+  },
+  opalino: {
+    kind: 'car', nome: 'Opalino 67', sigla: 'O', entrada: { jeito: 'porta' }, motor: [0.36, 46, 30], camera: 7.2,
+    spec: { half: [0.88, 0.6, 2.32], max: 26, reverse: 5, accel: 5.4, brake: 10.5, wheelBase: 2.67, steer: 0.6, seat: banco('opalino'), step: 0.28 },
+  },
+  golaco: {
+    kind: 'car', nome: 'Golaço Bolinha', sigla: 'G', entrada: { jeito: 'porta' }, motor: [0.29, 36, 43],
+    spec: { half: [0.82, 0.6, 1.9], max: 25, reverse: 5, accel: 5.6, brake: 12, wheelBase: 2.47, steer: 0.62, seat: banco('golaco'), step: 0.28 },
+  },
+  santino: {
+    kind: 'car', nome: 'Táxi Santino', sigla: 'T', entrada: { jeito: 'porta' }, motor: [0.29, 36, 40], camera: 7.2,
+    spec: { half: [0.86, 0.6, 2.28], max: 23, reverse: 5, accel: 4.9, brake: 11, wheelBase: 2.55, steer: 0.62, seat: banco('santino'), step: 0.28 },
+  },
+  viatura: {
+    kind: 'car', nome: 'Viatura', sigla: 'V', entrada: { jeito: 'porta' }, motor: [0.36, 45, 34], camera: 7.4,
+    spec: { half: [0.88, 0.75, 2.26], max: 28, reverse: 5.5, accel: 6.2, brake: 12, wheelBase: 2.72, steer: 0.6, seat: banco('viatura'), step: 0.32 },
   },
 };

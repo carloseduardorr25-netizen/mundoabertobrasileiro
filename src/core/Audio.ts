@@ -35,6 +35,13 @@ export class EngineSound {
   ) {}
 }
 
+/** Sirene da viatura (atualize pos e on). */
+export class SomDeSirene {
+  pos = new THREE.Vector3();
+  on = false;
+  gain: GainNode | null = null;
+}
+
 /** Volume geral. */
 const VOLUME = 0.8;
 
@@ -44,6 +51,7 @@ export class AudioManager {
   private buffers = new Map<LoopKind, AudioBuffer>();
   private loops: LoopSound[] = [];
   private engines: EngineSound[] = [];
+  private sirenes: SomDeSirene[] = [];
   private listener = new THREE.Vector3();
 
   constructor() {
@@ -68,6 +76,7 @@ export class AudioManager {
     this.master.connect(this.ctx.destination);
     for (const l of this.loops) this.startLoop(l);
     for (const e of this.engines) this.startEngine(e);
+    for (const s of this.sirenes) this.startSirene(s);
   }
 
   /** Jogo parado (menu aberto): baixa todos os sons. */
@@ -83,6 +92,37 @@ export class AudioManager {
     this.engines.push(e);
     if (this.ctx) this.startEngine(e);
     return e;
+  }
+
+  /** Sirene que acompanha um veículo. */
+  sirene(): SomDeSirene {
+    const s = new SomDeSirene();
+    this.sirenes.push(s);
+    if (this.ctx) this.startSirene(s);
+    return s;
+  }
+
+  private startSirene(s: SomDeSirene): void {
+    const ctx = this.ctx!;
+    // o "uuuóóó": uma onda lenta puxa a nota para cima e para baixo
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.value = 900;
+    const lenta = ctx.createOscillator();
+    lenta.type = 'sine';
+    lenta.frequency.value = 0.42;
+    const puxa = ctx.createGain();
+    puxa.gain.value = 360;
+    lenta.connect(puxa).connect(o.frequency);
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 1300;
+    f.Q.value = 0.8;
+    s.gain = ctx.createGain();
+    s.gain.gain.value = 0;
+    o.connect(f).connect(s.gain).connect(this.master);
+    o.start();
+    lenta.start();
   }
 
   private startEngine(e: EngineSound): void {
@@ -251,6 +291,7 @@ export class AudioManager {
       e.osc.frequency.setTargetAtTime(f, t, 0.08);
       e.osc2.frequency.setTargetAtTime(f * 0.5, t, 0.08);
     }
+    for (const s of this.sirenes) s.gain?.gain.setTargetAtTime(s.on ? 0.16 * this.attenuation(s.pos, 90) : 0, t, 0.05);
   }
 
   private attenuation(pos: THREE.Vector3, range: number): number {

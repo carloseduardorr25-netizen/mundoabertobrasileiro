@@ -13,7 +13,7 @@ export const FITA: Tinta = { cor: '#f2c21a', rug: 0.5 };
 export function rodaDeCarro(f: Forja, nivel: number, o: { raio: number; largura: number; aro: number; roda: Tinta; calota: number }): void {
   const { raio: R, largura: w, aro: a } = o;
   const h = w / 2;
-  const seg = [30, 30, 16, 10][nivel];
+  const seg = [30, 30, 14, 9][nivel];
   const capricho = f.capricho;
   if (nivel === 1) f.capricho = 0.75;
   // pneu
@@ -23,7 +23,7 @@ export function rodaDeCarro(f: Forja, nivel: number, o: { raio: number; largura:
   } else {
     f.torno(nivel > 0 ? [[R * 0.985, h * 0.76], [(R + a) / 2, h], [a - 0.004, h * 0.8]] : [[R * 0.985, h * 0.76], [R * 0.955, h * 0.93], [(R + a) / 2, h], [a + 0.012, h * 0.86], [a - 0.004, h * 0.8]], seg, { figura: 'lateralPneu' });
     f.torno(nivel > 0 ? [[R * 0.985, -h * 0.76], [R + 0.001, 0], [R * 0.985, h * 0.76]] : [[R * 0.985, -h * 0.76], [R, -h * 0.5], [R, h * 0.5], [R * 0.985, h * 0.76]], seg, { figura: 'piso', vira: false });
-    f.torno([[R * 0.985, -h * 0.76], [(R + a) / 2, -h], [a, -h * 0.8]], nivel > 1 ? 10 : 20, { vira: true });
+    f.torno([[R * 0.985, -h * 0.76], [(R + a) / 2, -h], [a, -h * 0.8]], nivel > 1 ? 7 : 20, { vira: true });
   }
   // aro e disco
   f.tinta(o.roda);
@@ -33,7 +33,7 @@ export function rodaDeCarro(f: Forja, nivel: number, o: { raio: number; largura:
     else f.torno([[a - 0.002, h * 0.78], [a + 0.004, h * 0.9], [a - 0.006, h * 0.92], [a - 0.016, h * 0.8], [a - 0.026, h * 0.35], [a - 0.036, h * 0.12], [a - 0.048, h * 0.16], [a * 0.62, h * 0.42], [o.calota * 0.96, h * 0.5], [o.calota * 0.9, h * 0.4]], seg);
     // costas da roda
     f.tinta({ cor: '#2a2a2b', rug: 0.8 });
-    f.torno([[a, -h * 0.8], [a * 0.9, -h * 0.2], [0.03, -h * 0.1]], nivel > 1 ? 8 : 14, { vira: true });
+    f.torno([[a, -h * 0.8], [a * 0.9, -h * 0.2], [0.03, -h * 0.1]], nivel > 1 ? 6 : 14, { vira: true });
     // janelas de ventilação
     f.tinta(ESCURO);
     const n = 8;
@@ -55,6 +55,27 @@ export function rodaDeCarro(f: Forja, nivel: number, o: { raio: number; largura:
     if (nivel > 1) f.torno([[c, h * 0.44], [c * 0.93, h * 0.66], [c * 0.62, h * 0.86], [0, h]], 12);
     else f.torno([[c, h * 0.44], [c, h * 0.56], [c * 0.93, h * 0.66], [c * 0.8, h * 0.7], [c * 0.62, h * 0.86], [c * 0.3, h * 0.98], [0, h]], 24);
   }
+}
+
+/** Calotão de plástico que cobre a roda inteira, com `n` rasgos. */
+export function calotao(f: Forja, nivel: number, aro: number, largura: number, n: number, tinta: Tinta = { cor: '#b3b7ba', rug: 0.34, metal: 0.35 }): void {
+  const h = largura / 2;
+  const a = aro + 0.004;
+  f.tinta(tinta);
+  f.torno(nivel > 1 ? [[a, h * 0.84], [a - 0.014, h * 1.02], [0, h * 1.12]] : [[a, h * 0.84], [a - 0.004, h * 0.98], [a - 0.018, h * 1.03], [a * 0.5, h * 1.1], [a * 0.26, h * 1.16], [0, h * 1.18]], [30, 24, 14, 8][nivel]);
+  if (nivel > 2) return;
+  f.tinta(ESCURO);
+  for (let k = 0; k < n; k++) {
+    const g = (k / n) * Math.PI * 2;
+    const q = ([[0.5, 0.1], [0.84, 0.21], [0.84, -0.21], [0.5, -0.1]] as V2[]).map(([r, d]) => {
+      const dg = d * (7 / n);
+      return f.v([h * (1.1 - (r - 0.5) * 0.18) + 0.0035, Math.cos(g + dg) * a * r, Math.sin(g + dg) * a * r], [1, 0, 0]);
+    });
+    f.quad(q[3], q[2], q[1], q[0]);
+  }
+  if (nivel > 1) return;
+  f.tinta(CROMO);
+  f.em([h * 1.17, 0, 0], [0, Math.PI / 2, 0], () => f.disco(a * 0.2, 14, undefined, 0.005));
 }
 
 /** Roda de raios (moto e bicicleta), de pé no plano (y, z), com o centro na origem. */

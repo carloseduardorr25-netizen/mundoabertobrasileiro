@@ -590,7 +590,7 @@ const COLUNA: V3 = [0, Math.sin(VOLANTE.giro), -Math.cos(VOLANTE.giro)];
 const DOBRADICA = { porta: { p: [0.664, 0, 0.672] as V3, abre: 1.12 }, capo: { p: [0, 1.004, 0.925] as V3, abre: 0.98 }, tampa: { p: [0, 1.012, -1.252] as V3, abre: 0.86 } };
 
 /** Onde as mãos pegam: maçaneta, quina de cima da porta, alça de puxar por dentro e a ponta de cada tampa. */
-export const PORTAS = { porta: [P.portaE, P.portaD], macaneta: [0.695, 0.885, -0.19], quina: [0.6, 1.03, -0.262], alca: [0.595, 0.838, 0.1] } as const;
+export const PORTAS = { porta: [P.portaE, P.portaD], macaneta: [0.695, 0.885, -0.19], quina: [0.6, 1.03, -0.262], alca: [0.595, 0.838, 0.1], tras: -0.285, soleira: 0.35, piso: 0.255, meia: 0.655, painel: [0.985, 0.6] } as const;
 export const CAPO = { peca: P.capo, ponta: [0.11, 0.535, 1.835] } as const;
 export const TAMPA = { peca: P.tampa, ponta: [0.12, 0.46, -1.8] } as const;
 /** Risco da porta visto de lado (z, y): acompanha o arco da janela em cima e o estribo embaixo. */
@@ -604,6 +604,11 @@ export const FUSCA: Ficha = {
   raio: RODA_Y,
   farois: [-0.545, 0.545].map((x) => ({ p: [x, 0.665, 1.8], r: [0.092, 0.092] })),
   lanternas: [-0.605, 0.605].map((x) => ({ p: [x, 0.6, -1.804], r: [0.084, 0.084] })),
+  portas: PORTAS,
+  abre: [
+    { qual: 'capo', nome: 'Porta-malas', artigo: 'o porta-malas', peca: CAPO.peca, ponta: [...CAPO.ponta], lugar: [0, 2.4], chega: 0.1, abaixa: 0.12 },
+    { qual: 'tampa', nome: 'Motor', artigo: 'o capô do motor', peca: TAMPA.peca, ponta: [...TAMPA.ponta], lugar: [0, -2.42], chega: 0.1, abaixa: 0.2 },
+  ],
   mexe(m, e) {
     for (const [p, x] of [[P.frenteE, RODA_X], [P.frenteD, -RODA_X]]) {
       const c: V3 = [x, RODA_Y, EIXO_F];

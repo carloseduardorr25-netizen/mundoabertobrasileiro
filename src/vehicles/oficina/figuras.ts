@@ -46,6 +46,32 @@ const LUGAR = {
   cilindrada150: [1920, 112, 96, 64],
   placaAluguel: [1816, 184, 160, 128],
   painelDigital: [1816, 320, 224, 160],
+  // (embaixo: carros)
+  nomeUnico: [1032, 656, 256, 64],
+  nomeKombosa: [1296, 656, 256, 64],
+  nomeOpalino: [1560, 656, 256, 64],
+  nomeGolaco: [1824, 656, 216, 64],
+  nomeSantino: [8, 832, 256, 64],
+  motor10: [272, 832, 128, 64],
+  motor16: [408, 832, 104, 64],
+  motor41: [408, 904, 104, 64],
+  placaUnico: [1032, 728, 192, 72],
+  placaKombosa: [1232, 728, 192, 72],
+  placaOpalino: [1432, 728, 192, 72],
+  placaGolaco: [1632, 728, 192, 72],
+  placaTaxi: [1832, 728, 192, 72],
+  placaViatura: [1784, 912, 192, 72],
+  taxi: [1032, 808, 256, 96],
+  policia: [1296, 808, 384, 96],
+  relogio: [1688, 808, 96, 96],
+  painelCarro: [1792, 808, 248, 96],
+  lanternaDeitada: [1032, 912, 192, 96],
+  lanternaEmPe: [1232, 912, 96, 104],
+  taximetro: [1336, 912, 160, 96],
+  brasao: [1504, 912, 104, 104],
+  fone190: [1616, 912, 160, 96],
+  frota: [8, 904, 256, 96],
+  tecido: [272, 904, 112, 112],
 } as const;
 export type NomeFigura = keyof typeof LUGAR;
 
@@ -87,6 +113,22 @@ function placa(g: G, w: number, h: number, cidade: string, a: string, b: string,
     texto(g, b, w / 2, 102, w - 20);
   } else texto(g, `${a} ${b}`, w / 2, 60, w - 28);
 }
+
+/** Placa cinza (ou vermelha, de aluguel; ou branca, do governo) de carro. */
+const placaDe = (letras: string, num: string, fundo = '#b9bcbd', tinta = '#17181a'): Desenho => (g, w, h) => {
+  g.fillStyle = fundo;
+  g.fillRect(0, 0, w, h);
+  g.strokeStyle = tinta;
+  g.lineWidth = 2;
+  g.strokeRect(4, 4, w - 8, h - 8);
+  g.fillStyle = tinta;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = 'bold 12px Arial, sans-serif';
+  texto(g, 'CE - FORTALEZA', w / 2, 14, w - 20);
+  g.font = 'bold 44px "Arial Narrow", Arial, sans-serif';
+  texto(g, `${letras} ${num}`, w / 2, 45, w - 22);
+};
 
 /** Letreiro branco de uma linha (a tinta de quem cola dá a cor). */
 const letreiro = (t: string, tam = 64, fonte = 'italic 900', letra = '"Arial Black", Arial, sans-serif'): Desenho => (g, w, h) => {
@@ -484,6 +526,176 @@ const DESENHO: Record<NomeFigura, Desenho> = {
     for (const [k, cor] of ['#2faa4a', '#2f7fd0', '#e8a11c'].entries()) {
       g.fillStyle = cor;
       g.fillRect(w * (0.52 + k * 0.14), h * 0.8, 20, 10);
+    }
+  },
+  nomeUnico: letreiro('UNICO', 46, 'italic 900'),
+  nomeKombosa: letreiro('Kombosa', 48, 'italic bold', 'Georgia, serif'),
+  nomeOpalino: letreiro('Opalino', 50, 'italic bold', '"Brush Script MT", "Segoe Script", cursive, serif'),
+  nomeGolaco: letreiro('GOLAÇO', 42, 'bold', 'Arial, sans-serif'),
+  nomeSantino: letreiro('Santino', 46, 'bold', 'Arial, sans-serif'),
+  motor10: letreiro('1.0', 46, 'italic 900'),
+  motor16: letreiro('1.6', 44, 'bold', 'Arial, sans-serif'),
+  motor41: letreiro('4100', 40, 'italic bold', 'Georgia, serif'),
+  placaUnico: placaDe('HVU', '1004'),
+  placaKombosa: placaDe('HWK', '0097'),
+  placaOpalino: placaDe('HUP', '1967'),
+  placaGolaco: placaDe('HXG', '9602'),
+  placaTaxi: placaDe('HVT', '2004', '#a5161a', '#f6f3f3'),
+  placaViatura: placaDe('HYP', '0190', '#f0f0ec', '#17181a'),
+  taxi: (g, w, h) => {
+    g.fillStyle = '#fbfaf2';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#14130f';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '900 72px "Arial Black", Arial, sans-serif';
+    texto(g, 'TÁXI', w / 2, h / 2 + 5, w - 24);
+  },
+  policia: letreiro('POLÍCIA', 74, '900'),
+  relogio: (g, w) => {
+    const c = w / 2;
+    g.fillStyle = '#0c0d0e';
+    g.fillRect(0, 0, w, w);
+    g.strokeStyle = '#eef0ea';
+    for (let k = 0; k <= 8; k++) {
+      const a = Math.PI * (0.8 + (1.4 * k) / 8);
+      g.lineWidth = k % 4 ? 2 : 4;
+      g.beginPath();
+      g.moveTo(c + Math.cos(a) * (c - 6), c + Math.sin(a) * (c - 6));
+      g.lineTo(c + Math.cos(a) * (c - 16), c + Math.sin(a) * (c - 16));
+      g.stroke();
+    }
+    g.strokeStyle = '#d8411f';
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(c, c);
+    g.lineTo(c - 18, c - 22);
+    g.stroke();
+  },
+  // painel de instrumentos: velocidade, conta-giros, combustível e as luzinhas
+  painelCarro: (g, w, h) => {
+    g.fillStyle = '#0d0e10';
+    g.fillRect(0, 0, w, h);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    for (const [x, n, m] of [[0.27, 9, 20], [0.73, 6, 1]] as const) {
+      const [cx, cy, r] = [w * x, h * 0.54, h * 0.43];
+      g.strokeStyle = g.fillStyle = '#f1f1ea';
+      g.font = 'bold 9px Arial, sans-serif';
+      for (let k = 0; k <= n * 2; k++) {
+        const a = Math.PI * (0.8 + (1.4 * k) / (n * 2));
+        g.lineWidth = k % 2 ? 1 : 2.5;
+        g.beginPath();
+        g.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+        g.lineTo(cx + Math.cos(a) * (r - (k % 2 ? 4 : 7)), cy + Math.sin(a) * (r - (k % 2 ? 4 : 7)));
+        g.stroke();
+        if (k % 2 === 0 && (n < 8 || k % 4 === 0)) g.fillText(String((k / 2) * m), cx + Math.cos(a) * (r - 14), cy + Math.sin(a) * (r - 14));
+      }
+      g.strokeStyle = '#e0451f';
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.moveTo(cx, cy);
+      g.lineTo(cx - r * 0.62, cy + r * 0.42);
+      g.stroke();
+      g.fillStyle = '#26282a';
+      g.beginPath();
+      g.arc(cx, cy, 5, 0, 7);
+      g.fill();
+    }
+    for (const [k, cor] of ['#2faa4a', '#2f7fd0', '#e8a11c', '#d8281c'].entries()) {
+      g.fillStyle = cor;
+      g.fillRect(w * 0.5 - 5, h * (0.16 + k * 0.19), 10, 7);
+    }
+  },
+  // (visto de trás: a ponta de fora fica à esquerda)
+  lanternaDeitada: (g, w, h) => {
+    g.fillStyle = '#b3140f';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#e8820e';
+    g.fillRect(0, 0, w * 0.3, h * 0.55);
+    g.fillStyle = '#e9e6df';
+    g.fillRect(w * 0.72, h * 0.06, w * 0.24, h * 0.46);
+    g.strokeStyle = 'rgba(255,255,255,0.16)';
+    g.lineWidth = 2;
+    for (let x = 8; x < w; x += 9) {
+      g.beginPath();
+      g.moveTo(x, 0);
+      g.lineTo(x, h);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(0,0,0,0.55)';
+    g.fillRect(0, h * 0.54, w, 4);
+    g.fillRect(w * 0.3, 0, 4, h * 0.55);
+    g.fillRect(w * 0.7, 0, 4, h * 0.55);
+  },
+  lanternaEmPe: (g, w, h) => {
+    g.fillStyle = '#b3140f';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#e8820e';
+    g.fillRect(0, 0, w, h * 0.3);
+    g.fillStyle = '#e9e6df';
+    g.fillRect(0, h * 0.32, w, h * 0.2);
+    g.strokeStyle = 'rgba(255,255,255,0.18)';
+    g.lineWidth = 2;
+    for (let y = 6; y < h; y += 8) {
+      g.beginPath();
+      g.moveTo(0, y);
+      g.lineTo(w, y);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(0,0,0,0.55)';
+    g.fillRect(0, h * 0.3, w, 3);
+    g.fillRect(0, h * 0.52, w, 3);
+  },
+  taximetro: (g, w, h) => {
+    g.fillStyle = '#17181a';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#2a0805';
+    g.fillRect(8, 10, w - 16, h * 0.46);
+    g.fillStyle = '#ff4a2a';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = 'bold 40px monospace';
+    g.fillText('03,20', w / 2, h * 0.36);
+    g.fillStyle = '#e8e6dc';
+    g.font = 'bold 13px Arial, sans-serif';
+    g.fillText('R$   BANDEIRA 1', w / 2, h * 0.7);
+    for (let k = 0; k < 4; k++) g.fillRect(16 + k * 34, h * 0.82, 22, 9);
+  },
+  // brasão inventado: escudo com estrela e ondas
+  brasao: (g, w, h) => {
+    forma(g, w, h, '#f0c23a', [[0.5, 0], [0.95, 0.16], [0.9, 0.62], [0.5, 1], [0.1, 0.62], [0.05, 0.16]]);
+    forma(g, w, h, '#173a78', [[0.5, 0.08], [0.87, 0.22], [0.82, 0.58], [0.5, 0.9], [0.18, 0.58], [0.13, 0.22]]);
+    const pts = Array.from({ length: 10 }, (_, k): [number, number] => {
+      const a = -Math.PI / 2 + (k * Math.PI) / 5;
+      const r = k % 2 ? 0.09 : 0.22;
+      return [0.5 + Math.cos(a) * r, 0.42 + Math.sin(a) * r];
+    });
+    forma(g, w, h, '#ffffff', pts);
+    forma(g, w, h, '#ffffff', [[0.3, 0.7], [0.5, 0.66], [0.7, 0.7], [0.66, 0.74], [0.5, 0.7], [0.34, 0.74]]);
+  },
+  fone190: (g, w, h) => {
+    letreiro('190', 80, '900')(g, w, h * 0.84);
+    g.font = 'bold 15px Arial, sans-serif';
+    texto(g, 'EMERGÊNCIA', w / 2, h * 0.88, w - 16);
+  },
+  frota: (g, w, h) => {
+    letreiro('PONTO DA AVENIDA', 26, 'bold', 'Arial, sans-serif')(g, w, h * 0.5);
+    g.font = '900 34px "Arial Black", Arial, sans-serif';
+    texto(g, '3252-0028', w / 2, h * 0.66, w - 24);
+  },
+  // tecido de banco listrado
+  tecido: (g, w, h) => {
+    const r = sorte(23);
+    g.fillStyle = '#e4e4e4';
+    g.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 7) {
+      g.fillStyle = x % 21 ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.5)';
+      g.fillRect(x, 0, 2.5, h);
+    }
+    for (let k = 0; k < 900; k++) {
+      g.fillStyle = `rgba(0,0,0,${0.04 + r() * 0.1})`;
+      g.fillRect(r() * w, r() * h, 1.5, 1.5);
     }
   },
 };

@@ -3,7 +3,7 @@ import { comLuz } from '../../world/city/luz';
 import { folhaDeFiguras } from './figuras';
 
 /** Quantas peças que se mexem um veículo pode ter (roda, guidão, volante, pedal...). */
-export const PECAS = 10;
+export const PECAS = 12;
 
 /** Cores do céu de agora, para o reflexo na lataria (quem manda é o céu do jogo). */
 export const REFLEXO = {
@@ -39,17 +39,18 @@ vec3 refletido(vec3 d, float r) {
   return mix(c, ceu, smoothstep(alto - b * 0.45, alto + b * 0.45, d.y));
 }`;
 
-function prepara(sh: THREE.WebGLProgramParametersWithUniforms, pecas: { value: THREE.Matrix4[] }, tinta: { value: THREE.Color }, vidro: boolean): void {
+function prepara(sh: THREE.WebGLProgramParametersWithUniforms, pecas: { value: THREE.Matrix4[] }, tinta: { value: THREE.Color }, acesos: { value: THREE.Vector4 }, vidro: boolean): void {
   comLuz(sh, 'objeto');
   sh.uniforms.uPecas = pecas;
   sh.uniforms.uTinta = tinta;
+  sh.uniforms.uAcesos = acesos;
   Object.assign(sh.uniforms, REFLEXO);
   sh.vertexShader = sh.vertexShader
-    .replace('#include <common>', `#include <common>\nattribute vec4 acab;\nvarying vec4 vAcab;\nvarying vec3 vLugar;\nuniform mat4 uPecas[${PECAS}];`)
-    .replace('#include <beginnormal_vertex>', 'mat4 peca = uPecas[int(acab.w * 255.0 + 0.5)];\nvec3 objectNormal = mat3(peca) * normal;')
+    .replace('#include <common>', `#include <common>\nattribute vec4 acab;\nvarying vec4 vAcab;\nvarying vec3 vLugar;\nvarying float vAceso;\nuniform vec4 uAcesos;\nuniform mat4 uPecas[${PECAS}];`)
+    .replace('#include <beginnormal_vertex>', 'int qual = int(acab.w * 255.0 + 0.5);\nmat4 peca = uPecas[qual & 15];\nvAceso = uAcesos[qual >> 4];\nvec3 objectNormal = mat3(peca) * normal;')
     .replace('#include <begin_vertex>', 'vec3 transformed = (peca * vec4(position, 1.0)).xyz;\nvAcab = acab;\nvLugar = position;');
   let f = sh.fragmentShader
-    .replace('#include <common>', `#include <common>\nvarying vec4 vAcab;\nvarying vec3 vLugar;\nuniform vec3 uTinta;\n${CEU}`)
+    .replace('#include <common>', `#include <common>\nvarying vec4 vAcab;\nvarying vec3 vLugar;\nvarying float vAceso;\nuniform vec3 uTinta;\n${CEU}`)
     // a cor do ponto guarda no quarto valor a claridade do canto (ou, no vidro, a transparência)
     .replace(
       '#include <color_fragment>',
@@ -64,6 +65,8 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.25, 0.18) * (0.35 + 0.65 *
 diffuseColor.a = 1.0;`
 }`,
     )
+    // letreiro e sirene acesos
+    .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vAceso;')
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vAcab.y;')
     .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vAcab.x;')
     .replace(
@@ -105,6 +108,8 @@ diffuseColor.a = 1.0;`
 export class Pintura {
   readonly pecas = { value: Array.from({ length: PECAS }, () => new THREE.Matrix4()) };
   readonly tinta = { value: new THREE.Color() };
+  /** Quanto brilha cada luz própria (a primeira é a de quem não acende: sempre 0). */
+  readonly acesos = { value: new THREE.Vector4() };
   readonly chapa: THREE.MeshStandardMaterial;
   readonly vidro: THREE.MeshStandardMaterial;
   /** Só para a sombra no chão: mexe as peças do mesmo jeito. */
@@ -123,7 +128,7 @@ export class Pintura {
         m.polygonOffsetFactor = m.polygonOffsetUnits = -1;
       }
       m.name = vidro ? 'vidro dos veículos' : 'lataria dos veículos';
-      m.onBeforeCompile = (sh) => prepara(sh, this.pecas, this.tinta, vidro);
+      m.onBeforeCompile = (sh) => prepara(sh, this.pecas, this.tinta, this.acesos, vidro);
       m.customProgramCacheKey = () => (vidro ? 'veiculo-vidro' : 'veiculo-chapa');
       return m;
     };
@@ -133,7 +138,7 @@ export class Pintura {
       sh.uniforms.uPecas = this.pecas;
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>\nattribute vec4 acab;\nuniform mat4 uPecas[${PECAS}];`)
-        .replace('#include <begin_vertex>', 'vec3 transformed = (uPecas[int(acab.w * 255.0 + 0.5)] * vec4(position, 1.0)).xyz;');
+        .replace('#include <begin_vertex>', 'vec3 transformed = (uPecas[int(acab.w * 255.0 + 0.5) & 15] * vec4(position, 1.0)).xyz;');
     };
     this.sombra.customProgramCacheKey = () => 'veiculo-sombra';
   }

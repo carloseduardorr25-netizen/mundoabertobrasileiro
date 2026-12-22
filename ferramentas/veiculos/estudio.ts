@@ -19,6 +19,8 @@ interface Foto {
   modo?: 'verso' | 'fio' | 'barro';
   /** Portas e tampas abertas, guidão virado... */
   estado?: Partial<Estado>;
+  /** Letreiro e as duas luzes da sirene (0 a 3). */
+  acesos?: [number, number, number];
 }
 
 const w = window as unknown as { foto: (o: Foto, larg: number, alt: number) => unknown };
@@ -33,7 +35,7 @@ const branco = new THREE.DataTexture(new Uint8Array([127, 127, 0, 0]), 1, 1);
 branco.needsUpdate = true;
 LUZ.tex.value = branco;
 
-const prontos = new Map<string, { grupo: THREE.Group; aberto: THREE.Mesh | null; pecas: THREE.Matrix4[]; ms: number; tri: number[] }>();
+const prontos = new Map<string, { grupo: THREE.Group; aberto: THREE.Mesh | null; pecas: THREE.Matrix4[]; acesos: THREE.Vector4; ms: number; tri: number[] }>();
 
 w.foto = (o, larg, alt) => {
   const scene = new THREE.Scene();
@@ -66,12 +68,13 @@ w.foto = (o, larg, alt) => {
     if (dentro) grupo.add(dentro);
     for (const q of grupo.children) q.castShadow = q !== grupo.children[1];
     corpo.customDepthMaterial = pintura.sombra;
-    m = { grupo, aberto: dentro, pecas: pintura.pecas.value, ms: Math.round(performance.now() - t), tri: [chapa.triangulos, vidro?.triangulos ?? 0, aberto?.triangulos ?? 0] };
+    m = { grupo, aberto: dentro, pecas: pintura.pecas.value, acesos: pintura.acesos.value, ms: Math.round(performance.now() - t), tri: [chapa.triangulos, vidro?.triangulos ?? 0, aberto?.triangulos ?? 0] };
     prontos.set(ch, m);
   }
   const e = { ...FECHADO, ...o.estado };
   FICHAS[o.veiculo].mexe(m.pecas, e);
-  if (m.aberto) m.aberto.visible = e.portaE + e.portaD + e.capo + e.tampa > 0;
+  m.acesos.set(0, ...(o.acesos ?? [0, 0, 0]));
+  if (m.aberto) m.aberto.visible = e.portaE + e.portaD + e.capo + e.tampa + e.atrasE + e.atrasD > 0;
   scene.add(m.grupo);
   if (o.modo) {
     scene.overrideMaterial = o.modo === 'verso' ? new THREE.MeshBasicMaterial({ color: '#ff00ff', side: THREE.BackSide }) : new THREE.MeshLambertMaterial({ color: '#d8d8d8', wireframe: o.modo === 'fio' });

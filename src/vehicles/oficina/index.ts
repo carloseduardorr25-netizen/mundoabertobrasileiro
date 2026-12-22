@@ -6,9 +6,15 @@ import { CINQUENTINHA } from './cinquentinha';
 import { type Estado, FECHADO, type Ficha } from './ficha';
 import type { Nivel } from './forja';
 import { FUSCA } from './fusca';
+import { GOLACO } from './golaco';
+import { KOMBOSA } from './kombosa';
 import { MAGRELA } from './magrela';
 import { MOTO_AGUA, MOTO_GAS, POPINHA, TITANIA125, TITANIA150, TROVAO } from './motos';
+import { OPALINO } from './opalino';
 import { Pintura } from './pintura';
+import { SANTINO } from './santino';
+import { UNICO } from './unico';
+import { VIATURA } from './viatura';
 
 /**
  * Veículos desenhados do zero, em código. Cada um tem quatro versões da mesma peça, da mais
@@ -26,6 +32,12 @@ export const FICHAS = {
   trovao: TROVAO,
   motoGas: MOTO_GAS,
   motoAgua: MOTO_AGUA,
+  unico: UNICO,
+  kombosa: KOMBOSA,
+  opalino: OPALINO,
+  golaco: GOLACO,
+  santino: SANTINO,
+  viatura: VIATURA,
 } satisfies Record<string, Ficha>;
 export type NomeFeito = keyof typeof FICHAS;
 
@@ -35,6 +47,42 @@ interface Malha {
   aberto: THREE.BufferGeometry | null;
 }
 const malhas = new Map<string, Malha>();
+
+/** Só para a sombra no celular: junta os pontos vizinhos (a menos de `passo` m) e joga fora o que some. */
+const sombras = new Map<string, THREE.BufferGeometry>();
+function vulto(nome: NomeFeito, passo: number): THREE.BufferGeometry {
+  let g = sombras.get(nome);
+  if (g) return g;
+  const de = malha(nome, 3).chapa;
+  const [p, a, i] = [de.attributes.position.array, de.attributes.acab.array, de.index!.array];
+  const novo = new Map<string, number>();
+  const [pos, acab, idx]: number[][] = [[], [], []];
+  const troca = Array.from({ length: p.length / 3 }, (_, v) => {
+    const ch = [0, 1, 2].map((e) => Math.round(p[v * 3 + e] / passo)).join() + '/' + a[v * 4 + 3];
+    let k = novo.get(ch);
+    if (k === undefined) {
+      novo.set(ch, (k = pos.length / 3));
+      pos.push(p[v * 3], p[v * 3 + 1], p[v * 3 + 2]);
+      acab.push(a[v * 4], a[v * 4 + 1], a[v * 4 + 2], a[v * 4 + 3]);
+    }
+    return k;
+  });
+  const vistos = new Set<string>();
+  for (let t = 0; t < i.length; t += 3) {
+    const q = [troca[i[t]], troca[i[t + 1]], troca[i[t + 2]]];
+    const ch = [...q].sort((x, y) => x - y).join();
+    if (q[0] === q[1] || q[1] === q[2] || q[0] === q[2] || vistos.has(ch)) continue;
+    vistos.add(ch);
+    idx.push(...q);
+  }
+  g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('acab', new THREE.BufferAttribute(new Uint8Array(acab), 4, true));
+  g.setIndex(idx);
+  g.computeBoundingSphere();
+  sombras.set(nome, g);
+  return g;
+}
 
 function malha(nome: NomeFeito, nivel: Nivel): Malha {
   const ch = `${nome}/${nivel}`;
@@ -47,8 +95,10 @@ function malha(nome: NomeFeito, nivel: Nivel): Malha {
   return m;
 }
 
+let leve = false;
 /** Fabrica todas as peças antes de o jogo começar, sem travar a tela de carregar. */
 export async function fabrica(celular: boolean, anda?: (f: number) => void): Promise<void> {
+  leve = celular;
   const fila = (Object.keys(FICHAS) as NomeFeito[]).flatMap((n) => (celular ? [1, 2, 3] : [0, 1, 2, 3]).map((k) => [n, k as Nivel] as const));
   for (const [i, [nome, nivel]] of fila.entries()) {
     malha(nome, nivel);
@@ -65,7 +115,7 @@ const ALCANCE: Record<'celular' | 'computador', [Nivel, number][]> = {
 
 /** Com muitos juntos, só os mais perto ganham o desenho caprichado: quantos podem ter cada versão (ou melhor). */
 const VAGAS: Record<'celular' | 'computador', [number, Nivel][]> = {
-  celular: [[2, 1], [5, 2]],
+  celular: [[2, 1], [4, 2]],
   computador: [[4, 0], [9, 1], [16, 2]],
 };
 
@@ -75,6 +125,8 @@ const todos: Feito[] = [];
 export class Feito {
   readonly ficha: Ficha;
   readonly pecas: THREE.Matrix4[];
+  /** Brilho do letreiro (y) e das duas turmas da sirene (z, w). */
+  readonly acesos: THREE.Vector4;
   private chapa: THREE.Mesh;
   private vidro: THREE.Mesh;
   /** Interior das portas e tampas: só aparece com alguma aberta. */
@@ -89,6 +141,7 @@ export class Feito {
     this.ficha = FICHAS[nome];
     const pintura = new Pintura(cor);
     this.pecas = pintura.pecas.value;
+    this.acesos = pintura.acesos.value;
     const longe = malha(nome, 3);
     this.chapa = new THREE.Mesh(longe.chapa, pintura.chapa);
     this.chapa.name = nome;
@@ -98,7 +151,7 @@ export class Feito {
     this.vidro.receiveShadow = true;
     this.vidro.visible = false;
     // só a câmera da sombra vê esta
-    const sombra = new THREE.Mesh(longe.chapa, new THREE.MeshBasicMaterial());
+    const sombra = new THREE.Mesh(leve ? vulto(nome, (this.ficha as Ficha).portas ? 0.12 : 0.045) : longe.chapa, new THREE.MeshBasicMaterial());
     sombra.castShadow = true;
     sombra.customDepthMaterial = pintura.sombra;
     sombra.layers.set(CAMADA_SOMBRA);
@@ -116,7 +169,7 @@ export class Feito {
 
   mexe(e: Estado): void {
     this.ficha.mexe(this.pecas, e);
-    if (this.aberto) this.aberto.visible = e.portaE + e.portaD + e.capo + e.tampa > 0;
+    if (this.aberto) this.aberto.visible = e.portaE + e.portaD + e.capo + e.tampa + e.atrasE + e.atrasD > 0;
   }
 
   apoio(assento: THREE.Vector3): Apoio {

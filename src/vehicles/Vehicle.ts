@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { PropCtx } from '../interaction/props';
 import type { Input } from '../core/Input';
-import type { EngineSound } from '../core/Audio';
+import type { EngineSound, SomDeSirene } from '../core/Audio';
 import { GRUPO_FINO } from '../core/Physics';
 import type { Interactable } from '../interaction/Interaction';
 import type { Player, PoseAnchor } from '../player/Player';
@@ -10,8 +10,9 @@ import { groundHeight, terrainAt, type TerrainInfo } from '../world/Terrain';
 import { LUZ } from '../world/city/luz';
 import type { LuzesDosVeiculos } from './models';
 import { MODELOS, twoWheels, type Modelo, type Spec, type VehicleKind } from './catalogo';
-import { Cena, LUGAR, LUGAR_TAMPA, abreTampa, entraNoCarro, montaNaBicicleta, montaNaMoto, montaPorCima, type Palco } from './embarque';
+import { Cena, LUGAR, abreDeLado, abreTampa, entraNoCarro, lugarDaPorta, montaNaBicicleta, montaNaMoto, montaPorCima, type Palco } from './embarque';
 import { Feito, type NomeFeito } from './oficina';
+import type { Abre } from './oficina/ficha';
 import { lista, num, type Dados } from '../core/Salvo';
 
 /**
@@ -77,17 +78,22 @@ export class Vehicle {
   driven = false;
   terrain: TerrainInfo;
   readonly item: Interactable;
-  private itensDasTampas: Interactable[] = [];
+  private itensDasTampas: { it: Interactable; x: number; z: number }[] = [];
+  /** Giroflex e sirene (só a viatura tem). */
+  private somDaSirene: SomDeSirene | null = null;
+  sirene = false;
   private seatWorld = new THREE.Vector3();
   private anchor: PoseAnchor | null = null;
   /** Cena em andamento: entrando, saindo ou mexendo numa tampa. */
   private cena: Cena | null = null;
   private acabou: (() => void) | null = null;
+  /** Metros do meio do carro até o ponto de entrar. */
+  private meioDaPorta = 0;
   /** Porta que a cena está mexendo. */
   private ladoDaPorta: 'portaE' | 'portaD' = 'portaE';
-  /** Porta-malas (na frente) e tampa do motor (atrás): quanto está aberto agora e para onde vai. */
-  readonly tampas = { capo: { abre: 0, alvo: 0 }, tampa: { abre: 0, alvo: 0 } };
-  private daCena: 'capo' | 'tampa' | null = null;
+  /** Tampas e portas de trás: quanto cada uma está aberta agora e para onde vai. */
+  readonly tampas: Record<Abre['qual'], { abre: number; alvo: number }> = { capo: { abre: 0, alvo: 0 }, tampa: { abre: 0, alvo: 0 }, atrasE: { abre: 0, alvo: 0 }, atrasD: { abre: 0, alvo: 0 } };
+  private daCena: Abre['qual'] | null = null;
   /** Avisado quando o jogador entra ou sai. */
   onDrive: ((v: Vehicle, driving: boolean) => void) | null = null;
 
@@ -124,7 +130,9 @@ export class Vehicle {
     this.controller.setSlideEnabled(true);
 
     this.feito = new Feito(this.group, o.modelo, o.color);
+    if (this.feito.ficha.portas) this.meioDaPorta = this.feito.ficha.portas.tras + 0.285;
     if (this.modelo.motor) this.engine = ctx.audio.engine(...this.modelo.motor);
+    if (this.feito.ficha.sirene) this.somDaSirene = ctx.audio.sirene();
     // (na bicicleta a motor os pés descansam nos pedais parados)
     if (!this.pedala) this.pedal = Math.PI / 2;
     ctx.b.scene.add(this.group);
@@ -141,7 +149,7 @@ export class Vehicle {
           return kind === 'car'
             ? [
                 { label: 'Sair do carro', run: () => this.sai() },
-                { label: 'Buzinar', run: () => this.horn() },
+                this.somDaSirene ? { label: this.sirene ? 'Desligar a sirene' : 'Ligar a sirene', run: () => (this.sirene = !this.sirene) } : { label: 'Buzinar', run: () => this.horn() },
               ]
             : kind === 'moto'
               ? [
@@ -157,21 +165,29 @@ export class Vehicle {
         return [{ label: verb, run: () => this.entra() }];
       },
     });
-    if (kind === 'car') {
-      this.itensDasTampas = (['capo', 'tampa'] as const).map((qual) => {
-        const nome = qual === 'capo' ? 'o porta-malas' : 'o capô do motor';
-        return ctx.ix.add({
-          name: qual === 'capo' ? 'Porta-malas' : 'Motor',
-          pos: new THREE.Vector3(),
-          radius: 1.25,
-          actions: () => {
-            if (this.driven || this.cena || ctx.player.anchor || Math.abs(this.speed) > 0.1) return [];
-            const abre = !this.tampas[qual].alvo;
-            return [{ label: `${abre ? 'Abrir' : 'Fechar'} ${nome}`, run: () => this.mexeTampa(qual, abre) }];
-          },
-        });
-      });
+    // tampas no mesmo lugar (motor e porta-malas da Kombosa) dividem um aviso só
+    const juntas: Abre[][] = [];
+    for (const q of this.feito.ficha.abre ?? []) {
+      const j = juntas.find(([w]) => Math.hypot(w.lugar[0] - q.lugar[0], w.lugar[1] - q.lugar[1]) < 0.7);
+      if (j) j.push(q);
+      else juntas.push([q]);
     }
+    this.itensDasTampas = juntas.map((l) => ({
+      x: l[0].lugar[0] * 0.82,
+      z: l[0].lugar[1] - (l[0].lugar[0] ? 0 : Math.sign(l[0].lugar[1]) * 0.25),
+      it: ctx.ix.add({
+        name: l.map((q) => q.nome).join(' e '),
+        pos: new THREE.Vector3(),
+        radius: l[0].lugar[0] ? 0.95 : 1.25,
+        actions: () => {
+          if (this.driven || this.cena || ctx.player.anchor || Math.abs(this.speed) > 0.1) return [];
+          return l.map((q) => {
+            const abre = !this.tampas[q.qual].alvo;
+            return { label: `${abre ? 'Abrir' : 'Fechar'} ${q.artigo}`, run: () => this.mexeTampa(q.qual, abre) };
+          });
+        },
+      }),
+    }));
     this.syncVisual(0);
   }
 
@@ -275,10 +291,16 @@ export class Vehicle {
     return !b.physics.world.castRay(new R.Ray(o, d), len, true, R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, player.collider, undefined, (c) => c.handle !== this.collider.handle && c.isEnabled());
   }
 
+  /** Onde a pessoa para antes de entrar (metros para o lado e para a frente). */
+  private get lugar(): readonly [number, number] {
+    const { portas } = this.feito.ficha;
+    return portas ? lugarDaPorta(portas) : LUGAR[this.kind as 'moto' | 'bike'];
+  }
+
   private roteiro(s: 1 | -1) {
     const p = this.palco();
     const e = this.modelo.entrada;
-    if (e.jeito === 'porta') return entraNoCarro(p, s);
+    if (e.jeito === 'porta') return entraNoCarro(p, s, this.feito.ficha.portas!);
     if (e.jeito === 'dentro') return montaNaMoto(p, s, e.alto);
     return e.jeito === 'cima' ? montaPorCima(p, s, e.perna) : montaNaBicicleta(p, s);
   }
@@ -289,7 +311,7 @@ export class Vehicle {
     if (this.driven || this.cena || player.anchor) return;
     const pes = player.root.position.clone();
     const s = pes.clone().sub(this.position).dot(this.left()) >= 0 ? 1 : -1;
-    const [x, z] = LUGAR[this.kind];
+    const [x, z] = this.lugar;
     // apertado demais para a cena: entra de uma vez
     if (!this.cabe(x * s, z)) {
       this.enter();
@@ -306,7 +328,7 @@ export class Vehicle {
   /** Sai (ou desce) com a cena completa: pela esquerda, ou pela direita se não couber. */
   sai(): void {
     if (!this.driven || !this.anchor || this.cena || !this.devagar()) return;
-    const [x, z] = LUGAR[this.kind];
+    const [x, z] = this.lugar;
     const s = ([1, -1] as const).find((q) => this.cabe(x * q, z));
     if (!s) {
       this.leave();
@@ -319,23 +341,26 @@ export class Vehicle {
     this.acabou = () => this.levanta(cena.fim, cena.rumoFim);
   }
 
-  /** Abre ou fecha o porta-malas (na frente) ou a tampa do motor (atrás). */
-  mexeTampa(qual: 'capo' | 'tampa', abre: boolean): void {
+  /** Abre ou fecha uma tampa ou porta de trás. */
+  mexeTampa(qual: Abre['qual'], abre: boolean): void {
     const { player, ix, audio } = this.ctx;
-    if (this.kind !== 'car' || this.cena) return;
+    const q = this.feito.ficha.abre?.find((w) => w.qual === qual);
+    if (!q || this.cena) return;
     const t = this.tampas[qual];
     if (t.alvo === Number(abre)) return;
     t.alvo = Number(abre);
     // na ladeira forte a caixa do carro fica torta: um passo mais para trás
-    const z = [1, 1.05, 1.1].map((k) => LUGAR_TAMPA[qual] * k).find((q) => this.cabe(0, q));
-    if (!z || player.anchor || player.root.position.distanceTo(this.piso(0, z)) > 2.5) {
+    const deLado = q.lugar[0] !== 0;
+    const onde = [1, 1.05, 1.1].map((k): [number, number] => (deLado ? [q.lugar[0] * k, q.lugar[1]] : [0, q.lugar[1] * k])).find((w) => this.cabe(...w));
+    if (!onde || player.anchor || player.root.position.distanceTo(this.piso(...onde)) > 2.5) {
       if (abre) audio.oneShot('click', this.position);
       return;
     }
     const pes = player.root.position.clone();
     const rumo = player.facing;
-    const cena = new Cena(this.palco(), abreTampa(this.palco(), qual, z), !abre, { pes, rumo });
-    const item = this.itensDasTampas[qual === 'capo' ? 0 : 1];
+    const p = this.palco();
+    const cena = new Cena(p, deLado ? abreDeLado(p, q, onde[0]) : abreTampa(p, q, onde[1]), !abre, { pes, rumo });
+    const item = this.itensDasTampas.find((w) => w.it.name.includes(q.nome))!.it;
     player.takePose({
       kind: 'sit',
       pos: cena.fim.clone().setY(cena.fim.y + 0.45),
@@ -391,7 +416,7 @@ export class Vehicle {
       cena: () => this.cena,
       onExit: () => {
         this.cena = this.acabou = null;
-        this.driven = false;
+        this.driven = this.sirene = false;
         this.anchor = null;
         ctx.ix.locked = null;
         this.onDrive?.(this, false);
@@ -518,7 +543,7 @@ export class Vehicle {
           this.ctx.audio.oneShot('bump', pos);
           this.shakeT = 0.4;
           this.bumpCool = 0.6;
-          if (this.driven && impact > 7) this.ctx.hud.toast(this.kind === 'car' ? 'Pancada! Cuidado com o carro do Joca.' : this.kind === 'moto' ? 'Eita! Quase cai da moto.' : 'Eita! Quase caiu da bicicleta.', 2);
+          if (this.driven && impact > 7) this.ctx.hud.toast(this.kind === 'car' ? this.id === 'fusca' ? 'Pancada! Cuidado com o carro do Joca.' : 'Pancada! Cuidado com o carro.' : this.kind === 'moto' ? 'Eita! Quase cai da moto.' : 'Eita! Quase caiu da bicicleta.', 2);
         }
         this.speed *= Math.max(0, ratio);
         this.vel.multiplyScalar(Math.max(0, ratio));
@@ -653,7 +678,18 @@ export class Vehicle {
     }
     const porta = cena && !this.daCena ? cena.porta : 0;
     this.roda = (this.roda + (this.speed * dt) / this.feito.ficha.raio) % (Math.PI * 2);
-    this.feito.mexe({ vira: this.steer, roda: this.roda, pedal: this.pedal, parado: parked, tomba: twoWheels(this.kind) ? this.group.rotation.z : 0, portaE: this.ladoDaPorta === 'portaE' ? porta : 0, portaD: this.ladoDaPorta === 'portaD' ? porta : 0, capo: tampas.capo.abre, tampa: tampas.tampa.abre });
+    this.feito.mexe({ vira: this.steer, roda: this.roda, pedal: this.pedal, parado: parked, tomba: twoWheels(this.kind) ? this.group.rotation.z : 0, portaE: this.ladoDaPorta === 'portaE' ? porta : 0, portaD: this.ladoDaPorta === 'portaD' ? porta : 0, capo: tampas.capo.abre, tampa: tampas.tampa.abre, atrasE: tampas.atrasE.abre, atrasD: tampas.atrasD.abre });
+    // letreiro do táxi de noite; a sirene pisca dois lampejos de cada lado
+    const { ficha, acesos } = this.feito;
+    if (ficha.letreiro) acesos.y = this.driven && this.noite() ? 1.5 : 0;
+    if (this.somDaSirene) {
+      const q = (now * 1.9) % 1;
+      const pisca = (w: number) => (this.sirene && w < 0.36 && (w % 0.18) < 0.11 ? 4 : 0);
+      acesos.z = pisca(q);
+      acesos.w = pisca((q + 0.5) % 1);
+      this.somDaSirene.on = this.sirene;
+      this.somDaSirene.pos.copy(p);
+    }
     if (this.engine) {
       this.engine.on = this.driven && !this.cena;
       this.engine.pos.copy(p);
@@ -663,12 +699,13 @@ export class Vehicle {
     }
     this.updateSeat();
     // ponto de entrar: a porta do lado em que o jogador está (quem vem da calçada chega pelo lado do carona)
+    const f = this.forward();
     const door = this.left().multiplyScalar(this.spec.half[0] + 0.35);
     const pl = this.ctx.player as Player | undefined;
     if (pl && (pl.position.x - p.x) * door.x + (pl.position.z - p.z) * door.z < 0) door.negate();
-    this.item.pos.set(p.x + door.x, p.y + (this.kind === 'car' ? 0.9 : 0.75), p.z + door.z);
-    const f = this.forward();
-    this.itensDasTampas.forEach((it, i) => it.pos.copy(p).addScaledVector(f, i ? -2.15 : 2.15).setY(p.y + 0.8));
+    this.item.pos.set(p.x + door.x, p.y + (this.kind === 'car' ? 0.9 : 0.75), p.z + door.z).addScaledVector(f, this.meioDaPorta);
+    const l = this.left();
+    for (const { it, x, z } of this.itensDasTampas) it.pos.copy(p).addScaledVector(l, x).addScaledVector(f, z).setY(p.y + 0.8);
   }
 }
 

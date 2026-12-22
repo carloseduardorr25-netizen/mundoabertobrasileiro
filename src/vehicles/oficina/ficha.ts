@@ -27,8 +27,47 @@ export interface Estado {
   portaD: number;
   capo: number;
   tampa: number;
+  /** Portas de trás (na Kombosa a da direita é a de correr). */
+  atrasE: number;
+  atrasD: number;
 }
-export const FECHADO: Estado = { vira: 0, roda: 0, pedal: 0, parado: 1, tomba: 0, portaE: 0, portaD: 0, capo: 0, tampa: 0 };
+export const FECHADO: Estado = { vira: 0, roda: 0, pedal: 0, parado: 1, tomba: 0, portaE: 0, portaD: 0, capo: 0, tampa: 0, atrasE: 0, atrasD: 0 };
+
+/** Uma tampa ou porta que se abre de fora, a pé. */
+export interface Abre {
+  qual: 'capo' | 'tampa' | 'atrasE' | 'atrasD';
+  /** Como ela se chama na tela ("Porta-malas") e no botão ("o porta-malas"). */
+  nome: string;
+  artigo: string;
+  peca: number;
+  /** Onde as mãos pegam (x = distância do meio, nas tampas). */
+  ponta: V3;
+  /** Onde a pessoa fica: x e z em volta do veículo. */
+  lugar: [number, number];
+  /** Quanto ela chega mais perto para pegar (m). */
+  chega: number;
+  /** Hora da cena em que as mãos soltam a tampa, se ela sobe mais do que o braço alcança. */
+  solta?: number;
+  /** Porta de correr: quanto ela anda para trás (m). */
+  corre?: number;
+  /** Quanto ela se abaixa para pegar (m). */
+  abaixa: number;
+}
+
+/** Medidas das portas da frente, para a cena de entrar. */
+export interface Portas {
+  porta: readonly [number, number];
+  macaneta: readonly number[];
+  quina: readonly number[];
+  alca: readonly number[];
+  /** Beirada de trás do vão da porta (z), altura da soleira e do assoalho, e meia largura na soleira. */
+  tras: number;
+  soleira: number;
+  piso: number;
+  meia: number;
+  /** Tampo do painel (y, z), onde a mão se apoia. */
+  painel: readonly [number, number];
+}
 
 /** Tudo que o jogo precisa saber de um veículo feito em código. */
 export interface Ficha {
@@ -38,6 +77,12 @@ export interface Ficha {
   raio: number;
   farois: Luz[];
   lanternas: Luz[];
+  /** Tem letreiro no teto (acende de noite)? Tem sirene? */
+  letreiro?: boolean;
+  sirene?: boolean;
+  /** Só nos carros: portas da frente e tudo que se abre de fora. */
+  portas?: Portas;
+  abre?: Abre[];
   /** Põe cada peça que se mexe no lugar (a 0 é o corpo e não muda). */
   mexe(m: THREE.Matrix4[], e: Estado): void;
   /** Onde o piloto põe os pés e as mãos, a partir do assento. */

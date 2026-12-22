@@ -44,6 +44,11 @@ export class Lataria {
     this.tv = media(k, (j) => costelas.reduce((s, c) => s + tam(menos(c[j], c[j - 1])), 0) / m);
   }
 
+  /** Outra chapa, com cada ponto da tabela levado por `fn` (o forro, um dedo para dentro). */
+  levada(fn: (p: V3) => V3): Lataria {
+    return new Lataria(this.costelas.map((c) => c.map(fn)));
+  }
+
   em = (u: number, v: number): V3 => {
     const { tu, tv, costelas } = this;
     u = entre(u, 0, 1);

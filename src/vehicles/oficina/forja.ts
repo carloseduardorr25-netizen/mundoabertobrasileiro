@@ -45,6 +45,7 @@ export class Forja {
   private c: number[] = [];
   private a: number[] = [];
   private t: number[] = [];
+  private z: number[] = [];
   private i: number[] = [];
   private cor: V3 = [1, 1, 1];
   private metal = 0;
@@ -54,6 +55,8 @@ export class Forja {
   private m = new THREE.Matrix4();
   /** Peça que se mexe (roda, guidão...) dos próximos pontos. */
   peca = 0;
+  /** Luz própria dos próximos pontos: 0 não acende, 1 letreiro, 2 e 3 as duas turmas da sirene. */
+  luz = 0;
   /** Capricho das curvas (1 = todo; menos que 1 = menos gomos nas peças roliças e caixas de quina viva). */
   capricho = 1;
   private gomos(n: number, min: number): number {
@@ -102,8 +105,23 @@ export class Forja {
       const pc = this.a[w + 3];
       this.a.push(this.a[w], this.a[w + 1], this.a[w + 2], pecas[pc] ?? pc);
       this.t.push(this.t[v * 2], this.t[v * 2 + 1]);
+      this.z.push(this.z[v]);
     }
     for (let k = i0; k < i1; k += 3) this.i.push(this.i[k] + v1 - v0, this.i[k + 2] + v1 - v0, this.i[k + 1] + v1 - v0);
+  }
+
+  /** Tudo que `fn` fizer sai só do outro lado (sem cópia), como num espelho. */
+  outroLado(fn: () => void, pecas: Record<number, number> = {}): void {
+    const v0 = this.pontos;
+    const i0 = this.i.length;
+    fn();
+    for (let v = v0; v < this.pontos; v++) {
+      this.p[v * 3] *= -1;
+      this.n[v * 3] *= -1;
+      const w = v * 4 + 3;
+      this.a[w] = pecas[this.a[w]] ?? this.a[w];
+    }
+    for (let k = i0; k < this.i.length; k += 3) [this.i[k + 1], this.i[k + 2]] = [this.i[k + 2], this.i[k + 1]];
   }
 
   /** Põe um ponto e devolve o número dele. */
@@ -116,6 +134,7 @@ export class Forja {
     this.c.push(this.cor[0] * k, this.cor[1] * k, this.cor[2] * k, this.opaco);
     this.a.push(this.metal, this.rug, this.lataria, this.peca);
     this.t.push(uv[0], uv[1]);
+    this.z.push(this.luz);
     return this.pontos - 1;
   }
 
@@ -415,7 +434,8 @@ export class Forja {
       a[v] = this.a[v] * 255;
       a[v + 1] = this.a[v + 1] * 255;
       a[v + 2] = this.a[v + 2] * 255;
-      a[v + 3] = this.a[v + 3];
+      // (a peça e a luz dela dividem o mesmo número)
+      a[v + 3] = this.a[v + 3] + this.z[v / 4] * 16;
     }
     g.setAttribute('acab', new THREE.BufferAttribute(a, 4, true));
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.t), 2));
