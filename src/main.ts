@@ -3,11 +3,12 @@ import { Physics } from './core/Physics';
 import { Input } from './core/Input';
 import { AudioManager } from './core/Audio';
 import { GameClock } from './core/GameClock';
+import { Ceu } from './world/Ceu';
 import { DayNight } from './world/DayNight';
 import { Builder } from './world/Builder';
 import { DetailCull } from './world/DetailCull';
-import { buildVilaVerde } from './world/VilaVerde';
-import { buildPlayerHouse } from './world/PlayerHouse';
+import { montaComeco } from './world/Comeco';
+import { HOUSE, buildPlayerHouse } from './world/PlayerHouse';
 import { Player } from './player/Player';
 import { ThirdPersonCamera } from './player/ThirdPersonCamera';
 import { Interactions } from './interaction/Interaction';
@@ -30,6 +31,8 @@ import { Traffic } from './vehicles/Traffic';
 import { terrainAt, setCity } from './world/Terrain';
 import { CityData } from './world/city/CityData';
 import { City } from './world/city/City';
+import { Lagoa } from './world/city/Lagoa';
+import { acendeAsDePerto, lugarFechado, luzNosObjetos } from './world/city/luz';
 import { Minimap } from './ui/Minimap';
 import { BigMap, type MapPoi } from './ui/BigMap';
 import { nomeDaVia } from './world/city/CityData';
@@ -68,20 +71,32 @@ async function start(): Promise<void> {
   const camera = new THREE.PerspectiveCamera(touch ? 68 : 62, window.innerWidth / window.innerHeight, 0.25, fogFar + 40);
 
   // ---------- mundo, jogador, interação ----------
-  const city = new City(cityData, scene, physics, {
-    loadRadius: touch ? 375 : 500,
-    colliderRadius: 150,
-    propShadows: !touch,
-    detailRadius: touch ? 120 : 220,
-    wireRadius: touch ? 150 : 260,
-  });
+  luzNosObjetos();
+  const ceu = new Ceu();
+  const alcanceSombra = touch ? 34 : 48;
+  const city = new City(
+    cityData,
+    scene,
+    physics,
+    {
+      loadRadius: touch ? 375 : 500,
+      colliderRadius: 150,
+      propRadius: 92,
+      shadowRadius: alcanceSombra * 1.4,
+      detailRadius: touch ? 120 : 220,
+      wireRadius: touch ? 110 : 160,
+    },
+    ceu.cores,
+  );
   const builder = new Builder(scene, physics);
-  const info = buildVilaVerde(builder);
+  const info = montaComeco(builder, city);
+  const lagoa = new Lagoa(builder, city);
+  city.iluminar(lagoa.lampadas);
   const input = new Input(renderer.domElement);
   const hud = new Hud(touch);
   const audio = new AudioManager();
   const clock = new GameClock();
-  const dayNight = new DayNight(scene, renderer, builder, audio, touch ? 1024 : 2048, touch ? 32 : 45, fogFar);
+  const dayNight = new DayNight(scene, renderer, ceu, audio, touch ? 1024 : 2048, alcanceSombra, fogFar, touch);
 
   // o jogador é criado depois da casa (o spawn fica lá dentro), mas os objetos
   // da casa precisam de uma referência a ele: usamos um "atalho" preguiçoso
@@ -90,7 +105,7 @@ async function start(): Promise<void> {
   const wallet = new Wallet();
   const panel = new ShopPanel();
   const needs = new Needs();
-  const meter = new PowerMeter({ x0: -16.5, x1: -6.5, z0: 13, z1: 27.3 });
+  const meter = new PowerMeter(HOUSE);
   const household = new Household(meter);
   const bag = new BagPanel(wallet, needs);
   const openBag = () => bag.open((_id, msg) => hud.toast(msg));
@@ -118,12 +133,13 @@ async function start(): Promise<void> {
   const padaria = buildPadaria(ctx, info.padariaX);
   payphone(ctx, new THREE.Vector3(22, 1.45, 7.95));
   job.onEvent((msg) => hud.toast(msg, 6));
-  buildSocorro(ctx, household);
+  buildSocorro(ctx, household, info.vizinha);
   household.onEvent((msg) => hud.toast(msg, 7));
   // cadeiras e bancos da rua: todos dá para sentar
   for (const st of builder.seats) seat(ctx, st.name, st.pos, st.yaw, () => [], 'Sentar', 0.6);
-  // sombra das árvores refresca de dia
-  for (const sh of builder.shades) needs.addSource('calor', sh.pos, sh.radius, -18, () => clock.hour > 8 && clock.hour < 17);
+  // a luz dos postes não entra na casa nem nas lojas
+  lugarFechado(0, HOUSE.x0, HOUSE.z0, HOUSE.x1, HOUSE.z1);
+  [bodega, padaria.store].forEach((s, i) => lugarFechado(i + 1, s.x0, s.zb, s.x1, s.zf));
   const inHouse = (pp: THREE.Vector3) => meter.inside(pp);
   needs.onEvent((ev) => {
     if (ev.kind === 'warn') hud.toast(ev.text, 4);
@@ -153,7 +169,7 @@ async function start(): Promise<void> {
   const car = garage.add(new Vehicle(ctx, { kind: 'car', name: 'Fusca do primo Joca', color: '#c8262b', pos: new THREE.Vector3(2.4, 0, 31), heading: Math.PI }));
   const moto = garage.add(new Vehicle(ctx, { kind: 'moto', name: 'Cinquentinha 50cc', color: '#7a1414', pos: new THREE.Vector3(-2.6, 0, 24.5), heading: Math.PI }));
   const traffic = new Traffic(ctx, garage);
-  const places = new Places(info.shopFronts);
+  const places = new Places(info.lojas);
   const showMoney = () => {
     const d = wallet.totalDebt();
     hud.setMoney(brl(wallet.cents), d > 0 ? `Fiado: ${brl(d)}` : null);
@@ -166,10 +182,10 @@ async function start(): Promise<void> {
   cam.yaw = 0;
   cam.pitch = -0.3;
 
-  // peças de cenário do protótipo: junta por material (menos chamadas de desenho no celular)
-  const baked = builder.bake();
-  // gente, carros e móveis longe da câmera somem (voltam ao chegar perto)
-  const detail = new DetailCull(scene, touch ? 45 : 90);
+  // peças de cenário do começo do jogo: junta por material (menos chamadas de desenho no celular)
+  const baked = builder.bake(city.nearMat);
+  // gente e carros longe da câmera somem (voltam ao chegar perto), e também os interiores vistos de fora
+  const detail = new DetailCull(scene, touch ? 45 : 90, builder.comodos);
 
   const touchUi = touch ? new TouchControls(input) : null;
   const minimap = new Minimap(cityData, touch);
@@ -307,11 +323,12 @@ async function start(): Promise<void> {
   let lastNeedMin = clock.minutes;
   const INDOORS = new Set(['Sua casa (alugada)', 'Bodega do Seu Zé', 'Padaria Pão Quente']);
   // último lugar seguro (no chão seco), para voltar se cair na água funda ou por um buraco
-  const safeFoot = info.spawn.clone();
+  const safeFoot = new THREE.Vector3(-5.2, 1.65, 14);
   const safeCar = new Map<Vehicle, { pos: THREE.Vector3; heading: number }>();
   let safeT = 0;
   let zoneT = 0;
   let zoneName = '';
+  let naSombra = false;
   const needOrder: NeedId[] = ['fome', 'sede', 'energia', 'higiene', 'calor', 'diversao'];
 
   function frame(now: number): void {
@@ -389,7 +406,8 @@ async function start(): Promise<void> {
     if (player.flying && alt < 40) city.solidify(p.x, p.z);
     // a sombra fica no chão embaixo de quem voa alto
     const focus = alt > 15 ? new THREE.Vector3(p.x, p.y - alt + 15, p.z) : p;
-    dayNight.update(clock, focus, camera.position);
+    dayNight.update(dt, clock, focus, camera.position);
+    acendeAsDePerto(camera.position);
     city.setNight(dayNight.lampsOn ? 1 : 0, dayNight.windowsOn ? 1 : 0);
     // necessidades, luz e contas
     const hours = Math.max(0, clock.minutes - lastNeedMin) / 60;
@@ -400,6 +418,7 @@ async function start(): Promise<void> {
       lying: player.anchor?.kind === 'lie',
       sitting: player.anchor?.kind === 'sit',
       indoors: !!zoneNow && INDOORS.has(zoneNow.name),
+      sombra: naSombra,
       sun: Math.max(0, Math.sin((Math.PI * (clock.hour - 5.5)) / 12)),
       working: job.onDuty,
     });
@@ -429,10 +448,12 @@ async function start(): Promise<void> {
     job.update(clock);
     hud.setJob(job.hired ? `Padaria: ${job.nextShiftText(clock).toLowerCase()}` : null);
 
-    // onde estou: lugar do protótipo, ou a rua e o bairro da cidade
+    // onde estou: lugar com nome no começo do jogo, ou a rua e o bairro da cidade
     zoneT -= dt;
     if (zoneT <= 0) {
       zoneT = 0.3;
+      // a sombra das árvores refresca
+      naSombra = !player.flying && city.naSombra(p.x, p.z);
       const zone = info.zones.find((z) => p.x >= z.minX && p.x <= z.maxX && p.z >= z.minZ && p.z <= z.maxZ);
       if (zone) zoneName = zone.name;
       else {
@@ -450,6 +471,8 @@ async function start(): Promise<void> {
       hud.toast('Você chegou no ponto marcado.', 3);
     }
     city.update(p.x, p.z, p.y);
+    city.agua.update(dt);
+    lagoa.update(camera.position);
     minimap.update(dt, p.x, p.z, cam.yaw, drv ? drv.heading : player.facing, drv ? Math.abs(drv.speed) : player.flying ? player.speed : 0, alt);
 
     fpsFrames++;
@@ -471,7 +494,7 @@ async function start(): Promise<void> {
       // o mapa cobre a tela toda: não precisa desenhar o mundo atrás
       bigMap.update(dt, input);
     } else {
-      detail.update(dt, camera.position);
+      detail.update(dt, camera.position, player.cameraTarget());
       renderer.render(scene, camera);
     }
     input.endFrame();

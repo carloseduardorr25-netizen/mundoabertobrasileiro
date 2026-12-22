@@ -4,6 +4,7 @@ import type { Action } from '../interaction/Interaction';
 import { CharacterModel } from '../player/CharacterModel';
 import { brl } from '../economy/Wallet';
 import type { Household } from '../economy/Household';
+import type { CasaComPorta } from './city/portas';
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -16,14 +17,16 @@ const FALAS = [
 ];
 
 /**
- * Dona Socorro, a dona da casa do jogador. Mora na casa vizinha. De manhã e
+ * Dona Socorro, a dona da casa do jogador. Mora na casa vizinha (`casa`, que vem do mapa). De manhã e
  * no fim da tarde fica sentada na calçada na cadeira de balanço; no resto do
  * tempo atende na porta (até as 22h). Recebe o aluguel e a conta de luz.
  */
-export function buildSocorro(ctx: PropCtx, home: Household): void {
+export function buildSocorro(ctx: PropCtx, home: Household, casa: CasaComPorta | null): void {
   const b = ctx.b;
-  const seatPos = v(-5.35, 0.45, 29.6);
-  const doorPos = v(-6.3, 0.45, 31.1);
+  const pz = casa?.porta.z ?? 31.1;
+  // a cadeira fica encostada na parede, do lado da porta que tem mais fachada
+  const seatPos = v(-5.75, 0.45, pz + ((casa?.z ?? 29) >= pz ? 1.7 : -1.7));
+  const doorPos = v(-6.3, 0.45, pz);
   // cadeira de balanço de fio na calçada
   const f = { x: seatPos.x, z: seatPos.z, rotY: Math.PI / 2 };
   const fio = b.mat('#d23a2e', { roughness: 0.5 });

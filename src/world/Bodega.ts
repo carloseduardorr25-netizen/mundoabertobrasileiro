@@ -32,6 +32,8 @@ export function buildBodega(ctx: ShopCtx, cx: number): Storefront {
     cx,
     w: 8,
     ext: '#c9e6b5',
+    barra: '#2b5d12',
+    dentro: 'prateleiras',
     int: '#f4e9c9',
     floor: '#9c3b2c',
     sign: 'BODEGA DO SEU ZÉ',

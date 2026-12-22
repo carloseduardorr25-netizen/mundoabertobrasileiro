@@ -10,6 +10,7 @@ import type { Outfit } from '../player/CharacterModel';
 import type { Wallet } from '../economy/Wallet';
 import type { Needs } from '../economy/Needs';
 import type { PowerMeter } from '../economy/Household';
+import { LuzDeDentro } from '../world/city/luz';
 
 /** Tudo que um objeto usável precisa para funcionar. */
 export interface PropCtx {
@@ -32,7 +33,7 @@ export interface PropCtx {
 /** Tem energia elétrica aqui? Se não, avisa. */
 export function hasPower(ctx: PropCtx, pos: THREE.Vector3): boolean {
   if (!ctx.meter || ctx.meter.powered(pos)) return true;
-  ctx.hud.toast('Sem luz! A Coelce cortou a energia. Pague a conta com a Dona Socorro.');
+  ctx.hud.toast('Sem luz! A companhia cortou a energia. Pague a conta com a Dona Socorro.');
   ctx.audio.oneShot('click', pos);
   return false;
 }
@@ -41,10 +42,10 @@ const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 // ------------------------------------------------------------------ luz
 
-/** Luz de um cômodo: lâmpada fluorescente no teto + luz pontual. */
+/** Luz de um cômodo: lâmpada fluorescente no teto. */
 export class RoomLight {
   on = false;
-  private light: THREE.PointLight;
+  private light: LuzDeDentro;
   private lampMat: THREE.MeshStandardMaterial;
 
   constructor(
@@ -63,9 +64,8 @@ export class RoomLight {
     base.position.copy(pos).add(v(0, 0.04, 0));
     base.rotation.y = rotY;
     ctx.b.scene.add(base);
-    this.light = new THREE.PointLight(color, 0, 10, 1.3);
+    this.light = new LuzDeDentro(color, 0, 10, 1.3);
     this.light.position.copy(pos).add(v(0, -0.25, 0));
-    ctx.b.scene.add(this.light);
   }
 
   set(on: boolean): void {
@@ -368,7 +368,7 @@ export class TubeTV {
   private t = 0;
   private redraw = 0;
   private sound;
-  private glow: THREE.PointLight;
+  private glow: LuzDeDentro;
   static CHANNELS = ['Novela das 8', 'Futebol: Verdão x Tubarão', 'Jornal da Noite', 'Chuvisco'];
 
   constructor(
@@ -409,9 +409,8 @@ export class TubeTV {
     bombril.position.set(-0.26, 1.06, -0.2);
     g.add(body, back, screen, knob, knob2, ant, ant2, bombril);
     ctx.b.scene.add(g);
-    this.glow = new THREE.PointLight('#9fb8ff', 0, 4, 2);
+    this.glow = new LuzDeDentro('#9fb8ff', 0, 4, 2);
     this.glow.position.copy(pos).add(v(Math.sin(yaw) * 0.6, 0.35, Math.cos(yaw) * 0.6));
-    ctx.b.scene.add(this.glow);
     this.sound = ctx.audio.loop('tv', pos, 0.35, 9);
 
     const front = pos.clone().add(v(Math.sin(yaw) * 0.6, 0.3, Math.cos(yaw) * 0.6));
@@ -866,9 +865,8 @@ export function stove(ctx: PropCtx, pos: THREE.Vector3, yaw: number): { lit: () 
   const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.12, 16), ctx.b.mat('#9aa0a6', { metalness: 0.7, roughness: 0.3 }));
   pan.position.copy(burners[0]).add(v(0, 0.1, 0));
   ctx.b.scene.add(pan);
-  const glow = new THREE.PointLight('#6f9bff', 0, 2.5, 2);
+  const glow = new LuzDeDentro('#6f9bff', 0, 2.5, 2);
   glow.position.copy(pos).add(v(0, 1.05, 0));
-  ctx.b.scene.add(glow);
   const sound = ctx.audio.loop('flame', burners[0], 0.25, 6);
   let lit = 0;
   const apply = () => {
@@ -946,10 +944,9 @@ export function fridge(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
   magnet.position.set(0.3, 1.3, 0.051);
   pivot.add(door, handle, magnet);
   ctx.b.scene.add(pivot);
-  const light = new THREE.PointLight('#eaf6ff', 0, 1.6, 2);
+  const light = new LuzDeDentro('#eaf6ff', 0, 1.6, 2);
   const [lx, lz] = ctx.b.toWorld(f, 0, 0.1);
   light.position.set(lx, pos.y + 1.4, lz);
-  ctx.b.scene.add(light);
 
   let open = false;
   let angle = 0;

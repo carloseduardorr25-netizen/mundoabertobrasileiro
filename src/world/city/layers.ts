@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { comLuz } from './luz';
+import { LE_COR } from './malha';
 
 /**
  * Texturas do chão da cidade (asfalto, calçamento, calçada, terra...), todas numa textura em
@@ -62,6 +64,8 @@ export function pisoLayer(piso: string): LayerName {
       return 'pedra_portuguesa';
     case 'escada':
       return 'escada';
+    case 'bloquete':
+      return 'bloquete';
     default:
       return 'asfalto';
   }
@@ -363,12 +367,15 @@ export function layerMaterial(offset = 0): THREE.MeshLambertMaterial {
   }
   m.onBeforeCompile = (sh) => {
     sh.uniforms.tLayers = { value: tex };
+    // a camada vem no quarto byte da cor (ver geo.ts)
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float layer;\nattribute vec2 uvL;\nflat varying float vLayer;\nvarying vec2 vUvL;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLayer = layer;\nvUvL = uvL;');
+      .replace('#include <common>', '#include <common>\nattribute vec2 uvL;\nflat varying float vLayer;\nvarying vec2 vUvL;')
+      .replace('#include <color_vertex>', LE_COR + '\nvLayer = floor(color.a * 255.0 + 0.5);\nvColor.a = 1.0;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvUvL = uvL;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform highp sampler2DArray tLayers;\nflat varying float vLayer;\nvarying vec2 vUvL;')
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= texture(tLayers, vec3(vUvL, vLayer)).rgb;');
+    comLuz(sh, 'chao');
   };
   m.customProgramCacheKey = () => 'cidade-camadas';
   return m;

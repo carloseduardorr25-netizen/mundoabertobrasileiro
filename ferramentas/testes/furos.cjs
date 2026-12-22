@@ -17,10 +17,11 @@ const { chromium } = require('playwright');
     for (const b of city.blocks.values()) {
       if (!b.surface) continue;
       const geo = b.surface.geometry;
-      const P = geo.attributes.position.array, L = geo.attributes.layer.array, I = geo.index.array;
+      const P = geo.attributes.position.array, C = geo.attributes.color.array, I = geo.index.array;
+      const L = (i) => C[i * 4 + 3]; // a camada da textura vai no quarto byte da cor
       for (let t = 0; t < I.length; t += 3) {
         const a = I[t], bb = I[t + 1], c = I[t + 2];
-        if (!ROAD.has(L[a])) continue;
+        if (!ROAD.has(L(a))) continue;
         // só superfícies quase horizontais (pula paredes)
         const ax = P[a * 3], ay = P[a * 3 + 1], az = P[a * 3 + 2];
         const bx = P[bb * 3], by = P[bb * 3 + 1], bz = P[bb * 3 + 2];
@@ -41,7 +42,7 @@ const { chromium } = require('playwright');
           const yr = l1 * ay + l2 * by + l3 * cy;
           const H = d.heights[i * d.nx + j];
           const ex = H - yr;
-          if (ex > 0) { bad++; if (ex > 0.1) bad10++; spots.push([+x.toFixed(1), +z.toFixed(1), +ex.toFixed(3), L[a]]); }
+          if (ex > 0) { bad++; if (ex > 0.1) bad10++; spots.push([+x.toFixed(1), +z.toFixed(1), +ex.toFixed(3), L(a)]); }
         }
       }
     }

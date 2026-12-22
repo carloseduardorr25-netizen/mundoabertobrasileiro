@@ -1,0 +1,140 @@
+import * as THREE from 'three';
+
+/** Cores do céu agora, para o céu e para o reflexo na água (as mesmas caixinhas de valor nos dois). */
+export interface CoresDoCeu {
+  [nome: string]: THREE.IUniform;
+  uTopo: THREE.IUniform<THREE.Color>;
+  uHor: THREE.IUniform<THREE.Color>;
+  uSol: THREE.IUniform<THREE.Color>;
+  uDir: THREE.IUniform<THREE.Vector3>;
+  uDia: THREE.IUniform<number>;
+}
+
+const C = (h: string) => new THREE.Color(h);
+/** Noite, dia e nascer/pôr do sol. */
+const TOPO = [C('#03060f'), C('#2f7fd0'), C('#3f5f9a')];
+const HOR = [C('#0b1220'), C('#c3dbea'), C('#f0b487')];
+
+/** Desenho das nuvens: ruído em cinco tamanhos, sem emenda na borda. */
+function nuvens(): THREE.DataTexture {
+  const N = 256;
+  const val = new Float32Array(N * N);
+  let seed = 9;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const macio = (t: number) => t * t * (3 - 2 * t);
+  let forca = 1;
+  let total = 0;
+  for (let f = 4; f <= 64; f *= 2) {
+    const g = Array.from({ length: f * f }, rnd);
+    const at = (p: number, q: number) => g[(p % f) + (q % f) * f];
+    for (let y = 0; y < N; y++) {
+      const v = (y / N) * f;
+      const j = Math.floor(v);
+      const b = macio(v - j);
+      for (let x = 0; x < N; x++) {
+        const u = (x / N) * f;
+        const i = Math.floor(u);
+        const a = macio(u - i);
+        val[y * N + x] += forca * ((at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b);
+      }
+    }
+    total += forca;
+    forca *= 0.55;
+  }
+  const d = new Uint8Array(N * N * 4);
+  for (let i = 0; i < N * N; i++) {
+    d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = (val[i] / total) * 255;
+    d[i * 4 + 3] = 255;
+  }
+  const t = new THREE.DataTexture(d, N, N);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+
+/**
+ * Céu em degradê com o sol, a lua e nuvens que andam devagar. É desenhado por último, só onde não
+ * tem nada na frente: no celular custa bem menos que o céu físico que o jogo usava.
+ */
+export class Ceu extends THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
+  readonly cores: CoresDoCeu;
+
+  constructor() {
+    const cores: CoresDoCeu = {
+      uTopo: { value: TOPO[1].clone() },
+      uHor: { value: HOR[1].clone() },
+      uSol: { value: C('#fff2d8') },
+      uDir: { value: new THREE.Vector3(0, 1, 0) },
+      uDia: { value: 1 },
+    };
+    super(
+      new THREE.SphereGeometry(100, 24, 12),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+        toneMapped: false,
+        uniforms: { ...cores, uN: { value: nuvens() }, uT: { value: 0 } },
+        vertexShader: `
+varying vec3 vD;
+void main() {
+  vD = position;
+  // sem a posição da câmera: o céu fica sempre em volta, no fundo de tudo
+  vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.0);
+  gl_Position = p.xyww;
+}`,
+        fragmentShader: `
+varying vec3 vD;
+uniform vec3 uTopo, uHor, uSol, uDir;
+uniform sampler2D uN;
+uniform float uT, uDia;
+void main() {
+  vec3 d = normalize(vD);
+  float h = max(d.y, 0.0);
+  vec3 c = mix(uHor, uTopo, pow(h, 0.55));
+  float s = max(dot(d, uDir), 0.0);
+  c += uSol * uDia * (pow(s, 1200.0) * 4.0 + pow(s, 40.0) * 0.25 + pow(s, 6.0) * 0.08);
+  // lua cheia do lado oposto ao sol
+  float l = dot(d, normalize(vec3(-uDir.x, abs(uDir.y) + 0.25, 0.3)));
+  c += (1.0 - uDia) * (vec3(0.85, 0.88, 0.95) * smoothstep(0.99935, 0.9995, l) + vec3(0.1, 0.12, 0.18) * pow(max(l, 0.0), 60.0));
+  // estrelas
+  float noite = 1.0 - uDia * 1.6;
+  if (noite > 0.0 && d.y > 0.02) {
+    vec3 q = d * 80.0;
+    vec3 k = floor(q);
+    float r = fract(sin(dot(k, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+    if (r > 0.97) c += noite * smoothstep(0.13, 0.02, length(q - k - 0.5)) * (0.25 + 25.0 * (r - 0.97)) * smoothstep(0.02, 0.3, d.y);
+  }
+  float a = smoothstep(0.015, 0.2, d.y);
+  if (a > 0.0) {
+    vec2 u = d.xz / (d.y + 0.22) * 0.23 + vec2(uT, uT * 0.4);
+    float n = texture2D(uN, u).r * 0.72 + texture2D(uN, u * 3.1 + 0.37).r * 0.28;
+    float m = smoothstep(0.53, 0.72, n);
+    vec3 k = mix(vec3(1.0), vec3(0.74, 0.79, 0.86), smoothstep(0.62, 0.86, n));
+    c = mix(c, k * mix(vec3(0.05, 0.07, 0.11), mix(uHor, vec3(1.0), 0.8), uDia), m * a * 0.92);
+  }
+  gl_FragColor = vec4(c, 1.0);
+  #include <colorspace_fragment>
+}`,
+      }),
+    );
+    this.cores = cores;
+    this.frustumCulled = false;
+    // depois das peças opacas: só pinta o que sobrou de céu
+    this.renderOrder = 1;
+    this.name = 'céu';
+  }
+
+  /** `dia` 0 a 1, `quente` 0 a 1 (nascer e pôr do sol). */
+  ajusta(dt: number, dir: THREE.Vector3, dia: number, quente: number): void {
+    const c = this.cores;
+    c.uTopo.value.copy(TOPO[0]).lerp(TOPO[1], dia).lerp(TOPO[2], quente * 0.6);
+    c.uHor.value.copy(HOR[0]).lerp(HOR[1], dia).lerp(HOR[2], quente * 0.55);
+    c.uDir.value.copy(dir);
+    c.uDia.value = dia;
+    this.material.uniforms.uT.value = (this.material.uniforms.uT.value + dt * 0.0012) % 100;
+  }
+}

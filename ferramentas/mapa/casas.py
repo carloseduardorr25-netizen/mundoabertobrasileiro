@@ -16,9 +16,14 @@ Saída por bloco de 250 m (listas de inteiros; posições em dm a partir do cant
   arvores x z especie altura(dm)
   postes  x z ang tipo                    (ang: para onde o braço aponta)
   fios    x0 z0 x1 z1 tipo
-  muros   x0 z0 x1 z1 altura(dm) cor
+  muros   x0 z0 x1 z1 altura(dm) cor tipo   (tipo: ver MUROS; portões entram na mesma lista)
+
+Conferências no fim (a saída tem de dizer "nenhuma"): casa em cima de rua, calçada, ponte ou água; casa
+em cima de casa; e casa sem saída, isto é, sem um caminho livre de 1,2 m da porta até a rua ou o beco.
 """
 import math
+import multiprocessing
+import os
 import random
 import zlib
 
@@ -28,12 +33,21 @@ from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import substring, unary_union
 
+import lagoa
+import nucleo
+
 TELHADOS = ['laje', 'duas_aguas', 'duas_aguas_lado', 'quatro_aguas', 'meia_agua', 'platibanda', 'arco', 'palha',
             'torre', 'cobertura']
 FACHADAS = ['casa', 'garagem', 'comercio', 'portao', 'galpao', 'predio', 'cega', 'vitrine', 'igreja', 'posto']
 ESPECIES = ['oiti', 'nim', 'castanhola', 'cajueiro', 'coqueiro', 'mangueira', 'ficus', 'ipe_amarelo', 'ipe_rosa',
             'carnauba', 'bananeira', 'palmeira', 'palmeira_imperial', 'mato']
 POSTES = ['concreto', 'concreto_trafo', 'ornamental', 'madeira', 'refletor']
+MUROS = ['reboco', 'tijolo', 'mureta_grade', 'portao', 'portao_garagem', 'cerca', 'concreto', 'grade']
+CORES_MURO = ['#e6dfcf', '#d9d3c5', '#cfc8b8', '#e9dcc0', '#c9c3b5', '#dcd8cc', '#e3d3b0']
+PASSAGEM = 1.2        # largura mínima do caminho da porta até a rua (m)
+# jeitos de encaixar a casa no lote, na ordem: (bem atrás do ponto da frente?, parte da largura, parte do recuo)
+TENTATIVAS = ((False, 1.0, 1.0), (True, 1.0, 1.0), (False, 1.0, 0.5), (True, 0.65, 1.0), (False, 1.0, 0.0),
+              (True, 1.0, 0.0), (True, 0.65, 0.0), (True, 0.42, 0.0))
 FIOS = ['nenhum', 'normal', 'embolado', 'organizada', 'rural', 'nova', 'alta']
 
 # bits da casa
@@ -42,6 +56,8 @@ LOJA_TERREO = 2
 BASE_PEDRA = 4
 JANELAS_LADO = 8      # janelas nos quatro lados (prédio solto no lote)
 EMPENA = 16           # laterais no tijolo sem reboco (só a frente pintada)
+PORTA_DIREITA = 32    # de que lado da fachada fica a porta (ou o portão)
+SEM_JANELA = 64       # a fachada só tem a porta
 
 ALTURA_ESPECIE = {'oiti': (6, 9), 'nim': (6, 10), 'castanhola': (7, 11), 'cajueiro': (4, 7), 'coqueiro': (8, 13),
                   'mangueira': (8, 13), 'ficus': (5, 8), 'ipe_amarelo': (6, 10), 'ipe_rosa': (6, 10),
@@ -145,6 +161,115 @@ class Tabela:
         return self.idx[v]
 
 
+class Recorte:
+    """Uma área enorme (todas as ruas, por exemplo) cortada em ladrilhos: a conta de um lote usa só o
+    pedaço em volta dele."""
+
+    def __init__(self, g, lado=50.0):
+        self.g, self.lado = g, lado
+        self.grandes, self.pequenos = {}, {}
+
+    def toca(self, P):
+        return self.perto(P).intersects(P)
+
+    def perto(self, P, margem=3.0):
+        L = self.lado
+        x0, z0, x1, z1 = P.bounds
+        k = (int((x0 - margem) // L), int((z0 - margem) // L), int((x1 + margem) // L), int((z1 + margem) // L))
+        if k not in self.pequenos:
+            G = L * 5
+            kg = (k[0] // 5, k[1] // 5, k[2] // 5, k[3] // 5)
+            if kg not in self.grandes:
+                self.grandes[kg] = shapely.clip_by_rect(self.g, kg[0] * G, kg[1] * G, (kg[2] + 1) * G, (kg[3] + 1) * G).buffer(0)
+            self.pequenos[k] = shapely.clip_by_rect(self.grandes[kg], k[0] * L, k[1] * L, (k[2] + 1) * L, (k[3] + 1) * L).buffer(0)
+        return self.pequenos[k]
+
+
+class Vizinhos:
+    """Retângulos das casas numa grade, para achar depressa as que estão perto."""
+
+    def __init__(self, lado=25.0):
+        self.lado, self.g, self.todos = lado, {}, []
+
+    def _k(self, b):
+        L = self.lado
+        return [(i, k) for i in range(int(b[0] // L), int(b[2] // L) + 1) for k in range(int(b[1] // L), int(b[3] // L) + 1)]
+
+    def poe(self, P):
+        n = len(self.todos)
+        self.todos.append(P)
+        for k in self._k(P.bounds):
+            self.g.setdefault(k, []).append(n)
+        return n
+
+    def perto(self, P, margem=0.0):
+        x0, z0, x1, z1 = P.bounds
+        b = (x0 - margem, z0 - margem, x1 + margem, z1 + margem)
+        out = set()
+        for k in self._k(b):
+            for n in self.g.get(k, ()):
+                q = self.todos[n].bounds
+                if q[0] <= b[2] and q[2] >= b[0] and q[1] <= b[3] and q[3] >= b[1]:
+                    out.add(n)
+        return sorted(out)
+
+
+def entradas(fachada, w, bits):
+    """Onde ficam a porta e a garagem na fachada (v = posição ao longo dela, a partir do meio), como o jogo
+    desenha: (v da porta, (v, largura) da garagem ou None)."""
+    lado = 1 if bits & PORTA_DIREITA else -1
+    hv = w / 2
+    if fachada == 'casa':
+        return (lado * w * 0.25 if w >= 4.2 else 0.0), None
+    if fachada == 'garagem':
+        gw = min(2.8, w - 1.6)
+        gar = (lado * (hv - 0.4 - gw / 2), gw) if gw > 1.5 else None
+        if w >= 5.5:
+            return -lado * (hv - 1.3), gar
+        return (gar[0] if gar else 0.0), gar
+    if fachada == 'portao':
+        gw = min(2.6, w * 0.45)
+        return lado * (hv - 0.3 - gw / 2), None
+    if fachada == 'comercio':
+        return (lado * w / 4 if w >= 8 else 0.0), None
+    if fachada == 'predio' and bits & LOJA_TERREO:
+        n = max(1, int(w // 4))
+        return -hv + (n // 2 + 0.5) * (w / n), None
+    return 0.0, None
+
+
+def estilo_muro(l, sp, rng):
+    """Muro da frente e das divisas de um lote: (frente, divisa), cada um (tipo, altura) ou None."""
+    cl, tipo = sp.get('classe'), sp.get('tipo')
+    if cl == 'popular':
+        mat = 'tijolo' if rng.random() < 0.5 else 'reboco'
+        alt = rng.uniform(1.7, 2.3)
+        return (mat, max(1.9, alt)), ((mat, alt) if rng.random() < 0.9 else None)
+    if cl == 'conjunto':
+        est = sp.get('estado', 'original')
+        if est == 'original':
+            return (('reboco', 0.9) if rng.random() < 0.5 else None), ('reboco', 1.5)
+        extras = sp.get('extras', [])
+        return (('mureta_grade', 1.9) if 'grade_muro' in extras else ('reboco', rng.uniform(1.6, 2.0))), ('reboco', 1.8)
+    if cl == 'media':
+        m = sp.get('muro')
+        f = {'baixo_grade': ('mureta_grade', 1.9), 'grade': ('grade', 1.9)}.get(m, ('reboco', rng.uniform(2.1, 2.5)))
+        return f, ('reboco', 2.0)
+    if cl == 'rica':
+        m = sp.get('muro')
+        f = {'grade_alta': ('mureta_grade', 2.5), 'vidro': ('mureta_grade', 2.2)}.get(m, ('reboco', rng.uniform(2.6, 3.0)))
+        return f, ('reboco', 2.6)
+    if tipo in ('casa_alpendre', 'venda', 'casa_farinha'):
+        return ('cerca', 1.2), None
+    if tipo in ('galpao', 'ferro_velho', 'ginasio'):
+        return ('concreto', 2.5), ('concreto', 2.5)
+    if tipo in ('reparticao', 'creche', 'igreja', 'veraneio', 'pousada'):
+        return ('mureta_grade', 1.8), ('reboco', 2.0)
+    if tipo in ('loja_terrea', 'sobrado_antigo', 'predio', 'oficina'):
+        return ('reboco', 2.2), ('reboco', 2.2)
+    return None, None
+
+
 def fatia(Pl, u, vmin, vmax, vc):
     """Trecho da reta u = cte dentro do polígono (no referencial local): o que contém vc ou o maior."""
     g = Pl.intersection(LineString([(vmin - 1, u), (vmax + 1, u)]))
@@ -162,8 +287,9 @@ def fatia(Pl, u, vmin, vmax, vc):
     return max(segs, key=lambda ab: ab[1] - ab[0])
 
 
-def encaixa(P, ang, frente, recuo, w_alvo, d_alvo, w_min=2.8, d_min=3.5, lado=0.0):
-    """Maior retângulo virado para a rua dentro do lote P.
+def encaixa(P, ang, frente, recuo, w_alvo, d_alvo, w_min=2.8, d_min=3.5, lado=0.0, na_frente=False):
+    """Maior retângulo virado para a rua dentro do lote P (com `na_frente`, bem atrás do ponto da frente,
+    para os lotes tortos em que o meio do lote não olha para a rua).
 
     ang: direção do lote para a rua; frente: ponto da frente (na divisa com a calçada); recuo: da
     divisa até a fachada; w_alvo/d_alvo: largura (ao longo da rua) e fundo desejados; lado: -1/+1
@@ -195,7 +321,9 @@ def encaixa(P, ang, frente, recuo, w_alvo, d_alvo, w_min=2.8, d_min=3.5, lado=0.
                 a, b = max(a, f[0]), min(b, f[1])
             if ok and b - a >= w_min:
                 w = min(w_alvo, b - a)
-                if lado < 0:
+                if na_frente:
+                    cv = clamp(fv, a + w / 2, b - w / 2)
+                elif lado < 0:
                     cv = a + w / 2
                 elif lado > 0:
                     cv = b - w / 2
@@ -431,6 +559,167 @@ def forma_casa(l, sp, kp, rng, P):
 
 
 
+# serviços com muro em volta: (tipo, altura)
+MURO_SERVICO = {'escola': ('reboco', 2.2), 'fabrica': ('concreto', 2.6), 'deposito': ('concreto', 2.4),
+                'hospital': ('mureta_grade', 1.9), 'ubs': ('mureta_grade', 1.7), 'material': ('concreto', 2.4)}
+
+
+def tem_saida(i, porta, ang, casas_poly, chega, alcance=60.0):
+    """Da porta sai um corredor reto de PASSAGEM metros que chega na rua sem bater em outra casa?"""
+    ux, uz = math.cos(ang), math.sin(ang)
+    raio = LineString([(porta[0] + ux * 0.05, porta[1] + uz * 0.05), (porta[0] + ux * alcance, porta[1] + uz * alcance)])
+    g = raio.intersection(chega.perto(raio))
+    if g.is_empty:
+        return False
+    dist = Point(raio.coords[0]).distance(g)
+    if dist < 0.02:
+        return True
+    corredor = substring(raio, 0, dist).buffer(PASSAGEM / 2, cap_style='flat')
+    return not any(j != i and casas_poly.todos[j].intersection(corredor).area > 0.02 for j in casas_poly.perto(corredor))
+
+
+def levanta_muros(lotes, casas_poly, na_rua, bloco, dmr, cores, Gf, PASSO):
+    """Muros na frente e nas divisas dos lotes, onde não há parede de casa: cada divisa sai uma vez só.
+    Na frente entra um portão em frente à porta (e outro na garagem). Cada quarteirão é uma conta à parte:
+    eles são divididos entre os processadores e gravados na ordem, então o resultado é sempre o mesmo."""
+    por_quadra = {}
+    for item in lotes:
+        por_quadra.setdefault(item[0], []).append(item)
+    grupos = [itens for _, itens in sorted(por_quadra.items())]
+    n_proc = min(4, os.cpu_count() or 1)
+    if n_proc > 1:
+        # os processos filhos herdam a geometria já pronta, sem copiar nada pela fila
+        _MUROS.update(grupos=grupos, casas=casas_poly, rua=na_rua, Gf=Gf, passo=PASSO)
+        with multiprocessing.get_context('fork').Pool(n_proc) as pool:
+            partes = pool.map(_muros_do_grupo, range(len(grupos)), chunksize=4)
+        _MUROS.clear()
+    else:
+        partes = [muros_da_quadra(itens, casas_poly, na_rua, Gf, PASSO) for itens in grupos]
+    n_muros = n_portoes = 0
+    metros = 0.0
+    for x0, z0, x1, z1, alt, cor, tipo in (m for p in partes for m in p):
+        k, b, ox, oz = bloco((x0 + x1) / 2, (z0 + z1) / 2)
+        b['muros'] += [dmr(x0, ox), dmr(z0, oz), dmr(x1, ox), dmr(z1, oz), int(round(alt * 10)), cores(cor), MUROS.index(tipo)]
+        n_muros += 1
+        n_portoes += tipo in ('portao', 'portao_garagem')
+        metros += math.hypot(x1 - x0, z1 - z0)
+    return n_muros, n_portoes, metros
+
+
+_MUROS = {}
+
+
+def _muros_do_grupo(i):
+    m = _MUROS
+    return muros_da_quadra(m['grupos'][i], m['casas'], m['rua'], m['Gf'], m['passo'])
+
+
+def muros_da_quadra(itens, casas_poly, na_rua, Gf, PASSO):
+    """Lista de (x0, z0, x1, z1, altura, cor, tipo) dos muros de um quarteirão."""
+    saida = []
+
+    def grava(*m):
+        saida.append(m)
+
+    def trechos(g):
+        """Pedaços retos de uma linha, sem os toquinhos."""
+        for s in linhas_de(shapely.line_merge(g) if g.geom_type == 'MultiLineString' else g):
+            pts = list(s.simplify(0.22).coords)
+            for (x0, z0), (x1, z1) in zip(pts[:-1], pts[1:]):
+                if math.hypot(x1 - x0, z1 - z0) >= 0.6:
+                    yield x0, z0, x1, z1
+
+    def muro(g, tipo, alt, cor):
+        for x0, z0, x1, z1 in trechos(g):
+            L = math.hypot(x1 - x0, z1 - z0)
+            h = altura_tri(Gf, PASSO, [x0, x1], [z0, z1])
+            dh = abs(float(h[1] - h[0]))
+            # na ladeira o muro desce em degraus
+            n = max(1, min(int(L / 1.8), math.ceil(dh / 0.45))) if dh > 0.45 else 1
+            if tipo == 'cerca':
+                n = max(n, 1)
+            for k in range(n):
+                a, b = k / n, (k + 1) / n
+                grava(x0 + (x1 - x0) * a, z0 + (z1 - z0) * a, x0 + (x1 - x0) * b, z0 + (z1 - z0) * b, alt, cor, tipo)
+
+    feito = []
+    for _, P, n, l, sp, casa in itens:
+        rng = random.Random(51000 + l['id'])
+        if sp.get('classe') == 'servico':
+            est_f = est_d = sp['muro']
+        else:
+            est_f, est_d = estilo_muro(l, sp, rng)
+        if est_f is None and est_d is None:
+            continue
+        cor = rng.choice(CORES_MURO + ([sp['cor']] * 3 if sp.get('cor') else []))
+        if sp.get('cor_muro') and sp['cor_muro'] != 'sem_muro':
+            cor = sp['cor_muro']
+        if (est_f or est_d)[0] == 'concreto':
+            cor = '#bdb9ae'
+        cor_p = sp.get('portao_cor') or rng.choice(PORTAS)
+        contorno = P.exterior
+        perto = [casas_poly.todos[j] for j in casas_poly.perto(P, 1.0)]
+        coberto = unary_union([q.buffer(0.42, join_style='mitre') for q in perto]) if perto else None
+        rua = na_rua.perto(P)
+        frente = contorno.intersection(rua)
+        divisa = contorno.difference(rua)
+        if coberto is not None:
+            frente = frente.difference(coberto)
+            divisa = divisa.difference(coberto)
+        if est_f is not None and not frente.is_empty:
+            tipo, alt = est_f
+            vaos = []
+            if casa is not None:
+                ux, uz = math.cos(casa['ang']), math.sin(casa['ang'])
+                vx, vz = -uz, ux
+                bocas = [(casa['pv'], 1.3, 'portao')]
+                if casa['gar']:
+                    bocas.append((casa['gar'][0], casa['gar'][1] + 0.3, 'portao_garagem'))
+                    if abs(casa['gar'][0] - casa['pv']) < casa['gar'][1] / 2 + 1.0:
+                        bocas = bocas[1:]
+                if sp.get('classe') == 'servico':
+                    bocas = [(casa['pv'], 4.0, 'livre')]
+                for v, larg, qual in bocas:
+                    o = (casa['x'] + ux * casa['d'] / 2 + vx * v, casa['z'] + uz * casa['d'] / 2 + vz * v)
+                    raio = LineString([o, (o[0] + ux * 40, o[1] + uz * 40)])
+                    g = raio.intersection(contorno.intersection(rua))
+                    if g.is_empty:
+                        continue
+                    q = min((Point(c) for h in ([g] if not hasattr(g, 'geoms') else g.geoms) for c in h.coords),
+                            key=lambda c: c.distance(Point(o)))
+                    if q.distance(Point(o)) < 0.6:
+                        continue          # a fachada já está na calçada
+                    vaos.append((q, larg, qual))
+            for q, larg, qual in vaos:
+                disco = q.buffer(larg / 2)
+                corte = frente.intersection(disco)
+                if corte.is_empty:
+                    continue
+                pts = [c for h in linhas_de(corte) for c in h.coords]
+                a, b = max(((p, r) for p in pts for r in pts), key=lambda t: math.dist(*t))
+                frente = frente.difference(disco)
+                if qual != 'livre' and math.dist(a, b) > 0.7:
+                    grava(*a, *b, min(alt, 2.2) if qual == 'portao' else min(max(alt, 1.9), 2.3), cor_p, qual)
+            muro(frente, tipo, alt, cor)
+            feito += [h.buffer(0.35, cap_style='flat') for h in linhas_de(frente)]
+        if est_d is not None and not divisa.is_empty:
+            viz = [h for h in feito if h.intersects(P)]
+            if viz:
+                divisa = divisa.difference(unary_union(viz))
+            muro(divisa, est_d[0], est_d[1], cor)
+            # uma divisa a menos de 1,3 m de outra não precisa de muro próprio
+            feito += [h.buffer(1.3, cap_style='flat') for h in linhas_de(divisa)]
+    return saida
+
+
+def linhas_de(g):
+    if g.is_empty:
+        return []
+    if g.geom_type in ('LineString', 'LinearRing'):
+        return [LineString(g.coords)]
+    return [s for h in getattr(g, 'geoms', []) for s in linhas_de(h)]
+
+
 def monta(c, ctx):
     """Casas, árvores, postes, fios e muros de cada bloco. ctx traz a geometria já pronta do jogo.py."""
     BLOCO, PASSO, Gf = ctx['BLOCO'], ctx['PASSO'], ctx['Gf']
@@ -459,16 +748,24 @@ def monta(c, ctx):
                           .buffer(pt['hw'] + 3.0, cap_style='flat'))
     corredores = [r['line'].buffer(r['largura'] / 2 + 2.0) for r in ctx['rios']]
     agua = unary_union([ctx['agua'], ctx['mar']] + corredores)
-    proibido = unary_union(discos + cabeceiras + [agua, ctx['zona'].buffer(1.0)])
+    proibido = unary_union(discos + cabeceiras + [agua, ctx['zona'].buffer(1.0), lagoa.area_restaurante(), lagoa.estrados()])
     rua = ctx['calcado'].buffer(0.3)
-    tira = unary_union([proibido, rua])
-    shapely.prepare(tira)
+    zona_livre = ctx['zona'].buffer(0.02, join_style='mitre')      # a casa encosta na calçada do protótipo
+    tira = Recorte(unary_union(discos + cabeceiras + [agua, zona_livre, rua]))
+    # a rua com a calçada e um pouco mais: o que está nela, no contorno de um lote, é a frente dele
+    na_rua = Recorte(unary_union([e['line'].buffer(e['w'] / 2 + 0.75, cap_style='flat') for e in vias] +
+                                 [d.buffer(0.3) for d in discos] + [ctx['calcado'].buffer(0.75), ctx['zona'].buffer(0.4)]))
+    chega = Recorte(unary_union([ctx['calcado'].buffer(0.35), ctx['zona'].buffer(0.1)] +
+                                [e['line'].buffer(e['w'] / 2 + 0.1, cap_style='flat') for e in vias]))
 
     # ------------------------------------------------------------ casas dos lotes
     servicos = c['servicos']
     lotes_serv = {}
     n_casas = n_pulados = n_cortados = 0
-    casas_poly = []
+    casas_poly = Vizinhos()
+    portas = []           # (nº da casa, porta (x, z), direção)
+    lotes_muro = []       # (quadra, lote recortado, nº da casa ou None, estilo, ...) para levantar os muros
+    n_ajustadas = 0
     arvores_lote = []     # (x, z, espécie, altura)
 
     def grava_casa(x, z, ang, w, d, f, rng, cx=None):
@@ -492,8 +789,61 @@ def monta(c, ctx):
                        TELHADOS.index(f['telhado']), int(round(f['rh'] * 100)), cores(f['c1']), cores(f['c2']),
                        cores(f['cr']), cores(f['cd']), FACHADAS.index(f['fachada']), f['andares'], f['bits'], sem]
         n_casas += 1
-        casas_poly.append(Polygon([(x + ux * a * d / 2 + vx * bb * w / 2, z + uz * a * d / 2 + vz * bb * w / 2)
-                                   for a, bb in ((1, 1), (1, -1), (-1, -1), (-1, 1))]))
+        n = casas_poly.poe(planta_casa(x, z, ang, w, d))
+        pv, gar = entradas(f['fachada'], w, f['bits'])
+        portas.append((n, (x + ux * d / 2 + vx * pv, z + uz * d / 2 + vz * pv), ang))
+        return n, pv, gar
+
+    def planta_casa(x, z, ang, w, d):
+        ux, uz = math.cos(ang), math.sin(ang)
+        vx, vz = -uz, ux
+        return Polygon([(x + ux * a * d / 2 + vx * bb * w / 2, z + uz * a * d / 2 + vz * bb * w / 2)
+                        for a, bb in ((1, 1), (1, -1), (-1, -1), (-1, 1))])
+
+    def sai_do_lote(P, x, z, w, d, ang, fachada, bits):
+        """O caminho da porta até a rua passa só pelo próprio lote (e pela rua)?"""
+        ux, uz = math.cos(ang), math.sin(ang)
+        pv = entradas(fachada, w, bits)[0]
+        px, pz = x + ux * (d / 2 + 0.05) - uz * pv, z + uz * (d / 2 + 0.05) + ux * pv
+        raio = LineString([(px, pz), (px + ux * 60, pz + uz * 60)])
+        g = raio.intersection(chega.perto(raio))
+        if g.is_empty:
+            return False
+        dist = Point(px, pz).distance(g)
+        if dist < 0.02:
+            return True
+        corredor = substring(raio, 0, dist).buffer(PASSAGEM / 2, cap_style='flat')
+        return corredor.difference(P.buffer(0.4)).area < 0.25
+
+    def sem_sobrepor(x, z, ang, w, d):
+        """Encolhe a casa até ela não pisar em nenhuma outra: tira dos fundos ou de um dos lados, o que
+        perder menos área. Devolve (x, z, w, d) ou None se ela não couber."""
+        ux, uz = math.cos(ang), math.sin(ang)
+        vx, vz = -uz, ux
+        for _ in range(40):
+            H = planta_casa(x, z, ang, w, d)
+            pisa = [casas_poly.todos[n] for n in casas_poly.perto(H)]
+            pisa = [q.intersection(H) for q in pisa if q.intersects(H)]
+            pisa = [q for q in pisa if q.area > 0.02]
+            if not pisa:
+                return (x, z, w, d) if w >= 2.8 and d >= 3.5 else None
+            q = max(pisa, key=lambda q: q.area)
+            us = [(px - x) * ux + (pz - z) * uz for px, pz in maior(q).exterior.coords]
+            vs = [(px - x) * vx + (pz - z) * vz for px, pz in maior(q).exterior.coords]
+            ops = [(w * (max(us) + d / 2), 'fundo', max(us) + d / 2), (d * (max(vs) + w / 2), 'esq', max(vs) + w / 2),
+                   (d * (w / 2 - min(vs)), 'dir', w / 2 - min(vs))]
+            _, qual, t = min(ops)
+            t = max(t, 0.0) + 0.05
+            if qual == 'fundo':
+                d -= t
+                x, z = x + ux * t / 2, z + uz * t / 2
+            else:
+                w -= t
+                k = 1 if qual == 'esq' else -1
+                x, z = x + vx * t / 2 * k, z + vz * t / 2 * k
+            if w < 2.8 or d < 3.5:
+                return None
+        return None
 
     for l in c['lotes']:
         sp = l['predio']
@@ -506,9 +856,11 @@ def monta(c, ctx):
         P0 = Polygon(l['contorno'])
         if not P0.is_valid:
             P0 = P0.buffer(0)
-        P = maior(P0.difference(tira)) if P0.intersects(tira) else P0
+        P = maior(P0.difference(tira.perto(P0))) if tira.toca(P0) else P0
         if P is None or P.area < 0.4 * P0.area or P.area < 25:
             n_pulados += 1
+            if P is not None and P.area > 6:
+                lotes_muro.append((l['quadra'], P, None, l, sp, None))
             continue
         if P.area < 0.98 * P0.area:
             n_cortados += 1
@@ -530,16 +882,44 @@ def monta(c, ctx):
         kp = kits_predio.get(l['regiao'], {})
         f = forma_casa(l, sp, kp, rng, P)
         if l.get('casa_de_fundo'):
-            f['recuo'] = max(f['recuo'], 1.0)
+            # casa de beco: a porta dá no beco, às vezes com um quintalzinho na frente
+            f['recuo'] = 0.0 if rng.random() < 0.6 else rng.uniform(1.0, 2.0)
         kr = kits.get(l['regiao'])
         if kr and kr.get('calcada') == 'alta':
             f['degrau'] = 0.35
-        r = encaixa(P, ang, frente, f['recuo'], f['w'], f['d'], lado=f['lado'])
+        if 'degrau' in l:
+            f['degrau'] = l['degrau']
+        # o maior retângulo que cabe; se a porta dele não tiver por onde sair, outro mais para a frente do
+        # lote, menor ou com menos recuo; se nenhum servir, o lote fica como terreno murado
+        r = None
+        recuo = f['recuo']
+        for k, (na_frente, corta, rec) in enumerate(TENTATIVAS):
+            if rec < 1 and recuo * rec > recuo - 0.4:
+                continue
+            f['recuo'] = recuo * rec
+            q = encaixa(P, ang, frente, f['recuo'], f['w'] * corta, f['d'], lado=f['lado'], na_frente=na_frente)
+            if q is None:
+                continue
+            certa = sem_sobrepor(*q[:2], ang, *q[2:4])
+            if certa is None:
+                continue
+            lado_p = (int(certa[0] * 10) * 7919 + int(certa[1] * 10)) >> 3 & 1
+            for bit in (lado_p, 1 - lado_p):
+                bits = (f['bits'] & ~PORTA_DIREITA) | (PORTA_DIREITA if bit else 0)
+                if sai_do_lote(P, *certa, ang, f['fachada'], bits):
+                    r = certa + (q[4],)
+                    f['bits'] = bits
+                    break
+            if r:
+                n_ajustadas += k > 0 or certa != q[:4]
+                break
         if r is None:
             n_pulados += 1
+            lotes_muro.append((l['quadra'], P, None, l, sp, None))
             continue
         x, z, w, d, fundo = r
-        grava_casa(x, z, ang, w, d, f, rng)
+        n, pv, gar = grava_casa(x, z, ang, w, d, f, rng)
+        lotes_muro.append((l['quadra'], P, n, l, sp, dict(x=x, z=z, ang=ang, w=w, d=d, pv=pv, gar=gar, f=f)))
         # árvore no quintal ou na frente
         ux, uz = math.cos(ang), math.sin(ang)
         vx, vz = -uz, ux
@@ -571,7 +951,7 @@ def monta(c, ctx):
             P0 = unary_union([Polygon(l['contorno']) for l in ls])
         if not P0.is_valid:
             P0 = P0.buffer(0)
-        P = maior(P0.difference(tira)) if P0.intersects(tira) else maior(P0)
+        P = maior(P0.difference(tira.perto(P0))) if tira.toca(P0) else maior(P0)
         if P is None or P.area < 30:
             continue
         rng = random.Random(7000 + j)
@@ -579,7 +959,7 @@ def monta(c, ctx):
             k, b, ox, oz = bloco(P.centroid.x, P.centroid.y)
             anel = list(P.buffer(-0.5).exterior.coords) if not P.buffer(-0.5).is_empty else list(P.exterior.coords)
             for (x0, z0), (x1, z1) in zip(anel[:-1], anel[1:]):
-                b['muros'] += [dmr(x0, ox), dmr(z0, oz), dmr(x1, ox), dmr(z1, oz), 22, cores('#efeee8')]
+                b['muros'] += [dmr(x0, ox), dmr(z0, oz), dmr(x1, ox), dmr(z1, oz), 22, cores('#efeee8'), 0]
             continue
         if tipo in ABERTOS or tipo not in MODELOS:
             continue
@@ -605,22 +985,39 @@ def monta(c, ctx):
         r = encaixa(P, ang, frente, margem, largura - 2 * margem, fundo - 2 * margem, w_min=4.0, d_min=4.0)
         if r is None:
             continue
-        x, z, w, d, _ = r
-        grava_casa(x, z, ang, w, d, f, rng)
+        certa = sem_sobrepor(*r[:2], ang, *r[2:4])
+        if certa is None:
+            print(f'  aviso: {sv["nome"]} ficou sem prédio (não coube)')
+            continue
+        x, z, w, d = certa
+        n, pv, gar = grava_casa(x, z, ang, w, d, f, rng)
+        if tipo in MURO_SERVICO:
+            lotes_muro.append((l0['quadra'], P, n, l0, dict(classe='servico', muro=MURO_SERVICO[tipo]),
+                               dict(x=x, z=z, ang=ang, w=w, d=d, pv=pv, gar=gar, f=f)))
         n_serv += 1
 
-    casas_u = unary_union(casas_poly)
+    casas_u = unary_union(casas_poly.todos)
     shapely.prepare(casas_u)
+
+    # ------------------------------------------------------------ muros, grades e portões
+    n_muros, n_portoes, m_muros = levanta_muros(lotes_muro, casas_poly, na_rua, bloco, dmr, cores, Gf, PASSO)
     # conferência: nenhuma casa em cima de rua, calçada, rotatória, cabeceira de ponte ou água
     invade = {}
     for nome, area in (('rua/calçada', ctx['calcado']), ('rotatória', unary_union(discos)),
                        ('ponte', unary_union(cabeceiras) if cabeceiras else None), ('água', agua)):
         if area is None:
             continue
-        shapely.prepare(area)
-        n = sum(1 for q in casas_poly if area.intersects(q) and area.intersection(q).area > 0.25)
+        area = Recorte(area)
+        n = sum(1 for q in casas_poly.todos if area.toca(q) and area.perto(q).intersection(q).area > 0.25)
         if n:
             invade[nome] = n
+    # conferência: nenhuma casa em cima de outra
+    pares = 0
+    for i, q in enumerate(casas_poly.todos):
+        pares += sum(1 for j in casas_poly.perto(q) if j > i and q.intersects(casas_poly.todos[j])
+                     and q.intersection(casas_poly.todos[j]).area > 0.05)
+    # conferência: da porta de cada casa sai um caminho livre até a rua, a calçada ou o beco
+    sem_saida = [i for i, porta, ang in portas if not tem_saida(i, porta, ang, casas_poly, chega)]
 
     # ------------------------------------------------------------ árvores e postes nas ruas
     ocupado = {}
@@ -720,6 +1117,50 @@ def monta(c, ctx):
                 k, b, ox, oz = bloco(p[0], p[1])
                 b['fios'] += [dmr(p[0], ox), dmr(p[1], oz), dmr(q[0], ox), dmr(q[1], oz), FIOS.index(tipo_f)]
                 n_fios += 1
+
+    # o trecho do jogo (avenida, Rua do Calçamento, praça): lugares marcados à mão no nucleo.py
+    jx, jz = nucleo.OX, nucleo.OZ
+    for _nome, ang, lugares in nucleo.POSTES:
+        for i, (px, pz) in enumerate(lugares):
+            x, z = px + jx, pz + jz
+            ocupa(x, z, 4.0)
+            k, b, ox, oz = bloco(x, z)
+            tipo_p = 'concreto_trafo' if i % 4 == 2 else 'concreto'
+            b['postes'] += [dmr(x, ox), dmr(z, oz), int(round(ang * 1000)), POSTES.index(tipo_p)]
+            n_postes += 1
+            if i:
+                p = (lugares[i - 1][0] + jx, lugares[i - 1][1] + jz)
+                k, b, ox, oz = bloco(*p)
+                b['fios'] += [dmr(p[0], ox), dmr(p[1], oz), dmr(x, ox), dmr(z, oz), FIOS.index('normal')]
+                n_fios += 1
+    for px, pz, n, h in nucleo.ARVORES:
+        x, z = px + jx, pz + jz
+        ocupa(x, z, 3.0)
+        k, b, ox, oz = bloco(x, z)
+        b['arvores'] += [dmr(x, ox), dmr(z, oz), ESPECIES.index(n), int(round(h * 10))]
+        n_arv += 1
+    ce = nucleo.CASA_ESCADA
+    grava_casa(ce['x'] + jx, ce['z'] + jz, ce['ang'], ce['w'], ce['d'],
+               dict(andares=1, h_and=3.0, telhado='laje', rh=0.0, c1='#d9c39a', c2='#d9c39a', cr='#a7a297', cd='#6b2f2f',
+                    fachada='casa', bits=PORTA_DIREITA | SEM_JANELA, degrau=0.0), random.Random(47))
+
+    for x0, z0, x1, z1, alt, tipo, cor in nucleo.MUROS:
+        k, b, ox, oz = bloco((x0 + x1) / 2 + jx, (z0 + z1) / 2 + jz)
+        b['muros'] += [dmr(x0 + jx, ox), dmr(z0 + jz, oz), dmr(x1 + jx, ox), dmr(z1 + jz, oz), int(round(alt * 10)),
+                       cores(cor), MUROS.index(tipo)]
+
+    # coqueiros na ilha do meio de cada rotatória (um no centro e, nas grandes, uma roda deles)
+    for ri, r in enumerate(rot_geo):
+        rng = random.Random(700 + ri)
+        lugares = [(0.0, 0.0)]
+        if r['ri'] >= 5:
+            n, raio, a0 = int(clamp(round(r['ri'] / 2), 3, 8)), min(r['ri'] - 1.4, r['ri'] * 0.58), rng.uniform(0, 6.28)
+            lugares += [(math.cos(a0 + i / n * 2 * math.pi) * raio, math.sin(a0 + i / n * 2 * math.pi) * raio) for i in range(n)]
+        for dx, dz in lugares:
+            x, z = r['c'][0] + dx, r['c'][1] + dz
+            k, b, ox, oz = bloco(x, z)
+            b['arvores'] += [dmr(x, ox), dmr(z, oz), ESPECIES.index('coqueiro'), int(round(rng.uniform(6.5, 8.5) * 10))]
+            n_arv += 1
 
     # árvores das calçadas
     for e in vias:
@@ -834,6 +1275,13 @@ def monta(c, ctx):
         espalha(P, 11.0, 0.6, [('oiti', 0.35), ('ipe_amarelo', 0.2), ('ipe_rosa', 0.15), ('castanhola', 0.2),
                                ('palmeira', 0.1)], random.Random(9500 + i), borda=2.5)
 
+    # ilha da lagoa: coqueiros em volta e umas árvores de sombra no meio
+    ilha = ctx['ilha']
+    espalha(ilha.buffer(-3.0).difference(ilha.buffer(-15.0)), 8.0, 0.75, [('coqueiro', 0.85), ('carnauba', 0.15)],
+            random.Random(9800), borda=0.5)
+    espalha(ilha.buffer(-19.0), 12.0, 0.6, [('castanhola', 0.4), ('cajueiro', 0.3), ('ipe_amarelo', 0.15), ('coqueiro', 0.15)],
+            random.Random(9801), borda=1.0)
+
     # coqueiros na areia, longe da água
     praia_seca = ctx['praia'].difference(ctx['mar'].buffer(28.0)).difference(rua.buffer(2.0))
     espalha(praia_seca, 16.0, 0.4, [('coqueiro', 1.0)], random.Random(9900), borda=2.0)
@@ -841,6 +1289,15 @@ def monta(c, ctx):
     print(f'  casas: {n_casas} ({n_serv} serviços), {n_cortados} lotes cortados pela rua/rotatória/ponte, '
           f'{n_pulados} sem casa; {n_arv} árvores ({n_rua} nas ruas, {n_quintal} nos lotes), {n_postes} postes, '
           f'{n_fios} vãos de fio ({n_sem_lugar} postes sem lugar livre)')
+    print(f'  {n_muros} trechos de muro ({m_muros / 1000:.1f} km) e {n_portoes} portões; {n_ajustadas} casas '
+          f'ajustadas para ter saída ou não pisar na vizinha')
     print('  casas invadindo rua, calçada, rotatória, ponte ou água:', invade or 'nenhuma')
-    tab = dict(telhados=TELHADOS, fachadas=FACHADAS, especies=ESPECIES, postes=POSTES, fios=FIOS, cores=cores.itens)
+    print('  casas em cima de outra casa:', f'{pares} pares' if pares else 'nenhuma')
+    print('  casas sem saída para a rua ou beco:', len(sem_saida) or 'nenhuma')
+    for i in sem_saida[:12]:
+        q = casas_poly.todos[i].centroid
+        print(f'    sem saída em x {q.x - 800:.0f}, z {q.y - 853.4:.0f} (jogo)')
+    if (invade or pares or sem_saida) and ctx.get('exigir', True):
+        raise SystemExit('o mapa tem casa em lugar errado: nada foi gravado')
+    tab = dict(telhados=TELHADOS, fachadas=FACHADAS, especies=ESPECIES, postes=POSTES, fios=FIOS, muros=MUROS, cores=cores.itens)
     return blocos, tab

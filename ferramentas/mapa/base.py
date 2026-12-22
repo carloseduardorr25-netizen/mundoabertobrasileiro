@@ -61,6 +61,7 @@ TIPOS = {
     'ladeira': dict(w=5.3, v=20, corte='Ladeira do morro'),
     'calcadao': dict(w=8.0, v=0, corte='Calçadão (só pedestres)'),
     'beco': dict(w=2.5, v=0, corte='Beco ou escadaria'),
+    'caminho': dict(w=3.4, v=0, corte='Caminho de pedestre calçado'),
     'trilha': dict(w=1.8, v=0, corte='Trilha'),
 }
 
@@ -71,6 +72,7 @@ PISO_PADRAO = {
     'rua_calcamento': 'paralelepipedo', 'rua_residencial': 'asfalto', 'rua_conjunto': 'asfalto',
     'estrada_terra': 'terra', 'rua_popular': 'asfalto_ruim', 'estrada_serra': 'asfalto_ruim',
     'ladeira': 'cimento', 'calcadao': 'pedra_portuguesa', 'beco': 'cimento', 'trilha': 'terra',
+    'caminho': 'bloquete',
 }
 
 
@@ -260,8 +262,15 @@ def lagoa_poly():
 
 
 def ilha_poly():
-    cx, cz = P(650, 725)
-    return Point(cx, cz).buffer(44, 24).union(Point(cx + 30, cz + 10).buffer(26, 16))
+    """Ilha da lagoa: uns 139 x 112 m, com espaço para o restaurante, coqueiros e o píer do lado leste.
+    Sobram de 40 a 55 m de água ao norte e ao sul."""
+    cx, cz = 1390.0, 1450.4
+    pts = []
+    for i in range(144):
+        a = i / 144 * 2 * math.pi
+        r = 1 + 0.035 * math.sin(3 * a + 0.7) + 0.02 * math.sin(5 * a + 2.1)
+        pts.append((cx + 68 * math.cos(a) * r, cz + 55 * math.sin(a) * r))
+    return Polygon(pts)
 
 
 def riachos():

@@ -1,13 +1,13 @@
 {
- "lotes": 5659,
- "vias": 244,
+ "lotes": 5672,
+ "vias": 297,
  "quadras": 254,
- "servicos": 140,
- "km": 60.6,
+ "servicos": 141,
+ "km": 65.3,
  "por_modelo": [
   [
    "popular",
-   2918
+   3011
   ],
   [
    "media",
@@ -34,10 +34,6 @@
    73
   ],
   [
-   "prototipo",
-   71
-  ],
-  [
    "publica",
    54
   ],
@@ -52,10 +48,6 @@
   [
    "rural",
    31
-  ],
-  [
-   "campo",
-   25
   ],
   [
    "shopping",
@@ -74,6 +66,10 @@
    16
   ],
   [
+   "prototipo",
+   15
+  ],
+  [
    "fabrica",
    14
   ],
@@ -82,12 +78,12 @@
    14
   ],
   [
-   "evangelica",
+   "supermercado",
    14
   ],
   [
-   "supermercado",
-   14
+   "evangelica",
+   12
   ],
   [
    "material",
@@ -110,6 +106,10 @@
    4
   ],
   [
+   "campo",
+   3
+  ],
+  [
    "deposito",
    2
   ],
@@ -130,13 +130,13 @@
    1
   ]
  ],
- "vizinhos": 3861,
- "fora_da_regra": 1,
- "kb_json": 2643,
+ "vizinhos": 3920,
+ "fora_da_regra": 2,
+ "kb_json": 2664,
  "kb_relevo": 236,
  "relevo_min": 4.0,
  "relevo_max": 119.5,
  "blocos_com_algo": 62,
- "contornos": 6213,
+ "contornos": 6246,
  "contornos_com_defeito": 0
 }

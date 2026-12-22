@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { comodoEm, dentro, type Comodo } from './comodos';
 
 interface Item {
   o: THREE.Object3D;
@@ -14,9 +15,9 @@ const HIDDEN = 1;
 const MAX_R = 3.5;
 
 /**
- * Some com os objetos pequenos que estão longe da câmera (gente, carros,
- * móveis, pães...): de longe viram um ponto na neblina, e cada um custa
- * chamadas de desenho. Quanto maior o objeto, mais longe ele aparece.
+ * Some com o que não dá para ver: os objetos pequenos que estão longe da câmera (gente, carros,
+ * pães...) e tudo que está dentro de uma casa ou loja quando a câmera está do lado de fora. Cada
+ * objeto custa chamadas de desenho; quanto maior ele é, mais longe aparece.
  *
  * Usa a camada 1 (a câmera só desenha a 0), para não brigar com o `visible`
  * que o jogo liga e desliga. O cenário juntado e os blocos da cidade, que são
@@ -29,16 +30,21 @@ export class DetailCull {
   private scanT = 0;
   private c = new THREE.Vector3();
   private box = new THREE.Box3();
+  /** Quais interiores estão aparecendo agora. */
+  readonly vendo: boolean[];
 
   constructor(
     private scene: THREE.Scene,
     /** Distância (m) em que some um objeto de tamanho zero. */
     private base: number,
+    private comodos: Comodo[] = [],
     /** Metros a mais por metro de raio do objeto. */
     private perMeter = 30,
-  ) {}
+  ) {
+    this.vendo = comodos.map(() => true);
+  }
 
-  update(dt: number, cam: THREE.Vector3): void {
+  update(dt: number, cam: THREE.Vector3, jogador: THREE.Vector3): void {
     this.scanT -= dt;
     if (this.scanT <= 0) {
       this.scanT = 2;
@@ -46,7 +52,16 @@ export class DetailCull {
     }
     this.t -= dt;
     if (this.t > 0) return;
-    this.t = 0.2;
+    this.t = 0.1;
+    this.comodos.forEach((c, i) => {
+      const v = dentro(c, jogador, 0.3) || dentro(c, cam, 0.3) || c.ve(cam);
+      this.vendo[i] = v;
+      for (const m of c.malhas) m.visible = v;
+      if (!c.tampa) return;
+      c.tampa.visible = !v;
+      const k = c.luz();
+      c.tampa.material.color.setRGB(k, k * 0.94, k * 0.84);
+    });
     // quem saiu da cena volta ao normal (e é visto de novo se voltar)
     this.items = this.items.filter((it) => {
       if (it.o.parent === this.scene) return true;
@@ -56,7 +71,11 @@ export class DetailCull {
     });
     for (const it of this.items) {
       it.o.getWorldPosition(this.c).add(it.off);
-      const far = this.c.distanceTo(cam) - it.r > this.base + this.perMeter * it.r;
+      let far = this.c.distanceTo(cam) - it.r > this.base + this.perMeter * it.r;
+      if (!far) {
+        const k = comodoEm(this.comodos, this.c);
+        if (k >= 0 && !this.vendo[k]) far = true;
+      }
       if (far !== it.hidden) this.set(it, far);
     }
   }
@@ -70,7 +89,7 @@ export class DetailCull {
       o.traverse((d) => {
         if ((d as THREE.Mesh).isMesh || (d as THREE.Line).isLine || (d as THREE.Sprite).isSprite) parts.push(d);
       });
-      if (!parts.length) continue;
+      if (!parts.length || parts.some((d) => !d.layers.isEnabled(0))) continue;
       this.box.setFromObject(o);
       if (this.box.isEmpty()) continue;
       const size = this.box.getSize(new THREE.Vector3());

@@ -29,8 +29,7 @@ const { chromium } = require('playwright');
     const near = (x, z) => {
       const res = [];
       for (const b of g.city.blocks.values()) {
-        const pc = b.propColl;
-        if (!pc) continue;
+       for (const { coll: pc } of b.pedacos) {
         for (let k = 0; k < pc.boxes.length; k += 7) {
           const dd = Math.hypot(pc.boxes[k] - x, pc.boxes[k + 2] - z) - Math.max(pc.boxes[k + 3], pc.boxes[k + 5]);
           if (dd < 3) res.push(`caixa (${pc.boxes[k].toFixed(1)},${pc.boxes[k + 2].toFixed(1)}) meia ${pc.boxes[k + 3].toFixed(1)}x${pc.boxes[k + 5].toFixed(1)} alt ${pc.boxes[k + 4].toFixed(1)}`);
@@ -39,6 +38,7 @@ const { chromium } = require('playwright');
           const dd = Math.hypot(pc.cyl[k] - x, pc.cyl[k + 2] - z);
           if (dd < 3) res.push(`cilindro (${pc.cyl[k].toFixed(1)},${pc.cyl[k + 2].toFixed(1)}) r ${pc.cyl[k + 3].toFixed(2)} a ${dd.toFixed(2)} m`);
         }
+       }
       }
       return res;
     };

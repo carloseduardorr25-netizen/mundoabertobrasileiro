@@ -70,6 +70,8 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
     cx,
     w: 10,
     ext: '#f2d07b',
+    barra: '#8a3b12',
+    dentro: 'prateleiras',
     int: '#fff4dc',
     floor: '#d9d2c3',
     sign: 'PADARIA PÃO QUENTE',

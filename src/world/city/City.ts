@@ -1,16 +1,22 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Physics } from '../../core/Physics';
 import { CityData, type Rings, type Roundabout, type Via } from './CityData';
 import { LAYER, TILE, pisoLayer, layerMaterial, type LayerName } from './layers';
-import { buildBlockProps, propMaterial, type PropColliders } from './Buildings';
+import { Geo, Mason, Solid, type P3 } from './geo';
+import { Agua } from './agua';
+import type { CoresDoCeu } from '../Ceu';
+import { LUZ, lampadasDaCidade, mapaDeLuz, type Lampada } from './luz';
+import { materialDasCasas, materialDasFolhas, montaBloco, type Pedaco } from './Buildings';
+import { Sombras } from './sombras';
 
 /**
  * A cidade no jogo: chão e ruas em blocos de 250 m que entram e saem em volta do jogador.
  *
- * Cada bloco tem duas malhas (o terreno e as superfícies: pistas, cruzamentos, calçadas, meio-fio,
- * ilhas das rotatórias e a pintura das avenidas) e, perto do jogador, um colisor com as calçadas.
+ * Cada bloco tem duas malhas de chão (o terreno e as superfícies: pistas, cruzamentos, calçadas,
+ * meio-fio, ilhas das rotatórias e a pintura das avenidas), as casas e as folhas; perto do jogador
+ * entram os detalhes (portas, janelas, muros, postes) e a física. O bloco é montado aos poucos,
+ * alguns milésimos por quadro, para o jogo não travar enquanto se anda.
  * O chão da cidade inteira é um campo de alturas só na física (Rapier), criado uma vez.
  */
 
@@ -47,9 +53,6 @@ const CONCRETE_DARK = new THREE.Color(0.6, 0.6, 0.6);
 const CULVERT_DARK = new THREE.Color(0.11, 0.12, 0.13);
 const PLAIN = new THREE.Color(1, 1, 1);
 
-// rotatórias
-const PALM_COLORS = { trunk: new THREE.Color('#8a7458'), leaf: new THREE.Color('#3f8a3a'), coco: new THREE.Color('#5b6b2a') };
-
 const GROUND_COLORS = ['#dcc596', '#7c9f4e', '#a57c55', '#5e7f39', '#b3aea3', '#ecdfb4', '#8e877c', '#6f6a4e'];
 /** A textura de detalhe do chão escurece um pouco: a cor do vértice compensa. */
 const DETAIL_GAIN = 1.12;
@@ -70,17 +73,21 @@ const WHITE = new THREE.Color('#ecebe4');
 export interface CityOptions {
   /** Raio (m) em que os blocos ficam carregados. */
   loadRadius: number;
-  /** Raio (m) em que as calçadas, as casas, as árvores e os postes têm colisão. */
+  /** Raio (m) em que as calçadas (bloco inteiro) têm colisão. */
   colliderRadius: number;
-  /** Casas e árvores fazem sombra (no computador). */
-  propShadows?: boolean;
-  /** Até quantos metros aparecem as janelas, portas e postes (pedaços de 1/4 de bloco). */
+  /** Raio (m) em que casas, muros, árvores e postes (1/4 de bloco) têm colisão. */
+  propRadius: number;
+  /** Até quantos metros do jogador as casas e árvores fazem sombra. */
+  shadowRadius: number;
+  /** Até quantos metros aparecem as janelas, portas, muros e postes (pedaços de 1/4 de bloco). */
   detailRadius?: number;
   /** Até quantos metros aparecem os fios dos postes. */
   wireRadius?: number;
+  /** Tempo por quadro para montar os blocos que faltam (ms). */
+  buildBudget?: number;
 }
 
-/** Colisores de casas, árvores e postes criados por quadro (o resto fica para os próximos). */
+/** Colisores de casas, muros, árvores e postes criados por quadro (o resto fica para os próximos). */
 const COLLIDERS_PER_FRAME = 120;
 
 interface Block {
@@ -92,182 +99,26 @@ interface Block {
   /** Calçadas e ilhas para o colisor (criado só perto do jogador). */
   solid: { v: Float32Array; i: Uint32Array } | null;
   collider: RAPIER.Collider | null;
-  /** Casas, árvores e postes (uma malha), os fios e as poças de luz dos postes. */
+  /** Paredes, telhados e troncos (uma malha), as folhas e os fios. */
   props: THREE.Mesh | null;
+  leaves: THREE.Mesh | null;
   wires: THREE.LineSegments | null;
-  pools: THREE.Mesh | null;
-  /** Janelas, portas e postes em pedaços de 1/4 de bloco, ligados só perto do jogador. */
-  details: { mesh: THREE.Mesh; x0: number; z0: number; x1: number; z1: number }[];
-  /** Caixas das casas e cilindros das árvores e postes (colisão perto do jogador). */
-  propColl: PropColliders | null;
-  propBodies: RAPIER.Collider[];
-  /** Quantas caixas e cilindros já viraram colisor (a criação é espalhada por vários quadros). */
-  collBox: number;
-  collCyl: number;
+  /** Janelas, portas, muros, postes, sombra e física em pedaços de 1/4 de bloco, ligados só de perto. */
+  pedacos: PedacoVivo[];
   colliding: boolean;
   tris: number;
 }
 
+interface PedacoVivo extends Omit<Pedaco, 'geo'> {
+  mesh: THREE.Mesh | null;
+  bodies: RAPIER.Collider[];
+  /** Quantas caixas e cilindros já viraram colisor (a criação é espalhada por vários quadros). */
+  nBox: number;
+  nCyl: number;
+  solido: boolean;
+}
+
 // ------------------------------------------------------------------ geometria
-
-class Geo {
-  p: number[] = [];
-  n: number[] = [];
-  c: number[] = [];
-  uv: number[] = [];
-  l: number[] = [];
-  i: number[] = [];
-
-  get count(): number {
-    return this.p.length / 3;
-  }
-
-  v(x: number, y: number, z: number, nx: number, ny: number, nz: number, r: number, g: number, b: number, u: number, w: number, layer: number): number {
-    this.p.push(x, y, z);
-    this.n.push(nx, ny, nz);
-    this.c.push(r, g, b);
-    this.uv.push(u, w);
-    this.l.push(layer);
-    return this.p.length / 3 - 1;
-  }
-
-  t(a: number, b: number, c: number): void {
-    this.i.push(a, b, c);
-  }
-
-  geometry(): THREE.BufferGeometry | null {
-    if (!this.i.length) return null;
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
-    g.setAttribute('uvL', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute('layer', new THREE.Float32BufferAttribute(this.l, 1));
-    g.setIndex(this.count > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1));
-    g.computeBoundingSphere();
-    g.computeBoundingBox();
-    return g;
-  }
-}
-
-/** Triângulos (posições e índices) para o colisor das calçadas. */
-class Solid {
-  v: number[] = [];
-  i: number[] = [];
-  add(x: number, y: number, z: number): number {
-    this.v.push(x, y, z);
-    return this.v.length / 3 - 1;
-  }
-}
-
-type P3 = [number, number, number];
-
-/**
- * Monta peças retas (paredes, caixas) com normal de face: cada quadrilátero vai para a malha e,
- * se houver, para o colisor.
- */
-class Mason {
-  constructor(
-    private g: Geo,
-    private solid: Solid | null,
-  ) {}
-
-  /** Quadrilátero p0-p1-p2-p3 (anti-horário visto de fora), textura `T` m por repetição. */
-  quad(p0: P3, p1: P3, p2: P3, p3: P3, layer: LayerName, col: THREE.Color, collide = true): void {
-    const ux = p1[0] - p0[0];
-    const uy = p1[1] - p0[1];
-    const uz = p1[2] - p0[2];
-    const vx = p3[0] - p0[0];
-    const vy = p3[1] - p0[1];
-    const vz = p3[2] - p0[2];
-    let nx = uy * vz - uz * vy;
-    let ny = uz * vx - ux * vz;
-    let nz = ux * vy - uy * vx;
-    const nl = Math.hypot(nx, ny, nz);
-    if (nl < 1e-9) return;
-    nx /= nl;
-    ny /= nl;
-    nz /= nl;
-    const T = TILE[layer];
-    const L = LAYER[layer];
-    const lu = Math.hypot(ux, uy, uz) / T;
-    const lv = Math.hypot(vx, vy, vz) / T;
-    const g = this.g;
-    const a = g.v(p0[0], p0[1], p0[2], nx, ny, nz, col.r, col.g, col.b, 0, 0, L);
-    const b = g.v(p1[0], p1[1], p1[2], nx, ny, nz, col.r, col.g, col.b, lu, 0, L);
-    const c = g.v(p2[0], p2[1], p2[2], nx, ny, nz, col.r, col.g, col.b, lu, lv, L);
-    const d = g.v(p3[0], p3[1], p3[2], nx, ny, nz, col.r, col.g, col.b, 0, lv, L);
-    g.t(a, b, c);
-    g.t(a, c, d);
-    if (this.solid && collide) {
-      const s = this.solid;
-      const sa = s.add(...p0);
-      const sb = s.add(...p1);
-      const sc = s.add(...p2);
-      const sd = s.add(...p3);
-      s.i.push(sa, sb, sc, sa, sc, sd);
-    }
-  }
-
-  /**
-   * Caixa orientada: centro (x, z), base e topo em y, meias medidas ao longo de `u` (unitário, no
-   * plano) e da perpendicular a ele. Sem a face de baixo.
-   */
-  box(x: number, z: number, y0: number, y1: number, ux: number, uz: number, hu: number, hv: number, layer: LayerName, col: THREE.Color): void {
-    const vx = -uz;
-    const vz = ux;
-    const c = (su: number, sv: number, y: number): P3 => [x + ux * hu * su + vx * hv * sv, y, z + uz * hu * su + vz * hv * sv];
-    const corners: [number, number][] = [
-      [-1, -1],
-      [1, -1],
-      [1, 1],
-      [-1, 1],
-    ];
-    // a ordem (u, v) gira de u para v; as paredes ficam com a face para fora pelo sinal da área
-    for (let k = 0; k < 4; k++) {
-      const [a1, b1] = corners[k];
-      const [a2, b2] = corners[(k + 1) % 4];
-      const p0 = c(a1, b1, y0);
-      const p1 = c(a2, b2, y0);
-      this.wall(p0, p1, y0, y1, x, z, layer, col);
-    }
-    const t0 = c(-1, -1, y1);
-    const t1 = c(1, -1, y1);
-    const t2 = c(1, 1, y1);
-    const t3 = c(-1, 1, y1);
-    this.up(t0, t1, t2, t3, layer, col);
-  }
-
-  /** Parede vertical de p0 a p1 (no chão em y0, topo em y1), virada para longe de (cx, cz). */
-  wall(p0: P3, p1: P3, y0: number, y1: number, cx: number, cz: number, layer: LayerName, col: THREE.Color): void {
-    const a: P3 = [p0[0], y0, p0[2]];
-    const b: P3 = [p1[0], y0, p1[2]];
-    const c: P3 = [p1[0], y1, p1[2]];
-    const d: P3 = [p0[0], y1, p0[2]];
-    this.face(a, b, c, d, (p0[0] + p1[0]) / 2 - cx, (p0[2] + p1[2]) / 2 - cz, layer, col);
-  }
-
-  /** Quadrilátero com a face para o lado (ox, oz) no plano (acerta a ordem sozinho). */
-  face(p0: P3, p1: P3, p2: P3, p3: P3, ox: number, oz: number, layer: LayerName, col: THREE.Color, collide = true): void {
-    const ux = p1[0] - p0[0];
-    const uy = p1[1] - p0[1];
-    const uz = p1[2] - p0[2];
-    const vx = p3[0] - p0[0];
-    const vy = p3[1] - p0[1];
-    const vz = p3[2] - p0[2];
-    const nx = uy * vz - uz * vy;
-    const nz = ux * vy - uy * vx;
-    if (nx * ox + nz * oz >= 0) this.quad(p0, p1, p2, p3, layer, col, collide);
-    else this.quad(p0, p3, p2, p1, layer, col, collide);
-  }
-
-  /** Quadrilátero com a face para cima (ou para baixo, com `down`); acerta a ordem sozinho. */
-  up(p0: P3, p1: P3, p2: P3, p3: P3, layer: LayerName, col: THREE.Color, collide = true, down = false): void {
-    const cross = (p1[0] - p0[0]) * (p3[2] - p0[2]) - (p1[2] - p0[2]) * (p3[0] - p0[0]);
-    if (cross < 0 !== down) this.quad(p0, p1, p2, p3, layer, col, collide);
-    else this.quad(p0, p3, p2, p1, layer, col, collide);
-  }
-}
 
 /**
  * Malha da pista de uma via inteira: uma linha de vértices em cada amostra do eixo, `across`
@@ -553,6 +404,11 @@ function densify(r: Float32Array, L: number): { x: number[]; z: number[] } {
   return { x, z };
 }
 
+/** Distância (m) de um ponto a um retângulo (0 dentro). */
+function distRet(r: { x0: number; z0: number; x1: number; z1: number }, x: number, z: number): number {
+  return Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1));
+}
+
 function ringArea(x: number[], z: number[]): number {
   let a = 0;
   for (let k = 0, j = x.length - 1; k < x.length; j = k++) a += x[j] * z[k] - x[k] * z[j];
@@ -565,8 +421,9 @@ export class City {
   readonly data: CityData;
   readonly blocks = new Map<string, Block>();
   private terrainMat = layerMaterial(1);
-  private surfaceMat = layerMaterial(0);
-  private waterMat: THREE.MeshPhongMaterial;
+  /** Materiais que o resto do cenário (o trecho do começo, a ilha) também usa. */
+  readonly surfaceMat = layerMaterial(0);
+  readonly agua: Agua;
   /** Pedaços de via (índice da via, índice da amostra) de cada bloco, pelo meio do pedaço. */
   private segs = new Map<string, number[]>();
   private groundCols = GROUND_COLORS.map((c) => new THREE.Color(c).multiplyScalar(DETAIL_GAIN));
@@ -575,7 +432,6 @@ export class City {
   readonly heightfield: RAPIER.Collider;
   /** Caixa que envolve o trecho do protótipo (teste rápido). */
   private protoBox: [number, number, number, number];
-  private lastBuild = 0;
   /** Triângulos e tempo de montagem por parte (depuração). */
   readonly profile: Record<string, number> = {};
   /** Malha da pista de cada via (feita na primeira vez que um bloco precisa dela). */
@@ -584,16 +440,30 @@ export class City {
   readonly lifted = { pista: 0, placa: 0, calcada: 0 };
   /** Luz dos postes e das janelas (0 a 1), ligada pelo ciclo do dia. */
   private propUniforms = { uLamp: { value: 0 }, uWin: { value: 0 } };
-  private propMat = propMaterial(this.propUniforms);
-  private wireMat = new THREE.LineBasicMaterial({ color: '#1d1d1d' });
-  private poolMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, visible: false });
+  readonly propMat = materialDasCasas(this.propUniforms);
+  readonly nearMat = materialDasCasas(this.propUniforms, true);
+  readonly leafMat = materialDasFolhas();
+  private wireMat = (() => {
+    const m = new THREE.LineBasicMaterial({ color: '#26282b', transparent: true, depthWrite: false });
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vDi;').replace('#include <project_vertex>', '#include <project_vertex>\nvDi = length(mvPosition.xyz);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDi;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= mix(0.85, 0.0, smoothstep(12.0, 75.0, vDi));');
+    };
+    return m;
+  })();
   private propCols: THREE.Color[];
+  private sombras: Sombras;
+  /** Bloco sendo montado aos poucos. */
+  private obra: { key: string; it: Generator<void, Block> } | null = null;
+  /** Muda quando entra ou sai um bloco. */
+  private versao = 0;
 
   constructor(
     data: CityData,
     private scene: THREE.Scene,
     private physics: Physics,
     readonly opts: CityOptions,
+    ceu: CoresDoCeu,
   ) {
     this.data = data;
     this.propCols = (data.propTable?.cores ?? []).map((c) => new THREE.Color(c));
@@ -617,12 +487,17 @@ export class City {
         list.push(vi, i);
       }
     });
+    this.sombras = new Sombras(scene, opts.shadowRadius);
     this.heightfield = this.buildHeightfield();
     this.buildWalls();
-    this.waterMat = new THREE.MeshPhongMaterial({ vertexColors: true, transparent: true, opacity: 0.86, shininess: 90, specular: new THREE.Color('#7f9aa6') });
-    this.buildWater();
+    this.agua = new Agua(data, ceu);
+    if (this.agua.mesh) scene.add(this.agua.mesh);
     this.buildBridges();
-    this.buildPalms();
+  }
+
+  /** Desenha o mapa de luz da noite com os postes da cidade e mais estas lâmpadas (chamar uma vez, no começo). */
+  iluminar(outras: Lampada[]): void {
+    mapaDeLuz(this.data, [...lampadasDaCidade(this.data), ...outras]);
   }
 
   /** Chave do bloco que contém o ponto (null fora da cidade). */
@@ -664,96 +539,62 @@ export class City {
     this.physics.addStaticBox([2, H, D + 8], [x0 + W + 1, 150, z0 + D / 2]);
   }
 
-  // ---------------------------------------------------------------- água
-
-  private buildWater(): void {
-    const g = new Geo();
-    const sea = new THREE.Color('#2c6f8c');
-    const lake = new THREE.Color('#356f72');
-    for (const w of this.data.waters) {
-      const col = w.nome === 'Mar' ? sea : lake;
-      for (const rings of w.polys) this.flatPolygon(g, rings, w.level, col);
-    }
-    for (const r of this.data.rivers) {
-      const n = r.x.length;
-      const half = r.largura / 2 + 0.4;
-      let base = -1;
-      for (let i = 0; i < n; i++) {
-        const a = Math.max(0, i - 1);
-        const b = Math.min(n - 1, i + 1);
-        let dx = r.x[b] - r.x[a];
-        let dz = r.z[b] - r.z[a];
-        const l = Math.hypot(dx, dz) || 1;
-        dx /= l;
-        dz /= l;
-        const i0 = g.v(r.x[i] + dz * half, r.y[i], r.z[i] - dx * half, 0, 1, 0, lake.r, lake.g, lake.b, 0, 0, 0);
-        g.v(r.x[i] - dz * half, r.y[i], r.z[i] + dx * half, 0, 1, 0, lake.r, lake.g, lake.b, 0, 0, 0);
-        if (base >= 0) {
-          // base/i0 do lado "r" = (dz, -dx), base+1/i0+1 do outro: normal para cima
-          g.t(base, base + 1, i0);
-          g.t(base + 1, i0 + 1, i0);
-        }
-        base = i0;
-      }
-    }
-    const geo = g.geometry();
-    if (!geo) return;
-    const m = new THREE.Mesh(geo, this.waterMat);
-    m.name = 'agua';
-    m.renderOrder = 2;
-    m.receiveShadow = true;
-    this.scene.add(m);
-  }
-
-  /** Polígono plano (água) na altura `y`, virado para cima. */
-  private flatPolygon(g: Geo, rings: Rings, y: number, col: THREE.Color): void {
-    const contour = this.vec2(rings[0]);
-    const holes = rings.slice(1).map((r) => this.vec2(r));
-    const faces = THREE.ShapeUtils.triangulateShape(contour, holes);
-    const all = [contour, ...holes].flat();
-    const px = all.map((p) => p.x);
-    const pz = all.map((p) => p.y);
-    const base = g.count;
-    for (let k = 0; k < all.length; k++) g.v(px[k], y, pz[k], 0, 1, 0, col.r, col.g, col.b, 0, 0, 0);
-    for (const [a, b, c] of faces) {
-      if (areaXZ(px, pz, a, b, c) < 0) g.t(base + a, base + b, base + c);
-      else g.t(base + a, base + c, base + b);
-    }
-  }
-
-  private vec2(r: Float32Array): THREE.Vector2[] {
-    const out: THREE.Vector2[] = [];
-    for (let i = 0; i < r.length; i += 2) out.push(new THREE.Vector2(r[i], r[i + 1]));
-    return out;
-  }
-
   // ---------------------------------------------------------------- blocos
 
   /** Monta de uma vez os blocos em volta de um ponto (na tela de carregamento). */
   prime(x: number, z: number, radius = this.opts.loadRadius): void {
-    for (const w of this.data.blocksNear(x, z, radius)) {
-      const key = `${w.bx},${w.bz}`;
-      if (!this.blocks.has(key)) this.build(w.bx, w.bz);
-      if (w.d <= this.opts.colliderRadius) {
-        const b = this.blocks.get(key)!;
-        this.enableCollider(b);
-        this.pumpColliders(b, Infinity);
+    for (const w of this.data.blocksNear(x, z, radius)) this.bloco(w.bx, w.bz);
+    for (const b of this.blocks.values()) {
+      if (this.distBloco(b, x, z) <= this.opts.colliderRadius) this.enableCollider(b);
+      for (const p of b.pedacos) {
+        if (distRet(p, x, z) > this.opts.propRadius) continue;
+        p.solido = true;
+        this.pumpColliders(p, Infinity);
       }
     }
   }
 
-  /** A cada quadro: carrega (um bloco por vez) e descarrega os blocos conforme o jogador anda. */
+  /** O bloco pronto agora: termina a obra dele, se já começou, ou monta inteiro. */
+  private bloco(bx: number, bz: number): Block {
+    const key = `${bx},${bz}`;
+    const b = this.blocks.get(key);
+    if (b) return b;
+    const it = this.obra?.key === key ? this.obra.it : this.build(bx, bz);
+    if (this.obra?.key === key) this.obra = null;
+    for (;;) {
+      const r = it.next();
+      if (r.done) return r.value;
+    }
+  }
+
+  private distBloco(b: Block, x: number, z: number): number {
+    const [x0, z0] = this.data.blockOrigin(b.bx, b.bz);
+    const B = this.data.blockSize;
+    return distRet({ x0, z0, x1: x0 + B, z1: z0 + B }, x, z);
+  }
+
+  /** A cada quadro: monta um pouco do bloco que falta e descarrega os que ficaram longe. */
   update(x: number, z: number, y?: number): void {
     const want = this.data.blocksNear(x, z, this.opts.loadRadius + 80);
     const near = new Map(want.map((w) => [`${w.bx},${w.bz}`, w.d]));
-    let built = false;
+    if (this.obra && !near.has(this.obra.key)) this.obra = null;
+    const t0 = performance.now();
+    const budget = this.opts.buildBudget ?? 5;
     for (const w of want) {
-      if (w.d > this.opts.loadRadius) break;
-      const key = `${w.bx},${w.bz}`;
-      if (!this.blocks.has(key) && !built && performance.now() - this.lastBuild > 50) {
-        this.build(w.bx, w.bz);
-        this.lastBuild = performance.now();
-        built = true;
+      if (performance.now() - t0 > budget) break;
+      if (!this.obra) {
+        if (w.d > this.opts.loadRadius) break;
+        const key = `${w.bx},${w.bz}`;
+        if (this.blocks.has(key)) continue;
+        this.obra = { key, it: this.build(w.bx, w.bz) };
+      }
+      while (this.obra) {
+        const t1 = performance.now();
+        const r = this.obra.it.next();
+        if (r.done) this.obra = null;
+        const t2 = performance.now();
+        this.profile['passo pior ms'] = Math.max(this.profile['passo pior ms'] ?? 0, t2 - t1);
+        if (t2 - t0 > budget) break;
       }
     }
     let colliderDone = false;
@@ -763,55 +604,65 @@ export class City {
         this.dispose(b);
         continue;
       }
-      if (d <= this.opts.colliderRadius && !b.colliding && (b.solid || b.propColl) && !colliderDone) {
+      if (d <= this.opts.colliderRadius && !b.colliding && b.solid && !colliderDone) {
         this.enableCollider(b);
         colliderDone = true;
       } else if (d > this.opts.colliderRadius + 60 && b.colliding) {
         this.disableCollider(b);
       }
     }
-    // colisores das casas, árvores e postes: um pouco por quadro, do bloco mais perto primeiro
-    let budget = COLLIDERS_PER_FRAME;
-    for (const w of want) {
-      if (budget <= 0) break;
-      const b = this.blocks.get(`${w.bx},${w.bz}`);
-      if (b && b.colliding) budget = this.pumpColliders(b, budget);
+    // física das casas, muros, árvores e postes: um pouco por quadro, do pedaço mais perto primeiro
+    const pr = this.opts.propRadius;
+    const perto: { p: PedacoVivo; d: number }[] = [];
+    for (const b of this.blocks.values()) {
+      if ((near.get(b.key) ?? Infinity) > pr + 40) {
+        for (const p of b.pedacos) if (p.solido) this.dropColliders(p);
+        continue;
+      }
+      for (const p of b.pedacos) {
+        const d = distRet(p, x, z);
+        if (d <= pr) {
+          p.solido = true;
+          if (p.nBox < p.coll.boxes.length || p.nCyl < p.coll.cyl.length) perto.push({ p, d });
+        } else if (d > pr + 40 && p.solido) this.dropColliders(p);
+      }
+    }
+    if (perto.length) {
+      perto.sort((a, b) => a.d - b.d);
+      let resta = COLLIDERS_PER_FRAME;
+      for (const { p } of perto) if (resta > 0) resta = this.pumpColliders(p, resta);
     }
     this.updateDetail(x, z, y);
+    this.sombras.update(() => this.pedacos(), x, z, this.versao);
   }
 
-  /** Liga os detalhes (janelas, portas, postes) e os fios só perto de quem olha; de cima, menos. */
+  private *pedacos(): Generator<PedacoVivo> {
+    for (const b of this.blocks.values()) yield* b.pedacos;
+  }
+
+  /** Liga os detalhes (janelas, portas, muros, postes) e os fios só perto de quem olha; de cima, menos. */
   private updateDetail(x: number, z: number, y?: number): void {
     const dr = this.opts.detailRadius ?? Infinity;
     const wr = this.opts.wireRadius ?? Infinity;
     const up = y === undefined ? 0 : Math.max(0, y - this.data.heightAt(x, z) - 12);
-    const B = this.data.blockSize;
     for (const b of this.blocks.values()) {
-      for (const t of b.details) {
-        const dx = Math.max(t.x0 - x, 0, x - t.x1);
-        const dz = Math.max(t.z0 - z, 0, z - t.z1);
-        t.mesh.visible = Math.hypot(dx, dz, up) <= dr;
-      }
-      if (b.wires) {
-        const [x0, z0] = this.data.blockOrigin(b.bx, b.bz);
-        const dx = Math.max(x0 - x, 0, x - (x0 + B));
-        const dz = Math.max(z0 - z, 0, z - (z0 + B));
-        b.wires.visible = Math.hypot(dx, dz, up) <= wr;
-      }
+      for (const t of b.pedacos) if (t.mesh) t.mesh.visible = Math.hypot(distRet(t, x, z), up) <= dr;
+      if (b.wires) b.wires.visible = Math.hypot(this.distBloco(b, x, z), up) <= wr;
     }
   }
 
-  /** Garante agora o bloco e a colisão das calçadas embaixo de um ponto (pouso do voo). */
+  /** Garante agora o chão e a física embaixo de um ponto (pouso do voo). */
   solidify(x: number, z: number): void {
     const key = this.blockKeyAt(x, z);
     if (!key) return;
-    let b = this.blocks.get(key);
-    if (!b) {
-      const [bx, bz] = key.split(',').map(Number);
-      b = this.build(bx, bz);
-    }
+    const [bx, bz] = key.split(',').map(Number);
+    const b = this.bloco(bx, bz);
     this.enableCollider(b);
-    this.pumpColliders(b, Infinity);
+    for (const p of b.pedacos) {
+      if (distRet(p, x, z) > 12) continue;
+      p.solido = true;
+      this.pumpColliders(p, 400);
+    }
   }
 
   private enableCollider(b: Block): void {
@@ -819,35 +670,31 @@ export class City {
     b.colliding = true;
     const t0 = performance.now();
     const R = this.physics.R;
-    const world = this.physics.world;
-    if (b.solid) b.collider = world.createCollider(R.ColliderDesc.trimesh(b.solid.v, b.solid.i).setFriction(0.8));
-    b.collBox = 0;
-    b.collCyl = 0;
+    if (b.solid) b.collider = this.physics.world.createCollider(R.ColliderDesc.trimesh(b.solid.v, b.solid.i).setFriction(0.8));
     this.noteCollTime(performance.now() - t0);
   }
 
-  /** Cria até `budget` colisores de casas, árvores e postes do bloco; devolve quanto sobrou. */
-  private pumpColliders(b: Block, budget: number): number {
-    const pc = b.propColl;
-    if (!pc || (b.collBox >= pc.boxes.length && b.collCyl >= pc.cyl.length)) return budget;
+  /** Cria até `budget` colisores de casas, muros, árvores e postes do pedaço; devolve quanto sobrou. */
+  private pumpColliders(p: PedacoVivo, budget: number): number {
+    const { boxes, cyl } = p.coll;
+    if (p.nBox >= boxes.length && p.nCyl >= cyl.length) return budget;
     const t0 = performance.now();
     const R = this.physics.R;
     const world = this.physics.world;
-    const { boxes, cyl } = pc;
-    while (budget > 0 && b.collBox < boxes.length) {
-      const i = b.collBox;
+    while (budget > 0 && p.nBox < boxes.length) {
+      const i = p.nBox;
       const h = -boxes[i + 6] / 2;
       const desc = R.ColliderDesc.cuboid(boxes[i + 3], boxes[i + 4], boxes[i + 5])
         .setTranslation(boxes[i], boxes[i + 1], boxes[i + 2])
         .setRotation({ x: 0, y: Math.sin(h), z: 0, w: Math.cos(h) });
-      b.propBodies.push(world.createCollider(desc));
-      b.collBox += 7;
+      p.bodies.push(world.createCollider(desc));
+      p.nBox += 7;
       budget--;
     }
-    while (budget > 0 && b.collCyl < cyl.length) {
-      const i = b.collCyl;
-      b.propBodies.push(world.createCollider(R.ColliderDesc.cylinder(cyl[i + 4], cyl[i + 3]).setTranslation(cyl[i], cyl[i + 1], cyl[i + 2])));
-      b.collCyl += 5;
+    while (budget > 0 && p.nCyl < cyl.length) {
+      const i = p.nCyl;
+      p.bodies.push(world.createCollider(R.ColliderDesc.cylinder(cyl[i + 4], cyl[i + 3]).setTranslation(cyl[i], cyl[i + 1], cyl[i + 2])));
+      p.nCyl += 5;
       budget--;
     }
     this.noteCollTime(performance.now() - t0);
@@ -859,34 +706,48 @@ export class City {
     this.profile['colisão pior ms'] = Math.max(this.profile['colisão pior ms'] ?? 0, ms);
   }
 
+  private dropColliders(p: PedacoVivo): void {
+    for (const c of p.bodies) this.physics.world.removeCollider(c, false);
+    p.bodies.length = 0;
+    p.nBox = 0;
+    p.nCyl = 0;
+    p.solido = false;
+  }
+
   private disableCollider(b: Block): void {
-    const world = this.physics.world;
-    if (b.collider) world.removeCollider(b.collider, false);
+    if (b.collider) this.physics.world.removeCollider(b.collider, false);
     b.collider = null;
-    for (const c of b.propBodies) world.removeCollider(c, false);
-    b.propBodies.length = 0;
-    b.collBox = 0;
-    b.collCyl = 0;
     b.colliding = false;
   }
 
   private dispose(b: Block): void {
-    this.scene.remove(b.terrain);
-    b.terrain.geometry.dispose();
-    for (const m of [b.surface, b.props, b.wires, b.pools, ...b.details.map((t) => t.mesh)]) {
+    for (const m of [b.terrain, b.surface, b.props, b.leaves, b.wires, ...b.pedacos.map((t) => t.mesh)]) {
       if (!m) continue;
       this.scene.remove(m);
       m.geometry.dispose();
     }
     this.disableCollider(b);
+    for (const p of b.pedacos) this.dropColliders(p);
     this.blocks.delete(b.key);
+    this.versao++;
+  }
+
+  /** O ponto está embaixo da copa de uma árvore? */
+  naSombra(x: number, z: number): boolean {
+    for (const b of this.blocks.values()) {
+      for (const p of b.pedacos) {
+        if (x < p.x0 - 6 || x > p.x1 + 6 || z < p.z0 - 6 || z > p.z1 + 6) continue;
+        for (const c of p.sombra.copas) if ((c.x - x) ** 2 + (c.z - z) ** 2 < c.rx * c.rx) return true;
+      }
+    }
+    return false;
   }
 
   /** Acende os postes e as janelas das casas da cidade (0 = apagado, 1 = aceso). */
   setNight(lamps: number, windows: number): void {
     this.propUniforms.uLamp.value = lamps;
+    LUZ.lamp.value = lamps;
     this.propUniforms.uWin.value = windows;
-    this.poolMat.visible = lamps > 0.5;
   }
 
   /** Números para a tela de depuração. */
@@ -896,114 +757,91 @@ export class City {
     let bodies = 0;
     for (const b of this.blocks.values()) {
       if (b.colliding) colliders++;
-      bodies += b.propBodies.length;
+      for (const p of b.pedacos) bodies += p.bodies.length;
       tris += b.tris;
     }
     return { blocks: this.blocks.size, colliders, tris, bodies };
   }
 
-  private build(bx: number, bz: number): Block {
+  /** Monta um bloco em passos curtos (cada `yield` é uma pausa); as malhas só entram na cena no fim. */
+  private *build(bx: number, bz: number): Generator<void, Block> {
     const key = `${bx},${bz}`;
-    const terrain = new THREE.Mesh(this.terrainGeometry(bx, bz), this.terrainMat);
-    terrain.receiveShadow = true;
-    terrain.matrixAutoUpdate = false;
-    terrain.name = `chao ${key}`;
-    this.scene.add(terrain);
+    const d = this.data;
+    const terra = this.terrainGeometry(bx, bz);
+    yield;
     const g = new Geo();
     const solid = new Solid();
-    const [x0, z0] = this.data.blockOrigin(bx, bz);
-    const B = this.data.blockSize;
+    const [x0, z0] = d.blockOrigin(bx, bz);
+    const B = d.blockSize;
     const rect: [number, number, number, number] = [x0, z0, x0 + B, z0 + B];
     const prof = this.profile;
-    let tPrev = performance.now();
     let iPrev = 0;
     const mark = (name: string) => {
-      const now = performance.now();
       prof[name + ' tri'] = (prof[name + ' tri'] ?? 0) + (g.i.length - iPrev) / 3;
-      prof[name + ' ms'] = (prof[name + ' ms'] ?? 0) + (now - tPrev);
-      tPrev = now;
       iPrev = g.i.length;
     };
-    mark('terreno');
-    this.ribbons(g, key);
+    yield* this.ribbons(g, key);
     mark('pistas');
-    const bd = this.data.blocks.get(key);
+    const bd = d.blocks.get(key);
+    let n = 0;
     if (bd) {
       for (const p of bd.plates) {
-        const ln = pisoLayer(p.piso);
-        this.polygon(g, p.rings, LIFT_PLATE, ln, rect, null, null, true);
+        this.polygon(g, p.rings, LIFT_PLATE, pisoLayer(p.piso), rect, null, null, true);
+        if (++n % 4 === 0) yield;
       }
       mark('cruzamentos');
-      for (const s of bd.sidewalks) {
-        this.polygon(g, s.rings, s.height, SIDEWALK_LAYER[s.material] ?? 'calcada', rect, solid, s.height);
+      yield;
+      for (const c of bd.sidewalks) {
+        this.polygon(g, c.rings, c.height, SIDEWALK_LAYER[c.material] ?? 'calcada', rect, solid, c.height);
+        if (++n % 3 === 0) yield;
       }
       mark('calçadas');
     }
     const inRect = (x: number, z: number) => x >= rect[0] && x < rect[2] && z >= rect[1] && z < rect[3];
     // ilhas das rotatórias: a do meio de grama, as gotas de concreto
-    for (const il of this.data.islands) {
+    for (const il of d.islands) {
       if (!inRect(il.cx, il.cz)) continue;
       this.polygon(g, il.rings, il.height, il.central ? 'grama' : 'calcada', rect, solid, il.height);
     }
     mark('ilhas');
     this.markings(g, key);
-    for (const r of this.data.roundabouts) if (inRect(r.x, r.z)) this.ringMarks(g, r);
+    for (const r of d.roundabouts) if (inRect(r.x, r.z)) this.ringMarks(g, r);
     mark('pintura');
+    yield;
     const geo = g.geometry();
-    let surface: THREE.Mesh | null = null;
-    if (geo) {
-      surface = new THREE.Mesh(geo, this.surfaceMat);
-      surface.receiveShadow = true;
-      surface.matrixAutoUpdate = false;
-      surface.name = `ruas ${key}`;
-      this.scene.add(surface);
-    }
-    // casas, árvores, postes e fios
-    let props: THREE.Mesh | null = null;
+    yield;
+    // casas, árvores, muros, postes e fios
+    const r = bd?.props && d.propTable ? yield* montaBloco(bd.props, d.propTable, this.propCols, x0, z0, B, d.y0, (x, z) => d.heightAt(x, z)) : null;
+
+    let tris = 0;
+    const malha = <T extends THREE.BufferGeometry | null>(q: T, mat: THREE.Material, nome: string, sombra = true): THREE.Mesh | null => {
+      if (!q) return null;
+      const m = new THREE.Mesh(q, mat);
+      m.receiveShadow = sombra;
+      m.matrixAutoUpdate = false;
+      m.name = `${nome} ${key}`;
+      this.scene.add(m);
+      tris += q.index!.count / 3;
+      return m;
+    };
+    const terrain = malha(terra, this.terrainMat, 'chao')!;
+    const surface = malha(geo, this.surfaceMat, 'ruas');
+    const antes = tris;
+    const props = malha(r?.mesh ?? null, this.propMat, 'casas');
+    const leaves = malha(r?.leaves ?? null, this.leafMat, 'folhas', false);
+    const pedacos: PedacoVivo[] = (r?.pedacos ?? []).map(({ geo: q, ...resto }, i) => {
+      const mesh = malha(q, this.nearMat, `detalhes ${i}`);
+      if (mesh) mesh.visible = false;
+      return { ...resto, mesh, bodies: [], nBox: 0, nCyl: 0, solido: false };
+    });
     let wires: THREE.LineSegments | null = null;
-    let pools: THREE.Mesh | null = null;
-    let propColl: PropColliders | null = null;
-    const details: Block['details'] = [];
-    let propTris = 0;
-    if (bd?.props && this.data.propTable) {
-      const r = buildBlockProps(bd.props, this.data.propTable, this.propCols, x0, z0, this.data.blockSize, this.data.y0, (x, z) => this.data.heightAt(x, z));
-      if (r.mesh) {
-        props = new THREE.Mesh(r.mesh, this.propMat);
-        props.castShadow = !!this.opts.propShadows;
-        props.receiveShadow = true;
-        props.matrixAutoUpdate = false;
-        props.name = `casas ${key}`;
-        this.scene.add(props);
-        propTris = r.mesh.index!.count / 3;
-      }
-      r.details.forEach((t, q) => {
-        const mesh = new THREE.Mesh(t.geo, this.propMat);
-        mesh.castShadow = !!this.opts.propShadows;
-        mesh.receiveShadow = true;
-        mesh.matrixAutoUpdate = false;
-        mesh.visible = false;
-        mesh.name = `detalhes ${key} ${q}`;
-        this.scene.add(mesh);
-        details.push({ mesh, x0: t.x0, z0: t.z0, x1: t.x1, z1: t.z1 });
-        propTris += t.geo.index!.count / 3;
-      });
-      if (r.wires) {
-        wires = new THREE.LineSegments(r.wires, this.wireMat);
-        wires.matrixAutoUpdate = false;
-        wires.name = `fios ${key}`;
-        this.scene.add(wires);
-      }
-      if (r.pools) {
-        pools = new THREE.Mesh(r.pools, this.poolMat);
-        pools.matrixAutoUpdate = false;
-        pools.renderOrder = 2;
-        pools.name = `poças de luz ${key}`;
-        this.scene.add(pools);
-      }
-      if (r.colliders.boxes.length || r.colliders.cyl.length) propColl = r.colliders;
+    if (r?.wires) {
+      wires = new THREE.LineSegments(r.wires, this.wireMat);
+      wires.matrixAutoUpdate = false;
+      wires.name = `fios ${key}`;
+      this.scene.add(wires);
     }
-    prof['casas tri'] = (prof['casas tri'] ?? 0) + propTris;
-    prof['casas ms'] = (prof['casas ms'] ?? 0) + (performance.now() - tPrev);
+    prof['casas tri'] = (prof['casas tri'] ?? 0) + tris - antes;
     const block: Block = {
       key,
       bx,
@@ -1013,17 +851,14 @@ export class City {
       solid: solid.i.length ? { v: new Float32Array(solid.v), i: new Uint32Array(solid.i) } : null,
       collider: null,
       props,
+      leaves,
       wires,
-      pools,
-      details,
-      propColl,
-      propBodies: [],
-      collBox: 0,
-      collCyl: 0,
+      pedacos,
       colliding: false,
-      tris: (terrain.geometry.index!.count + (geo ? geo.index!.count : 0)) / 3 + propTris,
+      tris,
     };
     this.blocks.set(key, block);
+    this.versao++;
     return block;
   }
 
@@ -1246,12 +1081,13 @@ export class City {
     return yD + (1 - t) * (yB - yD) + (1 - w) * (yC - yD);
   }
 
-  private ribbons(g: Geo, key: string): void {
+  private *ribbons(g: Geo, key: string): Generator<void, void> {
     const segs = this.segs.get(key);
     if (!segs) return;
     const d = this.data;
     const ms = new Mason(g, null);
     for (let q = 0; q < segs.length; q += 2) {
+      if (q % 160 === 158) yield;
       const vi = segs[q];
       const v = d.vias[vi];
       const i = segs[q + 1];
@@ -1690,104 +1526,5 @@ export class City {
       const R = this.physics.R;
       this.physics.world.createCollider(R.ColliderDesc.trimesh(new Float32Array(solid.v), new Uint32Array(solid.i)).setFriction(0.8));
     }
-  }
-
-  // ---------------------------------------------------------------- palmeiras das rotatórias
-
-  /** Um coqueiro (tronco inclinado, folhas e cocos) numa malha só, com 7 m de altura. */
-  private palmGeometry(): THREE.BufferGeometry {
-    const parts: THREE.BufferGeometry[] = [];
-    const put = (geo: THREE.BufferGeometry, c: THREE.Color) => {
-      const ng = geo.index ? geo.toNonIndexed() : geo;
-      const n = ng.attributes.position.count;
-      const cols = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) {
-        cols[i * 3] = c.r;
-        cols[i * 3 + 1] = c.g;
-        cols[i * 3 + 2] = c.b;
-      }
-      ng.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-      ng.deleteAttribute('uv');
-      parts.push(ng);
-    };
-    const height = 7;
-    const lean = 0.7;
-    const segs = 6;
-    let px = 0;
-    let py = 0;
-    const yAxis = new THREE.Vector3(0, 1, 0);
-    for (let i = 0; i < segs; i++) {
-      const t = (i + 1) / segs;
-      const nx = lean * t * t * 2;
-      const ny = height * t;
-      const dir = new THREE.Vector3(nx - px, ny - py, 0);
-      const len = dir.length();
-      dir.normalize();
-      const seg = new THREE.CylinderGeometry(0.17 - t * 0.04, 0.2 - t * 0.04, len * 1.03, 7, 1, true);
-      seg.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3((px + nx) / 2, (py + ny) / 2, 0), new THREE.Quaternion().setFromUnitVectors(yAxis, dir), new THREE.Vector3(1, 1, 1)));
-      put(seg, PALM_COLORS.trunk);
-      px = nx;
-      py = ny;
-    }
-    for (let i = 0; i < 9; i++) {
-      const fr = new THREE.PlaneGeometry(0.7, 3.2, 1, 4);
-      const pos = fr.attributes.position as THREE.BufferAttribute;
-      for (let v = 0; v < pos.count; v++) {
-        const yy = pos.getY(v) + 1.6;
-        pos.setZ(v, -0.12 * yy * yy);
-        pos.setX(v, pos.getX(v) * (1 - yy / 3.6));
-      }
-      fr.computeVertexNormals();
-      fr.translate(0, 1.6, 0);
-      fr.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-Math.PI / 2 + 0.5, (i / 9) * Math.PI * 2 + 0.3, 0, 'YXZ')));
-      fr.translate(px, py, 0);
-      put(fr, PALM_COLORS.leaf);
-    }
-    for (let i = 0; i < 3; i++) {
-      const c = new THREE.IcosahedronGeometry(0.16, 0);
-      c.translate(px + Math.cos(i * 2.1) * 0.25, py - 0.25, Math.sin(i * 2.1) * 0.25);
-      put(c, PALM_COLORS.coco);
-    }
-    return mergeGeometries(parts)!;
-  }
-
-  /** Coqueiros na ilha do meio de cada rotatória (um no centro e, nas grandes, uma roda deles). */
-  private buildPalms(): void {
-    const d = this.data;
-    if (!d.roundabouts.length) return;
-    const geo = this.palmGeometry();
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    const R = this.physics.R;
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const up = new THREE.Vector3(0, 1, 0);
-    d.roundabouts.forEach((r, ri) => {
-      const spots: [number, number][] = [[0, 0]];
-      if (r.ri >= 5) {
-        const k = Math.max(3, Math.min(8, Math.round(r.ri / 2)));
-        const rr = Math.min(r.ri - 1.4, r.ri * 0.58);
-        const a0 = hash(ri, 7) * Math.PI * 2;
-        for (let i = 0; i < k; i++) {
-          const a = a0 + (i / k) * Math.PI * 2;
-          spots.push([Math.cos(a) * rr, Math.sin(a) * rr]);
-        }
-      }
-      const mesh = new THREE.InstancedMesh(geo, mat, spots.length);
-      spots.forEach(([dx, dz], i) => {
-        const x = r.x + dx;
-        const z = r.z + dz;
-        const y = d.heightAt(x, z) + 0.25;
-        const s = 0.85 + 0.3 * hash(ri * 31 + i, 3);
-        q.setFromAxisAngle(up, hash(ri * 17 + i, 5) * Math.PI * 2);
-        m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s, s, s));
-        mesh.setMatrixAt(i, m);
-        this.physics.world.createCollider(R.ColliderDesc.cylinder(1.5, 0.22).setTranslation(x, y + 1.5, z));
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.computeBoundingSphere();
-      mesh.castShadow = true;
-      mesh.name = `coqueiros da rotatória ${ri}`;
-      this.scene.add(mesh);
-    });
   }
 }

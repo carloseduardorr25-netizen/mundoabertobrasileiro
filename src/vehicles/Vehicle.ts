@@ -6,6 +6,7 @@ import type { EngineSound } from '../core/Audio';
 import type { Interactable } from '../interaction/Interaction';
 import type { Player, PoseAnchor } from '../player/Player';
 import { groundHeight, terrainAt, type TerrainInfo } from '../world/Terrain';
+import { LUZ } from '../world/city/luz';
 import { attachModel, MODELS } from './models';
 
 /**
@@ -221,7 +222,6 @@ export class Vehicle {
   private front: THREE.Object3D[];
   private crank: THREE.Object3D | null = null;
   private lights: { head: THREE.MeshStandardMaterial; tail: THREE.MeshStandardMaterial } | null = null;
-  private beam: THREE.SpotLight | null = null;
   private engine: EngineSound | null = null;
   /** Direção (rad): frente = (sen, cos). */
   heading: number;
@@ -280,10 +280,6 @@ export class Vehicle {
       this.wheels = m.wheels;
       this.front = m.front;
       this.lights = { head: m.head, tail: m.tail };
-      this.beam = new THREE.SpotLight('#fff3c8', 0, 28, 0.55, 0.5, 1.2);
-      this.beam.position.set(0, 0.8, 2);
-      this.beam.target.position.set(0, 0, 12);
-      this.group.add(this.beam, this.beam.target);
       this.engine = ctx.audio.engine(0.3, 35, 38);
       attachModel(this.group, MODELS.fusca, greyboxParts(m));
     } else {
@@ -588,6 +584,20 @@ export class Vehicle {
     return { y: best, pitch };
   }
 
+  private noite(): boolean {
+    return this.ctx.clock.hour < 5.6 || this.ctx.clock.hour > 17.7;
+  }
+
+  /** Acende o farol deste veículo (de noite, quando não é a bicicleta). */
+  farol(): void {
+    const on = this.kind !== 'bike' && this.noite();
+    const p = this.position;
+    const f = this.forward();
+    const frente = this.spec.half[2];
+    LUZ.farolP.value.set(p.x + f.x * frente, p.y + 0.8 + Math.sin(this.pitch) * frente, p.z + f.z * frente, on ? 1.5 : 0);
+    LUZ.farolD.value.set(f.x, Math.sin(this.pitch) - 0.13, f.z).normalize();
+  }
+
   /** Atualiza o boneco, as rodas, luzes e o som (a cada quadro). */
   syncVisual(dt: number): void {
     const p = this.position;
@@ -604,11 +614,9 @@ export class Vehicle {
     for (const f of this.front) f.rotation.y = this.steer * (this.kind === 'bike' ? 0.8 : 1);
     if (this.crank) this.crank.rotation.x = this.pedal;
     if (this.lights) {
-      const night = this.ctx.clock.hour < 5.6 || this.ctx.clock.hour > 17.7;
-      const on = this.driven && night;
+      const on = this.driven && this.noite();
       this.lights.head.emissive.set(on ? '#fff1b0' : '#000000');
       this.lights.tail.emissive.set(this.braking && this.driven ? '#ff2a1a' : on ? '#6a0a05' : '#000000');
-      if (this.beam) this.beam.intensity = on ? 40 : 0;
     }
     if (this.engine) {
       this.engine.on = this.driven;
@@ -647,5 +655,7 @@ export class Garage {
 
   syncVisual(dt: number): void {
     for (const v of this.list) v.syncVisual(dt);
+    if (this.driving) this.driving.farol();
+    else LUZ.farolP.value.w = 0;
   }
 }

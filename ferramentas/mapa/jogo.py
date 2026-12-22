@@ -29,12 +29,15 @@ import time
 
 import numpy as np
 import shapely
-from scipy import ndimage
+from scipy import ndimage, sparse
+from scipy.sparse.linalg import spsolve
 from shapely.geometry import LineString, MultiPoint, MultiPolygon, Point, Polygon, box
 from shapely.ops import substring, unary_union
 
 import base
 import casas
+import lagoa as lagoa_ilha
+import nucleo
 
 T0 = time.time()
 CID = '../../docs/mapa/cidade.json'
@@ -55,10 +58,10 @@ PISTA = {
     'anel': 19.0, 'beiramar': 22.0, 'av_comercial': 20.0, 'av_bairro': 12.0, 'via_industrial': 11.0,
     'av_lagoa': 9.5, 'rua_centro': 10.0, 'rua_arborizada': 8.0, 'rua_calcamento': 8.0, 'rua_residencial': 7.0,
     'rua_conjunto': 6.0, 'estrada_terra': 6.0, 'rua_popular': 5.5, 'estrada_serra': 6.0, 'ladeira': 5.3,
-    'calcadao': 0.0, 'beco': 2.5, 'trilha': 1.8,
+    'calcadao': 0.0, 'beco': 2.5, 'trilha': 1.8, 'caminho': 3.4,
 }
-PEDESTRE = {'calcadao', 'beco', 'trilha'}
-SEM_CALCADA = {'estrada_terra', 'estrada_serra', 'ladeira', 'beco', 'trilha'}
+PEDESTRE = {'calcadao', 'beco', 'trilha', 'caminho'}
+SEM_CALCADA = {'estrada_terra', 'estrada_serra', 'ladeira', 'beco', 'trilha', 'caminho'}
 KIT_SEM_CALCADA = {'nenhuma', 'mato', 'mureta'}
 MATERIAL_CALCADA = {'ladrilho': 'ladrilho', 'pedra_portuguesa': 'pedra_portuguesa', 'bloquete': 'bloquete'}
 # rampa máxima do perfil (fração); as outras vias acompanham o terreno suavizado
@@ -71,9 +74,13 @@ CHAO_REGIAO = {
     'distrito': 'terra', 'industrial': 'cimento', 'publica': 'grama', 'lagoa': 'grama', 'mata': 'mato',
 }
 KIT_REGIAO = {'mata': 'serra'}
+RURAL = {'rural', 'mata', 'serra', 'lagoa'}      # aqui o relevo fica natural
 
-# trecho do jogo atual: avenida, lojas e o lado sul (casas, campinho, praça), em X, Z da cidade
-PROTOTIPO = [(690.0, 844.4, 910.0, 862.4), (748.0, 831.4, 844.0, 844.4), (705.0, 862.4, 872.0, 946.4)]
+# trecho do jogo atual, em X, Z da cidade: só o que o protótipo constrói (a cidade não põe nada ali)
+PROTOTIPO = [(round(a + ORIGEM[0], 2), round(b + ORIGEM[1], 2), round(c + ORIGEM[0], 2), round(d + ORIGEM[1], 2))
+             for a, b, c, d in nucleo.ZONA_JOGO]
+# e a área nivelada na altura da avenida em volta dele (campinho, travessa, quintais)
+PLANO_JOGO = [(690.0, 844.4, 910.0, 862.4), (748.0, 831.4, 844.0, 844.4), (705.0, 862.4, 872.0, 946.4)]
 
 
 def anel_pts(coords):
@@ -218,7 +225,7 @@ def acha_pontes(vias, rios):
     de uma galeria)."""
     pontes = []
     for e in vias:
-        if e['v']['tipo'] in ('beco', 'trilha'):
+        if e['v']['tipo'] in ('beco', 'trilha', 'caminho'):
             continue
         L = e['line']
         for r in rios:
@@ -509,6 +516,30 @@ class Grade:
                 + H[i + 1, j] * (1 - tx) * tz + H[i + 1, j + 1] * tx * tz)
 
 
+def membrana(H, livre):
+    """Refaz as alturas dos pontos livres como uma membrana esticada nos vizinhos fixos (cada ponto é a
+    média dos 4 vizinhos): resolve o sistema de uma vez."""
+    idx = np.full(H.shape, -1)
+    ii, jj = np.nonzero(livre)
+    n = len(ii)
+    if not n:
+        return H
+    idx[ii, jj] = np.arange(n)
+    linhas, colunas, vals = [np.arange(n)], [np.arange(n)], [np.full(n, 4.0)]
+    b = np.zeros(n)
+    for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        k = idx[ii + di, jj + dj]
+        dentro = k >= 0
+        linhas.append(np.nonzero(dentro)[0])
+        colunas.append(k[dentro])
+        vals.append(np.full(int(dentro.sum()), -1.0))
+        b[~dentro] += H[ii + di, jj + dj][~dentro]
+    A = sparse.csr_matrix((np.concatenate(vals), (np.concatenate(linhas), np.concatenate(colunas))), shape=(n, n))
+    out = H.copy()
+    out[ii, jj] = spsolve(A, b)
+    return out
+
+
 def main():
     c = json.load(open(CID, encoding='utf-8'))
     # a Av. Sete de Setembro passa reta (z = 0 do jogo) pelo trecho do protótipo e um pouco além:
@@ -545,7 +576,8 @@ def main():
     T = base.altura(G.X, G.Z).astype(float)
     zona = unary_union([box(*r) for r in PROTOTIPO])
     m_zona = G.mascara(zona)
-    d_zona = G.dist(m_zona)
+    m_plano = G.mascara(unary_union([box(*r) for r in PLANO_JOGO]))
+    d_zona = G.dist(m_plano)
     w = 1 - np.clip(d_zona / 60.0, 0, 1)
     w = w * w * (3 - 2 * w)
     T1 = T + (y0 - T) * w
@@ -592,20 +624,38 @@ def main():
 
     aguas = [dict(nome='Mar', nivel=MAR, poly=mar)]
 
+    def margem(poly, R=45.0):
+        """Distância com sinal (m) até a beira de um polígono, exata: + fora, - dentro. Com ela a altura
+        cresce reto dos dois lados e a beira da água sai lisa (com a distância da grade saía em degraus)."""
+        sl, pts = G.janela(poly.bounds, R)
+        shapely.prepare(poly)
+        d = shapely.distance(poly.boundary, pts)
+        return sl, np.where(shapely.contains(poly, pts), -d, d)
+
     def escava_lago(poly, nivel, nome, fundo=3.0):
-        m = G.mascara(poly)
-        dentro = G.dist(~m)
-        fora = G.dist(m)
-        T2[m] = nivel - (0.3 + np.minimum(fundo, dentro[m] * 0.1))
-        beira = (~m) & (fora < 25)
-        T2[beira] = np.minimum(T2, nivel + 0.25 + 0.12 * fora)[beira]
-        aguas.append(dict(nome=nome, nivel=round(nivel, 2), poly=poly))
+        sl, sd_ = margem(poly)
+        sub = T2[sl]
+        dentro = sd_ < 0
+        prof = np.where(sd_ > -5, -0.13 * sd_, 0.65 + 0.1 * (-sd_ - 5))
+        sub[dentro] = (nivel - np.minimum(fundo + 0.3, prof))[dentro]
+        # fora: a margem sobe devagar a partir da água, sem barranco e sem furar o nível dela
+        beira = (~dentro) & (sd_ < 28)
+        teto = nivel + 0.13 * sd_
+        chao_min = nivel + np.minimum(0.06 * sd_, 0.5)
+        sub[beira] = np.maximum(np.minimum(sub, teto), chao_min)[beira]
+        m = np.zeros(T.shape, bool)
+        m[sl] = dentro
+        aguas.append(dict(nome=nome, nivel=round(nivel, 2), poly=poly.buffer(1.2)))
         return m
 
     m_lagoa = escava_lago(lagoa, nivel_lagoa, 'Lagoa da Messejana')
-    m_ilha = G.mascara(ilha)
-    d_ilha = G.dist(~m_ilha)
-    T2[m_ilha] = np.maximum(T1[m_ilha], nivel_lagoa + 0.6 + np.minimum(2.5, d_ilha[m_ilha] * 0.06))
+    # ilha: praia de areia em volta e o meio plano, 1,6 m acima da água (lugar do restaurante)
+    sl_i, sd_i = margem(ilha)
+    m_ilha = np.zeros(T.shape, bool)
+    m_ilha[sl_i] = sd_i < 0
+    d_ilha = np.zeros(T.shape)
+    d_ilha[sl_i] = np.maximum(0.0, -sd_i)
+    T2[m_ilha] = (nivel_lagoa + np.where(d_ilha < 10, 0.12 * d_ilha, 1.2 + np.minimum(0.4, 0.04 * (d_ilha - 10))))[m_ilha]
     m_lagos = []
     for v in nat['verdes']:
         if v['tipo'] != 'agua':
@@ -698,6 +748,21 @@ def main():
             alcance += r[2]
             n_cruz += 1
 
+    # Encontros: em cada esquina a rua mais estreita chega na altura da mais larga, plana enquanto está
+    # em cima da pista dela (senão a pista larga saía torta na beira, com até 0,8 m de degrau).
+    ordem_via = {id(e): k for k, e in enumerate(sorted(dirig, key=lambda e: (-e['cw'], e['v']['id'])))}
+    for no in nos_cruzamento(dirig):
+        if any(Point(no).distance(q) < lim for q, lim in perto_rot):
+            continue
+        inc = {}
+        for b in bracos_no(no, dirig, arv_d):
+            inc.setdefault(id(b['e']), b)
+        inc = sorted(inc.values(), key=lambda b: ordem_via[id(b['e'])])
+        for k, b in enumerate(inc[1:], 1):
+            a = inc[0]
+            sen = max(0.45, abs(math.sin(a['ang'] - b['ang'])))
+            b['e'].setdefault('encontros', []).append((b['s'], a['e'], a['s'], (a['h'] + 2.5) / sen))
+
     # Pontes: o tabuleiro vai além do vão (sa..sb) uma casa inteira da grade de 5 m, para o chão na
     # ponta dele já estar na altura da rua, e para antes da placa de um cruzamento (perto da esquina o
     # vão encurta). Se nem assim o vão passar da água, a rua fica no chão e o riacho passa por baixo
@@ -742,7 +807,7 @@ def main():
         mist_s = np.zeros(T.shape)
         mist_s2 = np.zeros(T.shape)
         mist_s2h = np.zeros(T.shape)
-        for e in lista:
+        for e in sorted(lista, key=lambda e: ordem_via.get(id(e), 1e9)):
             v, line = e['v'], e['line']
             L = line.length
             n = max(2, int(L / 2.5) + 1)
@@ -758,7 +823,7 @@ def main():
                 ya, yb = np.interp([a, b], s, y)
                 m = (s > a) & (s < b)
                 y[m] = ya + (yb - ya) * (s[m] - a) / max(b - a, 1e-6)
-            y = suave(y, (1.0 if v['tipo'] in ('beco', 'trilha') else 6.0 / ds))
+            y = suave(y, (1.0 if v['tipo'] in ('beco', 'trilha', 'caminho') else 6.0 / ds))
             g = RAMPA.get(v['tipo'])
             if g:
                 media = abs(y[-1] - y[0]) / max(L, 1)
@@ -778,7 +843,19 @@ def main():
                 g = max(0.08, min(g_nat, 0.12) + 0.04)
                 y = np.clip(y, hc - g * de, hc + g * de)
                 y[dentro] = hc
-            if patamares:
+            enc = sorted((s0, float(np.interp(sa_, a['s'], a['y'])), r) for s0, a, sa_, r in e.get('encontros', [])
+                         if 'y' in a) if not pedestre else []
+            if enc:
+                # rampa que a rua já tem, com folga, e o bastante para ir de um encontro ao outro
+                g = max(0.08, float(np.percentile(np.abs(np.gradient(y, ds)), 80)) + 0.05)
+                for (s0, h0, r0), (s1, h1, r1) in zip(enc[:-1], enc[1:]):
+                    g = max(g, abs(h1 - h0) / max(2.0, s1 - s0 - r0 - r1) * 1.05)
+                teto, piso_ = np.full(n, 1e9), np.full(n, -1e9)
+                for s0, h0, r0 in enc:
+                    de = np.maximum(0.0, np.abs(s - s0) - r0)
+                    teto, piso_ = np.minimum(teto, h0 + g * de), np.maximum(piso_, h0 - g * de)
+                y = np.maximum(np.minimum(y, teto), np.minimum(piso_, teto))
+            if patamares or enc:
                 y = suave(y, 2.0 / ds)
             pontes_v = [pt for pt in pontes_v if not pt['galeria']]
             if pontes_v:
@@ -797,6 +874,11 @@ def main():
             nucleo = e['w'] / 2 + (2.5 if pedestre else FOLGA)
             R = nucleo + (6.0 if pedestre else CONCORDA)
             npc = max(1, int(round(L / 25.0)))
+            # os pedaços desta via, juntos: altura pelo pedaço mais perto (misturando aos poucos as pernas de
+            # um zigue-zague) e a menor distância até o eixo
+            slv, _ = G.janela(line.bounds, R)
+            forma = (slv[0].stop - slv[0].start, slv[1].stop - slv[1].start)
+            via_w, via_h, via_d = np.zeros(forma), np.zeros(forma), np.full(forma, 1e9)
             for k in range(npc):
                 a, b = L * k / npc, L * (k + 1) / npc
                 pedaco = substring(line, a, b)
@@ -825,15 +907,21 @@ def main():
                         vao |= (sf > pt['sa']) & (sf < pt['sb'])
                     nuc &= ~vao
                     perto = perto & ~vao
-                wgt = peso / (d + 0.5) ** 4
-                acum_w[sl][nuc] += wgt[nuc]
-                acum_h[sl][nuc] += (wgt * h)[nuc]
+                lv = (slice(i0 - slv[0].start, i1 + 1 - slv[0].start), slice(j0 - slv[1].start, j1 + 1 - slv[1].start))
+                wgt = 1.0 / (d + 0.5) ** 4
+                via_w[lv][nuc] += wgt[nuc]
+                via_h[lv][nuc] += (wgt * h)[nuc]
+                via_d[lv][nuc] = np.minimum(via_d[lv], d)[nuc]
                 bl = perto & ~nuc
                 t = np.clip((d - nucleo) / (R - nucleo), 0, 1)
                 st = 1 - t * t * (3 - 2 * t)
                 mist_s[sl][bl] = np.maximum(mist_s[sl], st)[bl]
                 mist_s2[sl][bl] += (st * st)[bl]
                 mist_s2h[sl][bl] += (st * st * h)[bl]
+            tem = via_w > 0
+            wgt = peso / (np.maximum(0.0, via_d - e['cw'] / 2) + 0.5) ** 4
+            acum_w[slv][tem] += wgt[tem]
+            acum_h[slv][tem] += (wgt * via_h / np.maximum(via_w, 1e-30))[tem]
         out = base_h.copy()
         nucleo = (acum_w > 0) & ~travado
         out[nucleo] = acum_h[nucleo] / acum_w[nucleo]
@@ -865,12 +953,22 @@ def main():
         G1[bl] = (G1 + (hc - G1) * st)[bl]
         G1[dd <= r1] = hc
         nuc_carro |= dd <= r1
-    Gf, nuc_ape = aplica(ape, G1, nuc_carro)
+    # Quintais: dentro dos quarteirões o chão vira uma superfície lisa esticada entre as ruas em volta,
+    # sem os morrinhos do relevo natural (que enterravam o fundo das casas).
+    urbano = unary_union([poligono(p).buffer(0) for q in c['quadras'] if q['regiao'] not in RURAL for p in q['contorno']])
+    miolo = G.mascara(urbano) & ~nuc_carro & ~m_lagoa & ~m_mar & ~m_praia & ~m_riacho & ~m_plano
+    for m in m_lagos:
+        miolo &= ~ndimage.binary_dilation(m, iterations=3)
+    miolo &= ~ndimage.binary_dilation(m_riacho, iterations=3)
+    miolo[[0, -1], :] = miolo[:, [0, -1]] = False
+    G1 = membrana(G1, miolo)
+    print(f'{int(miolo.sum())} pontos de quintal alisados ({time.time() - T0:.1f} s)')
+    Gf, nuc_ape = aplica(ape, G1, nuc_carro | m_lagoa)      # o caminho do cais não entulha a lagoa
     # as ruas perto do riacho entulharam o leito: ele volta a ser escavado (menos debaixo das pistas
     # e calçadas, onde o riacho passa em galeria; debaixo das pontes o chão não é rua)
     for rio in rios:
         escava_riacho(G, Gf, rio, protege=nuc_carro | nuc_ape)
-    Gf[m_zona] = y0
+    Gf[m_plano | m_zona] = y0
     print(f'{len(carro)} vias de carro e {len(ape)} de pedestre com perfil ({time.time() - T0:.1f} s)')
 
     # ------------------------------------------------------------ 4. pistas, cruzamentos e calçadas
@@ -921,6 +1019,7 @@ def main():
     if 'praia' in reg_idx:
         regcode[m_praia & ~m_mar] = reg_idx['praia']     # a areia toda é da Praia do Sol
     tipo[m_ilha] = TIPO_CHAO['grama']
+    tipo[m_ilha & (d_ilha < 9.0)] = TIPO_CHAO['praia']
     agua_m = m_mar | m_lagoa | m_riacho
     for m in m_lagos:
         agua_m |= m
@@ -984,7 +1083,7 @@ def main():
     # ------------------------------------------------------------ 6b. casas, árvores, postes e fios (entrega 2)
     ctx = dict(BLOCO=BLOCO, PASSO=PASSO, Gf=Gf, vias=vias, rot_geo=rot_geo, kits=kits, kit_de=kit_de,
                pontes=pontes, rios=rios, agua=agua_total, mar=mar, zona=zona, calcado=calcado, calc=calc,
-               cruz=cruz, pistas=pistas, ilhas=ilhas_u, praia=praia, PEDESTRE=PEDESTRE,
+               cruz=cruz, pistas=pistas, ilhas=ilhas_u, ilha=ilha, praia=praia, PEDESTRE=PEDESTRE,
                via_por_id={e['v']['id']: e['line'] for e in vias})
     casas_blocos, casas_tab = casas.monta(c, ctx)
     for k, item in casas_blocos.items():
@@ -1067,6 +1166,18 @@ def main():
     saida_rot = [dict(c=[dm(r['c'][0]), dm(r['c'][1])], ro=dm(r['ro']), ri=dm(r['ri']), b=r['bracos'])
                  for r in rot_geo]
 
+    # lagoa: o restaurante da ilha, o cais e o píer (estrado com a altura em centímetros)
+    y_estrado = nivel_lagoa + lagoa_ilha.ESTRADO
+    saida_lagoa = dict(nivel=round(nivel_lagoa, 2),
+                       restaurante=dict(lagoa_ilha.RESTAURANTE, y=round(float(G.amostra(Gf, lagoa_ilha.RESTAURANTE['x'],
+                                                                                        lagoa_ilha.RESTAURANTE['z'])), 2)),
+                       pieres=[dict({k: (round(v, 2) if isinstance(v, float) else v) for k, v in p.items()},
+                                    y=round(y_estrado, 2)) for p in lagoa_ilha.pieres()])
+    for p in lagoa_ilha.pieres():
+        dif_y = float(G.amostra(Gf, p['x'], p['z'])) - y_estrado
+        print(f"  {p['nome']}: {p['comp']:.0f} m de estrado, {lagoa_ilha.ESTRADO} m acima da água; "
+              f"chão no começo dele {dif_y:+.2f} m")
+
     # ------------------------------------------------------------ 8. gravar
     os.makedirs(SAIDA, exist_ok=True)
     alt_cm = np.round(Gf * 100).astype(np.int32)
@@ -1090,6 +1201,7 @@ def main():
         rotatorias=saida_rot,
         pontes=saida_pontes,
         galerias=saida_galerias,
+        lagoa=saida_lagoa,
         aguas=[dict(nome=a['nome'], nivel=a['nivel'], a=[poly_dm(p) for p in poligonos(a['poly'].simplify(0.5))])
                for a in aguas],
         riachos=riachos,

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { Atlas } from './atlas';
+import { comodoDaCaixa, type Comodo } from './comodos';
 
 /** Um pedaço de malha com um material só (a malha inteira, ou um grupo de faces dela). */
 interface Piece {
@@ -7,46 +9,25 @@ interface Piece {
   count: number;
   /** Cor do material original (só quando o grupo usa cor de vértice). */
   color?: THREE.Color;
-  /** Rugosidade e metal do material original (idem). */
-  look?: [number, number];
 }
 
 /**
  * Como trocar um material por um compartilhado: `key` agrupa, `make` cria o
  * material comum (com cor de vértice) e `color` é a cor que o pedaço leva.
  */
-export type ShareRule = (m: THREE.Material) => { key: string; make: () => THREE.Material; color: THREE.Color; look: [number, number] } | null;
-
-/**
- * Material padrão do three.js que lê a rugosidade e o metal de cada vértice
- * (atributo `look`), para peças de materiais diferentes caberem numa malha só
- * sem mudar o brilho de nenhuma.
- */
-export function lookMaterial(params: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ ...params, vertexColors: true });
-  m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 look;\nvarying vec2 vLook;')
-      .replace('#include <color_vertex>', '#include <color_vertex>\nvLook = look;');
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vLook;')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vLook.x;')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vLook.y;');
-  };
-  m.customProgramCacheKey = () => 'cenario-look';
-  return m;
-}
+export type ShareRule = (m: THREE.Material) => { key: string; make: () => THREE.Material; color: THREE.Color } | null;
 
 /**
  * Junta peças de cenário que nunca mudam em poucas malhas: uma por material
- * (e por célula do chão, se `cell` > 0). Cada malha separada custa uma chamada
- * de desenho (e outra na sombra), e uma caixa com um material por face custa
- * seis. Materiais que só diferem na cor viram um só, com cor de vértice.
+ * e por cômodo (o interior de cada casa ou loja fica separado, para sumir de
+ * longe). Cada malha separada custa uma chamada de desenho (e outra na sombra),
+ * e uma caixa com um material por face custa seis. Materiais que só diferem na
+ * cor viram um só, com cor de vértice.
  *
  * Só entra o que ainda está direto na cena, sem filhos, visível e com
  * material opaco. O resto fica como está.
  */
-export function bakeStatics(scene: THREE.Scene, items: THREE.Object3D[], cell: number, share: ShareRule): { before: number; after: number } {
+export function bakeStatics(scene: THREE.Scene, items: THREE.Object3D[], comodos: Comodo[], share: ShareRule): { before: number; after: number } {
   interface Group {
     mat: THREE.Material;
     cast: boolean;
@@ -54,12 +35,13 @@ export function bakeStatics(scene: THREE.Scene, items: THREE.Object3D[], cell: n
     line: boolean;
     /** Cor de vértice: cada pedaço leva a cor do seu material original. */
     tint: boolean;
+    comodo: number;
     list: Piece[];
   }
   const shared = new Map<string, THREE.Material>();
   const groups = new Map<string, Group>();
   const used: THREE.Object3D[] = [];
-  const p = new THREE.Vector3();
+  const caixa = new THREE.Box3();
   const usable = (m: THREE.Material | undefined) => !!m && !m.transparent && !m.vertexColors && m.visible;
   let before = 0;
   for (const o of new Set(items)) {
@@ -85,8 +67,7 @@ export function bakeStatics(scene: THREE.Scene, items: THREE.Object3D[], cell: n
       pieces.push([mesh.material, 0, total]);
     }
     o.updateMatrixWorld(true);
-    p.setFromMatrixPosition(o.matrixWorld);
-    const c = cell > 0 ? `${Math.floor(p.x / cell)},${Math.floor(p.z / cell)}` : '';
+    const c = (o.userData.comodo as number | undefined) ?? comodoDaCaixa(comodos, caixa.setFromObject(o));
     for (const [mat, start, count] of pieces) {
       const rule = line ? null : share(mat);
       const key = `${rule ? rule.key : mat.uuid}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}|${line ? 'L' : 'M'}|${c}`;
@@ -97,10 +78,10 @@ export function bakeStatics(scene: THREE.Scene, items: THREE.Object3D[], cell: n
           gm = shared.get(rule.key) ?? rule.make();
           shared.set(rule.key, gm);
         }
-        g = { mat: gm, cast: o.castShadow, recv: o.receiveShadow, line, tint: rule !== null, list: [] };
+        g = { mat: gm, cast: o.castShadow, recv: o.receiveShadow, line, tint: rule !== null, comodo: c, list: [] };
         groups.set(key, g);
       }
-      g.list.push({ obj: mesh, start, count, color: rule?.color, look: rule?.look });
+      g.list.push({ obj: mesh, start, count, color: rule?.color });
     }
     before += pieces.length;
     used.push(o);
@@ -112,6 +93,7 @@ export function bakeStatics(scene: THREE.Scene, items: THREE.Object3D[], cell: n
     merged.receiveShadow = g.recv;
     merged.matrixAutoUpdate = false;
     merged.name = 'cenario';
+    if (g.comodo >= 0) comodos[g.comodo].malhas.push(merged);
     scene.add(merged);
   }
   if (used.length) scene.remove(...used);
@@ -140,7 +122,6 @@ function mergeMeshes(list: Piece[], tint: boolean): THREE.BufferGeometry {
   const nor = new Float32Array(nv * 3);
   const uv = hasUv ? new Float32Array(nv * 2) : null;
   const col = tint ? new Float32Array(nv * 3) : null;
-  const look = tint ? new Float32Array(nv * 2) : null;
   const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
   const nm = new THREE.Matrix3();
   const v = new THREE.Vector3();
@@ -175,10 +156,6 @@ function mergeMeshes(list: Piece[], tint: boolean): THREE.BufferGeometry {
         col[o * 3 + 1] = pc.color.g;
         col[o * 3 + 2] = pc.color.b;
       }
-      if (look && pc.look) {
-        look[o * 2] = pc.look[0];
-        look[o * 2 + 1] = pc.look[1];
-      }
     }
     // espelhada: o three.js inverteria a face da frente; aqui invertemos os triângulos
     const flip = M.determinant() < 0;
@@ -196,7 +173,6 @@ function mergeMeshes(list: Piece[], tint: boolean): THREE.BufferGeometry {
   out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   if (uv) out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   if (col) out.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  if (look) out.setAttribute('look', new THREE.BufferAttribute(look, 2));
   out.setIndex(new THREE.BufferAttribute(idx, 1));
   out.computeBoundingSphere();
   out.computeBoundingBox();
@@ -221,4 +197,70 @@ function mergeLines(list: Piece[]): THREE.BufferGeometry {
   out.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
   out.computeBoundingSphere();
   return out;
+}
+
+/**
+ * Letreiros, cartazes e desenhos de fundo: os desenhos vão para uma imagem só e as placas para uma
+ * malha por cômodo.
+ */
+export function juntaPlacas(scene: THREE.Scene, placas: THREE.Mesh[], fundos: { m: THREE.Mesh; tampa: Comodo | null }[], comodos: Comodo[], atlas: Atlas): void {
+  const desenho = (m: THREE.Mesh) => (m.material as THREE.MeshStandardMaterial).map!.image as HTMLCanvasElement;
+  const todas = [...placas, ...fundos.map((f) => f.m)];
+  if (!todas.length) return;
+  for (const m of todas) atlas.usa(desenho(m));
+  const { tex, onde } = atlas.monta();
+  const junta = (lista: THREE.Mesh[], mat: THREE.Material): THREE.Mesh => {
+    const pos: number[] = [];
+    const nor: number[] = [];
+    const uv: number[] = [];
+    const idx: number[] = [];
+    const v = new THREE.Vector3();
+    for (const m of lista) {
+      m.updateMatrixWorld(true);
+      const [u0, v0, u1, v1] = onde(desenho(m));
+      const g = m.geometry;
+      const base = pos.length / 3;
+      for (let i = 0; i < 4; i++) {
+        v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(m.matrixWorld);
+        pos.push(v.x, v.y, v.z);
+        v.set(0, 0, 1).transformDirection(m.matrixWorld);
+        nor.push(v.x, v.y, v.z);
+        uv.push(THREE.MathUtils.lerp(u0, u1, g.attributes.uv.getX(i)), THREE.MathUtils.lerp(v0, v1, g.attributes.uv.getY(i)));
+      }
+      idx.push(base, base + 2, base + 1, base + 2, base + 3, base + 1);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.matrixAutoUpdate = false;
+    mesh.name = 'cenario';
+    scene.add(mesh);
+    return mesh;
+  };
+  const caixa = new THREE.Box3();
+  const pintado = new THREE.MeshLambertMaterial({ map: tex });
+  const grupos = new Map<number, THREE.Mesh[]>();
+  for (const m of placas) {
+    m.updateMatrixWorld(true);
+    const c = comodoDaCaixa(comodos, caixa.setFromObject(m));
+    grupos.set(c, [...(grupos.get(c) ?? []), m]);
+  }
+  for (const [c, lista] of grupos) {
+    const mesh = junta(lista, pintado);
+    mesh.receiveShadow = true;
+    if (c >= 0) comodos[c].malhas.push(mesh);
+  }
+  // interiores vistos pela porta: têm luz própria, igual de dia e de noite
+  const aceso = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(0.55, 0.52, 0.46) });
+  const abertos = fundos.filter((f) => !f.tampa).map((f) => f.m);
+  if (abertos.length) junta(abertos, aceso);
+  for (const c of comodos) {
+    const lista = fundos.filter((f) => f.tampa === c).map((f) => f.m);
+    if (lista.length) c.tampa = junta(lista, new THREE.MeshBasicMaterial({ map: tex })) as Comodo['tampa'];
+  }
+  scene.remove(...todas);
 }

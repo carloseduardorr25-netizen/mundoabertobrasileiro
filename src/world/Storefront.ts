@@ -1,6 +1,10 @@
 import * as THREE from 'three';
-import { interiorWallTexture, plaqueTexture, signTexture, steelDoorTexture, wallTexture } from './textures';
+import { interiorWallTexture, plaqueTexture, steelDoorTexture } from './textures';
 import { RoomLight, type PropCtx } from '../interaction/props';
+import { cor } from './city/malha';
+import { quartoComLuz } from './city/luz';
+import { novoComodo } from './comodos';
+import { FRENTE, FUNDO, batentes, fachadaDeLoja, pinturaDeDentro, type Loja } from './lojas';
 import { hoursText, isOpen, isOpenNow, nextOpening, placeInfo, type PlaceHours, type PlaceId } from '../economy/Schedule';
 
 export interface StorefrontOpts {
@@ -8,7 +12,11 @@ export interface StorefrontOpts {
   /** Centro em x; a frente fica em z = -9 (avenida) e o fundo em z = -19. */
   cx: number;
   w: number;
+  /** Cor da fachada e da barra pintada embaixo. */
   ext: string;
+  barra: string;
+  /** Como é o desenho do interior visto de longe. */
+  dentro: Loja['dentro'];
   int: string;
   floor: string;
   sign: string;
@@ -29,8 +37,8 @@ const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 export class Storefront {
   readonly x0: number;
   readonly x1: number;
-  readonly zb = -19;
-  readonly zf = -9;
+  readonly zb = FUNDO;
+  readonly zf = FRENTE;
   readonly F = 0.16;
   readonly H = 3.6;
   readonly info: PlaceHours;
@@ -59,33 +67,51 @@ export class Storefront {
     const T = 0.2;
     this.info = placeInfo(o.id);
 
-    const ext = b.texMat(wallTexture(o.ext));
+    // o interior (até as paredes por dentro) só aparece para quem olha de frente, com a porta aberta
+    const comodo = novoComodo({
+      nome: this.info.nome,
+      x0,
+      z0: zb,
+      x1,
+      z1: zf,
+      topo: H,
+      ve: (c) => this.shut < 0.95 && c.z > zf - 0.5 && c.z < zf + 15 && Math.abs(c.x - cx) < openW / 2 + 1 + (c.z - zf) * 1.3,
+      luz: () => (this.open ? 0.55 : 0.04),
+    });
+    b.comodos.push(comodo);
+    quartoComLuz(x0, zb, x1, zf + 0.6);
+
+    // ---------- por fora: a mesma fachada das outras lojas ----------
+    const v0 = cx - openW / 2;
+    const v1 = cx + openW / 2;
+    fachadaDeLoja(b, { x0, x1, vao: [v0, v1, openH], piso: F, cor: o.ext, barra: o.barra, h: H, letreiro: { nome: o.sign, sub: o.sub, bg: o.signBg, fg: o.signFg } });
+    batentes(b, v0, v1, F, openH, T, cor(o.ext).multiplyScalar(0.8));
+    const sideW = (w - openW) / 2;
+    b.plane(1.1, 0.64, [x1 - sideW / 2, 1.75, zf + 0.05], plaqueTexture(['HORÁRIO', ...hoursText(this.info).split(' · ')]));
+    b.fundo(openW, openH, [cx, F + openH / 2, zf - T - 0.02], pinturaDeDentro(o.dentro, 57 + Math.round(cx)), comodo);
+
+    // ---------- por dentro ----------
     const int = b.texMat(interiorWallTexture(o.int));
     const edge = b.mat('#e0dccb');
-    b.box([w, F, d], [cx, F / 2, zc], b.mat(o.floor, { roughness: 0.45 }));
-    b.box([w, H, T], [cx, H / 2, zb + T / 2], [edge, edge, edge, edge, int, ext]);
-    b.box([T, H, d], [x0 + T / 2, H / 2, zc], [int, ext, edge, edge, edge, edge]);
-    b.box([T, H, d], [x1 - T / 2, H / 2, zc], [ext, int, edge, edge, edge, edge]);
-    const sideW = (w - openW) / 2;
-    b.box([sideW, H, T], [x0 + sideW / 2, H / 2, zf - T / 2], [edge, edge, edge, edge, ext, int]);
-    b.box([sideW, H, T], [x1 - sideW / 2, H / 2, zf - T / 2], [edge, edge, edge, edge, ext, int]);
-    b.box([openW, H - openH - F, T], [cx, F + openH + (H - openH - F) / 2, zf - T / 2], [edge, edge, edge, edge, ext, int]);
-    b.box([w, 0.15, d], [cx, H + 0.075, zc], [edge, edge, b.mat('#8f8a80'), b.mat('#f2eee2', { emissive: '#3a3a36' }), edge, edge]);
-    b.plane(Math.min(w - 1.2, 6.5), 1.0, [cx, F + openH + 0.45, zf + 0.01], signTexture(o.sign, o.signBg, o.signFg, o.sub));
-    b.plane(1.3, 0.75, [x1 - sideW / 2, 1.7, zf + 0.01], plaqueTexture(['HORÁRIO', ...hoursText(this.info).split(' · ')]));
+    b.em(comodo, () => {
+      b.box([w, F, d], [cx, F / 2, zc], b.mat(o.floor, { roughness: 0.45 }));
+      b.box([w, H, T], [cx, H / 2, zb + T / 2], [edge, edge, edge, edge, int, edge]);
+      b.box([T, H, d], [x0 + T / 2, H / 2, zc], [int, edge, edge, edge, edge, edge]);
+      b.box([T, H, d], [x1 - T / 2, H / 2, zc], [edge, int, edge, edge, edge, edge]);
+      b.box([sideW, H, T], [x0 + sideW / 2, H / 2, zf - T / 2], [edge, edge, edge, edge, edge, int]);
+      b.box([sideW, H, T], [x1 - sideW / 2, H / 2, zf - T / 2], [edge, edge, edge, edge, edge, int]);
+      b.box([openW, H - openH - F, T], [cx, F + openH + (H - openH - F) / 2, zf - T / 2], [edge, edge, edge, edge, edge, int]);
+      b.box([w, 0.15, d], [cx, H + 0.075, zc], [edge, edge, edge, b.mat('#f2eee2', { emissive: '#3a3a36' }), edge, edge]);
+    });
 
     // porta de aço: topo fixo, "desce" escalando
-    const doorGeo = new THREE.BoxGeometry(openW, 1, 0.06);
+    const doorGeo = new THREE.BoxGeometry(openW, 1, 0.05);
     doorGeo.translate(0, -0.5, 0);
-    const door = new THREE.Mesh(doorGeo, b.texMat(steelDoorTexture()));
-    door.position.set(cx, F + openH, zf + 0.05);
+    const door = new THREE.Mesh(doorGeo, new THREE.MeshLambertMaterial({ map: steelDoorTexture() }));
+    door.position.set(cx, F + openH, zf - 0.07);
     door.castShadow = true;
     b.scene.add(door);
-    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, openW, 12), b.mat('#7d8085', { metalness: 0.5 }));
-    roll.rotation.z = Math.PI / 2;
-    roll.position.set(cx, F + openH + 0.13, zf + 0.12);
-    b.scene.add(roll);
-    const doorCollider = b.physics.addStaticBox([openW, openH, 0.1], [cx, F + openH / 2, zf + 0.05]);
+    const doorCollider = b.physics.addStaticBox([openW, openH, 0.1], [cx, F + openH / 2, zf - 0.07]);
 
     // luzes (uma a cada ~5 m)
     const n = Math.max(1, Math.round(d / 5));

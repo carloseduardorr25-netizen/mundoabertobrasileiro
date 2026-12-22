@@ -3,6 +3,8 @@
 Quarteirão = o que sobra entre as ruas, descontada a largura de cada via (calçada inclusa),
 a água, a areia, as praças e a margem dos riachos.
 Lote = faixa ao longo da frente do quarteirão, cortada em pedaços do tamanho típico do bairro.
+Nos bairros populares o miolo do quarteirão ganha becos (vilas.py), e os quarteirões em volta da casa do
+jogador seguem uma receita própria (nucleo.py).
 """
 import math
 import random
@@ -13,6 +15,9 @@ from shapely.ops import unary_union, polygonize, nearest_points
 from shapely.strtree import STRtree
 
 import base
+import nucleo
+import ruas
+import vilas
 
 # frente (m), fundo (m), variação da frente (fração) — tabela da etapa 2
 LOTE = {
@@ -178,46 +183,96 @@ def lotear(B, frente, fundo, var, rng):
 
 
 def lotes(qs, todas, seed=2004):
+    """Devolve (lotes, miolos, becos). `sem` é a semente de cada lote: o número que ele tinha antes de
+    existirem becos, para a cara das casas de frente de rua não mudar quando o miolo muda."""
     rng = random.Random(seed)
     vias = [v for v in todas if v.tipo not in ('trilha',)]
     arv = STRtree([v.geom for v in vias])
-    out, miolos = [], []
+    out, miolos, becos = [], [], []
+    antigos = 0            # numeração antiga (com as casas de fundo sem saída)
+    novos = 100000         # sementes dos lotes de beco
+
+    def ate_a_rua(p):
+        v = min((vias[i] for i in arv.query(p.buffer(25))), key=lambda v: p.distance(v.geom) - v.w / 2)
+        q = nearest_points(v.geom, p)[0]
+        return q.x, q.y
+
     for qi, q in enumerate(qs):
         reg = q['regiao']
         frente, fundo, var = LOTE.get(reg, (12, 25, 0.2))
         B = q['geom']
         frente_lotes = lotear(B, frente, fundo, var, rng)
         resto = B.difference(unary_union(frente_lotes)) if frente_lotes else None
-        de_fundo = []
+        n_fundo = 0
         if resto is not None and reg in POPULAR:
-            # bairro popular: o miolo vira casas de fundo, que saem por servidões e becos
+            # as casas de fundo de antes: só gastam o sorteio, para o resto da cidade não mudar
             for g in getattr(resto, 'geoms', [resto]):
                 if g.geom_type == 'Polygon' and g.area > 200:
                     enc = g.buffer(-1.2)
                     for h in getattr(enc, 'geoms', [enc]):
                         if h.geom_type == 'Polygon' and h.area > 60:
-                            de_fundo += lotear(h, frente * 1.1, fundo * 0.75, var, rng)
-            resto = resto.difference(unary_union(de_fundo)) if de_fundo else resto
-        if resto is not None and not resto.is_empty:
+                            n_fundo += len(lotear(h, frente * 1.1, fundo * 0.75, var, rng))
+        sementes = [antigos + i for i in range(len(frente_lotes))]
+        antigos += len(frente_lotes) + n_fundo
+        especial = nucleo.receita(B, frente_lotes, var) if reg == 'vilanova' else None
+        lotes_beco, corredor, campo = [], None, []
+        if especial:
+            becos_q, corredor, lotes_beco, quintais, campo, tirar = especial
+            becos += becos_q
+            sementes = [s for i, s in enumerate(sementes) if i not in tirar]
+            frente_lotes = [g for i, g in enumerate(frente_lotes) if i not in tirar]
+            miolos += [dict(regiao=reg, quadra=qi, geom=g, uso='quintais') for g in quintais]
+        elif resto is not None and reg in POPULAR:
+            # o miolo ganha becos de rua a rua, com as casas de fundo viradas para eles (vilas.py)
+            r2 = random.Random(5000 + qi)
+            corr = []
+            for g in vilas.partes(resto, 60.0):
+                a = vilas.abre(B, frente_lotes, g, frente * 1.05, var, r2, ate_a_rua)
+                if a is None:
+                    miolos.append(dict(regiao=reg, quadra=qi, geom=g, uso='quintais'))
+                    continue
+                bs, tocos, c_, lts, quintais = a
+                corr.append(c_)
+                nomes = [vilas.NOMES[(len(becos) + k) % len(vilas.NOMES)] for k in range(len(bs))]
+                ids = [f'vila_{qi}_{len(corr)}_{k}' for k in range(len(bs))]
+                novos_b = []
+                for k, b in enumerate(bs):
+                    piso = 'escada' if ruas.rampa_max(b) > 0.12 else None
+                    novos_b.append(base.Via(ids[k], nomes[k], 'beco', b, piso=piso, regiao=reg))
+                becos += novos_b
+                lotes_beco += [(P, fp, ang, novos_b[min(k, len(novos_b) - 1)]) for P, fp, ang, k in lts]
+                miolos += [dict(regiao=reg, quadra=qi, geom=m, uso='quintais') for m in quintais]
+            corredor = unary_union(corr) if corr else None
+        elif resto is not None and not resto.is_empty:
             for g in getattr(resto, 'geoms', [resto]):
                 if g.geom_type == 'Polygon' and g.area > 120:
                     miolos.append(dict(regiao=reg, quadra=qi, geom=g, uso=MIOLO.get(reg, 'quintais')))
-        for g, fundo_flag in [(g, False) for g in frente_lotes] + [(g, True) for g in de_fundo]:
+        for g, sem in zip(frente_lotes, sementes):
+            if corredor is not None and g.intersects(corredor):
+                # a saída do beco leva um pedaço dos dois lotes ao lado dela
+                g = max(vilas.partes(g.difference(corredor).buffer(0)), key=lambda p: p.area, default=g)
             idx = arv.query(g.buffer(14))
-            if len(idx) == 0:
-                v = None
-            else:
-                v = min((vias[i] for i in idx), key=lambda v: g.distance(v.geom) - v.w / 2)
-            if v is None or fundo_flag:
-                frente_pt, ang, vid, vnome, vtipo = g.representative_point(), None, None, None, None
-                frente_pt = (frente_pt.x, frente_pt.y)
-                if v is not None:
-                    vid, vnome, vtipo = v.id, v.nome, v.tipo
+            v = min((vias[i] for i in idx), key=lambda v: g.distance(v.geom) - v.w / 2) if len(idx) else None
+            if v is None:
+                p = g.representative_point()
+                frente_pt, ang, vid, vnome, vtipo = (p.x, p.y), None, None, None, None
             else:
                 borda_rua = nearest_points(g.exterior, v.geom)[0]
                 pr = nearest_points(v.geom, borda_rua)[0]
                 ang = math.atan2(pr.y - borda_rua.y, pr.x - borda_rua.x)
                 frente_pt, vid, vnome, vtipo = (borda_rua.x, borda_rua.y), v.id, v.nome, v.tipo
             out.append(dict(regiao=reg, geom=g, quadra=qi, via=vid, nome_via=vnome, tipo_via=vtipo,
-                            frente=frente_pt, dir_rua=ang, fundo=fundo_flag))
-    return out, miolos
+                            frente=frente_pt, dir_rua=ang, fundo=False, sem=sem))
+        for g, fp, ang, b in lotes_beco:
+            de_beco = b is not None
+            if not de_beco:
+                b = min((vias[i] for i in arv.query(Point(fp).buffer(20))), key=lambda v: v.geom.distance(Point(fp)))
+            out.append(dict(regiao=reg, geom=g, quadra=qi, via=b.id, nome_via=b.nome, tipo_via=b.tipo,
+                            frente=fp, dir_rua=ang, fundo=de_beco, sem=novos))
+            novos += 1
+        for g in campo:
+            p = g.representative_point()
+            out.append(dict(regiao=reg, geom=g, quadra=qi, via=None, nome_via=None, tipo_via=None,
+                            frente=(p.x, p.y), dir_rua=None, fundo=False, sem=novos, campo=True))
+            novos += 1
+    return out, miolos, becos

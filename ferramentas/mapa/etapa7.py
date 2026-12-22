@@ -21,6 +21,7 @@ from shapely.ops import unary_union
 import gen
 import base
 import kits
+import lagoa
 import detalhes
 import servicos
 
@@ -117,7 +118,8 @@ def main():
     os.makedirs(PASTA, exist_ok=True)
     c = gen.montar()
     d = pickle.load(open('out/etapa5.pkl', 'rb'))
-    vias = c['vias'] + c['locais']
+    # os becos abertos no miolo dos quarteirões populares entram no fim da lista
+    vias = c['vias'] + c['locais'] + d['becos'] + lagoa.caminhos()
     por_id = {v.id: v for v in vias}
     print('cidade montada %.1fs' % (time.time() - T0), len(vias), 'vias')
 
@@ -170,7 +172,7 @@ def main():
         for s, l in itens:
             uso = l['uso']
             reg = l['regiao']
-            rng = random.Random(1000 + l['i'])
+            rng = random.Random(1000 + l['sem'])
             if l['fundo']:
                 # casa de fundo de quintal: térrea ou com 1 andar, sem comércio
                 spec = kits.gerar(reg if reg in kits.KITS else 'vilanova', round(min(l['largura'], 8), 1), rng)
@@ -232,7 +234,7 @@ def main():
             extras = [b for b in BOOL if sp.get(b)]
             if extras:
                 predio['extras'] = extras
-            predio['semente'] = 1000 + l['i']
+            predio['semente'] = 1000 + l['sem']
         if l['frente'] is None:
             p = l['geom'].representative_point()
             fx, fz = p.x, p.y
@@ -244,6 +246,8 @@ def main():
                     contorno=contorno(l['geom'], 0.15)[0]['fora'], predio=predio)
         if l['fundo']:
             item['casa_de_fundo'] = True
+        if l.get('degrau') is not None:
+            item['degrau'] = l['degrau']
         if l['esquina']:
             item['esquina'] = True
         if l['uso']:

@@ -13,6 +13,7 @@ from shapely.ops import unary_union, nearest_points, substring
 from shapely.strtree import STRtree
 
 import base
+import lagoa
 import rede
 from base import P
 
@@ -273,26 +274,26 @@ class Servicos:
             self.marco(tipo, nome, x + w / 2, z0 - 14, extra=dict(prototipo=True, largura=w, regiao='vilanova',
                                                              via='Av. Sete de Setembro'))
             x += w
-        # campinho de areia: o quarteirão a oeste da Travessa do Campinho (no protótipo, x = -70)
-        self.por_quadra('campo', 'Campinho da Vila', (x0 - 70, z0 + 50), {'vilanova'},
-                        extra=dict(piso='areia', prototipo=True))
-        # tudo o que o protótipo já tem ao sul da avenida fica reservado (x de -65 a +35, z de 9 a 97)
+        # campinho de areia: aberto para a Travessa do Campinho (nucleo.py faz o recorte dele)
+        campo = next(l for l in self.ls if l.get('campo'))
+        campo['uso'] = 'campo'
+        self.usados.add(campo['i'])
+        p = campo['geom'].representative_point()
+        self.pois.append(dict(tipo='campo', nome='Campinho da Vila', x=round(p.x, 1), z=round(p.y, 1), regiao='vilanova',
+                              via='Travessa do Campinho', lotes=[campo['i']], area=round(campo['geom'].area),
+                              piso='areia', prototipo=True))
+        # os quarteirões em volta da casa são de moradia: nenhum serviço da cidade cai neles
         from shapely.geometry import box
-        caixa = box(x0 - 65, z0 + 8, x0 + 35, z0 + 97)
-        for l in self.lotes_perto(x0 - 15, z0 + 50, 120):
-            if caixa.contains(l['geom'].representative_point()):
+        for l in self.lotes_perto(x0 - 20, z0 + 50, 130):
+            p = l['geom'].representative_point()
+            if box(x0 - 122, z0 + 8, x0 + 35, z0 + 100).contains(p):
                 self.usados.add(l['i'])
-                l['uso'] = 'vizinho_prototipo'
+            # Rua do Calçamento: calçada alta de um lado (0,45 m) e comum do outro
+            if l['via'] and l['nome_via'] == 'Rua do Calçamento' and l['frente'][1] < z0 + 94:
+                l['degrau'] = 0.45 if l['frente'][0] < x0 else 0.17
         # casa do jogador: esquina da Av. Sete com a Rua do Calçamento, lado oeste (x de -16,5 a -6,5; z de 9 a 23)
-        casa = [l for l in self.lotes_perto(x0 - 11, z0 + 16, 25)
-                if box(x0 - 18, z0 + 8, x0 - 5, z0 + 25).contains(l['geom'].representative_point())]
-        for l in casa:
-            l['uso'] = 'casa_jogador'
-        g = unary_union([l['geom'] for l in casa])
-        p = g.representative_point()
-        self.marco('casa_jogador', 'Casa do protagonista', p.x, p.y,
-                   extra=dict(prototipo=True, regiao='vilanova', via='Rua do Calçamento',
-                              lotes=[l['i'] for l in casa]))
+        self.marco('casa_jogador', 'Casa do protagonista', x0 - 11.5, z0 + 20,
+                   extra=dict(prototipo=True, regiao='vilanova', via='Rua do Calçamento'))
         self.inicio = dict(x=round(x0 - 11.5, 1), z=round(z0 + 20, 1))
 
     # ------------------------------------------------------------ o resto da cidade
@@ -398,13 +399,13 @@ class Servicos:
         for k, (x, z) in base.CACHOEIRAS.items():
             self.marco('cachoeira', 'Cachoeira do Riacho' if k == 'cachoeira_oeste' else 'Cachoeira do Sangradouro',
                        x, z)
-        self.marco('pedalinho', 'Pedalinhos da Lagoa', 1580, 1310)
+        self.marco('pedalinho', 'Cais da Lagoa', 1549.3, 1331)      # daqui saem os barcos
         self.marco('pier', 'Píer da Praia do Sol', 2640, 760)
         topo_morro = P(470, 110)
         self.marco('cruzeiro', 'Cruzeiro do Morro', *topo_morro)
         # comércio de todo dia nos bairros: o que faltar para ninguém andar mais de ~300-450 m
         self.cobrir('bodega', {'vilanova', 'morro', 'esperanca', 'palmeiras', 'residencial', 'praia'},
-                    ['Mercadinho São Francisco', 'Mercadinho Dois Irmãos', 'Bodega da Dona Fátima',
+                    ['Mercadinho São Francisco', 'Mercadinho Dois Irmãos', 'Bodega da Dona Raimunda',
                      'Mercearia Boa Vista', 'Mercadinho Nossa Senhora', 'Bodega do Zezinho', 'Mercadinho Popular',
                      'Mercadinho Bom Jesus', 'Mercearia do Povo', 'Bodega da Esquina', 'Mercadinho Sol Nascente',
                      'Mercadinho Estrela', 'Bodega do Cícero', 'Mercadinho Primavera', 'Mercearia Santa Rita'])
@@ -419,6 +420,7 @@ class Servicos:
                      'Salão Charme'])
         self.cobrir('farmacia', {'morro', 'esperanca', 'vilanova'}, ['Farmácia do Morro', 'Farmácia Esperança',
                                                                     'Drogaria Saúde'])
+        self.marco('restaurante', lagoa.RESTAURANTE['nome'], lagoa.RESTAURANTE['x'], lagoa.RESTAURANTE['z'])
 
     def cobrir(self, tipo, regioes, nomes):
         """Põe o serviço onde a casa mais distante do mais próximo estiver mais longe (até cobrir o raio)."""

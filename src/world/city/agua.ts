@@ -1,0 +1,203 @@
+import * as THREE from 'three';
+import type { CityData } from './CityData';
+import { FUNDO_MAX, LUZ } from './luz';
+import type { CoresDoCeu } from '../Ceu';
+
+/**
+ * Água da cidade (mar, lagoas e riachos) numa malha só: ondinhas que andam, reflexo do céu e do
+ * sol, fundo claro na beira e espuma chegando na areia da praia. A profundidade de cada ponto vem
+ * no canal alfa do mapa de luz (luz.ts), por isso a margem some suave em vez de cortar reto.
+ */
+
+/** Desenho das ondas: inclinação em x e z (vermelho e verde) e a altura (azul), sem emenda. */
+function ondas(): THREE.DataTexture {
+  const N = 128;
+  const h = new Float32Array(N * N);
+  // soma de senos com direções e fases sorteadas: repete certinho na borda
+  let seed = 77;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 26; k++) {
+    const fx = Math.round((rnd() - 0.5) * 18);
+    const fy = Math.round((rnd() - 0.5) * 18);
+    const f = Math.hypot(fx, fy) || 1;
+    const a = 1 / f ** 0.9;
+    const fase = rnd() * 6.283;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) h[y * N + x] += a * Math.sin(((fx * x + fy * y) / N) * 6.2832 + fase);
+  }
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const v of h) {
+    lo = Math.min(lo, v);
+    hi = Math.max(hi, v);
+  }
+  const d = new Uint8Array(N * N * 4);
+  const at = (x: number, y: number) => (h[((y + N) % N) * N + ((x + N) % N)] - lo) / (hi - lo);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const i = (y * N + x) * 4;
+      d[i] = THREE.MathUtils.clamp(127.5 + (at(x + 1, y) - at(x - 1, y)) * 900, 0, 255);
+      d[i + 1] = THREE.MathUtils.clamp(127.5 + (at(x, y + 1) - at(x, y - 1)) * 900, 0, 255);
+      d[i + 2] = at(x, y) * 255;
+      d[i + 3] = 255;
+    }
+  }
+  const t = new THREE.DataTexture(d, N, N);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+
+const VERTICE = `
+attribute vec2 agua;
+varying vec3 vWp;
+varying vec2 vAg;
+#include <fog_pars_vertex>
+void main() {
+  vWp = position;
+  vAg = agua;
+  vec4 mvPosition = viewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`;
+
+const PONTO = `
+uniform sampler2D tOnda;
+uniform sampler2D tLuz;
+uniform vec4 uLuz;
+uniform vec3 uTopo;
+uniform vec3 uHor;
+uniform vec3 uSol;
+uniform vec3 uDir;
+uniform float uDia;
+uniform float uT;
+uniform float uPoste;
+varying vec3 vWp;
+varying vec2 vAg;
+#include <fog_pars_fragment>
+void main() {
+  vec3 V = cameraPosition - vWp;
+  float dist = length(V);
+  V /= dist;
+  float mar = 1.0 - step(0.5, vAg.x);
+  vec2 p = vWp.xz;
+  vec3 a1 = texture2D(tOnda, p * 0.041 + vec2(uT * 0.011, uT * 0.007)).xyz;
+  vec3 a2 = texture2D(tOnda, p * 0.137 + vec2(-uT * 0.021, uT * 0.016)).xyz;
+  vec2 n = a1.xy + a2.xy - 1.0;
+  float forca = mix(0.13, 0.3, mar) * mix(1.0, 0.3, smoothstep(30.0, 200.0, dist));
+  vec3 N = normalize(vec3(n.x * forca, 1.0, n.y * forca));
+  float fres = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+  vec3 R = reflect(-V, N);
+  R.y = abs(R.y);
+  vec3 ceu = mix(uHor, uTopo, pow(R.y, 0.55));
+  float s = max(dot(R, uDir), 0.0);
+  ceu += uSol * uDia * (pow(s, 260.0) * 2.2 + pow(s, 22.0) * 0.14);
+  vec4 L = texture2D(tLuz, (p + uLuz.xy) * uLuz.zw);
+  float prof = vAg.x > 1.5 ? vAg.y : L.a * ${FUNDO_MAX}.0;
+  float dia = mix(0.05, 1.0, uDia);
+  vec3 raso = mix(vec3(0.17, 0.22, 0.13), vec3(0.2, 0.42, 0.38), mar);
+  vec3 fundo = mix(vec3(0.03, 0.085, 0.075), vec3(0.012, 0.12, 0.19), mar);
+  vec3 c = mix(raso, fundo, 1.0 - exp(-prof * 1.2)) * dia * (0.9 + 0.35 * (a2.z - 0.5));
+  c = mix(c, ceu, fres);
+  c += vec3(1.0, 0.6, 0.26) * L.b * uPoste * (0.05 + 0.3 * fres) * (0.6 + 0.8 * a2.z);
+  float alfa = clamp(mix(0.35, 0.97, 1.0 - exp(-prof * 2.4)) + fres * 0.6, 0.0, 1.0);
+  if (mar > 0.5) {
+    // linhas de espuma que vêm chegando na areia
+    float w = texture2D(tOnda, p * 0.017 + vec2(uT * 0.002, 0.0)).z;
+    float onda = sin(prof * 3.1 + uT * 0.75 + w * 5.0) * 0.5 + 0.5;
+    float espuma = smoothstep(0.82, 1.0, onda) * smoothstep(1.9, 0.2, prof) * (0.45 + 0.55 * a2.z);
+    espuma = max(espuma, smoothstep(0.2, 0.03, prof) * (0.35 + 0.65 * a1.z));
+    c = mix(c, vec3(0.86, 0.9, 0.9) * dia, espuma * 0.85);
+    alfa = max(alfa, espuma);
+  }
+  gl_FragColor = vec4(c, alfa * smoothstep(0.0, 0.07, prof));
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`;
+
+export class Agua {
+  readonly mesh: THREE.Mesh | null;
+  readonly mat: THREE.ShaderMaterial;
+
+  constructor(data: CityData, ceu: CoresDoCeu) {
+    this.mat = new THREE.ShaderMaterial({
+      vertexShader: VERTICE,
+      fragmentShader: PONTO,
+      transparent: true,
+      fog: true,
+      toneMapped: false,
+      uniforms: {
+        ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+        ...ceu,
+        tOnda: { value: ondas() },
+        tLuz: LUZ.tex,
+        uLuz: LUZ.ref,
+        uPoste: LUZ.lamp,
+        uT: { value: 0 },
+      },
+    });
+    const pos: number[] = [];
+    const tipo: number[] = [];
+    const idx: number[] = [];
+    for (const w of data.waters) {
+      for (const rings of w.polys) {
+        const v2 = rings.map((r) => Array.from({ length: r.length / 2 }, (_, k) => new THREE.Vector2(r[k * 2], r[k * 2 + 1])));
+        const todos = v2.flat();
+        const base = pos.length / 3;
+        for (const q of todos) {
+          pos.push(q.x, w.level, q.y);
+          tipo.push(w.nome === 'Mar' ? 0 : 1, 0);
+        }
+        for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(v2[0], v2.slice(1))) {
+          const A = todos[a];
+          const B = todos[b];
+          const C = todos[c];
+          const cima = (B.x - A.x) * (C.y - A.y) - (C.x - A.x) * (B.y - A.y) < 0;
+          idx.push(base + a, base + (cima ? b : c), base + (cima ? c : b));
+        }
+      }
+    }
+    // riachos: uma fita acompanhando o leito, mais rasa nas beiras
+    for (const r of data.rivers) {
+      const n = r.x.length;
+      const half = r.largura / 2 + 0.4;
+      for (let i = 0; i < n; i++) {
+        const a = Math.max(0, i - 1);
+        const b = Math.min(n - 1, i + 1);
+        let dx = r.x[b] - r.x[a];
+        let dz = r.z[b] - r.z[a];
+        const l = Math.hypot(dx, dz) || 1;
+        dx /= l;
+        dz /= l;
+        const base = pos.length / 3;
+        for (const o of [-1, 0, 1]) {
+          pos.push(r.x[i] - dz * half * o, r.y[i], r.z[i] + dx * half * o);
+          tipo.push(2, o === 0 ? 0.7 : 0.05);
+        }
+        if (i === 0) continue;
+        const p = base - 3;
+        idx.push(p, p + 1, base, p + 1, base + 1, base, p + 1, p + 2, base + 1, p + 2, base + 2, base + 1);
+      }
+    }
+    if (!idx.length) {
+      this.mesh = null;
+      return;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('agua', new THREE.Float32BufferAttribute(tipo, 2));
+    g.setIndex(idx);
+    g.computeBoundingSphere();
+    this.mesh = new THREE.Mesh(g, this.mat);
+    this.mesh.name = 'agua';
+    this.mesh.renderOrder = 2;
+    this.mesh.matrixAutoUpdate = false;
+  }
+
+  update(dt: number): void {
+    // o relógio das ondas dá a volta sem pulo perceptível (evita perder precisão no celular)
+    this.mat.uniforms.uT.value = (this.mat.uniforms.uT.value + dt) % 4000;
+  }
+}

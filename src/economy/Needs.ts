@@ -29,6 +29,8 @@ export interface NeedsContext {
   sitting: boolean;
   /** Dentro de casa ou de uma loja (na sombra). */
   indoors: boolean;
+  /** Na sombra de uma árvore. */
+  sombra: boolean;
   /** 0 de noite, 1 ao meio-dia. */
   sun: number;
   working: boolean;
@@ -107,6 +109,7 @@ export class Needs {
     // calor: vai em direção a um "alvo" que depende do sol, da sombra e do vento
     let target = 25 + 55 * c.sun;
     if (c.indoors) target -= 15 * c.sun + 5;
+    else if (c.sombra) target -= 18 * Math.min(1, c.sun * 1.5);
     let direct = 0;
     for (const s of this.sources) {
       if (!s.active()) continue;

@@ -143,6 +143,32 @@ export interface Green {
   polys: Rings[];
 }
 
+/** Píer ou cais de madeira na lagoa (coordenadas do jogo). */
+export interface Pier {
+  id: string;
+  nome: string;
+  /** Onde sai da terra e para que lado vai (unitário). */
+  x: number;
+  z: number;
+  dx: number;
+  dz: number;
+  /** Passarela: comprimento e largura; a ponta em T: largura e fundo (m). */
+  comp: number;
+  larg: number;
+  teLarg: number;
+  teComp: number;
+  /** Altura das tábuas (y do jogo). */
+  y: number;
+}
+
+/** A ilha da Lagoa da Messejana: o restaurante, o píer dela e o cais da margem. */
+export interface Lagoa {
+  /** Nível da água (y do jogo). */
+  nivel: number;
+  restaurante: { nome: string; x: number; z: number; w: number; d: number; varanda: number; y: number };
+  pieres: Pier[];
+}
+
 /** Retângulo [x0, z0, x1, z1] no jogo. */
 export type Rect = [number, number, number, number];
 
@@ -177,9 +203,16 @@ interface RawCity {
     }
   >;
   casas_tab?: PropTable;
+  lagoa?: {
+    nivel: number;
+    restaurante: { nome: string; x: number; z: number; w: number; d: number; varanda: number; y: number };
+    pieres: { id: string; nome: string; x: number; z: number; dx: number; dz: number; comp: number; larg: number; te_larg: number; te_comp: number; y: number }[];
+  };
 }
 
-const PEDESTRE = new Set(['calcadao', 'beco', 'trilha']);
+const PEDESTRE = new Set(['calcadao', 'beco', 'trilha', 'caminho']);
+/** Tamanho do arquivo quando o servidor não diz (só para a porcentagem da tela de carregar). */
+const TAMANHO = 750_000;
 /** Célula do índice de vias (m). */
 const CELL = 20;
 
@@ -222,6 +255,7 @@ export class CityData {
   readonly prototype: Rect[];
   /** Nomes dos telhados, fachadas, espécies, postes, fios e as cores das casas. */
   readonly propTable: PropTable | null;
+  readonly lagoa: Lagoa | null;
   /** Índice: em cada célula de 20 m, os pares (via, amostra) que passam perto. */
   private index = new Map<number, number[]>();
   private icols: number;
@@ -253,6 +287,14 @@ export class CityData {
     this.ground = chao.slice(n * 2, n * 3);
     this.prototype = raw.prototipo.map(([a, b, c, d]) => [a - this.ox, b - this.oz, c - this.ox, d - this.oz] as Rect);
     this.propTable = raw.casas_tab ?? null;
+    const lg = raw.lagoa;
+    this.lagoa = lg
+      ? {
+          nivel: lg.nivel - this.y0,
+          restaurante: { ...lg.restaurante, x: lg.restaurante.x - this.ox, z: lg.restaurante.z - this.oz, y: lg.restaurante.y - this.y0 },
+          pieres: lg.pieres.map((p) => ({ id: p.id, nome: p.nome, x: p.x - this.ox, z: p.z - this.oz, dx: p.dx, dz: p.dz, comp: p.comp, larg: p.larg, teLarg: p.te_larg, teComp: p.te_comp, y: p.y - this.y0 })),
+        }
+      : null;
 
     for (const r of raw.regioes) this.regions.push({ id: r.id, nome: r.nome, classe: r.classe, cor: r.cor, polys: r.a.map((p) => this.rings(p)) });
     for (const v of raw.verdes) this.greens.push({ nome: v.nome, tipo: v.tipo, polys: v.a.map((p) => this.rings(p)) });
@@ -344,7 +386,7 @@ export class CityData {
   static async load(url: string, onProgress?: (frac: number) => void): Promise<CityData> {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`não achei o mapa da cidade (${res.status})`);
-    const total = Number(res.headers.get('content-length')) || 220_000;
+    const total = Number(res.headers.get('content-length')) || TAMANHO;
     let text: string;
     if (res.body && onProgress) {
       const reader = res.body.getReader();

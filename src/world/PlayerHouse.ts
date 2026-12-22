@@ -7,8 +7,10 @@ import {
   ceramicTexture,
   interiorWallTexture,
   posterTexture,
-  wallTexture,
 } from './textures';
+import { COL, cor } from './city/malha';
+import { quartoComLuz } from './city/luz';
+import { novoComodo } from './comodos';
 import {
   Door,
   RoomLight,
@@ -31,7 +33,8 @@ import { cooking } from '../interaction/cooking';
 import type { Action } from '../interaction/Interaction';
 
 /**
- * A casa alugada do jogador, na Rua do Calçamento (lado oeste, calçada alta).
+ * A casa alugada do jogador, na Rua do Calçamento (lado oeste, calçada alta). Por fora, o mesmo
+ * acabamento das outras casas da cidade; por dentro, os cômodos com tudo que dá para usar.
  * Planta (vista de cima, frente para a rua = leste, +x):
  *
  *   z=13 ┌──────────────┬─────────────┐
@@ -67,7 +70,6 @@ interface Opening {
 export function buildPlayerHouse(b: Builder, ctx: PropCtx): { spawn: THREE.Vector3; frontDoor: Door; bed: THREE.Vector3 } {
   const { x0, x1, z0, z1, midX, midZ, floor: F, wallH: H } = HOUSE;
 
-  const ext = b.texMat(wallTexture('#7fbf8e'));
   const edge = b.mat('#e9e2cf');
   const sala = b.texMat(interiorWallTexture('#f3e2b8'));
   const quarto = b.texMat(interiorWallTexture('#cfe3f0'));
@@ -84,6 +86,27 @@ export function buildPlayerHouse(b: Builder, ctx: PropCtx): { spawn: THREE.Vecto
     const mats = [edge, edge, edge, edge, plusZ, minusZ];
     segments(xa, xb, open, (a, c, y0, y1) => b.box([c - a, y1 - y0, T], [(a + c) / 2, F + (y0 + y1) / 2, z], mats));
   };
+  // o de dentro só aparece de perto, ou da rua com a porta aberta
+  const casa = novoComodo({
+    nome: 'casa',
+    x0,
+    z0,
+    x1,
+    z1,
+    topo: F + H,
+    ve: (c) => {
+      if (c.y > F + H + 0.4) return false;
+      const dx = Math.max(x0 - c.x, 0, c.x - x1);
+      const d = Math.hypot(dx, Math.max(z0 - c.z, 0, c.z - z1));
+      return d < 2.5 || (c.x > x1 && (d < 5 || (frontDoor.open && d < 14 && Math.abs(c.z - 16.6) < 1 + d)));
+    },
+    luz: () => {
+      const dia = Math.max(0, Math.sin((Math.PI * (ctx.clock.hour - 5.5)) / 12));
+      return Math.max(0.02 + 0.2 * dia, lSala.on || lQuarto.on ? 0.6 : 0);
+    },
+  });
+  b.comodos.push(casa);
+
   const segments = (s0: number, s1: number, open: Opening[], put: (a: number, c: number, y0: number, y1: number) => void) => {
     let cur = s0;
     for (const o of [...open].sort((p, q) => p.a - q.a)) {
@@ -97,35 +120,109 @@ export function buildPlayerHouse(b: Builder, ctx: PropCtx): { spawn: THREE.Vecto
     if (cur < s1) put(cur, s1, 0, H);
   };
 
-  // ---------- piso ----------
-  b.box([x1 - x0, F, z1 - z0], [(x0 + x1) / 2, F / 2, (z0 + z1) / 2], b.mat('#b5ae9f'));
+  // ---------- por fora: reboco pintado com barra, platibanda e laje ----------
+  const k = b.kit;
+  const verde = cor('#8cc79a');
+  const barra = cor('#3f7d57');
+  const cinza = cor('#b9b2a4');
+  const topo = F + H + 0.75;
+  const laje1 = F + H + 0.15;
+  /** Parede de fora com os vãos, no plano `p`, pintada até a altura `ate`. */
+  const porFora = (lado: '+x' | '-x' | '+z' | '-z', p: number, a0: number, a1: number, vaos: Opening[], ate: number, pintada: boolean) => {
+    k.pb.wall = [0, ate];
+    const peca = (a: number, c: number, y0: number, y1: number) => {
+      const meio = F + 0.9;
+      if (!pintada) return k.parede('reboco_velho', lado, p, a, c, y0, y1, cinza);
+      if (y0 < meio) k.parede('reboco', lado, p, a, c, y0, Math.min(y1, meio), barra);
+      if (y1 > meio) k.parede('reboco', lado, p, a, c, Math.max(y0, meio), y1, verde);
+    };
+    let cur = a0;
+    for (const o of [...vaos].sort((q, r) => q.a - r.a)) {
+      peca(cur, o.a, 0, ate);
+      const [y0, y1] = [F + (o.bottom ?? 0), F + (o.top ?? 2.1)];
+      peca(o.a, o.b, 0, y0);
+      peca(o.a, o.b, y1, ate);
+      cur = o.b;
+    }
+    peca(cur, a1, 0, ate);
+    k.pb.wall = null;
+  };
+  const frente: Opening[] = [
+    { a: 16.1, b: 17.1 },
+    { a: 18.4, b: 19.6, bottom: 0.9, top: 2.0 },
+    { a: 23.6, b: 25.0, bottom: 0.9, top: 2.0 },
+  ];
+  const fundos: Opening[] = [
+    { a: 15.7, b: 16.8, bottom: 1.2, top: 2.0 },
+    { a: 23.8, b: 24.4, bottom: 1.7, top: 2.2 },
+  ];
+  const E = 0.012;
+  porFora('+x', x1 + E, z0, z1, frente, topo, true);
+  porFora('-x', x0 - E, z0, z1, fundos, laje1, false);
+  porFora('+z', z1 + E, x0, x1, [], laje1, false);
+  porFora('-z', z0 - E, x0, x1, [], laje1, false);
+  // platibanda da frente, laje e a pingadeira
+  k.laje('laje', x0 - E, z0 - E, x1 - 0.15, z1 + E, laje1, cor('#b7b2a6'));
+  k.parede('reboco_velho', '-x', x1 - 0.15, z0, z1, laje1, topo, cinza);
+  k.parede('reboco', '+z', z1 + E, x1 - 0.15, x1 + E, laje1, topo, verde);
+  k.parede('reboco', '-z', z0 - E, x1 - 0.15, x1 + E, laje1, topo, verde);
+  k.caixa('concreto', [z1 - z0 + 0.06, 0.07, 0.24], [x1 - 0.07, topo, (z0 + z1) / 2], COL.concreto, { ang: 0, colide: false, baixo: true });
+  b.physics.addStaticBox([0.15, 0.6, z1 - z0], [x1 - 0.075, F + H + 0.45, (z0 + z1) / 2]);
+  // batentes dos vãos, peitoril das janelas e, atrás, o que se vê de longe no lugar dos cômodos
+  const cortina = cortinaTexture();
+  const vao = (lado: 1 | -1, o: Opening, porta: boolean) => {
+    const [y0, y1] = [F + (o.bottom ?? 0), F + (o.top ?? 2.1)];
+    const p = lado > 0 ? x1 : x0;
+    const fora = p + lado * E;
+    const dentro = p - lado * T;
+    const [xa, xb] = lado > 0 ? [dentro, fora] : [fora, dentro];
+    const c = cor('#efe9da');
+    k.parede('liso', '+z', o.a, xa, xb, y0, y1, c);
+    k.parede('liso', '-z', o.b, xa, xb, y0, y1, c);
+    k.laje('liso', xa, o.a, xb, o.b, y1, c, false);
+    if (!porta) k.caixa('concreto', [o.b - o.a + 0.16, 0.05, T + 0.1], [p - lado * 0.02, y0 - 0.05, (o.a + o.b) / 2], COL.concreto, { ang: 0, colide: false, baixo: true });
+    else k.laje('concreto', xa, o.a, xb, o.b, y0 + 0.004, COL.concreto);
+    b.fundo(o.b - o.a, y1 - y0, [dentro, (y0 + y1) / 2, (o.a + o.b) / 2], cortina, casa, (lado * Math.PI) / 2);
+  };
+  frente.forEach((o, n) => vao(1, o, n === 0));
+  fundos.forEach((o) => vao(-1, o, false));
+
+  // ---------- por dentro ----------
   const floorPlane = (xa: number, xb: number, za: number, zb: number, tex: THREE.Texture) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(xb - xa, zb - za), b.texMat(tex));
     m.rotation.x = -Math.PI / 2;
     m.position.set((xa + xb) / 2, F + 0.002, (za + zb) / 2);
     m.receiveShadow = true;
-    b.scene.add(m);
+    b.fixa(m);
   };
-  floorPlane(midX, x1, z0, z1, caquinhoTexture([3, 5]));
-  floorPlane(x0, midX, z0, midZ, ceramicTexture([7, 10]));
-  floorPlane(x0, midX, midZ, z1, azulejoTexture([9, 12], '#3f78b5'));
-
-  // ---------- paredes externas ----------
   const fx = x1 - T / 2;
-  wallZ(fx, z0, midZ, [{ a: 16.1, b: 17.1 }, { a: 18.4, b: 19.6, bottom: 0.9, top: 2.0 }], ext, sala);
-  wallZ(fx, midZ, z1, [{ a: 23.6, b: 25.0, bottom: 0.9, top: 2.0 }], ext, quarto);
   const bx = x0 + T / 2;
-  wallZ(bx, z0, midZ, [{ a: 15.7, b: 16.8, bottom: 1.2, top: 2.0 }], cozinha, ext);
-  wallZ(bx, midZ, z1, [{ a: 23.8, b: 24.4, bottom: 1.7, top: 2.2 }], banheiro, ext);
-  wallX(z0 + T / 2, x0, midX, [], cozinha, ext);
-  wallX(z0 + T / 2, midX, x1, [], sala, ext);
-  wallX(z1 - T / 2, x0, midX, [], ext, banheiro);
-  wallX(z1 - T / 2, midX, x1, [], ext, quarto);
-  // ---------- paredes internas ----------
-  wallZ(midX, z0 + T, midZ, [{ a: 16.6, b: 17.6 }], sala, cozinha);
-  wallZ(midX, midZ, z1 - T, [], quarto, banheiro);
-  wallX(midZ, x0 + T, midX, [{ a: -13.8, b: -12.8 }], banheiro, cozinha);
-  wallX(midZ, midX, x1 - T, [{ a: -8.6, b: -7.6 }], quarto, sala);
+  b.em(casa, () => {
+    b.box([x1 - x0, F, z1 - z0], [(x0 + x1) / 2, F / 2, (z0 + z1) / 2], b.mat('#b5ae9f'));
+    floorPlane(midX, x1, z0, z1, caquinhoTexture([3, 5]));
+    floorPlane(x0, midX, z0, midZ, ceramicTexture([7, 10]));
+    floorPlane(x0, midX, midZ, z1, azulejoTexture([9, 12], '#3f78b5'));
+    // paredes da rua e do quintal (só o lado de dentro aparece)
+    wallZ(fx, z0, midZ, frente.slice(0, 2), edge, sala);
+    wallZ(fx, midZ, z1, frente.slice(2), edge, quarto);
+    wallZ(bx, z0, midZ, fundos.slice(0, 1), cozinha, edge);
+    wallZ(bx, midZ, z1, fundos.slice(1), banheiro, edge);
+    wallX(z0 + T / 2, x0, midX, [], cozinha, edge);
+    wallX(z0 + T / 2, midX, x1, [], sala, edge);
+    wallX(z1 - T / 2, x0, midX, [], edge, banheiro);
+    wallX(z1 - T / 2, midX, x1, [], edge, quarto);
+    // paredes entre os cômodos
+    wallZ(midX, z0 + T, midZ, [{ a: 16.6, b: 17.6 }], sala, cozinha);
+    wallZ(midX, midZ, z1 - T, [], quarto, banheiro);
+    wallX(midZ, x0 + T, midX, [{ a: -13.8, b: -12.8 }], banheiro, cozinha);
+    wallX(midZ, midX, x1 - T, [{ a: -8.6, b: -7.6 }], quarto, sala);
+    // teto
+    b.box([x1 - x0, 0.15, z1 - z0], [(x0 + x1) / 2, F + H + 0.075, (z0 + z1) / 2], [edge, edge, edge, b.mat('#f4f1ea', { emissive: '#4a4a46' }), edge, edge]);
+  });
+  quartoComLuz(midX, z0, x1, midZ);
+  quartoComLuz(midX, midZ, x1, z1);
+  quartoComLuz(x0, z0, midX, midZ);
+  quartoComLuz(x0, midZ, midX, z1);
 
   // grades nas janelas (do lado de fora)
   const grade = b.mat('#1d2a22', { metalness: 0.4, roughness: 0.6 });
@@ -138,19 +235,12 @@ export function buildPlayerHouse(b: Builder, ctx: PropCtx): { spawn: THREE.Vecto
   bars(x1 + 0.04, 23.6, 25.0, 0.9, 2.0);
   bars(x0 - 0.04, 15.7, 16.8, 1.2, 2.0);
 
-  // ---------- teto / laje ----------
-  const ceil = b.mat('#f4f1ea', { emissive: '#4a4a46' });
-  const laje = b.mat('#a9a49a');
-  b.box([x1 - x0, 0.15, z1 - z0], [(x0 + x1) / 2, F + H + 0.075, (z0 + z1) / 2], [laje, laje, laje, ceil, laje, laje]);
-  b.box([0.15, 0.6, z1 - z0], [x1 - 0.075, F + H + 0.45, (z0 + z1) / 2], ext);
+  // caixa d'água na laje
   b.cylinder(0.75, 1.0, [-13.5, F + H + 0.65, 24], b.mat('#2f6fb5'), { radiusTop: 0.85 });
   b.cylinder(0.87, 0.08, [-13.5, F + H + 1.19, 24], b.mat('#2f6fb5'), { collide: false });
 
-  // degraus da calçada alta até a porta
-  b.box([0.9, 0.15, 1.4], [-3.55, 0.075, 16.6], b.mat('#b5ae9f'));
-  b.box([0.45, 0.3, 1.4], [-3.775, 0.15, 16.6], b.mat('#b5ae9f'));
   // número da casa
-  b.plane(0.35, 0.22, [x1 + 0.01, F + 2.3, 17.5], posterTexture('47', '#1f4fa3', '#ffffff'), { x: 0, z: 0, rotY: 0 }, Math.PI / 2);
+  b.plane(0.35, 0.22, [x1 + 0.03, F + 1.75, 17.5], posterTexture('47', '#1f4fa3', '#ffffff'), { x: 0, z: 0, rotY: 0 }, Math.PI / 2);
 
   // ---------- portas ----------
   const frontDoor = new Door(ctx, v(x1 - T / 2, F, 16.1), '+z', 0.95, '#6b3f22', 'Porta da rua', { lockable: true });
@@ -367,4 +457,40 @@ function hammock(b: Builder, ctx: PropCtx, xa: number, xb: number, z: number, F:
     sway,
     (l) => (lying = l),
   );
+}
+
+/** Vista da rua pela janela: a cortina de chita meio aberta e o escuro do cômodo. */
+function cortinaTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext('2d')!;
+  const fundo = g.createLinearGradient(0, 0, 0, 128);
+  fundo.addColorStop(0, '#6d5a48');
+  fundo.addColorStop(1, '#3a2d24');
+  g.fillStyle = fundo;
+  g.fillRect(0, 0, 128, 128);
+  let s = 23;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (const [x0, w] of [
+    [0, 46],
+    [88, 40],
+  ]) {
+    for (let x = 0; x < w; x++) {
+      const k = 0.78 + 0.22 * Math.sin(x * 0.9);
+      g.fillStyle = `rgb(${Math.round(236 * k)},${Math.round(214 * k)},${Math.round(176 * k)})`;
+      g.fillRect(x0 + x, 0, 1, 122);
+    }
+    for (let i = 0; i < 34; i++) {
+      g.fillStyle = ['#c8372d', '#d9a21b', '#3f7d57'][i % 3];
+      g.globalAlpha = 0.75;
+      g.beginPath();
+      g.arc(x0 + rnd() * w, rnd() * 118, 1.6 + rnd() * 1.6, 0, 7);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }

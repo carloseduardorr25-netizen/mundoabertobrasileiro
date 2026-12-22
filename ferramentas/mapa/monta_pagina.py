@@ -51,7 +51,7 @@ linhas_km = ''.join(
     f'<div class="bar"><i class="{"hi" if t in ("av_bairro", "rua_calcamento", "rua_popular", "beco") else ""}" '
     f'style="width:calc((100% - 5em) * {km / km_max:.3f})"></i>{br(km, 1)} km</div></div>'
     for t, km in N['km_tipo'].items())
-km_carro = N['km_total'] - sum(N['km_tipo'].get(t, 0) for t in ('calcadao', 'beco', 'trilha'))
+km_carro = N['km_total'] - sum(N['km_tipo'].get(t, 0) for t in ('calcadao', 'beco', 'trilha', 'caminho'))
 
 PADROES = [
     ('vilanova', 'Vila Nova', 'Grade torta de quarteirões compridos, com ruas de areia, becos e casas de fundo no miolo.', (560, 700, 520, 347)),

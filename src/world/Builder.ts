@@ -1,17 +1,10 @@
 import * as THREE from 'three';
 import type { Physics } from '../core/Physics';
-import { bakeStatics, lookMaterial } from './bake';
-import { signTexture, steelDoorTexture, wallTexture } from './textures';
-
-/** Fachada de loja: porta de aço que sobe e desce conforme o horário. */
-export interface ShopFront {
-  door: THREE.Mesh;
-  doorHeight: number;
-  /** Fundo da loja (acende por dentro quando aberta). */
-  inside: THREE.MeshStandardMaterial;
-  /** 0 = fechada (porta embaixo), 1 = aberta (enrolada). */
-  open: number;
-}
+import { Atlas } from './atlas';
+import { bakeStatics, juntaPlacas } from './bake';
+import type { Comodo } from './comodos';
+import { Kit } from './Kit';
+import { wallTexture } from './textures';
 
 /** Posição e giro de um conjunto de peças (uma casa, uma loja...). */
 export interface Frame {
@@ -33,55 +26,86 @@ const WORLD: Frame = { x: 0, z: 0, rotY: 0 };
 const PLAIN_BLOCKERS = new Set(['map', 'emissive', 'emissiveMap', 'emissiveIntensity', 'transparent', 'opacity', 'alphaTest', 'alphaMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'envMap', 'vertexColors', 'wireframe', 'color']);
 
 /**
- * Ferramentas para montar o cenário em "greybox": cada peça visual pode ter
- * o seu colisor de física correspondente.
+ * Ferramentas para montar o cenário feito à mão (o começo do jogo, os interiores): cada peça
+ * visual pode ter o seu colisor de física. Paredes de fora, muretas e degraus usam o `kit`, com
+ * as texturas das construções da cidade.
  */
 export class Builder {
   private mats = new Map<string, THREE.MeshStandardMaterial>();
   private boxGeo = new THREE.BoxGeometry(1, 1, 1);
-  /** Lâmpadas dos postes (para o ciclo dia/noite acender). */
-  streetLamps: THREE.Vector3[] = [];
+  /** Peças com o acabamento das construções da cidade (uma malha só). */
+  readonly kit: Kit;
+  /** Interiores: só são desenhados quando dá para ver lá dentro. */
+  readonly comodos: Comodo[] = [];
   /** Lugares para sentar na rua (cadeiras, bancos): viram interativos depois. */
   seats: { name: string; pos: THREE.Vector3; yaw: number }[] = [];
-  /** Sombras de árvore (refrescam no calor). */
-  shades: { pos: THREE.Vector3; radius: number }[] = [];
-  readonly lampMat = new THREE.MeshStandardMaterial({ color: '#e8d9a6', emissive: '#000000', roughness: 0.5 });
-  /** Vidro das janelas das casas (acende à noite). */
-  readonly windowMat = new THREE.MeshStandardMaterial({ color: '#2b3a44', roughness: 0.3, emissive: '#000000' });
 
   /**
    * Peças só de cenário (ninguém guarda a malha para mexer depois): `bake()`
    * junta todas. Quem precisar mexer numa peça cria a malha por conta própria.
    */
   private statics: THREE.Object3D[] = [];
+  /** Cômodo de tudo que está sendo criado agora (ver `em`), ou -1. */
+  private atual = -1;
+  /** Letreiros, cartazes e plaquinhas: viram uma malha só, com os desenhos numa imagem. */
+  private placas: THREE.Mesh[] = [];
+  /** Desenhos do que se vê pelas portas abertas (e na frente dos interiores que não aparecem de longe). */
+  private fundos: { m: THREE.Mesh; tampa: Comodo | null }[] = [];
 
   constructor(
     public scene: THREE.Scene,
     public physics: Physics,
-  ) {}
+  ) {
+    this.kit = new Kit(physics);
+  }
 
   private add(o: THREE.Object3D): void {
     this.scene.add(o);
     this.statics.push(o);
+    if (this.atual >= 0) o.userData.comodo = this.atual;
+  }
+
+  /** Põe na cena uma peça feita por fora que nunca vai se mexer (entra na junção do cenário). */
+  fixa<T extends THREE.Object3D>(o: T): T {
+    this.add(o);
+    return o;
+  }
+
+  /** Tudo que `fn` criar é do cômodo, até as paredes (que senão contam como de fora). */
+  em(c: Comodo, fn: () => void): void {
+    const antes = this.atual;
+    this.atual = this.comodos.indexOf(c);
+    fn();
+    this.atual = antes;
   }
 
   /**
-   * Junta as peças de cenário por material, em células de `cell` metros
-   * (para o corte do que está fora da tela continuar valendo). Chamar uma vez,
-   * depois de montar o mundo e antes do primeiro quadro.
+   * Junta as peças de cenário por material (o que está dentro de um cômodo fica separado, para
+   * sumir de longe). Chamar uma vez, depois de montar o mundo e antes do primeiro quadro.
    */
-  bake(cell = 0): { before: number; after: number } {
-    const r = bakeStatics(this.scene, this.statics, cell, (mat) => {
+  bake(acabamento: THREE.Material): { before: number; after: number } {
+    const kit = this.kit.pb.geometry();
+    if (kit) {
+      const m = new THREE.Mesh(kit, acabamento);
+      m.castShadow = m.receiveShadow = true;
+      m.matrixAutoUpdate = false;
+      m.name = 'cenario';
+      this.scene.add(m);
+    }
+    const placas = this.placas.filter((m) => m.parent === this.scene && m.visible);
+    juntaPlacas(this.scene, placas, this.fundos, this.comodos, new Atlas());
+    this.placas = [];
+    this.fundos = [];
+    const r = bakeStatics(this.scene, this.statics, this.comodos, (mat) => {
       const m = mat as THREE.MeshStandardMaterial;
       if (!m.isMeshStandardMaterial || m.flatShading) return null;
-      const look: [number, number] = [m.roughness, m.metalness];
       if (m.userData.plain) {
-        return { key: 'cor|' + m.side, make: () => lookMaterial({ color: '#ffffff', side: m.side }), color: m.color, look };
+        return { key: 'cor|' + m.side, make: () => new THREE.MeshLambertMaterial({ vertexColors: true, side: m.side }), color: m.color };
       }
       // parede pintada: a mesma textura de reboco em branco, tingida pela cor do vértice
       const wall = m.map?.userData.wallColor as string | undefined;
       if (wall && m.userData.plainButMap && m.color.getHex() === 0xffffff) {
-        return { key: 'parede|' + m.side, make: () => lookMaterial({ color: '#ffffff', map: wallTexture('#ffffff'), side: m.side }), color: new THREE.Color(wall), look };
+        return { key: 'parede|' + m.side, make: () => new THREE.MeshLambertMaterial({ vertexColors: true, map: wallTexture('#ffffff'), side: m.side }), color: new THREE.Color(wall) };
       }
       return null;
     });
@@ -159,7 +183,7 @@ export class Builder {
     return m;
   }
 
-  /** Placa plana com textura (letreiro, mural). Não colide. */
+  /** Placa plana com um desenho (letreiro, cartaz). Não colide. */
   plane(
     w: number,
     h: number,
@@ -168,210 +192,27 @@ export class Builder {
     frame: Frame = WORLD,
     rotY = 0,
   ): THREE.Mesh {
-    const [wx, wz] = this.toWorld(frame, pos[0], pos[2]);
-    const m = new THREE.Mesh(
-      new THREE.PlaneGeometry(w, h),
-      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }),
-    );
-    m.position.set(wx, pos[1], wz);
-    m.rotation.y = frame.rotY + rotY;
+    const m = this.placa(w, h, pos, tex, frame, rotY);
     m.receiveShadow = true;
-    this.scene.add(m);
+    this.placas.push(m);
     return m;
   }
 
-  /** Janela com grade de ferro, colada na fachada (local z = face). */
-  window(f: Frame, lx: number, ly: number, lz: number, w = 1.2, h = 1.0): void {
-    this.box([w, h, 0.06], [lx, ly, lz], this.windowMat, { frame: f, collide: false, shadow: false });
-    this.box([w + 0.16, 0.08, 0.16], [lx, ly - h / 2 - 0.04, lz + 0.05], this.mat('#d9d4c7'), { frame: f, collide: false });
-    const bars = Math.round(w / 0.2);
-    const grade = this.mat('#1d2a22', { metalness: 0.4, roughness: 0.6 });
-    for (let i = 0; i <= bars; i++) {
-      const bx = lx - w / 2 + (i * w) / bars;
-      this.box([0.03, h, 0.03], [bx, ly, lz + 0.08], grade, { frame: f, collide: false, shadow: false });
-    }
-    this.box([w, 0.03, 0.03], [lx, ly + h / 2, lz + 0.08], grade, { frame: f, collide: false, shadow: false });
-    this.box([w, 0.03, 0.03], [lx, ly - h / 2, lz + 0.08], grade, { frame: f, collide: false, shadow: false });
-  }
-
   /**
-   * Casa térrea. Frente voltada para +z local. `base` é a altura do piso
-   * (para casas em cima de calçada alta).
+   * Desenho do que se vê por uma porta aberta. Com `tampa`, só aparece quando o interior desse
+   * cômodo não está sendo desenhado.
    */
-  house(opts: {
-    frame: Frame;
-    w: number;
-    d: number;
-    h?: number;
-    base?: number;
-    color: string;
-    roof?: 'laje' | 'telha';
-    tank?: 'azul' | 'cinza';
-    door?: string;
-  }): void {
-    const { frame: f, w, d, color } = opts;
-    const h = opts.h ?? 3;
-    const base = opts.base ?? 0;
-    this.box([w, h, d], [0, base + h / 2, 0], this.texMat(wallTexture(color)), { frame: f });
-    // porta
-    this.box([1, 2.1, 0.08], [-w / 4, base + 1.05, d / 2 + 0.04], this.mat(opts.door ?? '#6b3f22'), { frame: f, collide: false });
-    this.window(f, w / 4, base + 1.6, d / 2 + 0.03);
-
-    if ((opts.roof ?? 'laje') === 'laje') {
-      // platibanda
-      this.box([w, 0.5, 0.15], [0, base + h + 0.25, d / 2 - 0.075], this.texMat(wallTexture(color)), { frame: f });
-      if (opts.tank !== undefined) {
-        const tankColor = opts.tank === 'azul' ? '#2f6fb5' : '#9a9a94';
-        this.cylinder(0.7, 1.0, [w / 4, base + h + 0.5, -d / 4], this.mat(tankColor), { frame: f, radiusTop: 0.8 });
-        this.cylinder(0.82, 0.08, [w / 4, base + h + 1.04, -d / 4], this.mat(tankColor), { frame: f, collide: false });
-      }
-    } else {
-      // prisma triangular: cumeeira ao longo de x local, caindo para frente e para trás
-      const geo = new THREE.CylinderGeometry(1, 1, 1, 3, 1);
-      geo.rotateX(-Math.PI / 2);
-      geo.rotateY(Math.PI / 2);
-      const roof = new THREE.Mesh(geo, this.mat('#b0532f', { roughness: 0.85 }));
-      roof.scale.set(w + 0.4, 0.8, (d + 0.6) / Math.sqrt(3));
-      roof.rotation.y = f.rotY;
-      const [wx, wz] = this.toWorld(f, 0, 0);
-      roof.position.set(wx, base + h + 0.4, wz);
-      roof.castShadow = true;
-      this.add(roof);
-      // colisor simples do telhado (para a câmera não atravessar)
-      const [cx, cz] = this.toWorld(f, 0, 0);
-      this.physics.addStaticBox([w + 0.4, 0.6, d * 0.7], [cx, base + h + 0.3, cz], f.rotY);
-    }
+  fundo(w: number, h: number, pos: [number, number, number], tex: THREE.Texture, tampa: Comodo | null = null, rotY = 0): void {
+    this.fundos.push({ m: this.placa(w, h, pos, tex, WORLD, rotY), tampa });
   }
 
-  /** Loja com porta de aço meio aberta e letreiro. Frente para +z local. */
-  shop(opts: {
-    frame: Frame;
-    w: number;
-    d: number;
-    color: string;
-    name: string;
-    sub?: string;
-    signBg: string;
-    signFg: string;
-  }): ShopFront {
-    const { frame: f, w, d } = opts;
-    const h = 3.6;
-    // paredes: fundo e laterais; frente com vão da porta de aço
-    const wall = this.texMat(wallTexture(opts.color));
-    this.box([w, h, d - 0.5], [0, h / 2, -0.25], wall, { frame: f });
-    this.box([0.5, h, 0.5], [-w / 2 + 0.25, h / 2, d / 2 - 0.25], wall, { frame: f });
-    this.box([0.5, h, 0.5], [w / 2 - 0.25, h / 2, d / 2 - 0.25], wall, { frame: f });
-    this.box([w, 0.8, 0.5], [0, h - 0.4, d / 2 - 0.25], wall, { frame: f });
-    // porta de aço de enrolar: a geometria tem o topo na origem para "descer" escalando
-    const doorGeo = new THREE.BoxGeometry(w - 1, 1, 0.05);
-    doorGeo.translate(0, -0.5, 0);
-    const door = new THREE.Mesh(doorGeo, this.texMat(steelDoorTexture()));
-    const [dx, dz] = this.toWorld(f, 0, d / 2 - 0.4);
-    door.position.set(dx, h - 0.8, dz);
-    door.rotation.y = f.rotY;
-    door.castShadow = true;
-    this.scene.add(door);
-    this.cylinder(0.25, w - 1, [0, h - 0.65, d / 2 - 0.4], this.mat('#7d8085', { metalness: 0.5 }), { frame: f, collide: false }).rotation.z = Math.PI / 2;
-    const inside = new THREE.MeshStandardMaterial({ color: '#1a1712', emissive: '#000000' });
-    this.box([w - 1, h - 0.8, 0.05], [0, (h - 0.8) / 2, d / 2 - 0.5], inside, { frame: f, collide: false, shadow: false });
-    // letreiro
-    this.plane(w - 0.4, (w - 0.4) / 4, [0, h + 0.7, d / 2 + 0.02], signTexture(opts.name, opts.signBg, opts.signFg, opts.sub), f);
-    this.box([w - 0.2, (w - 0.4) / 4 + 0.2, 0.1], [0, h + 0.7, d / 2 - 0.04], this.mat('#333'), { frame: f, collide: false });
-    return { door, doorHeight: h - 0.8, inside, open: 0 };
-  }
-
-  /** Poste de concreto com luminária. Devolve a ponta onde passam os fios. */
-  pole(x: number, z: number, armDir = 1): THREE.Vector3 {
-    const conc = this.mat('#a8a49b');
-    this.cylinder(0.11, 8, [x, 4, z], conc, { radiusTop: 0.08, segments: 6 });
-    this.box([0.08, 0.08, 1.4], [x, 7.2, z + armDir * 0.6], this.mat('#555'), { collide: false });
-    this.box([0.3, 0.12, 0.45], [x, 7.15, z + armDir * 1.3], this.lampMat, { collide: false });
-    this.streetLamps.push(new THREE.Vector3(x, 7.05, z + armDir * 1.3));
-    this.box([1.2, 0.1, 0.1], [x, 7.7, z], conc, { collide: false });
-    return new THREE.Vector3(x, 7.75, z);
-  }
-
-  /** Fios de luz entre postes, com barriga. */
-  wires(points: THREE.Vector3[]): void {
-    const mat = new THREE.LineBasicMaterial({ color: '#141414' });
-    for (let i = 0; i < points.length - 1; i++) {
-      for (const off of [-0.5, 0, 0.5]) {
-        const a = points[i].clone().add(new THREE.Vector3(off, 0, 0));
-        const b = points[i + 1].clone().add(new THREE.Vector3(off, 0, 0));
-        const mid = a.clone().lerp(b, 0.5);
-        mid.y -= 0.6 + Math.abs(off) * 0.4;
-        const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
-        const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(16));
-        this.add(new THREE.Line(geo, mat));
-      }
-    }
-  }
-
-  /** Coqueiro: tronco curvo e folhas caídas. */
-  coconutTree(x: number, z: number, height = 7, lean = 0.6): void {
-    const trunk = this.mat('#8a7458');
-    const segs = 6;
-    let px = x;
-    let py = 0;
-    const dirA = (x * 13 + z * 7) % (Math.PI * 2);
-    const dx = Math.cos(dirA);
-    const dz = Math.sin(dirA);
-    let pz = z;
-    for (let i = 0; i < segs; i++) {
-      const t = (i + 1) / segs;
-      const nx = x + dx * lean * t * t * 2;
-      const nz = z + dz * lean * t * t * 2;
-      const ny = height * t;
-      const len = Math.hypot(nx - px, ny - py, nz - pz);
-      const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.17 - t * 0.04, 0.2 - t * 0.04, len, 7), trunk);
-      seg.position.set((px + nx) / 2, (py + ny) / 2, (pz + nz) / 2);
-      seg.lookAt(nx, ny, nz);
-      seg.rotateX(Math.PI / 2);
-      seg.castShadow = true;
-      this.add(seg);
-      px = nx;
-      py = ny;
-      pz = nz;
-    }
-    this.physics.world.createCollider(this.physics.R.ColliderDesc.cylinder(1.5, 0.22).setTranslation(x, 1.5, z));
-    const leaf = this.mat('#3f8a3a', { side: THREE.DoubleSide });
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2;
-      const frond = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 3.2, 1, 4), leaf);
-      const pos = frond.geometry.attributes.position as THREE.BufferAttribute;
-      for (let v = 0; v < pos.count; v++) {
-        const yy = pos.getY(v) + 1.6; // 0..3.2
-        pos.setZ(v, -0.12 * yy * yy);
-        pos.setX(v, pos.getX(v) * (1 - yy / 3.6));
-      }
-      frond.geometry.computeVertexNormals();
-      frond.geometry.translate(0, 1.6, 0);
-      frond.rotation.order = 'YXZ';
-      frond.rotation.y = a;
-      frond.rotation.x = -Math.PI / 2 + 0.5;
-      frond.position.set(px, py, pz);
-      frond.castShadow = true;
-      this.add(frond);
-    }
-    for (let i = 0; i < 4; i++) {
-      const coco = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), this.mat('#5b6b2a'));
-      coco.position.set(px + Math.cos(i * 1.6) * 0.25, py - 0.25, pz + Math.sin(i * 1.6) * 0.25);
-      this.add(coco);
-    }
-  }
-
-  /** Árvore de copa larga (castanhola / mangueira). */
-  shadeTree(x: number, z: number, scale = 1): void {
-    this.shades.push({ pos: new THREE.Vector3(x, 0, z), radius: 3.2 * scale });
-    this.cylinder(0.25 * scale, 2.6 * scale, [x, 1.3 * scale, z], this.mat('#6e5a43'), { segments: 7 });
-    const crown = this.mat('#4f8f3c');
-    const r = (n: number) => Math.sin(x * 12.9 + z * 78.2 + n) * 0.5 + 0.5;
-    for (let i = 0; i < 5; i++) {
-      const s = new THREE.Mesh(new THREE.IcosahedronGeometry((1.3 + r(i) * 0.6) * scale, 0), crown);
-      s.position.set(x + (r(i + 1) - 0.5) * 2 * scale, (3.4 + r(i + 2) * 0.9) * scale, z + (r(i + 3) - 0.5) * 2 * scale);
-      s.castShadow = true;
-      this.add(s);
-    }
+  private placa(w: number, h: number, pos: [number, number, number], tex: THREE.Texture, frame: Frame, rotY: number): THREE.Mesh {
+    const [wx, wz] = this.toWorld(frame, pos[0], pos[2]);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), this.texMat(tex, { roughness: 0.8 }));
+    m.position.set(wx, pos[1], wz);
+    m.rotation.y = frame.rotY + rotY;
+    this.scene.add(m);
+    return m;
   }
 
   /** Orelhão. */

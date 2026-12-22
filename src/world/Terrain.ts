@@ -53,6 +53,7 @@ const PISO: Record<string, TerrainId> = {
   cimento: 'cimento',
   terra: 'terra',
   areia: 'areia',
+  bloquete: 'calcada',
   pedra_portuguesa: 'calcada',
   escada: 'calcada',
 };
@@ -90,35 +91,25 @@ function cityTerrain(c: CityData, x: number, z: number): TerrainInfo {
   return TERRAINS[CHAO[c.groundByte(x, z) & 7]];
 }
 
-/** Trecho do protótipo: segue o traçado de VilaVerde.ts. */
+/** Começo do jogo: a cidade não desenha nada ali, segue o traçado de city/trecho.ts. */
 function prototypeTerrain(x: number, z: number): TerrainInfo {
   // avenida asfaltada (z de -6 a 6)
   if (Math.abs(z) <= 6 && Math.abs(x) <= 110) return TERRAINS.asfalto;
   // rua de calçamento (x de -4 a 4, z de 6 a 93)
-  if (Math.abs(x) <= 4 && z > 6 && z <= 93.5) return TERRAINS.calcamento;
-  // calçadas da avenida
-  if (Math.abs(z) <= 9 && Math.abs(x) <= 110) {
-    // bocas das ruas: rua de areia (lado sul) e ruas de calçamento da cidade
-    if (z > 0 && x > -45 && x < -35) return TERRAINS.areia;
-    for (const [a, b, side] of STREET_MOUTHS) if (x > a && x < b && Math.sign(z) === side) return TERRAINS.calcamento;
-    return TERRAINS.calcada;
-  }
-  // calçadas e casas da rua de calçamento
-  if (Math.abs(x) <= 17 && z > 9 && z <= 93.5) return TERRAINS.calcada;
-  if (x >= 17 && x <= 27 && z >= 29 && z <= 39) return TERRAINS.calcada;
-  // praça
-  if (x >= 20 && x <= 44 && z >= 9 && z <= 27) return TERRAINS.calcada;
-  // pisos internos (lojas do lado norte e casas): tratados como calçada
-  if (z < -9 && z > -20 && Math.abs(x) <= 60) return TERRAINS.calcada;
-  return TERRAINS.areia;
+  if (Math.abs(x) <= 4 && z > 6) return TERRAINS.calcamento;
+  // bocas das ruas da cidade na avenida
+  if (Math.abs(z) <= 9) for (const [a, b, lado, piso] of STREET_MOUTHS) if (x > a && x < b && Math.sign(z) === lado) return TERRAINS[PISO[piso]];
+  // calçadas, praça e o piso das lojas e das casas
+  return TERRAINS.calcada;
 }
 
 /**
- * Bocas das ruas da cidade que chegam na avenida do protótipo: [x0, x1, lado] (lado -1 = norte,
- * 1 = sul). Nessas bocas a calçada da avenida é interrompida e o calçamento chega até o asfalto.
+ * Bocas das ruas da cidade que chegam na avenida do começo do jogo: [x0, x1, lado, piso] (lado -1 =
+ * norte, 1 = sul). Nelas a calçada da avenida é interrompida e o piso da rua chega até o asfalto.
  */
-export const STREET_MOUTHS: [number, number, number][] = [
-  [-63.4, -55.4, -1], // Rua Santo Antônio
-  [43.5, 51.5, -1], // Rua da Paz
-  [79.5, 87.5, 1], // Rua São Sebastião
+export const STREET_MOUTHS: [number, number, number, string][] = [
+  [-63.4, -55.4, -1, 'paralelepipedo'], // Rua Santo Antônio
+  [43.5, 51.5, -1, 'paralelepipedo'], // Rua da Paz
+  [79.5, 87.5, 1, 'paralelepipedo'], // Rua São Sebastião
+  [-53.75, -48.25, 1, 'areia'], // Travessa do Campinho
 ];

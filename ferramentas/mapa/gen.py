@@ -68,8 +68,7 @@ def fechar_pontas(vias, locais, raio=60.0):
             if pt.distance(q) < 0.05:
                 continue
             seg = ruas.estica(LineString([(pt.x, pt.y), (q.x, q.y)]), 1.5)
-            tipo = v.tipo if v.tipo in ('beco', 'trilha', 'calcadao', 'ladeira') else v.tipo
-            locais.append(base.Via(f'liga_{v.id}_{novas}', v.nome, tipo, seg, piso=v.piso, regiao=v.regiao))
+            locais.append(base.Via(f'liga_{v.id}_{novas}', v.nome, v.tipo, seg, piso=v.piso, regiao=v.regiao))
             novas += 1
         if not novas:
             break
@@ -80,7 +79,7 @@ COR_VIA = {
     'via_industrial': '#4d4d4d', 'av_lagoa': '#454545', 'rua_centro': '#555', 'rua_arborizada': '#5b5b5b',
     'rua_calcamento': '#7b6a58', 'rua_residencial': '#606060', 'rua_conjunto': '#666', 'estrada_terra': '#a8794d',
     'rua_popular': '#6e6e6e', 'estrada_serra': '#6e6255', 'ladeira': '#8a8a8a', 'calcadao': '#d9c9a8',
-    'beco': '#9a9a9a', 'trilha': '#8b6b45',
+    'beco': '#9a9a9a', 'trilha': '#8b6b45', 'caminho': '#c9b592',
 }
 COR_PISO = {'areia': '#d8c08a', 'escada': '#b0b0b0'}
 

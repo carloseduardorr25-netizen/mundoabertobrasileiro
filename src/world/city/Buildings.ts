@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import { ESPECIES, arvore, type Copa } from './arvores';
+import { facTexture, folhaTexture, type FacName } from './fachadas';
+import { comLuz } from './luz';
+import { COL, Frame, LE_COR, LF, PB, UV_ESCALA, UV_FOLHA, rng, type HeightFn, type PropColliders, type V3 } from './malha';
+import { MURO_REC, muro, pontasDosMuros, type MurosDoBloco } from './muros';
 
 /**
  * Casas, árvores, postes, fios e muros de um bloco da cidade (entrega 2).
@@ -6,11 +11,12 @@ import * as THREE from 'three';
  * Tudo vem pronto do gerador (ferramentas/mapa/casas.py): cada casa é um retângulo virado para a
  * rua, com o piso na altura da calçada e a base descendo até o chão mais baixo embaixo dela (o
  * platô com muro de arrimo). Aqui só se monta a geometria: as paredes com a cor de cada andar, o
- * telhado do tipo certo, a porta, as janelas e o portão na fachada. O bloco inteiro (casas, árvores
- * e postes) vira uma malha só, com cor por vértice; os fios são linhas.
- *
- * O atributo `glow` marca o que acende à noite: 1 = lâmpada de poste, 2 = janela com luz.
+ * telhado do tipo certo, a porta, as janelas e o portão na fachada. As paredes, os telhados e os
+ * troncos do bloco inteiro viram uma malha só; o que é miúdo (janelas, portas, degraus, muros e
+ * postes) vai em quatro pedaços que só aparecem de perto; folhas e grades são recortadas.
  */
+
+export type { PropColliders } from './malha';
 
 export interface PropTable {
   telhados: string[];
@@ -18,6 +24,7 @@ export interface PropTable {
   especies: string[];
   postes: string[];
   fios: string[];
+  muros: string[];
   cores: string[];
 }
 
@@ -29,35 +36,31 @@ export interface PropSource {
   muros?: number[];
 }
 
-export interface PropColliders {
-  /** Caixas: cx, cy, cz, meia largura em x, y e z (no referencial da casa) e o ângulo em torno de y. */
-  boxes: number[];
-  /** Cilindros em pé: x, y do meio, z, raio, meia altura. */
-  cyl: number[];
+/** O que faz sombra num pedaço do bloco: caixas (x, y de baixo, y de cima, z, meia u, meia v, ângulo) e copas. */
+export interface Sombra {
+  caixas: number[];
+  copas: Copa[];
 }
 
-/** Pedaço de 1/4 de bloco com os detalhes miúdos (janelas, portas, letreiros e postes): só aparece de perto. */
-export interface DetailTile {
-  geo: THREE.BufferGeometry;
+/** Pedaço de 1/4 de bloco: os detalhes miúdos, a física e as sombras, ligados só perto do jogador. */
+export interface Pedaco {
+  geo: THREE.BufferGeometry | null;
   x0: number;
   z0: number;
   x1: number;
   z1: number;
+  coll: PropColliders;
+  sombra: Sombra;
 }
 
 export interface BlockProps {
   mesh: THREE.BufferGeometry | null;
-  details: DetailTile[];
+  pedacos: Pedaco[];
   wires: THREE.BufferGeometry | null;
-  /** Poças de luz embaixo das lâmpadas (só aparecem à noite). */
-  pools: THREE.BufferGeometry | null;
-  colliders: PropColliders;
-  /** Quantas casas, árvores e postes (depuração). */
-  counts: { casas: number; arvores: number; postes: number };
+  leaves: THREE.BufferGeometry | null;
+  /** Quantas casas, árvores, postes e muros (depuração). */
+  counts: { casas: number; arvores: number; postes: number; muros: number };
 }
-
-type HeightFn = (x: number, z: number) => number;
-type V3 = [number, number, number];
 
 /** Campos de uma casa no arquivo (ver casas.py). */
 const REC = 18;
@@ -79,6 +82,7 @@ const F_COMERCIO = 2;
 const F_PORTAO = 3;
 const F_GALPAO = 4;
 const F_PREDIO = 5;
+const F_CEGA = 6;
 const F_VITRINE = 7;
 const F_IGREJA = 8;
 const F_POSTO = 9;
@@ -88,60 +92,18 @@ const B_LOJA = 2;
 const B_PEDRA = 4;
 const B_LADOS = 8;
 const B_EMPENA = 16;
+/** Lado da porta (o gerador confere a saída da casa por aqui). */
+const B_PORTA_DIREITA = 32;
+/** A fachada só tem a porta (a casa da escada, na praça). */
+const B_SEM_JANELA = 64;
 
 /** Afasta da parede o que é pintado nela (porta, janela), para não piscar. */
 const EPS = 0.07;
 const PARAPEITO = 0.8;
-
-const C = (hex: string) => new THREE.Color(hex);
-const COL = {
-  vidro: C('#28343c'),
-  vidroLoja: C('#3e4c56'),
-  aco: C('#8a9095'),
-  galpao: C('#79818a'),
-  madeira: C('#5b3f2c'),
-  tijolo: C('#a95c3c'),
-  pedra: C('#8f877a'),
-  caixa: C('#2f6db5'),
-  caixaTopo: C('#4583c9'),
-  tronco: C('#6b5139'),
-  troncoPalma: C('#8a7458'),
-  troncoImperial: C('#bdb6a6'),
-  concreto: C('#b8b4aa'),
-  concretoEscuro: C('#8f8c84'),
-  ferro: C('#2f3a35'),
-  poste_madeira: C('#6b4f35'),
-  trafo: C('#8c9497'),
-  lampada: C('#e8e2c8'),
-  bomba: C('#d23b2f'),
-};
-
-/** Copa de cada espécie: cores e forma. */
-interface Especie {
-  copa: THREE.Color[];
-  tipo: 'redonda' | 'camadas' | 'larga' | 'palma' | 'leque' | 'bananeira' | 'moita';
-  /** Altura do tronco (fração da altura) e raios da copa (frações). */
-  tronco: number;
-  rx: number;
-  ry: number;
-  raioTronco: number;
-}
-const ESPECIES: Record<string, Especie> = {
-  oiti: { copa: [C('#2f5d2a'), C('#3a6b31')], tipo: 'redonda', tronco: 0.35, rx: 0.4, ry: 0.3, raioTronco: 0.2 },
-  nim: { copa: [C('#4f7d36'), C('#5c8a3d')], tipo: 'redonda', tronco: 0.42, rx: 0.33, ry: 0.28, raioTronco: 0.17 },
-  castanhola: { copa: [C('#4e7a2e'), C('#5f8a35'), C('#9a5a2c')], tipo: 'camadas', tronco: 0.45, rx: 0.46, ry: 0.11, raioTronco: 0.22 },
-  cajueiro: { copa: [C('#5b7a32'), C('#68873a')], tipo: 'larga', tronco: 0.25, rx: 0.55, ry: 0.3, raioTronco: 0.2 },
-  mangueira: { copa: [C('#24502a'), C('#2e5c2f')], tipo: 'redonda', tronco: 0.3, rx: 0.46, ry: 0.38, raioTronco: 0.3 },
-  ficus: { copa: [C('#2d5a2c'), C('#356432')], tipo: 'redonda', tronco: 0.32, rx: 0.36, ry: 0.38, raioTronco: 0.2 },
-  ipe_amarelo: { copa: [C('#e3bd22'), C('#d4a91a')], tipo: 'redonda', tronco: 0.42, rx: 0.36, ry: 0.27, raioTronco: 0.17 },
-  ipe_rosa: { copa: [C('#d57ab0'), C('#c76aa2')], tipo: 'redonda', tronco: 0.42, rx: 0.36, ry: 0.27, raioTronco: 0.17 },
-  coqueiro: { copa: [C('#3f8a3a'), C('#4a9442')], tipo: 'palma', tronco: 1, rx: 0.3, ry: 0, raioTronco: 0.17 },
-  palmeira: { copa: [C('#4d8f3f'), C('#57994a')], tipo: 'palma', tronco: 1, rx: 0.32, ry: 0, raioTronco: 0.19 },
-  palmeira_imperial: { copa: [C('#3d7f38'), C('#478a40')], tipo: 'palma', tronco: 1, rx: 0.22, ry: 0, raioTronco: 0.22 },
-  carnauba: { copa: [C('#6f8f6a'), C('#7a9a72')], tipo: 'leque', tronco: 1, rx: 0.25, ry: 0, raioTronco: 0.16 },
-  bananeira: { copa: [C('#83b54d'), C('#78a845')], tipo: 'bananeira', tronco: 0.4, rx: 0.4, ry: 0, raioTronco: 0.13 },
-  mato: { copa: [C('#6f8a3c'), C('#7b9445')], tipo: 'moita', tronco: 0, rx: 0.6, ry: 0.4, raioTronco: 0 },
-};
+/** Degrau de porta: altura, pisada e folga abaixo da qual não precisa de degrau (m). */
+const ESPELHO = 0.2;
+const PISADA = 0.3;
+const SEM_DEGRAU = 0.14;
 
 /** Altura dos fios de cada tipo (m sobre o chão), quantos e quanto descem no meio do vão. */
 const FIOS: Record<string, { h: number; n: number; sag: number; bagunca: number }> = {
@@ -153,161 +115,19 @@ const FIOS: Record<string, { h: number; n: number; sag: number; bagunca: number 
   alta: { h: 10.4, n: 3, sag: 0.8, bagunca: 0 },
 };
 
-// icosaedro (copas): vértices unitários e faces no sentido anti-horário vistas de fora
-const IT = (1 + Math.sqrt(5)) / 2;
-const ICO_V: V3[] = (
-  [
-    [-1, IT, 0], [1, IT, 0], [-1, -IT, 0], [1, -IT, 0], [0, -1, IT], [0, 1, IT],
-    [0, -1, -IT], [0, 1, -IT], [IT, 0, -1], [IT, 0, 1], [-IT, 0, -1], [-IT, 0, 1],
-  ] as V3[]
-).map(([x, y, z]) => {
-  const l = Math.hypot(x, y, z);
-  return [x / l, y / l, z / l] as V3;
-});
-const ICO_F = [
-  0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
-  3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1,
-];
-
-function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-// ------------------------------------------------------------------ construtor de malha
-
-class PB {
-  p: number[] = [];
-  n: number[] = [];
-  c: number[] = [];
-  g: number[] = [];
-  i: number[] = [];
-
-  get count(): number {
-    return this.p.length / 3;
-  }
-
-  vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, col: THREE.Color, glow: number, k = 1): number {
-    this.p.push(x, y, z);
-    this.n.push(nx, ny, nz);
-    this.c.push(col.r * k, col.g * k, col.b * k);
-    this.g.push(glow);
-    return this.p.length / 3 - 1;
-  }
-
-  /** Quadrilátero plano a-b-c-d. Com `out`, vira a face para esse lado se precisar. */
-  quad(a: V3, b: V3, c: V3, d: V3, col: THREE.Color, glow = 0, out?: V3, k = 1): void {
-    const ux = b[0] - a[0];
-    const uy = b[1] - a[1];
-    const uz = b[2] - a[2];
-    const vx = c[0] - a[0];
-    const vy = c[1] - a[1];
-    const vz = c[2] - a[2];
-    let nx = uy * vz - uz * vy;
-    let ny = uz * vx - ux * vz;
-    let nz = ux * vy - uy * vx;
-    if (out && nx * out[0] + ny * out[1] + nz * out[2] < 0) {
-      [b, d] = [d, b];
-      nx = -nx;
-      ny = -ny;
-      nz = -nz;
-    }
-    const l = Math.hypot(nx, ny, nz) || 1;
-    nx /= l;
-    ny /= l;
-    nz /= l;
-    const i0 = this.vert(a[0], a[1], a[2], nx, ny, nz, col, glow, k);
-    this.vert(b[0], b[1], b[2], nx, ny, nz, col, glow, k);
-    this.vert(c[0], c[1], c[2], nx, ny, nz, col, glow, k);
-    this.vert(d[0], d[1], d[2], nx, ny, nz, col, glow, k);
-    this.i.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3);
-  }
-
-  tri(a: V3, b: V3, c: V3, col: THREE.Color, glow = 0, out?: V3, k = 1): void {
-    const ux = b[0] - a[0];
-    const uy = b[1] - a[1];
-    const uz = b[2] - a[2];
-    const vx = c[0] - a[0];
-    const vy = c[1] - a[1];
-    const vz = c[2] - a[2];
-    let nx = uy * vz - uz * vy;
-    let ny = uz * vx - ux * vz;
-    let nz = ux * vy - uy * vx;
-    if (out && nx * out[0] + ny * out[1] + nz * out[2] < 0) {
-      [b, c] = [c, b];
-      nx = -nx;
-      ny = -ny;
-      nz = -nz;
-    }
-    const l = Math.hypot(nx, ny, nz) || 1;
-    const i0 = this.vert(a[0], a[1], a[2], nx / l, ny / l, nz / l, col, glow, k);
-    this.vert(b[0], b[1], b[2], nx / l, ny / l, nz / l, col, glow, k);
-    this.vert(c[0], c[1], c[2], nx / l, ny / l, nz / l, col, glow, k);
-    this.i.push(i0, i0 + 1, i0 + 2);
-  }
-
-  /** Quadrilátero dos dois lados (folha de palmeira). */
-  quad2(a: V3, b: V3, c: V3, d: V3, col: THREE.Color, k = 1): void {
-    this.quad(a, b, c, d, col, 0, undefined, k);
-    this.quad(a, d, c, b, col, 0, undefined, k * 0.8);
-  }
-
-  geometry(): THREE.BufferGeometry | null {
-    if (!this.i.length) return null;
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
-    g.setAttribute('glow', new THREE.Float32BufferAttribute(this.g, 1));
-    g.setIndex(this.count > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1));
-    g.computeBoundingSphere();
-    g.computeBoundingBox();
-    return g;
-  }
-}
-
-/** Referencial de uma peça virada para um lado: u para a frente, v para o lado, y para cima. */
-class Frame {
-  ux: number;
-  uz: number;
-  vx: number;
-  vz: number;
-  constructor(
-    public x: number,
-    public z: number,
-    ang: number,
-  ) {
-    this.ux = Math.cos(ang);
-    this.uz = Math.sin(ang);
-    this.vx = -this.uz;
-    this.vz = this.ux;
-  }
-  P(u: number, v: number, y: number): V3 {
-    return [this.x + this.ux * u + this.vx * v, y, this.z + this.uz * u + this.vz * v];
-  }
-  D(du: number, dv: number, dy: number): V3 {
-    return [this.ux * du + this.vx * dv, dy, this.uz * du + this.vz * dv];
-  }
-  /** Caixa no referencial: faces de lado e de cima (sem a de baixo). */
-  box(b: PB, u0: number, u1: number, v0: number, v1: number, y0: number, y1: number, side: THREE.Color, top: THREE.Color, glow = 0): void {
-    const P = (u: number, v: number, y: number) => this.P(u, v, y);
-    b.quad(P(u1, v1, y0), P(u1, v0, y0), P(u1, v0, y1), P(u1, v1, y1), side, glow, this.D(1, 0, 0));
-    b.quad(P(u0, v0, y0), P(u0, v1, y0), P(u0, v1, y1), P(u0, v0, y1), side, glow, this.D(-1, 0, 0));
-    b.quad(P(u1, v0, y0), P(u0, v0, y0), P(u0, v0, y1), P(u1, v0, y1), side, glow, this.D(0, -1, 0), 0.94);
-    b.quad(P(u0, v1, y0), P(u1, v1, y0), P(u1, v1, y1), P(u0, v1, y1), side, glow, this.D(0, 1, 0), 0.94);
-    b.quad(P(u1, v1, y1), P(u1, v0, y1), P(u0, v0, y1), P(u0, v1, y1), top, glow, [0, 1, 0]);
-  }
-}
+/** Lâmpada de cada tipo de poste: a que distância do poste ela fica, altura e alcance da luz (m). */
+export const LAMPADA: Record<string, { d: number; h: number; r: number }> = {
+  concreto: { d: 1.95, h: 7.4, r: 21 },
+  concreto_trafo: { d: 1.95, h: 7.4, r: 21 },
+  madeira: { d: 1.35, h: 6.6, r: 18 },
+  ornamental: { d: 0.7, h: 4.8, r: 15 },
+  refletor: { d: 0.8, h: 10.3, r: 30 },
+};
 
 // ------------------------------------------------------------------ casas
 
 /** Prisma de 6 lados (caixa d'água) em pé no ponto. */
-function prism6(b: PB, x: number, y: number, z: number, r: number, h: number, side: THREE.Color, top: THREE.Color): void {
+function prisma6(b: PB, x: number, y: number, z: number, r: number, h: number, side: THREE.Color, top: THREE.Color): void {
   const pts: [number, number][] = [];
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
@@ -316,16 +136,42 @@ function prism6(b: PB, x: number, y: number, z: number, r: number, h: number, si
   for (let i = 0; i < 6; i++) {
     const [ax, az] = pts[i];
     const [bx, bz] = pts[(i + 1) % 6];
-    const mx = (ax + bx) / 2 - x;
-    const mz = (az + bz) / 2 - z;
-    b.quad([ax, y, az], [bx, y, bz], [bx, y + h, bz], [ax, y + h, az], side, 0, [mx, 0, mz]);
+    b.quad([ax, y, az], [bx, y, bz], [bx, y + h, bz], [ax, y + h, az], side, 0, [(ax + bx) / 2 - x, 0, (az + bz) / 2 - z]);
   }
   for (let i = 1; i < 5; i++) {
     b.tri([pts[0][0], y + h, pts[0][1]], [pts[i][0], y + h, pts[i][1]], [pts[i + 1][0], y + h, pts[i + 1][1]], top, 0, [0, 1, 0]);
   }
 }
 
-function house(b: PB, bd: PB, r: number[], k: number, ox: number, oz: number, y0: number, cols: THREE.Color[], coll: PropColliders): void {
+/** Antena parabólica virada para o céu, num mastro curto (toda casa de telha tinha uma em 2004). */
+function parabolica(b: PB, x: number, y: number, z: number, ang: number): void {
+  const R = 0.85;
+  const f = new Frame(x, z, ang);
+  f.box(b, -0.04, 0.04, -0.04, 0.04, y - 0.3, y + 0.75, COL.trafo, COL.trafo);
+  const cy = y + 0.85;
+  const fundo = f.P(-0.15, 0, cy - 0.18);
+  const p = (i: number): V3 => {
+    const a = (i / 8) * Math.PI * 2;
+    // disco olhando para cima e para a frente (o satélite fica a oeste, alto no céu)
+    return f.P(Math.cos(a) * R * 0.76, Math.sin(a) * R, cy - Math.cos(a) * R * 0.64);
+  };
+  for (let i = 0; i < 8; i++) {
+    b.tri(fundo, p(i), p(i + 1), COL.antena, 0, f.D(0.64, 0, 0.76), 1.05);
+    b.tri(fundo, p(i), p(i + 1), COL.antena, 0, f.D(-0.64, 0, -0.76), 0.75);
+  }
+}
+
+interface Alvo {
+  /** Malha do bloco (paredes e telhados) e do pedaço (detalhes de perto). */
+  b: PB;
+  d: PB;
+  coll: PropColliders;
+  sombra: Sombra;
+}
+
+
+function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: number, cols: THREE.Color[], heightAt: HeightFn): void {
+  const { b, d: bd, coll, sombra } = alvo;
   const x = ox + r[k] / 10;
   const z = oz + r[k + 1] / 10;
   const ang = r[k + 2] / 1000;
@@ -357,6 +203,7 @@ function house(b: PB, bd: PB, r: number[], k: number, ox: number, oz: number, y0
     // posto/terminal: cobertura sobre quatro pilares (e as bombas embaixo)
     const pu = Math.max(0.6, hu - 1.2);
     const pv = Math.max(0.6, hv - 1.2);
+    b.mat('liso');
     for (const su of [-1, 1]) {
       for (const sv of [-1, 1]) {
         f.box(b, su * pu - 0.2, su * pu + 0.2, sv * pv - 0.2, sv * pv + 0.2, base, top - 0.5, c1, c1);
@@ -369,10 +216,23 @@ function house(b: PB, bd: PB, r: number[], k: number, ox: number, oz: number, y0
     if (fach === F_POSTO && w > 6) {
       for (const sv of [-0.25, 0.25]) f.box(b, -0.6, 0.6, sv * w - 0.3, sv * w + 0.3, piso - 0.2, piso + 1.6, COL.bomba, COL.concreto);
     }
+    sombra.caixas.push(x, top - 0.55, top - 0.05, z, hu, hv, ang);
     return;
   }
 
+  const rt = rng(r[k + 17] * 104729 + r[k] * 7 + r[k + 1]);
+  const gasta = rt();
+  const TJ = COL.tijolo.getHex();
+  const pintura: FacName = gasta < 0.3 ? 'reboco_velho' : 'reboco';
+  const tomTijolo = [new THREE.Color(1, 1, 1), new THREE.Color(0.92, 0.9, 0.88), new THREE.Color(1.05, 0.97, 0.92)][Math.floor(rt() * 3)];
+  const matParede = (c: THREE.Color): FacName => (c.getHex() === TJ ? 'tijolo' : pintura);
+  const tintaParede = (c: THREE.Color): THREE.Color => (c.getHex() === TJ ? tomTijolo : c);
+  const matTelhado: FacName = roof === T_PALHA ? 'tronco' : roof === T_LAJE || roof === T_TORRE ? 'laje' : cr.r > cr.b * 1.6 ? 'telha' : 'fibro';
+  b.origin(x, piso, z, f.vx, f.vz);
+  bd.origin(x, piso, z, f.vx, f.vz);
+
   // paredes: base (platô), térreo, andares de cima e a platibanda
+  b.wall = [piso, top];
   const bands: [number, number, THREE.Color][] = [];
   if (piso - base > 0.02) bands.push([base, piso, plinth]);
   bands.push([piso, piso + hA, c1]);
@@ -384,54 +244,64 @@ function house(b: PB, bd: PB, r: number[], k: number, ox: number, oz: number, y0
     [-hu, -hv, -hu, hv, f.D(-1, 0, 0), false],
     [-hu, hv, hu, hv, f.D(0, 1, 0), true],
   ];
-  for (const [ua, va, ub, vb, out, lado] of sides) {
+  for (const [ua, va, ub, vb, out, empena] of sides) {
     for (const [ya, yb, col] of bands) {
-      const cc = lado && bits & B_EMPENA && ya >= piso + hA - 0.01 ? COL.tijolo : col;
-      b.quad(P(ua, va, ya), P(ub, vb, ya), P(ub, vb, yb), P(ua, va, yb), cc, 0, out, lado ? 0.93 : 1);
+      const c = empena && bits & B_EMPENA && ya >= piso + hA - 0.01 ? COL.tijolo : col;
+      b.mat(c.getHex() === TJ ? 'tijolo' : ya < piso - 0.01 ? 'concreto' : pintura);
+      b.quad(P(ua, va, ya), P(ub, vb, ya), P(ub, vb, yb), P(ua, va, yb), tintaParede(c), 0, out, empena ? 0.96 : 1);
     }
   }
+  b.wall = null;
 
   // telhado
   const up: V3 = [0, 1, 0];
-  const wallTop = c2;
+  /** Triângulo ou trapézio de parede em cima da linha do telhado (empena). */
+  const oitao = (q: V3[], out: V3, k2: number) => {
+    b.mat(matParede(c2));
+    if (q.length === 3) b.tri(q[0], q[1], q[2], tintaParede(c2), 0, out, k2);
+    else b.quad(q[0], q[1], q[2], q[3], tintaParede(c2), 0, out, k2);
+    b.mat(matTelhado);
+  };
+  /** Até onde a casa faz sombra (abaixo do telhado, para não escurecer ele). */
+  let teto = top - 0.05;
+  b.mat(matTelhado);
   if (roof === T_LAJE || roof === T_TORRE) {
     b.quad(P(hu, hv, top), P(hu, -hv, top), P(-hu, -hv, top), P(-hu, hv, top), cr, 0, up);
     if (roof === T_TORRE) {
       const mu = Math.min(3, d * 0.18);
       const mv = Math.min(4, w * 0.2);
+      b.mat(pintura);
       f.box(b, -mu, mu, -mv, mv, top, top + rh, c2, cr);
-    }
-    if (bits & B_CAIXA) {
-      const s = rnd() < 0.5 ? -1 : 1;
-      const [cx, , cz] = P(-hu + Math.min(1.3, d * 0.25), s * Math.max(0, hv - 1.0), 0);
-      const yy = roof === T_TORRE ? top + rh : top;
-      prism6(b, cx, yy, cz, 0.6, 0.95, COL.caixa, COL.caixaTopo);
+      b.mat(matTelhado);
+      sombra.caixas.push(x, top, top + rh - 0.05, z, mu, mv, ang);
     }
   } else if (roof === T_PLATIBANDA) {
     const yr = top - parapet + 0.15;
+    teto = yr - 0.04;
     b.quad(P(hu, hv, yr), P(hu, -hv, yr), P(-hu, -hv, yr), P(-hu, hv, yr), cr, 0, up);
     // a parte de dentro da platibanda
     const pc = (floors > 1 ? c2 : c1).clone().multiplyScalar(0.8);
+    b.mat(pintura);
     b.quad(P(hu, -hv, yr), P(hu, hv, yr), P(hu, hv, top), P(hu, -hv, top), pc, 0, f.D(-1, 0, 0));
     b.quad(P(-hu, hv, yr), P(-hu, -hv, yr), P(-hu, -hv, top), P(-hu, hv, top), pc, 0, f.D(1, 0, 0));
     b.quad(P(-hu, -hv, yr), P(hu, -hv, yr), P(hu, -hv, top), P(-hu, -hv, top), pc, 0, f.D(0, 1, 0));
     b.quad(P(hu, hv, yr), P(-hu, hv, yr), P(-hu, hv, top), P(hu, hv, top), pc, 0, f.D(0, -1, 0));
+    b.mat(matTelhado);
   } else if (roof === T_DUAS || roof === T_DUAS_LADO) {
     // duas águas: cumeeira ao longo do fundo (empena na fachada) ou ao longo da rua
-    const along = roof === T_DUAS;
     const o = 0.3;
     const yE = top - 0.06;
     const yR = top + rh;
-    if (along) {
+    if (roof === T_DUAS) {
       b.quad(P(hu + o, -hv - o, yE), P(-hu - o, -hv - o, yE), P(-hu - o, 0, yR), P(hu + o, 0, yR), cr, 0, f.D(0, -0.5, 1));
       b.quad(P(-hu - o, hv + o, yE), P(hu + o, hv + o, yE), P(hu + o, 0, yR), P(-hu - o, 0, yR), cr, 0, f.D(0, 0.5, 1), 0.92);
-      b.tri(P(hu, -hv, top), P(hu, hv, top), P(hu, 0, yR), wallTop, 0, f.D(1, 0, 0));
-      b.tri(P(-hu, hv, top), P(-hu, -hv, top), P(-hu, 0, yR), wallTop, 0, f.D(-1, 0, 0));
+      oitao([P(hu, -hv, top), P(hu, hv, top), P(hu, 0, yR)], f.D(1, 0, 0), 1);
+      oitao([P(-hu, hv, top), P(-hu, -hv, top), P(-hu, 0, yR)], f.D(-1, 0, 0), 1);
     } else {
       b.quad(P(hu + o, hv + o, yE), P(hu + o, -hv - o, yE), P(0, -hv - o, yR), P(0, hv + o, yR), cr, 0, f.D(0.5, 0, 1));
       b.quad(P(-hu - o, -hv - o, yE), P(-hu - o, hv + o, yE), P(0, hv + o, yR), P(0, -hv - o, yR), cr, 0, f.D(-0.5, 0, 1), 0.92);
-      b.tri(P(hu, -hv, top), P(-hu, -hv, top), P(0, -hv, yR), wallTop, 0, f.D(0, -1, 0), 0.93);
-      b.tri(P(-hu, hv, top), P(hu, hv, top), P(0, hv, yR), wallTop, 0, f.D(0, 1, 0), 0.93);
+      oitao([P(hu, -hv, top), P(-hu, -hv, top), P(0, -hv, yR)], f.D(0, -1, 0), 0.93);
+      oitao([P(-hu, hv, top), P(hu, hv, top), P(0, hv, yR)], f.D(0, 1, 0), 0.93);
     }
   } else if (roof === T_QUATRO || roof === T_PALHA) {
     const o = roof === T_PALHA ? 0.7 : 0.4;
@@ -440,6 +310,7 @@ function house(b: PB, bd: PB, r: number[], k: number, ox: number, oz: number, y0
     const eu = hu + o;
     const ev = hv + o;
     if (roof === T_PALHA) {
+      teto = yE - 0.05;
       const apex = P(0, 0, yR);
       b.tri(P(eu, ev, yE), P(eu, -ev, yE), apex, cr, 0, f.D(1, 0, 1));
       b.tri(P(eu, -ev, yE), P(-eu, -ev, yE), apex, cr, 0, f.D(0, -1, 1), 0.92);
@@ -463,9 +334,9 @@ function house(b: PB, bd: PB, r: number[], k: number, ox: number, oz: number, y0
     const o = 0.3;
     const yF = top + rh;
     const s = rh / d;
-    b.quad(P(hu, -hv, top), P(hu, hv, top), P(hu, hv, yF), P(hu, -hv, yF), wallTop, 0, f.D(1, 0, 0));
-    b.tri(P(hu, -hv, top), P(-hu, -hv, top), P(hu, -hv, yF), wallTop, 0, f.D(0, -1, 0), 0.93);
-    b.tri(P(-hu, hv, top), P(hu, hv, top), P(hu, hv, yF), wallTop, 0, f.D(0, 1, 0), 0.93);
+    oitao([P(hu, -hv, top), P(hu, hv, top), P(hu, hv, yF), P(hu, -hv, yF)], f.D(1, 0, 0), 1);
+    oitao([P(hu, -hv, top), P(-hu, -hv, top), P(hu, -hv, yF)], f.D(0, -1, 0), 0.93);
+    oitao([P(-hu, hv, top), P(hu, hv, top), P(hu, hv, yF)], f.D(0, 1, 0), 0.93);
     b.quad(P(hu + o, hv + o, yF + o * s), P(hu + o, -hv - o, yF + o * s), P(-hu - o, -hv - o, top - o * s), P(-hu - o, hv + o, top - o * s), cr, 0, f.D(rh, 0, d));
   } else if (roof === T_ARCO) {
     // galpão de arco: abóbada ao longo do fundo
@@ -480,25 +351,106 @@ function house(b: PB, bd: PB, r: number[], k: number, ox: number, oz: number, y0
     for (let i = 0; i < N; i++) {
       const out = f.D(0, (vs[i] + vs[i + 1]) / 2, rh);
       b.quad(P(hu + 0.3, vs[i], ys[i]), P(-hu - 0.3, vs[i], ys[i]), P(-hu - 0.3, vs[i + 1], ys[i + 1]), P(hu + 0.3, vs[i + 1], ys[i + 1]), cr, 0, out, i < N / 2 ? 0.9 : 1);
-      for (const su of [1, -1]) {
-        b.quad(P(su * hu, vs[i], top), P(su * hu, vs[i + 1], top), P(su * hu, vs[i + 1], ys[i]), P(su * hu, vs[i], ys[i]), c1, 0, f.D(su, 0, 0));
-      }
+      for (const su of [1, -1]) oitao([P(su * hu, vs[i], top), P(su * hu, vs[i + 1], top), P(su * hu, vs[i + 1], ys[i + 1]), P(su * hu, vs[i], ys[i])], f.D(su, 0, 0), 1);
     }
+  }
+  sombra.caixas.push(x, base, teto, z, hu, hv, ang);
+
+  // em cima do telhado: caixa d'água na laje e antena parabólica
+  if (bits & B_CAIXA && (roof === T_LAJE || roof === T_TORRE)) {
+    const s = rnd() < 0.5 ? -1 : 1;
+    const [cx, , cz] = P(-hu + Math.min(1.3, d * 0.25), s * Math.max(0, hv - 1.0), 0);
+    b.mat('liso');
+    prisma6(b, cx, roof === T_TORRE ? top + rh : top, cz, 0.6, 0.95, COL.caixa, COL.caixaTopo);
+  } else rnd();
+  const moradia = fach === F_CASA || fach === F_GARAGEM || fach === F_PORTAO;
+  if (moradia && rt() < 0.16 && w > 4 && d > 5) {
+    const au = -hu * 0.35;
+    const av = (rt() < 0.5 ? -1 : 1) * hv * 0.4;
+    const ya =
+      roof === T_DUAS ? top + rh * 0.6 : roof === T_DUAS_LADO ? top + rh * 0.65 : roof === T_QUATRO ? top + rh * 0.55 : roof === T_MEIA ? top + rh * 0.33 : roof === T_PLATIBANDA ? top - parapet + 0.15 : top;
+    const [px, , pz] = P(au, av, 0);
+    bd.mat('liso');
+    parabolica(bd, px, ya, pz, Math.PI);
   }
 
   // fachada
   const fq = (va: number, vb: number, ya: number, yb: number, col: THREE.Color, glow = 0) =>
     bd.quad(P(hu + EPS, va, ya), P(hu + EPS, vb, ya), P(hu + EPS, vb, yb), P(hu + EPS, va, yb), col, glow, f.D(1, 0, 0));
   const lit = () => (rnd() < 0.55 ? 2 : 0);
-  const janela = (vc: number, yb: number, ww = 1.2, hh = 1.1) => fq(vc - ww / 2, vc + ww / 2, yb, yb + hh, COL.vidro, lit());
-  const porta = (vc: number, col: THREE.Color = cd, ww = 0.9, hh = 2.1) => fq(vc - ww / 2, vc + ww / 2, piso, piso + hh, col);
-  const lado = rnd() < 0.5 ? -1 : 1;
-  const loja = (vc: number, ww: number) => {
-    fq(vc - ww / 2, vc + ww / 2, piso, piso + 2.7, COL.aco);
+  const W1 = COL.branco;
+  const grade = rt() < 0.65;
+  /** Na altura do chão em frente à fachada: degraus até a porta, ou uma rampa para o carro. */
+  const chaoEm = (v: number) => {
+    const q = P(hu + 0.35, v, 0);
+    return heightAt(q[0], q[2]);
   };
+  const degraus = (vc: number, larg: number) => {
+    const g = chaoEm(vc);
+    const dif = piso - g;
+    if (dif < SEM_DEGRAU || dif > 4) return;
+    const n = Math.max(1, Math.min(8, Math.ceil(dif / ESPELHO) - 1));
+    const h = dif / (n + 1);
+    const a = vc - larg / 2;
+    const c = vc + larg / 2;
+    bd.mat('concreto');
+    for (let i = 1; i <= n; i++) {
+      const u0 = hu + (i - 1) * PISADA;
+      const u1 = hu + i * PISADA;
+      const y = piso - i * h;
+      const pe = i === n ? g - 0.2 : y - h;
+      bd.quad(P(u1, c, y), P(u1, a, y), P(u0, a, y), P(u0, c, y), COL.concreto, 0, up);
+      bd.quad(P(u1, c, pe), P(u1, a, pe), P(u1, a, y), P(u1, c, y), COL.concreto, 0, f.D(1, 0, 0), 0.85);
+      bd.quad(P(u0, a, g - 0.2), P(u1, a, g - 0.2), P(u1, a, y), P(u0, a, y), COL.concreto, 0, f.D(0, -1, 0), 0.8);
+      bd.quad(P(u0, c, g - 0.2), P(u1, c, g - 0.2), P(u1, c, y), P(u0, c, y), COL.concreto, 0, f.D(0, 1, 0), 0.8);
+      const [cx, , cz] = P((hu + u1) / 2, vc, 0);
+      coll.boxes.push(cx, (g - 0.2 + y) / 2, cz, (u1 - hu) / 2, (y - g + 0.2) / 2, larg / 2, ang);
+    }
+    bd.mat('liso');
+  };
+  const rampa = (va: number, vb: number) => {
+    const g = chaoEm((va + vb) / 2);
+    const dif = piso - g;
+    if (dif < 0.08 || dif > 1.2) return;
+    const L = Math.min(1.6, 0.35 + dif * 2);
+    bd.mat('concreto');
+    bd.quad(P(hu + L, vb, g + 0.01), P(hu + L, va, g + 0.01), P(hu, va, piso), P(hu, vb, piso), COL.concreto, 0, up, 0.95);
+    for (const [v, s] of [
+      [va, -1],
+      [vb, 1],
+    ])
+      bd.tri(P(hu, v, g - 0.1), P(hu + L, v, g - 0.1), P(hu, v, piso), COL.concreto, 0, f.D(0, s, 0), 0.8);
+    bd.mat('liso');
+  };
+  const janela = (vc: number, yb: number, ww = 1.2, hh = 1.1) => {
+    bd.mat(grade ? 'janela_grade' : 'janela_alum');
+    fq(vc - ww / 2, vc + ww / 2, yb, yb + hh, W1, lit());
+    bd.mat('liso');
+  };
+  const claro = (q: THREE.Color) => q.clone().lerp(W1, 0.12).multiplyScalar(1.25);
+  const porta = (vc: number, col: THREE.Color = cd, ww = 0.9, hh = 2.1) => {
+    bd.mat('porta');
+    fq(vc - ww / 2, vc + ww / 2, piso, piso + hh, claro(col));
+    bd.mat('liso');
+    degraus(vc, ww + 0.3);
+  };
+  const portaoCarro = (va: number, vb: number, yb: number) => {
+    bd.mat('portao');
+    fq(va, vb, piso, yb, claro(cd));
+    bd.mat('liso');
+    rampa(va, vb);
+  };
+  const loja = (vc: number, ww: number) => {
+    bd.mat('enrolar');
+    fq(vc - ww / 2, vc + ww / 2, piso, piso + 2.7, W1);
+    bd.mat('liso');
+    degraus(vc, ww + 0.2);
+  };
+  const lado = bits & B_PORTA_DIREITA ? 1 : -1;
+  rnd();
   const placa = () => fq(-hv + 0.2, hv - 0.2, piso + 2.9, piso + 3.5, cd);
-  const andaresDeCima = (desde: number) => {
-    for (let a = desde; a < floors; a++) {
+  const andaresDeCima = () => {
+    for (let a = 1; a < floors; a++) {
       const yb = piso + a * hA + 0.95;
       if (w >= 7) {
         janela(-w / 4, yb);
@@ -509,39 +461,47 @@ function house(b: PB, bd: PB, r: number[], k: number, ox: number, oz: number, y0
   if (fach === F_CASA) {
     if (w >= 4.2) {
       porta(lado * w * 0.25);
-      janela(-lado * w * 0.25, piso + 1.0);
+      if (!(bits & B_SEM_JANELA)) janela(-lado * w * 0.25, piso + 1.0);
     } else porta(0);
-    andaresDeCima(1);
+    andaresDeCima();
   } else if (fach === F_GARAGEM) {
     const gw = Math.min(2.8, w - 1.6);
     if (gw > 1.5) {
-      if (lado > 0) fq(hv - 0.4 - gw, hv - 0.4, piso, piso + 2.2, cd);
-      else fq(-hv + 0.4, -hv + 0.4 + gw, piso, piso + 2.2, cd);
+      if (lado > 0) portaoCarro(hv - 0.4 - gw, hv - 0.4, piso + 2.2);
+      else portaoCarro(-hv + 0.4, -hv + 0.4 + gw, piso + 2.2);
     }
     if (w >= 5.5) porta(-lado * (hv - 1.3), COL.madeira);
     if (w >= 7.5) janela(-lado * 0.3, piso + 1.0);
-    andaresDeCima(1);
+    andaresDeCima();
   } else if (fach === F_COMERCIO) {
     if (w >= 8) {
       loja(-w / 4, Math.min(3.2, w / 2 - 0.6));
       loja(w / 4, Math.min(3.2, w / 2 - 0.6));
     } else loja(0, Math.min(3.6, w - 1.0));
     if (alt > 3.4) placa();
-    andaresDeCima(1);
+    andaresDeCima();
   } else if (fach === F_PORTAO) {
     const gw = Math.min(2.6, w * 0.45);
-    if (lado > 0) fq(hv - 0.3 - gw, hv - 0.3, piso, piso + 2.1, cd);
-    else fq(-hv + 0.3, -hv + 0.3 + gw, piso, piso + 2.1, cd);
+    if (lado > 0) portaoCarro(hv - 0.3 - gw, hv - 0.3, piso + 2.1);
+    else portaoCarro(-hv + 0.3, -hv + 0.3 + gw, piso + 2.1);
     if (w >= 5) janela(-lado * w * 0.22, piso + 1.0);
-    andaresDeCima(1);
+    andaresDeCima();
+  } else if (fach === F_CEGA) {
+    porta(0, cd, Math.min(1.4, w * 0.4), 2.2);
   } else if (fach === F_GALPAO) {
     const gw = Math.min(w * 0.45, 5.5);
-    fq(-gw / 2, gw / 2, piso, piso + Math.min(alt - 1.2, 5), COL.galpao);
+    bd.mat('enrolar');
+    fq(-gw / 2, gw / 2, piso, piso + Math.min(alt - 1.2, 5), W1);
+    bd.mat('liso');
+    rampa(-gw / 2, gw / 2);
   } else if (fach === F_PREDIO || fach === F_VITRINE) {
     const shop = bits & B_LOJA || fach === F_VITRINE;
     if (fach === F_VITRINE) {
-      fq(-hv + 0.6, hv - 0.6, piso + 0.2, piso + 2.9, COL.vidroLoja, 2);
+      bd.mat('vitrine');
+      fq(-hv + 0.6, hv - 0.6, piso + 0.2, piso + 2.9, W1, 2);
+      bd.mat('liso');
       fq(-hv + 0.2, hv - 0.2, piso + 3.1, piso + 3.9, cd);
+      degraus(0, 3);
     } else if (shop) {
       const n = Math.max(1, Math.floor(w / 4));
       for (let i = 0; i < n; i++) loja(-hv + (i + 0.5) * (w / n), Math.min(3.2, w / n - 0.6));
@@ -552,6 +512,7 @@ function house(b: PB, bd: PB, r: number[], k: number, ox: number, oz: number, y0
       faces.push([-1, 0, w, f.D(-1, 0, 0)], [0, 1, d, f.D(0, 1, 0)], [0, -1, d, f.D(0, -1, 0)]);
     }
     const desde = fach === F_VITRINE ? Math.max(1, Math.round(3.9 / hA)) : 1;
+    bd.mat('janela_alum');
     for (const [su, sv, len, out] of faces) {
       // uma faixa de vidro por andar, em até 3 pedaços (cada um aceso ou apagado à noite)
       const n = Math.max(1, Math.min(3, Math.round((len - 1.2) / 4)));
@@ -567,179 +528,59 @@ function house(b: PB, bd: PB, r: number[], k: number, ox: number, oz: number, y0
             const uu = su * (hu + EPS);
             const va = su > 0 ? s0 : -s0;
             const vb = su > 0 ? s1 : -s1;
-            bd.quad(P(uu, va, ya), P(uu, vb, ya), P(uu, vb, yb), P(uu, va, yb), COL.vidro, g, out);
+            bd.quad(P(uu, va, ya), P(uu, vb, ya), P(uu, vb, yb), P(uu, va, yb), W1, g, out);
           } else {
             const vv = sv * (hv + EPS);
-            bd.quad(P(s0, vv, ya), P(s1, vv, ya), P(s1, vv, yb), P(s0, vv, yb), COL.vidro, g, out);
+            bd.quad(P(s0, vv, ya), P(s1, vv, ya), P(s1, vv, yb), P(s0, vv, yb), W1, g, out);
           }
         }
       }
     }
+    bd.mat('liso');
   } else if (fach === F_IGREJA) {
     porta(0, COL.madeira, 1.6, 3.0);
     fq(-0.6, 0.6, piso + 4.2, piso + 5.4, COL.vidro, lit());
     // torre do sino na frente, de um lado
     const tv = -hv + 1.5;
     const th = alt + rh + 5;
+    b.mat(pintura);
+    b.wall = [piso, piso + th];
     f.box(b, hu - 2.4, hu + 0.5, tv - 1.4, tv + 1.4, base, piso + th, c1, c1);
-    const tp = f.P(hu - 0.95, tv, piso + th + 2.2);
-    const corners = [f.P(hu + 0.6, tv + 1.5, piso + th), f.P(hu + 0.6, tv - 1.5, piso + th), f.P(hu - 2.5, tv - 1.5, piso + th), f.P(hu - 2.5, tv + 1.5, piso + th)];
+    b.wall = null;
+    b.mat(matTelhado);
+    const tp = P(hu - 0.95, tv, piso + th + 2.2);
+    const corners = [P(hu + 0.6, tv + 1.5, piso + th), P(hu + 0.6, tv - 1.5, piso + th), P(hu - 2.5, tv - 1.5, piso + th), P(hu - 2.5, tv + 1.5, piso + th)];
     for (let i = 0; i < 4; i++) {
       const a = corners[i];
       const c = corners[(i + 1) % 4];
       b.tri(a, c, tp, cr, 0, [(a[0] + c[0]) / 2 - tp[0], 0.8, (a[2] + c[2]) / 2 - tp[2]]);
     }
-    const [cx, , cz] = f.P(hu - 0.95, tv, 0);
+    const [cx, , cz] = P(hu - 0.95, tv, 0);
     coll.cyl.push(cx, (base + piso + th) / 2, cz, 1.4, (piso + th - base) / 2);
+    sombra.caixas.push(cx, base, piso + th, cz, 1.4, 1.35, ang);
   }
 
   coll.boxes.push(x, (base + top) / 2, z, hu, (top - base) / 2, hv, ang);
 }
 
-// ------------------------------------------------------------------ árvores
-
-function trunk(b: PB, x: number, y: number, z: number, r0: number, r1: number, h: number, lx: number, lz: number, col: THREE.Color): void {
-  const n = 5;
-  for (let i = 0; i < n; i++) {
-    const a0 = (i / n) * Math.PI * 2;
-    const a1 = ((i + 1) / n) * Math.PI * 2;
-    const c0 = Math.cos(a0);
-    const s0 = Math.sin(a0);
-    const c1 = Math.cos(a1);
-    const s1 = Math.sin(a1);
-    b.quad(
-      [x + c0 * r0, y, z + s0 * r0],
-      [x + c1 * r0, y, z + s1 * r0],
-      [x + lx + c1 * r1, y + h, z + lz + s1 * r1],
-      [x + lx + c0 * r1, y + h, z + lz + s0 * r1],
-      col,
-      0,
-      [(c0 + c1) / 2, 0, (s0 + s1) / 2],
-      i < 2 ? 0.85 : 1,
-    );
-  }
-}
-
-function blob(b: PB, cx: number, cy: number, cz: number, rx: number, ry: number, rz: number, col: THREE.Color, rnd: () => number): void {
-  const i0 = b.count;
-  for (const [vx, vy, vz] of ICO_V) {
-    const j = 0.86 + rnd() * 0.28;
-    const k = (vy < -0.3 ? 0.72 : vy < 0.3 ? 0.9 : 1.05) * (0.9 + rnd() * 0.2);
-    b.vert(cx + vx * rx * j, cy + vy * ry * j, cz + vz * rz * j, vx, vy, vz, col, 0, k);
-  }
-  for (let i = 0; i < ICO_F.length; i++) b.i.push(i0 + ICO_F[i]);
-}
-
-function tree(b: PB, x: number, y: number, z: number, sp: Especie, h: number, rnd: () => number, coll: PropColliders): void {
-  const cor = sp.copa[Math.floor(rnd() * sp.copa.length)];
-  const rot = rnd() * Math.PI * 2;
-  switch (sp.tipo) {
-    case 'redonda':
-    case 'larga': {
-      const ht = h * sp.tronco;
-      const rt = sp.raioTronco * (0.7 + h / 25);
-      const lx = (rnd() - 0.5) * 0.4;
-      const lz = (rnd() - 0.5) * 0.4;
-      trunk(b, x, y - 0.2, z, rt, rt * 0.7, ht + 0.4, lx, lz, COL.tronco);
-      const cy = y + ht + h * sp.ry * 0.85;
-      const rx = h * sp.rx;
-      const ry = h * sp.ry;
-      blob(b, x + lx, cy, z + lz, rx, ry, rx * (0.85 + rnd() * 0.3), cor, rnd);
-      if (h > 5) {
-        const a = rot;
-        blob(b, x + lx + Math.cos(a) * rx * 0.45, cy + ry * 0.35, z + lz + Math.sin(a) * rx * 0.45, rx * 0.62, ry * 0.7, rx * 0.62, sp.copa[(Math.floor(rnd() * 9) + 1) % sp.copa.length], rnd);
-      }
-      coll.cyl.push(x, y + 1.5, z, rt + 0.05, 1.5);
-      break;
-    }
-    case 'camadas': {
-      const ht = h * sp.tronco;
-      const rt = sp.raioTronco * (0.7 + h / 25);
-      trunk(b, x, y - 0.2, z, rt, rt * 0.6, h * 0.9, 0, 0, COL.tronco);
-      const verm = rnd() < 0.25;
-      blob(b, x, y + ht + h * 0.05, z, h * sp.rx, h * sp.ry, h * sp.rx, verm ? sp.copa[2] : sp.copa[0], rnd);
-      blob(b, x, y + ht + h * 0.3, z, h * sp.rx * 0.72, h * sp.ry * 0.9, h * sp.rx * 0.72, sp.copa[1], rnd);
-      blob(b, x, y + h * 0.92, z, h * sp.rx * 0.42, h * sp.ry * 0.9, h * sp.rx * 0.42, verm ? sp.copa[2] : sp.copa[0], rnd);
-      coll.cyl.push(x, y + 1.5, z, rt + 0.05, 1.5);
-      break;
-    }
-    case 'moita': {
-      blob(b, x, y + h * 0.3, z, h * sp.rx, h * sp.ry, h * sp.rx * 0.9, cor, rnd);
-      break;
-    }
-    case 'palma':
-    case 'leque': {
-      const curva = sp === ESPECIES.coqueiro ? 0.12 * h : 0.02 * h;
-      const lx = Math.cos(rot) * curva;
-      const lz = Math.sin(rot) * curva;
-      const rt = sp.raioTronco;
-      const tcol = sp === ESPECIES.palmeira_imperial ? COL.troncoImperial : COL.troncoPalma;
-      if (curva > 0.5) {
-        trunk(b, x, y - 0.2, z, rt * 1.15, rt * 0.95, h * 0.55 + 0.2, lx * 0.3, lz * 0.3, tcol);
-        trunk(b, x + lx * 0.3, y + h * 0.55, z + lz * 0.3, rt * 0.95, rt * 0.8, h * 0.45, lx * 0.7, lz * 0.7, tcol);
-      } else trunk(b, x, y - 0.2, z, rt * 1.1, rt * 0.85, h + 0.2, lx, lz, tcol);
-      const tx = x + lx;
-      const ty = y + h;
-      const tz = z + lz;
-      const L = h * sp.rx + 1.2;
-      const n = sp.tipo === 'leque' ? 7 : 6;
-      for (let i = 0; i < n; i++) {
-        const a = rot + (i / n) * Math.PI * 2 + rnd() * 0.3;
-        const ca = Math.cos(a);
-        const sa = Math.sin(a);
-        const px = -sa;
-        const pz = ca;
-        const rise = sp.tipo === 'leque' ? 0.35 : 0.25;
-        const droop = sp.tipo === 'leque' ? 0.15 : 0.55;
-        const wm = sp.tipo === 'leque' ? 0.9 : 0.55;
-        const m: V3 = [tx + ca * L * 0.5, ty + L * rise, tz + sa * L * 0.5];
-        const e: V3 = [tx + ca * L, ty - L * droop * (0.7 + rnd() * 0.5), tz + sa * L];
-        b.quad2([tx - px * 0.08, ty, tz - pz * 0.08], [tx + px * 0.08, ty, tz + pz * 0.08], [m[0] + px * wm, m[1], m[2] + pz * wm], [m[0] - px * wm, m[1], m[2] - pz * wm], cor);
-        b.quad2([m[0] - px * wm, m[1], m[2] - pz * wm], [m[0] + px * wm, m[1], m[2] + pz * wm], [e[0] + px * 0.06, e[1], e[2] + pz * 0.06], [e[0] - px * 0.06, e[1], e[2] - pz * 0.06], cor, 0.92);
-      }
-      coll.cyl.push(x, y + 1.5, z, rt + 0.05, 1.5);
-      break;
-    }
-    case 'bananeira': {
-      const ht = h * sp.tronco;
-      trunk(b, x, y - 0.1, z, sp.raioTronco, sp.raioTronco * 0.8, ht + 0.1, 0, 0, sp.copa[1]);
-      for (let i = 0; i < 6; i++) {
-        const a = rot + (i / 6) * Math.PI * 2;
-        const ca = Math.cos(a);
-        const sa = Math.sin(a);
-        const L = h * 0.55;
-        const px = -sa * 0.28;
-        const pz = ca * 0.28;
-        const m: V3 = [x + ca * L * 0.45, y + ht + L * 0.55, z + sa * L * 0.45];
-        const e: V3 = [x + ca * L, y + ht + L * 0.45, z + sa * L];
-        b.quad2([x, y + ht, z], [x, y + ht + 0.05, z], [m[0] + px, m[1], m[2] + pz], [m[0] - px, m[1], m[2] - pz], cor);
-        b.quad2([m[0] - px, m[1], m[2] - pz], [m[0] + px, m[1], m[2] + pz], [e[0] + px * 0.3, e[1], e[2] + pz * 0.3], [e[0] - px * 0.3, e[1], e[2] - pz * 0.3], cor, 0.9);
-      }
-      coll.cyl.push(x, y + 1, z, 0.18, 1);
-      break;
-    }
-  }
-}
-
 // ------------------------------------------------------------------ postes
 
-function post(b: PB, x: number, y: number, z: number, ang: number, tipo: string, rnd: () => number, coll: PropColliders, lamps: number[]): void {
+function poste(b: PB, x: number, y: number, z: number, ang: number, tipo: string, rnd: () => number, coll: PropColliders, sombra: Sombra): void {
   const f = new Frame(x, z, ang);
-  const lamp = (dist: number, r: number) => {
-    const [lx, , lz] = f.P(dist, 0, 0);
-    lamps.push(lx, lz, r);
-  };
+  const lampada = LAMPADA[tipo] ?? LAMPADA.concreto;
   if (tipo === 'ornamental') {
-    lamp(0.7, 5);
+    b.mat('liso');
     f.box(b, -0.08, 0.08, -0.08, 0.08, y - 0.2, y + 5.2, COL.ferro, COL.ferro);
     f.box(b, -0.12, 0.12, -0.12, 0.12, y, y + 0.6, COL.ferro, COL.ferro);
     f.box(b, -0.06, 0.75, -0.04, 0.04, y + 5.0, y + 5.08, COL.ferro, COL.ferro);
     f.box(b, 0.55, 0.85, -0.15, 0.15, y + 4.6, y + 5.0, COL.lampada, COL.ferro, 1);
     coll.cyl.push(x, y + 2.5, z, 0.14, 2.5);
+    sombra.caixas.push(x, y - 0.2, y + 5.2, z, 0.09, 0.09, ang);
     return;
   }
   const madeira = tipo === 'madeira';
   const refletor = tipo === 'refletor';
+  b.mat(madeira ? 'tronco' : refletor ? 'liso' : 'concreto');
   const h = refletor ? 11 : madeira ? 8 : 9;
   const r0 = madeira ? 0.13 : 0.16;
   const r1 = madeira ? 0.11 : 0.09;
@@ -759,128 +600,98 @@ function post(b: PB, x: number, y: number, z: number, ang: number, tipo: string,
   }
   b.quad(P(r1, r1, yb), P(r1, -r1, yb), P(-r1, -r1, yb), P(-r1, r1, yb), col, 0, [0, 1, 0]);
   if (refletor) {
-    lamp(3, 10);
     f.box(b, -0.05, 0.9, -0.05, 0.05, yb - 0.6, yb - 0.5, COL.trafo, COL.trafo);
     f.box(b, 0.6, 1.0, -0.35, 0.35, yb - 0.9, yb - 0.45, COL.lampada, COL.trafo, 1);
   } else {
     // cruzeta dos fios e braço da luminária para o lado da rua
     const yc = y + (madeira ? 7.4 : 8.3);
     f.box(b, -0.5, 1.2, -0.06, 0.06, yc - 0.1, yc + 0.02, madeira ? COL.poste_madeira : COL.concretoEscuro, COL.concretoEscuro);
-    const yl = y + (madeira ? 6.6 : 7.4);
-    const L = madeira ? 1.3 : 1.9;
-    lamp(L + 0.05, madeira ? 6 : 7);
+    const yl = y + lampada.h;
+    const L = lampada.d - 0.05;
     f.box(b, 0, L, -0.04, 0.04, yl, yl + 0.08, COL.concretoEscuro, COL.concretoEscuro);
     f.box(b, L - 0.25, L + 0.35, -0.13, 0.13, yl - 0.12, yl + 0.06, COL.lampada, COL.concretoEscuro, 1);
     if (tipo === 'concreto_trafo' && rnd() < 0.35) f.box(b, -0.75, -0.2, -0.3, 0.3, y + 5.8, y + 6.9, COL.trafo, COL.trafo);
   }
   coll.cyl.push(x, y + 3, z, r0 + 0.02, 3);
+  sombra.caixas.push(x, ya, yb, z, (r0 + r1) / 2, (r0 + r1) / 2, ang);
 }
 
 // ------------------------------------------------------------------ bloco
 
-export function buildBlockProps(src: PropSource, tab: PropTable, cols: THREE.Color[], ox: number, oz: number, size: number, y0: number, heightAt: HeightFn): BlockProps {
+/** De quantas em quantas peças a montagem dá uma pausa (o jogo espalha o bloco por vários quadros). */
+const PAUSA_CASAS = 16;
+const PAUSA_MUROS = 80;
+const PAUSA_ARVORES = 12;
+
+export function* montaBloco(src: PropSource, tab: PropTable, cols: THREE.Color[], ox: number, oz: number, size: number, y0: number, heightAt: HeightFn): Generator<void, BlockProps> {
   const b = new PB();
-  // detalhes em 4 pedaços (2 × 2) pela posição de cada casa ou poste
+  const lf = new LF();
+  // detalhes, física e sombra em 4 pedaços (2 × 2) pela posição de cada peça
   const half = size / 2;
-  const dets = [new PB(), new PB(), new PB(), new PB()];
-  const det = (x: number, z: number) => dets[(x - ox >= half ? 1 : 0) + (z - oz >= half ? 2 : 0)];
-  const coll: PropColliders = { boxes: [], cyl: [] };
+  const peds = [0, 1, 2, 3].map(() => ({ b, d: new PB(), lf, coll: { boxes: [], cyl: [] } as PropColliders, sombra: { caixas: [], copas: [] } as Sombra }));
+  const ped = (x: number, z: number) => peds[(x - ox >= half ? 1 : 0) + (z - oz >= half ? 2 : 0)];
   const cs = src.casas ?? [];
-  for (let k = 0; k + REC <= cs.length; k += REC) house(b, det(ox + cs[k] / 10, oz + cs[k + 1] / 10), cs, k, ox, oz, y0, cols, coll);
+  const centros: number[] = [];
+  for (let k = 0; k + REC <= cs.length; k += REC) {
+    const x = ox + cs[k] / 10;
+    const z = oz + cs[k + 1] / 10;
+    centros.push(x, z);
+    casa(ped(x, z), cs, k, ox, oz, y0, cols, heightAt);
+    if ((k / REC) % PAUSA_CASAS === PAUSA_CASAS - 1) yield;
+  }
+  b.mat('tronco');
   const ts = src.arvores ?? [];
   for (let k = 0; k + 4 <= ts.length; k += 4) {
     const x = ox + ts[k] / 10;
     const z = oz + ts[k + 1] / 10;
     const sp = ESPECIES[tab.especies[ts[k + 2]]] ?? ESPECIES.oiti;
-    const rnd = rng(ts[k] * 92821 + ts[k + 1] * 31 + ts[k + 2]);
-    tree(b, x, heightAt(x, z), z, sp, ts[k + 3] / 10, rnd, coll);
+    const p = ped(x, z);
+    arvore(b, lf, x, heightAt(x, z), z, sp, ts[k + 3] / 10, rng(ts[k] * 92821 + ts[k + 1] * 31 + ts[k + 2]), p.coll, p.sombra.copas);
+    if ((k / 4) % PAUSA_ARVORES === PAUSA_ARVORES - 1) yield;
   }
   const ps = src.postes ?? [];
-  const lamps: number[] = [];
   for (let k = 0; k + 4 <= ps.length; k += 4) {
     const x = ox + ps[k] / 10;
     const z = oz + ps[k + 1] / 10;
-    const rnd = rng(ps[k] * 7 + ps[k + 1] * 131);
-    post(det(x, z), x, heightAt(x, z), z, ps[k + 2] / 1000, tab.postes[ps[k + 3]] ?? 'concreto', rnd, coll, lamps);
+    const p = ped(x, z);
+    poste(p.d, x, heightAt(x, z), z, ps[k + 2] / 1000, tab.postes[ps[k + 3]] ?? 'concreto', rng(ps[k] * 7 + ps[k + 1] * 131), p.coll, p.sombra);
   }
+  yield;
   const ms = src.muros ?? [];
-  for (let k = 0; k + 6 <= ms.length; k += 6) {
-    const x0 = ox + ms[k] / 10;
-    const z0 = oz + ms[k + 1] / 10;
-    const x1 = ox + ms[k + 2] / 10;
-    const z1 = oz + ms[k + 3] / 10;
-    const len = Math.hypot(x1 - x0, z1 - z0);
-    if (len < 0.3) continue;
-    const ang = Math.atan2(z1 - z0, x1 - x0) + Math.PI / 2;
-    const f = new Frame((x0 + x1) / 2, (z0 + z1) / 2, ang);
-    const h0 = Math.min(heightAt(x0, z0), heightAt(x1, z1)) - 0.3;
-    const h1 = Math.max(heightAt(x0, z0), heightAt(x1, z1)) + ms[k + 4] / 10;
-    const col = cols[ms[k + 5]] ?? COL.concreto;
-    f.box(b, -0.12, 0.12, -len / 2 - 0.12, len / 2 + 0.12, h0, h1, col, col);
-    coll.boxes.push((x0 + x1) / 2, (h0 + h1) / 2, (z0 + z1) / 2, 0.12, (h1 - h0) / 2, len / 2, ang);
+  const m: MurosDoBloco = { src: ms, tipos: tab.muros ?? [], cols, ox, oz, heightAt, casas: centros };
+  const pontas = pontasDosMuros(m);
+  for (let k = 0; k + MURO_REC <= ms.length; k += MURO_REC) {
+    const p = ped(ox + (ms[k] + ms[k + 2]) / 20, oz + (ms[k + 1] + ms[k + 3]) / 20);
+    const antes = p.coll.boxes.length;
+    muro(m, k, pontas, { b: p.d, lf, coll: p.coll });
+    // o muro fechado faz sombra com a mesma caixa da física (a mureta, só até a altura dela)
+    const tipo = tab.muros[ms[k + 6]];
+    if (tipo !== 'cerca' && tipo !== 'grade') {
+      for (let q = antes; q < p.coll.boxes.length; q += 7) {
+        const c = p.coll.boxes;
+        const y1 = c[q + 1] + c[q + 4] - (tipo === 'mureta_grade' ? ms[k + 4] / 10 - 0.75 : 0);
+        p.sombra.caixas.push(c[q], c[q + 1] - c[q + 4], y1 - 0.03, c[q + 2], c[q + 3], c[q + 5], c[q + 6]);
+      }
+    }
+    if ((k / MURO_REC) % PAUSA_MUROS === PAUSA_MUROS - 1) yield;
   }
-  const details: DetailTile[] = [];
-  dets.forEach((d, q) => {
-    const geo = d.geometry();
-    if (!geo) return;
+  yield;
+  const pedacos: Pedaco[] = peds.map((p, q) => {
     const x0 = ox + (q & 1 ? half : 0);
     const z0 = oz + (q & 2 ? half : 0);
-    details.push({ geo, x0, z0, x1: x0 + half, z1: z0 + half });
+    return { geo: p.d.geometry(), x0, z0, x1: x0 + half, z1: z0 + half, coll: p.coll, sombra: p.sombra };
   });
+  yield;
   return {
     mesh: b.geometry(),
-    details,
-    wires: wireGeometry(src.fios ?? [], tab, ox, oz, heightAt),
-    pools: poolGeometry(lamps, heightAt),
-    colliders: coll,
-    counts: { casas: Math.floor(cs.length / REC), arvores: Math.floor(ts.length / 4), postes: Math.floor(ps.length / 4) },
+    pedacos,
+    leaves: lf.geometry(),
+    wires: fiosDoBloco(src.fios ?? [], tab, ox, oz, heightAt),
+    counts: { casas: Math.floor(cs.length / REC), arvores: Math.floor(ts.length / 4), postes: Math.floor(ps.length / 4), muros: Math.floor(ms.length / MURO_REC) },
   };
 }
 
-/** Poça de luz amarela no chão embaixo de cada lâmpada: um leque com a cor caindo até o preto. */
-function poolGeometry(lamps: number[], heightAt: HeightFn): THREE.BufferGeometry | null {
-  if (!lamps.length) return null;
-  const pos: number[] = [];
-  const col: number[] = [];
-  const idx: number[] = [];
-  const N = 12;
-  const LIFT = 0.33;
-  const C0 = [0.5, 0.33, 0.13];
-  const C1 = [0.2, 0.13, 0.05];
-  for (let k = 0; k < lamps.length; k += 3) {
-    const x = lamps[k];
-    const z = lamps[k + 1];
-    const R = lamps[k + 2];
-    const i0 = pos.length / 3;
-    pos.push(x, heightAt(x, z) + LIFT, z);
-    col.push(C0[0], C0[1], C0[2]);
-    for (const [f, c] of [[0.5, C1], [1, [0, 0, 0]]] as [number, number[]][]) {
-      for (let i = 0; i < N; i++) {
-        const a = (i / N) * Math.PI * 2;
-        const px = x + Math.cos(a) * R * f;
-        const pz = z + Math.sin(a) * R * f;
-        pos.push(px, heightAt(px, pz) + LIFT, pz);
-        col.push(c[0], c[1], c[2]);
-      }
-    }
-    for (let i = 0; i < N; i++) {
-      const a = i0 + 1 + i;
-      const b2 = i0 + 1 + ((i + 1) % N);
-      idx.push(i0, b2, a);
-      const c = a + N;
-      const d = b2 + N;
-      idx.push(a, b2, d, a, d, c);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setIndex(idx);
-  g.computeBoundingSphere();
-  return g;
-}
-
-function wireGeometry(fs: number[], tab: PropTable, ox: number, oz: number, heightAt: HeightFn): THREE.BufferGeometry | null {
+function fiosDoBloco(fs: number[], tab: PropTable, ox: number, oz: number, heightAt: HeightFn): THREE.BufferGeometry | null {
   if (!fs.length) return null;
   const pos: number[] = [];
   const SEG = 6;
@@ -918,23 +729,90 @@ function wireGeometry(fs: number[], tab: PropTable, ox: number, oz: number, heig
   return g;
 }
 
-/** Material das casas, árvores e postes: cor por vértice e o brilho que acende à noite. */
-export function propMaterial(uniforms: { uLamp: { value: number }; uWin: { value: number } }): THREE.MeshLambertMaterial {
+// ------------------------------------------------------------------ materiais
+
+/**
+ * Material das casas, muros e postes: textura em camadas, sujeira no pé da parede, sombra do
+ * beiral e o brilho da noite. `perto` = os detalhes colados na parede (porta, janela).
+ */
+export function materialDasCasas(uniforms: { uLamp: { value: number }; uWin: { value: number } }, perto = false): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+  if (perto) {
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = -1;
+    m.polygonOffsetUnits = -2;
+  }
+  const tex = facTexture();
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uLamp = uniforms.uLamp;
     sh.uniforms.uWin = uniforms.uWin;
+    sh.uniforms.tFac = { value: tex };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float glow;\nvarying float vGlow;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');
+      .replace(
+        '#include <common>',
+        `#include <common>
+attribute vec4 peca;
+attribute vec2 uvL;
+attribute vec2 par;
+flat varying float vLayer;
+varying float vGlow;
+varying vec2 vUvL;
+varying vec2 vPar;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+vLayer = peca.x;
+vGlow = peca.y;
+vUvL = uvL / ${UV_ESCALA}.0;
+vPar = par * 0.01;`,
+      )
+      .replace('#include <color_vertex>', LE_COR);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uLamp;\nuniform float uWin;\nvarying float vGlow;')
+      .replace(
+        '#include <common>',
+        `#include <common>
+uniform float uLamp;
+uniform float uWin;
+uniform highp sampler2DArray tFac;
+flat varying float vLayer;
+varying float vGlow;
+varying vec2 vUvL;
+varying vec2 vPar;
+float facA;`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        // alfa da camada: onde a tinta não pega (reboco à mostra) ou o vidro que acende
+        `#include <color_fragment>
+vec4 tf = texture(tFac, vec3(vUvL, vLayer));
+facA = tf.a;
+diffuseColor.rgb = vLayer < 6.5 || vLayer > 13.5 ? mix(tf.rgb, diffuseColor.rgb * tf.rgb, tf.a) : diffuseColor.rgb * tf.rgb;
+float su = 1.0 - smoothstep(0.0, 0.95, vPar.x + (tf.g - 0.8) * 1.6);
+float bei = 1.0 - smoothstep(0.0, 0.5, vPar.y);
+diffuseColor.rgb *= mix(vec3(1.0), vec3(0.5, 0.42, 0.33), su * 0.7) * (1.0 - 0.3 * bei);`,
+      )
       .replace(
         '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\n' +
-          'if (vGlow > 0.5) totalEmissiveRadiance += vGlow < 1.5 ? vec3(1.0, 0.8, 0.48) * 2.4 * uLamp : vec3(1.0, 0.76, 0.42) * 0.95 * uWin;',
+        `#include <emissivemap_fragment>
+if (vGlow > 0.5) totalEmissiveRadiance += vGlow < 1.5 ? vec3(1.0, 0.8, 0.48) * 2.4 * uLamp : vec3(1.0, 0.76, 0.42) * 0.95 * uWin * facA;`,
       );
+    comLuz(sh, 'parede');
   };
   m.customProgramCacheKey = () => 'cidade-casas';
+  return m;
+}
+
+/** Folhas, grades e cercas recortadas, dos dois lados, com a luz da copa (não da folha). */
+export function materialDasFolhas(): THREE.MeshLambertMaterial {
+  const tex = folhaTexture();
+  tex.repeat.set(1 / UV_FOLHA, 1 / UV_FOLHA);
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex, alphaTest: 0.42, side: THREE.DoubleSide });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', LE_COR);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
+    comLuz(sh, 'folha');
+  };
+  m.customProgramCacheKey = () => 'cidade-folhas';
   return m;
 }
