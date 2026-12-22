@@ -271,5 +271,7 @@ body.touch .medidor { left: max(8px, env(safe-area-inset-left)); transform: none
 /* celular deitado: o cartão do trabalho e os avisos não cobrem os botões */
 @media (orientation: landscape) {
   body.touch.working .hud-top-left { display: none; }
+  /* (o nome da rua quebra em duas linhas antes do velocímetro, que fica no meio) */
+  body.touch.driving .hud-top-left { max-width: calc(50vw - 114px - max(8px, env(safe-area-inset-left)) - 92px); }
   body.touch .hud-toast { top: 166px; max-width: calc(100vw - 300px); }
 }

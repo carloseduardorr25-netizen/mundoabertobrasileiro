@@ -663,6 +663,7 @@ def muros_da_quadra(itens, casas_poly, na_rua, Gf, PASSO):
                 grava(x0 + (x1 - x0) * a, z0 + (z1 - z0) * a, x0 + (x1 - x0) * b, z0 + (z1 - z0) * b, alt, cor, tipo)
 
     feito = []
+    aberto = nucleo.passagens()
     for _, P, n, l, sp, casa in itens:
         rng = random.Random(51000 + l['id'])
         if sp.get('classe') == 'servico':
@@ -677,7 +678,7 @@ def muros_da_quadra(itens, casas_poly, na_rua, Gf, PASSO):
         if (est_f or est_d)[0] == 'concreto':
             cor = '#bdb9ae'
         cor_p = sp.get('portao_cor') or rng.choice(PORTAS)
-        contorno = P.exterior
+        contorno = P.exterior.difference(aberto) if P.intersects(aberto) else P.exterior
         perto = [casas_poly.todos[j] for j in casas_poly.perto(P, 1.0)]
         coberto = unary_union([q.buffer(0.42, join_style='mitre') for q in perto]) if perto else None
         rua = na_rua.perto(P)

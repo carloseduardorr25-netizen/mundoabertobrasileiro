@@ -47,15 +47,20 @@ ARVORES = [
     (5.0, 24.0, 'nim', 4.6), (5.0, 43.0, 'castanhola', 5.0), (5.0, 62.0, 'nim', 4.8),
     (-5.4, 45.0, 'nim', 4.7), (-5.4, 68.0, 'oiti', 4.6),
 ]
-# muros do quintal da casa do jogador: (x0, z0, x1, z1, altura, tipo, cor); o da avenida leva as propagandas
+# muros marcados à mão: (x0, z0, x1, z1, altura, tipo, cor); o primeiro, na avenida, leva as propagandas
 MUROS = [
     (-17.2, 9.2, -6.6, 9.2, 2.2, 'reboco', '#e8e1d1'),
     (-6.6, 9.2, -6.6, 10.5, 2.2, 'reboco', '#e8e1d1'),
     (-6.6, 10.5, -6.6, 11.8, 2.1, 'portao', '#7fbf8e'),
     (-6.6, 11.8, -6.6, 13.0, 2.2, 'reboco', '#e8e1d1'),
     (-17.2, 9.2, -17.2, 15.7, 2.2, 'tijolo', '#cfc8b8'),
+    # fecha o quintalzinho entre a casa da esquina e a praça, para trás da passagem
+    (18.85, 26.4, 19.6, 26.4, 2.1, 'reboco', '#cfc6b4'),
 ]
 CASA_ESCADA = dict(x=22.0, z=34.0, ang=-math.pi / 2, w=10.0, d=10.0)
+# passagens entre casas que ficam sem muro (x0, z0, x1, z1): da Rua do Calçamento até o pé da escada que
+# sobe para a laje, e dali para a praça
+PASSAGENS = [(5.8, 27.45, 17.2, 29.3), (17.2, 26.4, 19.8, 27.45)]
 BECO_CAMPO = 'Beco do Campinho'
 BECO_PRACA = 'Vila da Praça'
 
@@ -66,6 +71,10 @@ def caixa(x0, z0, x1, z1):
 
 def zona():
     return unary_union([caixa(*r) for r in ZONA_JOGO])
+
+
+def passagens():
+    return unary_union([caixa(*r) for r in PASSAGENS])
 
 
 def linha(*pts):

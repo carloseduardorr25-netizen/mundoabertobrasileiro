@@ -99,7 +99,11 @@ export function montaComeco(b: Builder, city: City): WorldInfo {
   };
 }
 
-/** Escada de concreto até a laje da casa que dá para a praça (o corpo da casa vem do mapa). */
+/**
+ * Escada de concreto até a laje da casa que dá para a praça (o corpo da casa vem do mapa). O pé fica
+ * num vão aberto para a praça e para a passagem que vem da Rua do Calçamento; no alto, ela acaba
+ * antes da porta da casa (x = 24,5).
+ */
 function casaDaEscada(b: Builder): void {
   const k = b.kit;
   const hx = 22;
@@ -107,8 +111,8 @@ function casaDaEscada(b: Builder): void {
   const h = 3;
   const degraus = 18;
   const espelho = h / degraus;
-  const pisada = 0.3;
-  const x0 = hx - 4.8;
+  const pisada = 0.25;
+  const x0 = hx - 2.9;
   const z = hz - 5.55;
   const claro = cor('#c9c3b7');
   for (let s = 0; s < degraus; s++) {
@@ -117,14 +121,15 @@ function casaDaEscada(b: Builder): void {
   }
   const fim = x0 + degraus * pisada;
   // patamar no alto, de onde se entra na laje
-  k.caixa('concreto', [0.8, h, 1.1], [fim + 0.4, 0, z], COL.concreto);
-  k.caixa('concreto', [0.1, 1, 1.1], [fim + 0.85, h, z], COL.concreto);
+  k.caixa('concreto', [0.35, h, 1.1], [fim + 0.175, 0, z], COL.concreto);
+  k.caixa('concreto', [0.08, 1, 1.1], [fim + 0.31, h, z], COL.concreto);
   // corrimão de cano
   const zc = hz - 6.06;
   k.haste('liso', [x0, 0.95, zc], [fim, h + 0.95, zc], 0.025, COL.ferro);
   for (let s = 0; s <= degraus; s += 3) k.haste('liso', [x0 + s * pisada, s * espelho, zc], [x0 + s * pisada, s * espelho + 0.95, zc], 0.018, COL.ferro);
-  // parapeito da laje, com a abertura no alto da escada
+  // parapeito da laje, com a abertura no alto da escada (x de 22,3 a 24)
   const casa = cor('#c7b8a4');
+  k.caixa('reboco_velho', [5.3, 0.7, 0.15], [hx - 2.35, h, hz - 4.92], casa);
   k.caixa('reboco_velho', [10, 0.7, 0.15], [hx, h, hz + 4.92], casa);
   k.caixa('reboco_velho', [0.15, 0.7, 10], [hx + 4.92, h, hz], casa);
   k.caixa('reboco_velho', [0.15, 0.7, 10], [hx - 4.92, h, hz], casa);
