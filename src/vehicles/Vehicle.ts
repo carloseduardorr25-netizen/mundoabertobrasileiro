@@ -273,16 +273,20 @@ export class Vehicle {
   /** Vale para bater? Ele mesmo, o reboque dele e o que está desligado não contam. */
   private estranho = (c: RAPIER.Collider): boolean => c.handle !== this.collider.handle && c.handle !== this.reboque?.collider.handle && c.isEnabled();
 
-  /** Virado para `rumo` o veículo entra em alguma coisa? (nos compridos, a traseira varre a calçada na curva) */
+  /**
+   * Virado para `rumo` o veículo entra em alguma coisa? Nos compridos a traseira varre a calçada na curva:
+   * ela passa por cima do meio-fio e dos degraus baixos (até 60 cm), que não seguram o giro.
+   */
   private bate(rumo: number): boolean {
     const { physics } = this.ctx.b;
     const [hx, hy, hz] = this.spec.half;
-    const chy = hy - this.spec.step / 2;
+    const baixo = Math.max(this.spec.step, 0.6);
+    const chy = hy - baixo / 2;
     const era = this.heading;
     this.heading = rumo;
     const q = this.quat();
     this.heading = era;
-    const onde = new THREE.Vector3(0, this.spec.step + chy, this.spec.centro ?? 0).applyQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w)).add(this.position);
+    const onde = new THREE.Vector3(0, baixo + chy, this.spec.centro ?? 0).applyQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w)).add(this.position);
     return !!physics.world.intersectionWithShape(onde, q, new physics.R.Cuboid(hx - 0.05, chy - 0.05, hz - 0.05), physics.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, undefined, this.estranho);
   }
 
