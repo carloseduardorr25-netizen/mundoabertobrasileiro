@@ -9,7 +9,7 @@ const OUT = SAIDA + '/voo-';
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto('http://localhost:4173/');
+  await page.goto(process.env.URL_JOGO || 'http://localhost:4173/');
   await page.waitForFunction(() => window.__game, null, { timeout: 60000 });
   await page.click('#hud-overlay');
   await page.waitForTimeout(800);

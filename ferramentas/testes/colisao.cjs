@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
   const page = await (await browser.newContext({ viewport: { width: 1000, height: 560 } })).newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('http://localhost:4173/');
+  await page.goto(process.env.URL_JOGO || 'http://localhost:4173/');
   await page.waitForFunction(() => window.__game, null, { timeout: 60000 });
   await page.click('#hud-overlay');
   await page.waitForTimeout(500);

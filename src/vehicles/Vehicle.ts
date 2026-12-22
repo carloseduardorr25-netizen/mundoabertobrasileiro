@@ -43,12 +43,15 @@ const SPECS: Record<VehicleKind, Spec> = {
   bike: { half: [0.26, 0.5, 0.85], max: 8.5, reverse: 1.1, accel: 2.4, brake: 7, wheelBase: 1.05, steer: 0.45, seat: new THREE.Vector3(0, 1.02, -0.24), step: 0.36 },
   // cinquentinha 50cc: uns 55 km/h no asfalto, sobe meio-fio, empurra para trás
   moto: { half: [0.3, 0.55, 0.92], max: 15.5, reverse: 0.9, accel: 3.4, brake: 8.5, wheelBase: 1.22, steer: 0.5, seat: new THREE.Vector3(0, 0.76, -0.25), step: 0.3 },
-  car: { half: [0.8, 0.6, 1.98], max: 17.5, reverse: 4.5, accel: 4.2, brake: 10, wheelBase: 2.45, steer: 0.62, seat: new THREE.Vector3(0.36, 0.56, -0.15), step: 0.2 },
+  car: { half: [0.8, 0.6, 1.98], max: 17.5, reverse: 4.5, accel: 4.2, brake: 10, wheelBase: 2.45, steer: 0.62, seat: new THREE.Vector3(0.36, 0.56, -0.15), step: 0.28 },
 };
 
 const GRAVITY = -18;
 const RAY_DOWN = { x: 1e-3, y: -1, z: 7e-4 };
 const RAY_DOWN_Y = 1 / Math.hypot(RAY_DOWN.x, RAY_DOWN.y, RAY_DOWN.z);
+/** Onde o veículo sente o chão: [frente/traseira, esquerda/direita], de -1 a 1. */
+const PONTOS_MOTO: [number, number][] = [[1, 0], [0, 0], [-1, 0]];
+const PONTOS_CARRO: [number, number][] = [...PONTOS_MOTO, [0, 1], [0, -1]];
 export const KMH = 3.6;
 
 // ------------------------------------------------------------------ veículo
@@ -83,6 +86,8 @@ export class Vehicle {
   private steer = 0;
   /** Inclinação na ladeira (rad, positivo = frente mais alta). */
   private pitch = 0;
+  /** Inclinação de lado (rad, positivo = lado esquerdo mais alto); quem tem duas rodas se equilibra. */
+  private roll = 0;
   private grounded = true;
   private pedal = 0;
   private shakeT = 0;
@@ -161,13 +166,17 @@ export class Vehicle {
     this.syncVisual(0);
   }
 
-  private quat(h = this.heading, pitch = this.pitch): { x: number; y: number; z: number; w: number } {
-    // primeiro o rumo (y), depois a inclinação no eixo x do veículo (frente para cima = x negativo)
-    const cy = Math.cos(h / 2);
-    const sy = Math.sin(h / 2);
-    const cx = Math.cos(-pitch / 2);
-    const sx = Math.sin(-pitch / 2);
-    return { x: cy * sx, y: sy * cx, z: -sy * sx, w: cy * cx };
+  private quat(): { x: number; y: number; z: number; w: number } {
+    // primeiro o rumo (y), depois a ladeira no eixo x do veículo (frente para cima = x negativo) e, por
+    // último, a inclinação de lado no eixo z
+    const cy = Math.cos(this.heading / 2);
+    const sy = Math.sin(this.heading / 2);
+    const cx = Math.cos(-this.pitch / 2);
+    const sx = Math.sin(-this.pitch / 2);
+    const cz = Math.cos(this.roll / 2);
+    const sz = Math.sin(this.roll / 2);
+    const a = { x: cy * sx, y: sy * cx, z: -sy * sx, w: cy * cx };
+    return { x: a.x * cz + a.y * sz, y: a.y * cz - a.x * sz, z: a.z * cz + a.w * sz, w: a.w * cz - a.z * sz };
   }
 
   /** Centro do veículo no chão. */
@@ -192,7 +201,10 @@ export class Vehicle {
   /** Põe o veículo parado num lugar (reboque, testes). */
   place(pos: THREE.Vector3, heading: number): void {
     this.heading = heading;
-    this.pitch = 0;
+    // já inclinado como o chão do lugar (parado ele não faz a conta de novo)
+    const g = this.groundAt(pos.x, pos.z, pos.y);
+    this.pitch = g ? g.pitch : 0;
+    this.roll = g ? g.roll : 0;
     this.speed = 0;
     this.vel.set(0, 0, 0);
     this.vy = 0;
@@ -381,7 +393,9 @@ export class Vehicle {
       } else this.grounded = false;
     }
     const wantPitch = this.grounded && g ? g.pitch : this.pitch * 0.98;
+    const wantRoll = this.grounded && g ? g.roll : this.roll * 0.98;
     this.pitch += (wantPitch - this.pitch) * Math.min(1, dt * 14);
+    this.roll += (wantRoll - this.roll) * Math.min(1, dt * 14);
     this.body.setNextKinematicTranslation({ x: nx, y: ny, z: nz });
     this.body.setNextKinematicRotation(this.quat());
     if (this.kind === 'bike') this.pedal += (Math.abs(this.speed) > 0.2 && throttle > 0.05 ? this.speed : this.speed * 0.15) * dt * 1.8;
@@ -395,16 +409,19 @@ export class Vehicle {
     }
   }
 
-  /** Chão fixo sob o veículo (null = buraco): altura e inclinação entre frente e traseira. */
-  private groundAt(x: number, z: number, y: number): { y: number; pitch: number } | null {
+  /** Chão fixo sob o veículo (null = buraco): altura, inclinação entre frente e traseira e de um lado ao outro. */
+  private groundAt(x: number, z: number, y: number): { y: number; pitch: number; roll: number } | null {
     const P = this.ctx.b.physics;
     const f = this.forward();
+    const l = this.left();
     const hz = this.spec.half[2] * 0.8;
+    const hx = this.kind === 'car' ? this.spec.half[0] * 0.8 : 0;
     const hs: (number | null)[] = [];
-    for (const k of [1, 0, -1]) {
-      const ox = x + f.x * hz * k;
-      const oz = z + f.z * hz * k;
-      const top = y + this.spec.step + 0.25 + hz * Math.abs(Math.sin(this.pitch));
+    // frente, meio e traseira; no carro, também a esquerda e a direita
+    for (const [k, q] of hx ? PONTOS_CARRO : PONTOS_MOTO) {
+      const ox = x + f.x * hz * k + l.x * hx * q;
+      const oz = z + f.z * hz * k + l.z * hx * q;
+      const top = y + this.spec.step + 0.25 + hz * Math.abs(Math.sin(this.pitch)) + hx * Math.abs(Math.sin(this.roll));
       // (raio levemente inclinado: o Rapier erra o campo de alturas com raio vertical exatamente
       // em cima de uma linha da grade)
       const ray = new P.R.Ray({ x: ox, y: top, z: oz }, RAY_DOWN);
@@ -417,13 +434,14 @@ export class Vehicle {
       const hy = hit ? top - hit.timeOfImpact * RAY_DOWN_Y : null;
       hs.push(hy === null ? (gy <= top ? gy : null) : Math.max(hy, gy));
     }
-    const [fr, mid, rear] = hs;
+    const [fr, mid, rear, esq = null, dir = null] = hs;
     let best = mid;
     const ends = fr !== null && rear !== null ? (fr + rear) / 2 : (fr ?? rear);
     if (ends !== null) best = best === null ? ends : Math.max(best, ends);
     if (best === null) return null;
     const pitch = fr !== null && rear !== null ? THREE.MathUtils.clamp(Math.atan2(fr - rear, 2 * hz), -0.6, 0.6) : 0;
-    return { y: best, pitch };
+    const roll = esq !== null && dir !== null ? THREE.MathUtils.clamp(Math.atan2(esq - dir, 2 * hx), -0.45, 0.45) : 0;
+    return { y: best, pitch, roll };
   }
 
   private noite(): boolean {
@@ -458,7 +476,7 @@ export class Vehicle {
     const jig = rough * 0.025 * Math.sin(now * 47) + (this.shakeT > 0 ? Math.sin(now * 60) * 0.04 * this.shakeT : 0);
     this.group.position.set(p.x, p.y + jig, p.z);
     const parked = twoWheels(this.kind) && !this.driven && Math.abs(this.speed) < 0.1;
-    this.group.rotation.set(-this.pitch + rough * 0.012 * Math.sin(now * 31), this.heading, parked ? (this.kind === 'moto' ? 0.09 : 0.14) : twoWheels(this.kind) ? -this.lean() : rough * 0.015 * Math.sin(now * 23), 'YXZ');
+    this.group.rotation.set(-this.pitch + rough * 0.012 * Math.sin(now * 31), this.heading, parked ? (this.kind === 'moto' ? 0.09 : 0.14) : twoWheels(this.kind) ? -this.lean() : this.roll + rough * 0.015 * Math.sin(now * 23), 'YXZ');
     if (this.engine) {
       this.engine.on = this.driven;
       this.engine.pos.copy(p);

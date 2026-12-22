@@ -6,15 +6,17 @@ const { chromium } = require('playwright');
   const page = await browser.newPage({ viewport: { width: 800, height: 450 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  await page.goto('http://localhost:4173/');
+  await page.goto(process.env.URL_JOGO || 'http://localhost:4173/');
   await page.waitForFunction(() => window.__game, null, { timeout: 60000 });
-  const filtro = process.argv[2] || '';
-  const res = await page.evaluate((filtro) => {
+  // "todas" (ou nada) = todas as vias; "2/4" = só a segunda das quatro partes (para rodar várias ao mesmo tempo)
+  const filtro = process.argv[2] && process.argv[2] !== 'todas' ? process.argv[2] : '';
+  const [parte, partes] = (process.argv[3] || '1/1').split('/').map(Number);
+  const res = await page.evaluate(([filtro, parte, partes]) => {
     const g = window.__game;
     const car = g.car;
     const d = g.cityData;
     const out = [];
-    const vias = d.vias.filter((v) => !v.pedestre && v.s[v.s.length - 1] > 120 && (!filtro || v.tipo === filtro || v.id === filtro));
+    const vias = d.vias.filter((v) => !v.pedestre && v.s[v.s.length - 1] > 120 && (!filtro || v.tipo === filtro || v.id === filtro)).filter((_, i) => i % partes === parte - 1);
     car.enter();
     // superfície: o tabuleiro onde há ponte, senão o chão
     const decks = d.bridges.map((b) => {
@@ -133,7 +135,7 @@ const { chromium } = require('playwright');
     g.player.standUp();
     out.push({ afundou });
     return out;
-  }, filtro);
+  }, [filtro, parte, partes]);
   const afundou = res.pop().afundou;
   console.log('afundou', afundou);
   const bad = res.filter((r) => !r.ok || r.dy > 0.6 || r.ar > 3);

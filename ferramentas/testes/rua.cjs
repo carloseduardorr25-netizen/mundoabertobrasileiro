@@ -15,11 +15,11 @@ const SAIDA = process.env.SAIDA || require('os').tmpdir(); // onde ficam os prin
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto('http://localhost:4173/');
+  await page.goto(process.env.URL_JOGO || 'http://localhost:4173/');
   await page.waitForFunction(() => window.__game, null, { timeout: 60000 });
   await page.click('#hud-overlay');
   await page.waitForTimeout(500);
-  await page.evaluate((h) => { const g = window.__game; g.clock.minutes = h * 60; g.cam.physics = { R: g.physics.R, world: { castRay: () => null } }; }, hora);
+  await page.evaluate((h) => { const g = window.__game; g.clock.minutes = h * 60; g.cam.physics = { R: g.physics.R, world: { castRay: () => null, castShape: () => null } }; }, hora);
   for (const a of args) {
     if (a.startsWith('--')) continue;
     const [reg, nStr = '0', fracStr = '0.5', hStr = '1.7', pStr = '-0.06', dStr = '9'] = a.split(':');

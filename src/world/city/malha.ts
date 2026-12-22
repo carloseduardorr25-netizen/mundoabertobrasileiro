@@ -384,3 +384,6 @@ export interface PropColliders {
 }
 
 export type HeightFn = (x: number, z: number) => number;
+/** Pode ter degrau de porta neste ponto? (fora da pista e do meio dos becos) */
+export type LivreFn = (x: number, z: number) => boolean;
+export const xz = (p: V3): [number, number] => [p[0], p[2]];

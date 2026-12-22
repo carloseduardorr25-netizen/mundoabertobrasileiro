@@ -44,6 +44,10 @@ ESPECIES = ['oiti', 'nim', 'castanhola', 'cajueiro', 'coqueiro', 'mangueira', 'f
 POSTES = ['concreto', 'concreto_trafo', 'ornamental', 'madeira', 'refletor']
 MUROS = ['reboco', 'tijolo', 'mureta_grade', 'portao', 'portao_garagem', 'cerca', 'concreto', 'grade']
 CORES_MURO = ['#e6dfcf', '#d9d3c5', '#cfc8b8', '#e9dcc0', '#c9c3b5', '#dcd8cc', '#e3d3b0']
+# Na ladeira a casa entra no morro do lado de cima: quanto o chão pode passar do piso ali (m), sem cobrir as
+# janelas, que ficam 1 m acima do piso. As outras fachadas são largas e ficam acima do chão inteiro.
+ENTERRA = {'casa': 0.6, 'garagem': 0.6, 'portao': 0.6, 'comercio': 0.9, 'cega': 0.9}
+SOLEIRA = 0.12        # piso da casa colada na pista: só a soleira, sem degrau na rua (m)
 PASSAGEM = 1.2        # largura mínima do caminho da porta até a rua (m)
 # jeitos de encaixar a casa no lote, na ordem: (bem atrás do ponto da frente?, parte da largura, parte do recuo)
 TENTATIVAS = ((False, 1.0, 1.0), (True, 1.0, 1.0), (False, 1.0, 0.5), (True, 0.65, 1.0), (False, 1.0, 0.0),
@@ -236,6 +240,22 @@ def entradas(fachada, w, bits):
         n = max(1, int(w // 4))
         return -hv + (n // 2 + 0.5) * (w / n), None
     return 0.0, None
+
+
+def aberturas(fachada, w, bits):
+    """Todas as portas, portões e vitrines do térreo: lista de (v do meio, largura), como o jogo desenha."""
+    if fachada == 'comercio':
+        if w >= 8:
+            return [(s * w / 4, min(3.2, w / 2 - 0.6)) for s in (-1, 1)]
+        return [(0.0, min(3.6, w - 1.0))]
+    if fachada == 'predio' and bits & LOJA_TERREO:
+        n = max(1, int(w // 4))
+        return [(-w / 2 + (i + 0.5) * w / n, min(3.2, w / n - 0.6)) for i in range(n)]
+    if fachada in ('casa', 'garagem', 'portao', 'cega'):
+        pv, gar = entradas(fachada, w, bits)
+        larg = min(2.6, w * 0.45) if fachada == 'portao' else 0.9
+        return [(pv, larg)] + ([gar] if gar else [])
+    return [(0.0, w)]
 
 
 def estilo_muro(l, sp, rng):
@@ -755,6 +775,7 @@ def monta(c, ctx):
     # a rua com a calçada e um pouco mais: o que está nela, no contorno de um lote, é a frente dele
     na_rua = Recorte(unary_union([e['line'].buffer(e['w'] / 2 + 0.75, cap_style='flat') for e in vias] +
                                  [d.buffer(0.3) for d in discos] + [ctx['calcado'].buffer(0.75), ctx['zona'].buffer(0.4)]))
+    pista = Recorte(unary_union([ctx['pistas'], ctx['cruz']]))
     chega = Recorte(unary_union([ctx['calcado'].buffer(0.35), ctx['zona'].buffer(0.1)] +
                                 [e['line'].buffer(e['w'] / 2 + 0.1, cap_style='flat') for e in vias]))
 
@@ -779,7 +800,15 @@ def monta(c, ctx):
                 for a in (-1, 0, 1) for b in (-1, 0, 1)]
         hf = altura_tri(Gf, PASSO, [p[0] for p in fr], [p[1] for p in fr])
         ht = altura_tri(Gf, PASSO, [p[0] for p in tudo], [p[1] for p in tudo])
-        piso = float(hf.max()) + f.get('degrau', 0.2)
+        # as entradas dão no nível da rua: o piso é o do chão na frente delas, e não o do canto mais alto
+        # da fachada (senão, na ladeira, a porta ficava no alto de uma escada que avançava na pista)
+        vs = [v + s * larg / 2 for v, larg in aberturas(f['fachada'], w, f['bits']) for s in (-1, 0, 1)]
+        pe = [(x + ux * (d / 2 + 0.4) + vx * v, z + uz * (d / 2 + 0.4) + vz * v) for v in vs]
+        he = altura_tri(Gf, PASSO, [p[0] for p in pe], [p[1] for p in pe])
+        degrau = f.get('degrau', 0.2)
+        if any(pista.toca(Point(p)) for p in pe):
+            degrau = min(degrau, SOLEIRA)
+        piso = max(float(he.max()) + degrau, float(hf.max()) + degrau - ENTERRA.get(f['fachada'], 0.0))
         base = min(float(ht.min()), piso) - 0.35
         alt = f['andares'] * f['h_and'] + (0.8 if f['telhado'] == 'platibanda' else 0.0)
         k, b, ox, oz = bloco(x, z)
@@ -904,6 +933,13 @@ def monta(c, ctx):
             if certa is None:
                 continue
             lado_p = (int(certa[0] * 10) * 7919 + int(certa[1] * 10)) >> 3 & 1
+            # na ladeira a porta fica do lado de cima
+            ux, uz = math.cos(ang), math.sin(ang)
+            hx = [(certa[0] + ux * (certa[3] / 2 + 0.4) - uz * s * certa[2] * 0.3,
+                   certa[1] + uz * (certa[3] / 2 + 0.4) + ux * s * certa[2] * 0.3) for s in (-1, 1)]
+            h_esq, h_dir = altura_tri(Gf, PASSO, [p[0] for p in hx], [p[1] for p in hx])
+            if abs(h_dir - h_esq) > 0.12:
+                lado_p = int(h_dir > h_esq)
             for bit in (lado_p, 1 - lado_p):
                 bits = (f['bits'] & ~PORTA_DIREITA) | (PORTA_DIREITA if bit else 0)
                 if sai_do_lote(P, *certa, ang, f['fachada'], bits):
@@ -1016,6 +1052,19 @@ def monta(c, ctx):
     for i, q in enumerate(casas_poly.todos):
         pares += sum(1 for j in casas_poly.perto(q) if j > i and q.intersects(casas_poly.todos[j])
                      and q.intersection(casas_poly.todos[j]).area > 0.05)
+    # conferência: nenhum muro dentro da pista dos carros
+    na_pista = []
+    for k, b in blocos.items():
+        ox, oz = (int(q) * BLOCO for q in k.split(','))
+        ms = b['muros']
+        for i in range(0, len(ms), 7):
+            m = LineString([(ox + ms[i] / 10, oz + ms[i + 1] / 10), (ox + ms[i + 2] / 10, oz + ms[i + 3] / 10)])
+            if m.length and pista.toca(m):
+                na_pista.append((m.intersection(pista.perto(m)).length, m, MUROS[ms[i + 6]]))
+    print('  muros na pista:', len(na_pista) or 'nenhum')
+    for L, m, t in sorted(na_pista, key=lambda q: -q[0])[:20]:
+        q = m.centroid
+        print(f'    {t} com {L:.1f} de {m.length:.1f} m na pista em x {q.x - 800:.1f}, z {q.y - 853.4:.1f} (jogo)')
     # conferência: da porta de cada casa sai um caminho livre até a rua, a calçada ou o beco
     sem_saida = [i for i, porta, ang in portas if not tem_saida(i, porta, ang, casas_poly, chega)]
 

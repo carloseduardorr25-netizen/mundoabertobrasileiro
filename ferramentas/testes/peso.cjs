@@ -14,7 +14,7 @@ const { chromium } = require('playwright');
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   const t0 = Date.now();
-  await page.goto('http://localhost:4173/');
+  await page.goto(process.env.URL_JOGO || 'http://localhost:4173/');
   await page.waitForFunction(() => window.__game, null, { timeout: 90000 });
   console.log('carregou em', ((Date.now() - t0) / 1000).toFixed(1), 's');
   await page.click('#hud-overlay');

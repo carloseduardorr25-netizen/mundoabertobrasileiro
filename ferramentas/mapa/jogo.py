@@ -52,6 +52,8 @@ MAR = 2.5            # nível do mar (m)
 PRAIA_AVANCO = 40.0  # a faixa de areia avança sobre o mar (m): mais espaço na praia
 FOLGA = 5.0          # faixa plana além da largura total da via (m): uma casa da grade inteira
 CONCORDA = 12.0      # largura da concordância entre a faixa plana e o terreno (m)
+VIZINHA = 9.0        # até onde uma rua acompanha a altura da rua do lado (m, de borda a borda)
+TORTA = 0.03         # quanto uma rua pode inclinar de lado por causa da vizinha (fração)
 
 # pista (m) de cada tipo; o resto da largura total é calçada (ou acostamento de terra)
 PISTA = {
@@ -130,6 +132,55 @@ def suave(y, sigma_pts):
     if sigma_pts <= 0.5 or len(y) < 3:
         return y
     return ndimage.gaussian_filter1d(y, sigma_pts, mode='nearest')
+
+
+def faixa_das_vizinhas(e, pts, feitas):
+    """Entre que alturas o perfil da rua `e` pode passar, ponto a ponto, por causa das ruas já prontas perto dela.
+
+    Em cima da pista da outra (cruzamento) é a altura dela ali. Correndo do lado, ou chegando em ângulo
+    fechado, acompanha a outra: senão o chão entre as duas entortava a pista de um lado para o outro.
+    Quanto mais longe e mais atravessada a rua, mais livre ela fica."""
+    n = len(pts)
+    lo, hi = np.full(n, -1e9), np.full(n, 1e9)
+    P = shapely.points(pts)
+    t = np.gradient(pts, axis=0)
+    t /= np.maximum(np.hypot(t[:, 0], t[:, 1]), 1e-9)[:, None]
+    x0, z0, x1, z1 = e['line'].bounds
+    alcance = VIZINHA + e['cw'] / 2
+    perto = []
+    for a in feitas:
+        r = alcance + a['cw'] / 2
+        b = a['line'].bounds
+        if b[0] > x1 + r or b[2] < x0 - r or b[1] > z1 + r or b[3] < z0 - r:
+            continue
+        d = shapely.distance(a['line'], P)
+        m = d < r
+        if not m.any():
+            continue
+        L = a['line'].length
+        sa = shapely.line_locate_point(a['line'], P)
+        ha = np.interp(sa, a['s'], a['y'])
+        ta = shapely.get_coordinates(shapely.line_interpolate_point(a['line'], np.minimum(sa + 0.5, L))) \
+            - shapely.get_coordinates(shapely.line_interpolate_point(a['line'], np.maximum(sa - 0.5, 0.0)))
+        ta /= np.maximum(np.hypot(ta[:, 0], ta[:, 1]), 1e-9)[:, None]
+        cos = np.abs((t * ta).sum(1))
+        sen = np.sqrt(np.maximum(0.0, 1 - cos * cos))
+        # depois da ponta da outra rua só vale o encontro das duas
+        fora = (sa < 0.05) | (sa > L - 0.05)
+        r0 = np.where(fora, (a['cw'] / 2 + 2.5) * sen + 0.3, a['cw'] / 2 + 2.5 * sen + (e['cw'] / 2 + 1.0) * cos)
+        solta = np.clip((d - r0) / VIZINHA, 0, 1)
+        folga = np.where(d <= r0, 0.0, TORTA * (d - r0) / np.maximum(cos, 0.05)
+                         / np.maximum(1 - solta * solta * (3 - 2 * solta), 1e-6))
+        folga = np.where(fora & (d > r0), 1e9, folga)
+        perto.append((np.where(m, d - r0, 1e9), ha, np.where(m, folga, 1e9)))
+    # da mais perto para a mais longe: a mais perto manda
+    for i in range(n):
+        for _, h, f in sorted((q[0][i], q[1][i], q[2][i]) for q in perto if q[2][i] < 1e8):
+            a, b = max(lo[i], h - f), min(hi[i], h + f)
+            if a > b:
+                a = b = min(max(h, lo[i]), hi[i])
+            lo[i], hi[i] = a, b
+    return lo, hi
 
 
 def rampa_max(y, ds, g):
@@ -748,20 +799,8 @@ def main():
             alcance += r[2]
             n_cruz += 1
 
-    # Encontros: em cada esquina a rua mais estreita chega na altura da mais larga, plana enquanto está
-    # em cima da pista dela (senão a pista larga saía torta na beira, com até 0,8 m de degrau).
+    # em cada encontro a rua mais estreita acompanha a mais larga (ver faixa_das_vizinhas): a ordem vale daqui
     ordem_via = {id(e): k for k, e in enumerate(sorted(dirig, key=lambda e: (-e['cw'], e['v']['id'])))}
-    for no in nos_cruzamento(dirig):
-        if any(Point(no).distance(q) < lim for q, lim in perto_rot):
-            continue
-        inc = {}
-        for b in bracos_no(no, dirig, arv_d):
-            inc.setdefault(id(b['e']), b)
-        inc = sorted(inc.values(), key=lambda b: ordem_via[id(b['e'])])
-        for k, b in enumerate(inc[1:], 1):
-            a = inc[0]
-            sen = max(0.45, abs(math.sin(a['ang'] - b['ang'])))
-            b['e'].setdefault('encontros', []).append((b['s'], a['e'], a['s'], (a['h'] + 2.5) / sen))
 
     # Pontes: o tabuleiro vai além do vão (sa..sb) uma casa inteira da grade de 5 m, para o chão na
     # ponta dele já estar na altura da rua, e para antes da placa de um cruzamento (perto da esquina o
@@ -807,6 +846,7 @@ def main():
         mist_s = np.zeros(T.shape)
         mist_s2 = np.zeros(T.shape)
         mist_s2h = np.zeros(T.shape)
+        feitas = []
         for e in sorted(lista, key=lambda e: ordem_via.get(id(e), 1e9)):
             v, line = e['v'], e['line']
             L = line.length
@@ -843,17 +883,19 @@ def main():
                 g = max(0.08, min(g_nat, 0.12) + 0.04)
                 y = np.clip(y, hc - g * de, hc + g * de)
                 y[dentro] = hc
-            enc = sorted((s0, float(np.interp(sa_, a['s'], a['y'])), r) for s0, a, sa_, r in e.get('encontros', [])
-                         if 'y' in a) if not pedestre else []
+            enc = False
+            if not pedestre:
+                lo, hi = faixa_das_vizinhas(e, pts, feitas)
+                enc = bool((hi < 1e8).any())
             if enc:
                 # rampa que a rua já tem, com folga, e o bastante para ir de um encontro ao outro
                 g = max(0.08, float(np.percentile(np.abs(np.gradient(y, ds)), 80)) + 0.05)
-                for (s0, h0, r0), (s1, h1, r1) in zip(enc[:-1], enc[1:]):
-                    g = max(g, abs(h1 - h0) / max(2.0, s1 - s0 - r0 - r1) * 1.05)
-                teto, piso_ = np.full(n, 1e9), np.full(n, -1e9)
-                for s0, h0, r0 in enc:
-                    de = np.maximum(0.0, np.abs(s - s0) - r0)
-                    teto, piso_ = np.minimum(teto, h0 + g * de), np.maximum(piso_, h0 - g * de)
+                presos = np.flatnonzero(hi - lo < 0.02)
+                for i, k in zip(presos[:-1], presos[1:]):
+                    if k > i + 1:
+                        g = max(g, abs(hi[k] - hi[i]) / ((k - i) * ds) * 1.05)
+                de = np.abs(s[:, None] - s[None, :]) * g
+                teto, piso_ = (hi[None, :] + de).min(1), (lo[None, :] - de).max(1)
                 y = np.maximum(np.minimum(y, teto), np.minimum(piso_, teto))
             if patamares or enc:
                 y = suave(y, 2.0 / ds)
@@ -870,6 +912,8 @@ def main():
                     m = (s >= pt['sa']) & (s <= pt['sb'])
                     y[m] = np.maximum(y[m], livre)
             e['s'], e['y'] = s, y
+            if not pedestre:
+                feitas.append(e)
             peso = 1.0 + e['cw'] / 6.0
             nucleo = e['w'] / 2 + (2.5 if pedestre else FOLGA)
             R = nucleo + (6.0 if pedestre else CONCORDA)

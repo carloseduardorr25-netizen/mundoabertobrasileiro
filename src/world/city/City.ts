@@ -895,7 +895,7 @@ export class City {
     const geo = g.geometry();
     yield;
     // casas, árvores, muros, postes e fios
-    const r = bd?.props && d.propTable ? yield* montaBloco(bd.props, d.propTable, this.propCols, x0, z0, B, d.y0, (x, z) => d.heightAt(x, z)) : null;
+    const r = bd?.props && d.propTable ? yield* montaBloco(bd.props, d.propTable, this.propCols, x0, z0, B, d.y0, (x, z) => d.heightAt(x, z), (x, z) => d.livreParaDegrau(x, z)) : null;
 
     let tris = 0;
     const malha = <T extends THREE.BufferGeometry | null>(q: T, mat: THREE.Material, nome: string, sombra = true): THREE.Mesh | null => {

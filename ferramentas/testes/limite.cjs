@@ -1,6 +1,6 @@
 // Peso na tela do celular contra o limite (150 desenhos e 300 mil triângulos) na cidade inteira:
 // os lugares do começo do jogo, por dentro e por fora, e ruas espalhadas pelo mapa, nas 4 direções.
-// uso: node limite.cjs [quantas ruas, 24] [parte/partes, 1/1]
+// uso: node limite.cjs [quantas ruas, 24] [parte/partes, 1/1] [hora, 7.5]
 const { chromium } = require('playwright');
 const DESENHOS = 150;
 const TRIANGULOS = 300000;
@@ -12,6 +12,7 @@ const LUGARES = [
 (async () => {
   const ruas = Number(process.argv[2] ?? 24);
   const [parte, partes] = (process.argv[3] ?? '1/1').split('/').map(Number);
+  const hora = Number(process.argv[4] ?? 7.5);
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   // metade do tamanho de um celular deitado: o peso é o mesmo e o teste anda mais depressa
   const ctx = await browser.newContext({ viewport: { width: 422, height: 195 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
@@ -19,7 +20,7 @@ const LUGARES = [
   const erros = [];
   page.on('pageerror', (e) => erros.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') erros.push(m.text()); });
-  await page.goto('http://localhost:4173/');
+  await page.goto(process.env.URL_JOGO || 'http://localhost:4173/');
   await page.waitForFunction(() => window.__game, null, { timeout: 90000 });
   await page.tap('#hud-overlay');
   const pontos = await page.evaluate((n) => {
@@ -31,9 +32,12 @@ const LUGARES = [
       return [`${q.nome ?? q.id}`, q.x[k], q.z[k]];
     });
   }, ruas);
-  await page.evaluate(() => {
+  await page.evaluate((hora) => {
     const g = window.__game;
     g.needs.update = () => {};
+    // a hora fica parada: a sombra muda de tamanho com o sol, e de noite as luzes acendem
+    g.clock.minutes = hora * 60;
+    g.clock.update = () => {};
     const r0 = g.renderer.render.bind(g.renderer);
     window.__pior = [0, 0];
     g.renderer.render = (s, c) => {
@@ -42,7 +46,7 @@ const LUGARES = [
       window.__pior = [Math.max(window.__pior[0], r.calls), Math.max(window.__pior[1], r.triangles)];
       window.__quadros = (window.__quadros ?? 0) + 1;
     };
-  });
+  }, hora);
   const todos = [...LUGARES, ...pontos].filter((_, i) => i % partes === parte - 1);
   const res = [];
   for (const [nome, x, z, y] of todos) {

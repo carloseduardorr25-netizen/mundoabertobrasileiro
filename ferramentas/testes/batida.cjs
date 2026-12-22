@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
   const id = process.argv[2];
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await browser.newPage({ viewport: { width: 800, height: 450 } });
-  await page.goto('http://localhost:4173/');
+  await page.goto(process.env.URL_JOGO || 'http://localhost:4173/');
   await page.waitForFunction(() => window.__game, null, { timeout: 60000 });
   const res = await page.evaluate((id) => {
     const g = window.__game, car = g.car, d = g.cityData;

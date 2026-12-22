@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
   const page = await (await browser.newContext({ viewport: { width: 640, height: 400 } })).newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('http://localhost:4173/');
+  await page.goto(process.env.URL_JOGO || 'http://localhost:4173/');
   await page.waitForFunction(() => window.__game, null, { timeout: 60000 });
   const r = await page.evaluate(() => {
     const g = window.__game, city = g.city, d = g.cityData;

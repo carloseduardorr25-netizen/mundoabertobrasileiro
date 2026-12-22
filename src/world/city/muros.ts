@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RECORTE, type FacName } from './fachadas';
-import { COL, Frame, LF, PB, cor, rng, type HeightFn, type PropColliders, type V3 } from './malha';
+import { COL, Frame, LF, PB, cor, rng, xz, type HeightFn, type PropColliders, type V3 } from './malha';
 
 /**
  * Muros, portões, grades e cercas dos lotes (ferramentas/mapa/casas.py, `levanta_muros`): cada
@@ -223,4 +223,3 @@ function portao(m: MurosDoBloco, d: Destino, f: Frame, len: number, alt: number,
   }
 }
 
-const xz = (p: V3): [number, number] => [p[0], p[2]];

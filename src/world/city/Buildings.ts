@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ESPECIES, arvore, type Copa } from './arvores';
 import { facTexture, folhaTexture, type FacName } from './fachadas';
 import { comLuz } from './luz';
-import { EIXO_ESCALA, COL, Frame, LE_COR, LF, PB, UV_ESCALA, UV_FOLHA, rng, type HeightFn, type PropColliders, type V3 } from './malha';
+import { EIXO_ESCALA, COL, Frame, LE_COR, LF, PB, UV_ESCALA, UV_FOLHA, rng, xz, type HeightFn, type LivreFn, type PropColliders, type V3 } from './malha';
 import { MURO_REC, muro, pontasDosMuros, type MurosDoBloco } from './muros';
 
 /**
@@ -103,6 +103,8 @@ const PARAPEITO = 0.8;
 /** Degrau de porta: altura, pisada e folga abaixo da qual não precisa de degrau (m). */
 const ESPELHO = 0.2;
 const PISADA = 0.3;
+/** Pisada mais curta, quando a rua passa perto da porta (m). */
+const PISADA_MIN = 0.2;
 const SEM_DEGRAU = 0.14;
 
 /** Altura dos fios de cada tipo (m sobre o chão), quantos e quanto descem no meio do vão. */
@@ -170,7 +172,7 @@ interface Alvo {
 }
 
 
-function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: number, cols: THREE.Color[], heightAt: HeightFn): void {
+function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: number, cols: THREE.Color[], heightAt: HeightFn, livre: LivreFn): void {
   const { b, d: bd, coll, sombra } = alvo;
   const x = ox + r[k] / 10;
   const z = oz + r[k + 1] / 10;
@@ -391,14 +393,20 @@ function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: nu
     const g = chaoEm(vc);
     const dif = piso - g;
     if (dif < SEM_DEGRAU || dif > 4) return;
-    const n = Math.max(1, Math.min(8, Math.ceil(dif / ESPELHO) - 1));
-    const h = dif / (n + 1);
     const a = vc - larg / 2;
     const c = vc + larg / 2;
+    // os degraus param antes da pista: primeiro a pisada encurta, depois sobra só a soleira
+    let n = Math.max(1, Math.min(8, Math.ceil(dif / ESPELHO) - 1));
+    let folga = 0;
+    while (folga < n * PISADA && [a, vc, c].every((v) => livre(...xz(P(hu + folga + 0.1, v, 0))))) folga += 0.1;
+    n = Math.min(n, Math.floor(folga / PISADA_MIN + 1e-6));
+    if (!n) return;
+    const pisada = Math.min(PISADA, folga / n);
+    const h = dif / (n + 1);
     bd.mat('concreto');
     for (let i = 1; i <= n; i++) {
-      const u0 = hu + (i - 1) * PISADA;
-      const u1 = hu + i * PISADA;
+      const u0 = hu + (i - 1) * pisada;
+      const u1 = hu + i * pisada;
       const y = piso - i * h;
       const pe = i === n ? g - 0.2 : y - h;
       bd.quad(P(u1, c, y), P(u1, a, y), P(u0, a, y), P(u0, c, y), COL.concreto, 0, up);
@@ -627,7 +635,7 @@ const PAUSA_CASAS = 16;
 const PAUSA_MUROS = 80;
 const PAUSA_ARVORES = 12;
 
-export function* montaBloco(src: PropSource, tab: PropTable, cols: THREE.Color[], ox: number, oz: number, size: number, y0: number, heightAt: HeightFn): Generator<void, BlockProps> {
+export function* montaBloco(src: PropSource, tab: PropTable, cols: THREE.Color[], ox: number, oz: number, size: number, y0: number, heightAt: HeightFn, livre: LivreFn): Generator<void, BlockProps> {
   const b = new PB();
   const lf = new LF();
   // detalhes, física e sombra em 4 pedaços (2 × 2) pela posição de cada peça
@@ -640,7 +648,7 @@ export function* montaBloco(src: PropSource, tab: PropTable, cols: THREE.Color[]
     const x = ox + cs[k] / 10;
     const z = oz + cs[k + 1] / 10;
     centros.push(x, z);
-    casa(ped(x, z), cs, k, ox, oz, y0, cols, heightAt);
+    casa(ped(x, z), cs, k, ox, oz, y0, cols, heightAt, livre);
     if ((k / REC) % PAUSA_CASAS === PAUSA_CASAS - 1) yield;
   }
   b.mat('tronco');

@@ -15,7 +15,7 @@ const mobile = process.argv[2] === 'celular';
     if (m.type() === 'error' || (m.type() === 'warning' && !m.text().includes('deprecated') && !m.text().includes('GPU stall'))) errors.push(m.text());
   });
   const t0 = Date.now();
-  await page.goto('http://localhost:4173/');
+  await page.goto(process.env.URL_JOGO || 'http://localhost:4173/');
   await page.waitForFunction(() => window.__game, null, { timeout: 60000 });
   console.log('carregou em', ((Date.now() - t0) / 1000).toFixed(1), 's');
   await page.click('#hud-overlay');

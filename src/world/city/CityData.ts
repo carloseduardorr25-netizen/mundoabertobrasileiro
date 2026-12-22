@@ -215,6 +215,8 @@ const PEDESTRE = new Set(['calcadao', 'beco', 'trilha', 'caminho']);
 const TAMANHO = 750_000;
 /** Célula do índice de vias (m). */
 const CELL = 20;
+/** Metade da passagem que fica livre no meio de um beco (m). */
+const MEIA_PASSAGEM = 0.65;
 
 function b64(s: string): Uint8Array {
   const bin = atob(s);
@@ -687,6 +689,13 @@ export class CityData {
       if (Math.hypot(x - (ax + ex * t), z - (az + ez * t)) < v.pista / 2) return true;
     }
     return false;
+  }
+
+  /** Dá para pôr um degrau aqui? Não na pista dos carros nem no meio de um beco (sobra passagem para gente). */
+  livreParaDegrau(x: number, z: number): boolean {
+    if (this.onCarriageway(x, z)) return false;
+    const n = this.viaAt(x, z);
+    return !n || !n.via.pedestre || n.d > MEIA_PASSAGEM;
   }
 
   /** Lagoa, lago, mar ou riacho no ponto: devolve o nível da água (y do jogo) ou null. */
