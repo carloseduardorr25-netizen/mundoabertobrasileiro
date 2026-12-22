@@ -365,7 +365,8 @@ function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: nu
     const s = rnd() < 0.5 ? -1 : 1;
     const [cx, , cz] = P(-hu + Math.min(1.3, d * 0.25), s * Math.max(0, hv - 1.0), 0);
     b.mat('liso');
-    prisma6(b, cx, roof === T_TORRE ? top + rh : top, cz, 0.6, 0.95, COL.caixa, COL.caixaTopo);
+    // (no prédio a laje fica em `top`: a casa de máquinas, no meio dela, é que sobe até top + rh)
+    prisma6(b, cx, top, cz, 0.6, 0.95, COL.caixa, COL.caixaTopo);
   } else rnd();
   const moradia = fach === F_CASA || fach === F_GARAGEM || fach === F_PORTAO;
   if (moradia && rt() < 0.16 && w > 4 && d > 5) {

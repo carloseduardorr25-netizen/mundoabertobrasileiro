@@ -529,6 +529,102 @@ def junta_intervalos(iv):
     return out
 
 
+def emenda_beiradas(vias, ordem_via, pontes, cruz, calc, zona, cortes):
+    """Rua que chega de lado numa mais larga, ou beco que entra nela: onde as duas pistas ficariam uma
+    em cima da outra (fora das placas de cruzamento) a mais estreita perde a faixa própria e ganha uma
+    emenda, que é a faixa dela recortada na beira da outra. Sem isso as duas ficam na mesma altura e
+    aparecem picotadas. Devolve [(piso, polígono)] e acrescenta os trechos em `cortes`."""
+    com_pista = [e for e in vias if e['cw'] >= 0.6]
+    com_pista.sort(key=lambda e: (ordem_via.get(id(e), 1e9), -e['cw'], e['v']['id']))
+    na_ponte = {}
+    for pt in pontes:
+        na_ponte.setdefault(id(pt['e']), []).append((pt['s0'] - 0.5, pt['s1'] + 0.5))
+
+    def faixa(e, a, z):
+        return substring(e['line'], a, z).buffer(e['cw'] / 2, cap_style='flat', join_style='round')
+
+    livres = []
+    for e in com_pista:
+        t, partes = 0.0, []
+        for a, z in junta_intervalos(cortes.get(id(e), [])):
+            if a > t + 0.05:
+                partes.append((t, a))
+            t = max(t, z)
+        if t < e['line'].length - 0.05:
+            partes.append((t, e['line'].length))
+        livres.append(partes)
+    inteiras = [e['pista'] for e in com_pista]
+    arv = shapely.STRtree(inteiras)
+    placas, calcadas = poligonos(cruz), [p for p in poligonos(calc.buffer(-0.3))]
+    arv_placas, arv_calc = shapely.STRtree(placas), shapely.STRtree(calcadas)
+    emendas = []
+    for k, e in enumerate(com_pista):
+        maiores = [int(i) for i in arv.query(e['pista'], predicate='intersects') if i < k]
+        placa = unary_union([placas[i] for i in arv_placas.query(e['pista'], predicate='intersects')])
+        if not maiores and placa.is_empty:
+            continue
+        outras = unary_union([inteiras[i] for i in maiores])
+        # a rua de carro já combina com as placas de cruzamento (`cortes`); o beco não
+        cobre = outras if id(e) in ordem_via else unary_union([outras, placa])
+        if cobre.is_empty:
+            continue
+        L = e['line'].length
+        for a, z in livres[k]:
+            # o que passa por cima da outra pista, ou de uma placa de cruzamento (sem contar os 0,4 m que
+            # a faixa entra de propósito por baixo da placa dela)
+            ia, iz = a + (0.5 if a > 0.05 else 0.0), z - (0.5 if z < L - 0.05 else 0.0)
+            if iz - ia < 0.1:
+                continue
+            por_cima = faixa(e, ia, iz).intersection(cobre).difference(zona)
+            por_cima = unary_union([g for g in poligonos(por_cima) if g.area >= 0.3])
+            if por_cima.is_empty:
+                continue
+            # em que posições ao longo da rua isso acontece: atravessa a faixa a cada 25 cm (procurar o ponto
+            # mais perto do eixo erraria numa volta fechada, em que o começo e o fim são o mesmo lugar)
+            ss = np.append(np.arange(ia, iz, 0.25), iz)
+            c0 = shapely.get_coordinates(shapely.line_interpolate_point(e['line'], np.maximum(ss - 0.5, 0.0)))
+            c1 = shapely.get_coordinates(shapely.line_interpolate_point(e['line'], np.minimum(ss + 0.5, L)))
+            c = shapely.get_coordinates(shapely.line_interpolate_point(e['line'], ss))
+            t = c1 - c0
+            t /= np.maximum(np.hypot(t[:, 0], t[:, 1]), 1e-9)[:, None]
+            nrm = np.stack([-t[:, 1], t[:, 0]], 1) * e['cw'] / 2
+            toca = shapely.length(shapely.intersection(shapely.linestrings(np.stack([c - nrm, c + nrm], 1)), por_cima)) > 0.02
+            trechos = [(max(a, v - 0.9), min(z, v + 0.9)) for v in ss[toca]]
+            for sa, sz in junta_intervalos(trechos):
+                if any(sz > pa and sa < pz for pa, pz in na_ponte.get(id(e), [])):
+                    continue
+                # a faixa entra 0,4 m por baixo da emenda, para não abrir fresta
+                ca = sa if sa <= a + 0.05 else sa + 0.4
+                cz = sz if sz >= z - 0.05 else sz - 0.4
+                if cz - ca < 0.1:
+                    continue
+                cortes.setdefault(id(e), []).append((ca, cz))
+                resto = faixa(e, sa, sz).difference(outras.buffer(-0.1)).difference(placa).difference(zona)
+                resto = resto.difference(unary_union([calcadas[i] for i in arv_calc.query(resto, predicate='intersects')]))
+                piso = 'cimento' if e['v']['piso'] == 'escada' else e['v']['piso']
+                emendas += [(piso, p) for p in poligonos(resto) if p.area >= 0.15]
+
+    # conferência: nenhuma faixa por cima de outra (fora do começo do jogo, que tem o chão feito à mão)
+    sobras, faixas = [], []
+    for e in com_pista:
+        t, partes = 0.0, []
+        for a, z in junta_intervalos(cortes.get(id(e), [])) + [[e['line'].length, e['line'].length]]:
+            if a > t + 0.05:
+                partes.append(faixa(e, t, a))
+            t = max(t, z)
+        faixas.append(unary_union(partes).difference(zona))
+    arv = shapely.STRtree(faixas)
+    for i, f in enumerate(faixas):
+        for k in arv.query(f, predicate='intersects'):
+            if k > i:
+                g = f.intersection(faixas[k])
+                if g.area > 0.5:
+                    q = g.representative_point()
+                    sobras.append(f"{com_pista[i]['v']['nome']} e {com_pista[k]['v']['nome']} em x {q.x - 800:.0f}, z {q.y - 853.4:.0f} (jogo)")
+    print('  pistas uma em cima da outra:', '; '.join(sobras[:12]) or 'nenhuma')
+    return emendas
+
+
 class Grade:
     def __init__(self):
         self.gx = np.arange(NX) * PASSO
@@ -1044,6 +1140,8 @@ def main():
         .difference(zona).difference(agua_total).difference(area_pontes)
     calc = calc.simplify(0.05)
     print(f'calçadas: {calc.area / 1e4:.1f} ha ({time.time() - T0:.1f} s)')
+    emendas = emenda_beiradas(vias, ordem_via, pontes, cruz, calc, zona, cortes)
+    print(f'{len(emendas)} emendas na beira de uma rua mais larga ({time.time() - T0:.1f} s)')
 
     # ------------------------------------------------------------ 5. tipo de chão e máscara de calçado
     tipo = np.full(T.shape, TIPO_CHAO['mato'], np.uint8)
@@ -1126,6 +1224,14 @@ def main():
             caixa = box(bx * BLOCO, bz * BLOCO, (bx + 1) * BLOCO, (bz + 1) * BLOCO)
             ps = [p for p in poligonos(cruz.intersection(caixa)) if p.area >= 0.5]
             item['cruzamentos'] = [dict(p=piso_cruz(p), a=poly_dm(p)) for p in ps]
+    for piso, em in emendas:
+        x0, z0, x1, z1 = em.bounds
+        for bx in range(max(0, int(x0 // BLOCO)), min(NBX - 1, int(x1 // BLOCO)) + 1):
+            for bz in range(max(0, int(z0 // BLOCO)), min(NBZ - 1, int(z1 // BLOCO)) + 1):
+                caixa = box(bx * BLOCO, bz * BLOCO, (bx + 1) * BLOCO, (bz + 1) * BLOCO)
+                for p in poligonos(em.intersection(caixa)):
+                    if p.area >= 0.1:
+                        blocos.setdefault(f'{bx},{bz}', {}).setdefault('cruzamentos', []).append(dict(p=piso, a=poly_dm(p)))
 
     # ------------------------------------------------------------ 6b. casas, árvores, postes e fios (entrega 2)
     ctx = dict(BLOCO=BLOCO, PASSO=PASSO, Gf=Gf, vias=vias, rot_geo=rot_geo, kits=kits, kit_de=kit_de,
@@ -1151,7 +1257,8 @@ def main():
             dif += [ix - px, iz - pz]
             px, pz = ix, iz
         lm = LineString([(ix / 10, iz / 10) for ix, iz in lo])
-        e['s_out'] = (lambda lm, line: (lambda s: lm.project(line.interpolate(s))))(lm, e['line'])
+        # (numa volta fechada o fim é o mesmo ponto do começo: o fim vale o comprimento inteiro)
+        e['s_out'] = (lambda lm, line: (lambda s: lm.length if s >= line.length - 1e-6 else lm.project(line.interpolate(s))))(lm, e['line'])
         item = dict(id=e['v']['id'], nome=e['v']['nome'], tipo=e['v']['tipo'], piso=e['v']['piso'],
                     regiao=e['rid'], pista=e['cw'], largura=e['w'], calcada=e['calcada'],
                     velocidade=e['v']['velocidade'], pts=dif)

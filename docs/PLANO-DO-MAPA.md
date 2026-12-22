@@ -353,9 +353,9 @@ O teste `limite.cjs` mede mais 40 ruas espalhadas pela cidade, e nenhuma passa d
 
 ### 2. Lotes, casas, árvores e postes (pronta)
 
-- **O que tem:** 5.155 casas e prédios (43 deles de serviços, como escola, posto, igreja e mercado), 5.563 árvores, 1.619 postes com fios, 141 km de muro e 4.100 portões.
+- **O que tem:** 5.155 casas e prédios (43 deles de serviços, como escola, posto, igreja e mercado), 5.514 árvores, 1.619 postes com fios, 141 km de muro e 4.100 portões.
 - **De onde vem cada casa:** andares, cor, telhado e fachada saem do lote e do kit da região.
-- **O gerador confere** que nenhuma casa ou muro encosta em rua, calçada, rotatória, cabeceira de ponte ou água.
+- **O gerador confere** que nenhuma casa ou muro encosta em rua, calçada, rotatória, cabeceira de ponte ou água, que nenhuma árvore fica no meio de um beco, trilha ou do calçadão da lagoa, e que nenhuma pista passa por cima de outra.
 - **Colisão:** casas, muros, árvores e postes são sólidos, e a colisão é criada aos poucos para não dar tranco.
 
 ### Revisão das entregas 1 e 2 (pronta)
@@ -365,6 +365,12 @@ O teste `limite.cjs` mede mais 40 ruas espalhadas pela cidade, e nenhuma passa d
 1. **Perto da casa.** Os terrenos vazios viraram bairro: casas, muros, árvores, postes e becos, com o campinho no meio e a Travessa do Campinho aberta. A casa, a bodega e a padaria não saíram do lugar.
 2. **Ilha da lagoa.** Passou de 99 × 87 m para 136 × 110 m (quase o dobro da área), com margem lisa, coqueiros, píer e o restaurante por fora. A margem norte ganhou o cais.
 3. **Casas sem acesso.** Os miolos ganharam becos, e toda casa tem saída.
+
+**Os 3 ajustes depois da revisão** (fotos do jogo no computador)
+
+1. **Calçadão da lagoa.** As árvores saíram de cima do calçadão e foram para o gramado, dos dois lados; na avenida da lagoa ficaram encostadas no meio-fio. As árvores de quintal que tapavam becos também saíram.
+2. **Caixas d'água.** Nos prédios altos 90 caixas ficavam soltas no ar, ao lado da casa de máquinas. Agora todas ficam apoiadas na laje.
+3. **Rua da Caixa d'Água Velha (Vila do Morro).** O cimento dela e o asfalto do Anel ficavam um em cima do outro e apareciam picotados. Onde uma rua ou beco entra de lado numa mais larga, a mais estreita agora termina certinha na beira da outra, na cidade toda.
 
 **As melhorias**
 

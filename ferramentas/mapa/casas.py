@@ -1086,10 +1086,16 @@ def monta(c, ctx):
 
     calc = ctx['calc']
     shapely.prepare(calc)
+    calc_folga = calc.buffer(0.6)
+    shapely.prepare(calc_folga)
     cruz_b = ctx['cruz'].buffer(1.5)
     pistas_b = ctx['pistas'].buffer(0.35)
     bloqueio = unary_union([proibido, cruz_b, pistas_b, ctx['ilhas']])
     shapely.prepare(bloqueio)
+    # nenhuma árvore no caminho de quem anda a pé: becos, trilhas e o calçadão da lagoa
+    a_pe = unary_union([e['line'].buffer((e['w'] if e['v']['tipo'] == 'calcadao' else e['cw']) / 2 + 0.6) for e in vias
+                        if e['v']['tipo'] in ctx['PEDESTRE'] and (e['v']['tipo'] != 'calcadao' or e['rid'] == 'lagoa')])
+    shapely.prepare(a_pe)
     lotes_u = unary_union([Polygon(l['contorno']).buffer(0) for l in c['lotes']])
     shapely.prepare(lotes_u)
 
@@ -1224,14 +1230,18 @@ def monta(c, ctx):
             continue
         rng = random.Random(zlib.crc32(e['v']['id'].encode()) * 31 + 7)
         nomes, pesos = zip(*esp)
-        if tv == 'calcadao':
+        beira = e['rid'] == 'lagoa'      # na lagoa a árvore não fica no caminho de quem passa
+        no_gramado = tv == 'calcadao' and beira
+        if no_gramado:
+            desloc_l = [e['w'] / 2 + 1.1]
+        elif tv == 'calcadao':
             sw = e['w'] / 2
             desloc_l = [sw * 0.55]
         elif e['calcada']:
             sw = (e['w'] - e['cw']) / 2
             if sw < 1.2:
                 continue
-            desloc_l = [e['cw'] / 2 + clamp(sw * 0.4, 0.6, 1.4)]
+            desloc_l = [e['cw'] / 2 + (0.6 if beira else clamp(sw * 0.4, 0.6, 1.4))]
         else:
             desloc_l = [e['cw'] / 2 + 1.8]
         for desloc in desloc_l:
@@ -1246,6 +1256,8 @@ def monta(c, ctx):
                         if shapely.contains_xy(bloqueio, x, z) or shapely.contains_xy(casas_u, x, z):
                             continue
                         if e['calcada'] and tv != 'calcadao' and not shapely.contains_xy(calc, x, z):
+                            continue
+                        if shapely.contains_xy(a_pe, x, z) or (no_gramado and shapely.contains_xy(calc_folga, x, z)):
                             continue
                         if not e['calcada'] and shapely.contains_xy(lotes_u, x, z):
                             continue
@@ -1266,7 +1278,8 @@ def monta(c, ctx):
     # ------------------------------------------------------------ árvores dos quintais, miolos, praças e praia
     def planta(x, z, n, h, r=2.5):
         nonlocal n_arv
-        if shapely.contains_xy(bloqueio, x, z) or shapely.contains_xy(casas_u, x, z) or not livre(x, z, r):
+        if shapely.contains_xy(bloqueio, x, z) or shapely.contains_xy(casas_u, x, z) or shapely.contains_xy(a_pe, x, z) \
+                or not livre(x, z, r):
             return False
         ocupa(x, z, r)
         k, b, ox, oz = bloco(x, z)
@@ -1341,6 +1354,13 @@ def monta(c, ctx):
           f'{n_fios} vãos de fio ({n_sem_lugar} postes sem lugar livre)')
     print(f'  {n_muros} trechos de muro ({m_muros / 1000:.1f} km) e {n_portoes} portões; {n_ajustadas} casas '
           f'ajustadas para ter saída ou não pisar na vizinha')
+    no_caminho = 0
+    for k, b in blocos.items():
+        bx, bz = (int(v) for v in k.split(','))
+        av = b['arvores']
+        for i in range(0, len(av), 4):
+            no_caminho += bool(shapely.contains_xy(a_pe, bx * ctx['BLOCO'] + av[i] / 10, bz * ctx['BLOCO'] + av[i + 1] / 10))
+    print('  árvores no meio de um beco, trilha ou calçadão da lagoa:', no_caminho or 'nenhuma')
     print('  casas invadindo rua, calçada, rotatória, ponte ou água:', invade or 'nenhuma')
     print('  casas em cima de outra casa:', f'{pares} pares' if pares else 'nenhuma')
     print('  casas sem saída para a rua ou beco:', len(sem_saida) or 'nenhuma')

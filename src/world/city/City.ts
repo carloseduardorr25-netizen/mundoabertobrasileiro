@@ -1219,8 +1219,7 @@ export class City {
       const i = segs[q + 1];
       const half = v.pista / 2;
       if (half < 0.3) continue;
-      // beco e trilha que chegam numa rua acabam na beira da pista
-      if (v.pedestre && d.onCarriageway((v.x[i] + v.x[i + 1]) / 2, (v.z[i] + v.z[i + 1]) / 2)) continue;
+      // (beco e trilha que chegam numa rua acabam na beira da pista: o mapa já traz o corte e a emenda)
       const parts = this.segParts(v, i);
       if (!parts.length) continue;
       const vg = this.viaGrid(vi);

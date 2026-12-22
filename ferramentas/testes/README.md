@@ -36,6 +36,7 @@ SAIDA=/tmp/fotos node vistas.cjs teste -150,100,60,0.6,-0.55,70
 | `batida.cjs` | Dirige uma via e mostra a primeira batida e o que estava perto (caixas de casas, cilindros de árvores e postes) | `node batida.cjs ladeira_cruzeiro` | — |
 | `colisao.cjs` | O boneco anda contra 5 fachadas; não pode atravessar | `node colisao.cjs` | 5 × `OK` |
 | `furos.cjs` | Procura o chão furando o asfalto ou os cruzamentos | `node furos.cjs` | `furos: 0` |
+| `caixas.cjs` | Toda caixa d'água da cidade tem de estar apoiada num telhado | `node caixas.cjs` | `tudo certo` (1.299 caixas) |
 | `subidas.cjs` | Onde a malha da rua teve de subir sobre o chão (maiores subidas por via) | `node subidas.cjs` | a maior tem 0,16 m |
 | `peso.cjs` | Chamadas de desenho, triângulos, blocos e colisores em vários pontos, mais o tempo de montagem por parte | `node peso.cjs celular -91.4,-76.8,2,2.2,-0.12,14 0,125,2,0,-0.1,14` | celular: até 150 chamadas e 300 mil triângulos |
 | `quebra.cjs` | Triângulos na tela por tipo de objeto (casas, ruas, chão, veículos…) no celular | `node quebra.cjs start 0,125,2,0,-0.1,14` | — |

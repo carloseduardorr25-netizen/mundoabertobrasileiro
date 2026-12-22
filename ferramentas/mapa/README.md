@@ -39,6 +39,8 @@ No fim do `jogo.py` estas linhas precisam dizer "nenhum" ou "nenhuma":
 - **muros na pista**: nenhum muro passa por cima da rua;
 - **casas invadindo rua, calçada, rotatória, ponte ou água**;
 - **casas em cima de outra casa**;
+- **pistas uma em cima da outra**: a rua que entra de lado numa mais larga é recortada na beira dela (`emenda_beiradas` no `jogo.py`);
+- **árvores no meio de um beco, trilha ou calçadão da lagoa**;
 - **casas sem saída para a rua ou beco**: de cada porta sai um caminho livre de 1,2 m até uma rua ou um beco.
 
 ## Arquivos
@@ -123,4 +125,4 @@ Os bits da casa: 1 caixa-d'água, 2 loja no térreo, 4 base de pedra, 8 janelas 
 
 `casas_tab` guarda os nomes dos telhados, fachadas, espécies, postes, fiações e muros e a tabela de cores, na ordem dos índices.
 
-**Hoje são** 5.155 casas e prédios (43 de serviços), 26.075 trechos de muro (141,5 km), 4.100 portões, 5.563 árvores, 1.619 postes e 1.259 vãos de fio.
+**Hoje são** 5.155 casas e prédios (43 de serviços), 26.075 trechos de muro (141,5 km), 4.100 portões, 5.514 árvores, 1.619 postes e 1.259 vãos de fio.
