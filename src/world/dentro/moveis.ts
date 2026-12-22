@@ -152,9 +152,11 @@ export function toalhaDeMesa(m: M, w: number, d: number, h: number, pano: number
   const [x, z] = [w / 2 + 0.012, d / 2 + 0.012];
   const y = h + 0.004;
   m.quad([-x, y, z], [x, y, z], [x, y, -z], [-x, y, -z], '#ffffff');
-  for (const [a, b] of [[[-x, z], [x, z]], [[x, z], [x, -z]], [[x, -z], [-x, -z]], [[-x, -z], [-x, z]]]) {
-    m.quad([a[0] * 1.02, y - cai, a[1] * 1.02], [b[0] * 1.02, y - cai, b[1] * 1.02], [b[0], y, b[1]], [a[0], y, a[1]], '#ffffff', 0.92);
-  }
+  m.barra(cai / (w + d) * 2, () => {
+    for (const [a, b] of [[[-x, z], [x, z]], [[x, z], [x, -z]], [[x, -z], [-x, -z]], [[-x, -z], [-x, z]]]) {
+      m.quad([a[0] * 1.02, y - cai, a[1] * 1.02], [b[0] * 1.02, y - cai, b[1] * 1.02], [b[0], y, b[1]], [a[0], y, a[1]], '#ffffff', 0.92);
+    }
+  });
 }
 
 // ------------------------------------------------------------------ eletrodomésticos

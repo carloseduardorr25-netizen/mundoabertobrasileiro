@@ -384,10 +384,14 @@ async function start(): Promise<void> {
         };
         let onde = valido ? salvoEm : abrigo();
         chega(onde);
-        const pe = onde.clone().setY(onde.y - FOOT_OFFSET);
-        const cabe = pe.y > groundHeight(pe.x, pe.z) - 0.4 && !deepWater(pe.x, pe.z) && player.fits(pe);
-        if (valido && !v && d.voando !== true && !cabe) {
-          onde = abrigo();
+        const cabe = (q: THREE.Vector3) => {
+          const pe = q.clone().setY(q.y - FOOT_OFFSET);
+          return pe.y > groundHeight(pe.x, pe.z) - 0.4 && !deepWater(pe.x, pe.z) && player.fits(pe);
+        };
+        if (valido && !v && d.voando !== true && !cabe(onde)) {
+          // encostado num móvel que mudou de medida: basta dar um passo para o lado
+          const perto = [0.12, 0.25, 0.4, 0.55].flatMap((r) => Array.from({ length: 12 }, (_, i) => salvoEm.clone().add(new THREE.Vector3(Math.sin((i * Math.PI) / 6) * r, 0, Math.cos((i * Math.PI) / 6) * r))));
+          onde = perto.find(cabe) ?? abrigo();
           chega(onde);
         }
         player.facing = num(d.olha, Math.PI);

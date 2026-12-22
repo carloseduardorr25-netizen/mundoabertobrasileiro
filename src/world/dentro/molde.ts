@@ -126,6 +126,15 @@ export class Molde extends Lista {
     return this;
   }
 
+  /** O que `fn` fizer usa só a beirada de baixo da figura (a barra da toalha, sem esticar o desenho). */
+  barra(quanto: number, fn: () => void): void {
+    const antes = this.reg;
+    const [u0, v0, u1, v1] = antes;
+    this.reg = [u0, v0, u1, v0 + (v1 - v0) * quanto];
+    fn();
+    this.reg = antes;
+  }
+
   /** Tudo que `fn` fizer brilha sozinho (lâmpada acesa, tela ligada, vitrine). */
   aceso(tipo: number, fn: () => void): void {
     const antes = this.luzPropria;
