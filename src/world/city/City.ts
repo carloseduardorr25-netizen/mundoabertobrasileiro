@@ -4,6 +4,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Physics } from '../../core/Physics';
 import { CityData, type Rings, type Roundabout, type Via } from './CityData';
 import { LAYER, TILE, pisoLayer, layerMaterial, type LayerName } from './layers';
+import { buildBlockProps, propMaterial, type PropColliders } from './Buildings';
 
 /**
  * A cidade no jogo: chão e ruas em blocos de 250 m que entram e saem em volta do jogador.
@@ -69,9 +70,18 @@ const WHITE = new THREE.Color('#ecebe4');
 export interface CityOptions {
   /** Raio (m) em que os blocos ficam carregados. */
   loadRadius: number;
-  /** Raio (m) em que as calçadas têm colisão. */
+  /** Raio (m) em que as calçadas, as casas, as árvores e os postes têm colisão. */
   colliderRadius: number;
+  /** Casas e árvores fazem sombra (no computador). */
+  propShadows?: boolean;
+  /** Até quantos metros aparecem as janelas, portas e postes (pedaços de 1/4 de bloco). */
+  detailRadius?: number;
+  /** Até quantos metros aparecem os fios dos postes. */
+  wireRadius?: number;
 }
+
+/** Colisores de casas, árvores e postes criados por quadro (o resto fica para os próximos). */
+const COLLIDERS_PER_FRAME = 120;
 
 interface Block {
   key: string;
@@ -82,6 +92,19 @@ interface Block {
   /** Calçadas e ilhas para o colisor (criado só perto do jogador). */
   solid: { v: Float32Array; i: Uint32Array } | null;
   collider: RAPIER.Collider | null;
+  /** Casas, árvores e postes (uma malha), os fios e as poças de luz dos postes. */
+  props: THREE.Mesh | null;
+  wires: THREE.LineSegments | null;
+  pools: THREE.Mesh | null;
+  /** Janelas, portas e postes em pedaços de 1/4 de bloco, ligados só perto do jogador. */
+  details: { mesh: THREE.Mesh; x0: number; z0: number; x1: number; z1: number }[];
+  /** Caixas das casas e cilindros das árvores e postes (colisão perto do jogador). */
+  propColl: PropColliders | null;
+  propBodies: RAPIER.Collider[];
+  /** Quantas caixas e cilindros já viraram colisor (a criação é espalhada por vários quadros). */
+  collBox: number;
+  collCyl: number;
+  colliding: boolean;
   tris: number;
 }
 
@@ -559,6 +582,12 @@ export class City {
   private grids = new Map<number, ViaGrid>();
   /** Quanto a pista, as placas e as calçadas tiveram de subir onde o chão furava (máximo, m). */
   readonly lifted = { pista: 0, placa: 0, calcada: 0 };
+  /** Luz dos postes e das janelas (0 a 1), ligada pelo ciclo do dia. */
+  private propUniforms = { uLamp: { value: 0 }, uWin: { value: 0 } };
+  private propMat = propMaterial(this.propUniforms);
+  private wireMat = new THREE.LineBasicMaterial({ color: '#1d1d1d' });
+  private poolMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, visible: false });
+  private propCols: THREE.Color[];
 
   constructor(
     data: CityData,
@@ -567,6 +596,7 @@ export class City {
     readonly opts: CityOptions,
   ) {
     this.data = data;
+    this.propCols = (data.propTable?.cores ?? []).map((c) => new THREE.Color(c));
     let bx0 = Infinity;
     let bz0 = Infinity;
     let bx1 = -Infinity;
@@ -704,12 +734,16 @@ export class City {
     for (const w of this.data.blocksNear(x, z, radius)) {
       const key = `${w.bx},${w.bz}`;
       if (!this.blocks.has(key)) this.build(w.bx, w.bz);
-      if (w.d <= this.opts.colliderRadius) this.enableCollider(this.blocks.get(key)!);
+      if (w.d <= this.opts.colliderRadius) {
+        const b = this.blocks.get(key)!;
+        this.enableCollider(b);
+        this.pumpColliders(b, Infinity);
+      }
     }
   }
 
   /** A cada quadro: carrega (um bloco por vez) e descarrega os blocos conforme o jogador anda. */
-  update(x: number, z: number): void {
+  update(x: number, z: number, y?: number): void {
     const want = this.data.blocksNear(x, z, this.opts.loadRadius + 80);
     const near = new Map(want.map((w) => [`${w.bx},${w.bz}`, w.d]));
     let built = false;
@@ -729,12 +763,40 @@ export class City {
         this.dispose(b);
         continue;
       }
-      if (d <= this.opts.colliderRadius && b.solid && !b.collider && !colliderDone) {
+      if (d <= this.opts.colliderRadius && !b.colliding && (b.solid || b.propColl) && !colliderDone) {
         this.enableCollider(b);
         colliderDone = true;
-      } else if (d > this.opts.colliderRadius + 60 && b.collider) {
-        this.physics.world.removeCollider(b.collider, false);
-        b.collider = null;
+      } else if (d > this.opts.colliderRadius + 60 && b.colliding) {
+        this.disableCollider(b);
+      }
+    }
+    // colisores das casas, árvores e postes: um pouco por quadro, do bloco mais perto primeiro
+    let budget = COLLIDERS_PER_FRAME;
+    for (const w of want) {
+      if (budget <= 0) break;
+      const b = this.blocks.get(`${w.bx},${w.bz}`);
+      if (b && b.colliding) budget = this.pumpColliders(b, budget);
+    }
+    this.updateDetail(x, z, y);
+  }
+
+  /** Liga os detalhes (janelas, portas, postes) e os fios só perto de quem olha; de cima, menos. */
+  private updateDetail(x: number, z: number, y?: number): void {
+    const dr = this.opts.detailRadius ?? Infinity;
+    const wr = this.opts.wireRadius ?? Infinity;
+    const up = y === undefined ? 0 : Math.max(0, y - this.data.heightAt(x, z) - 12);
+    const B = this.data.blockSize;
+    for (const b of this.blocks.values()) {
+      for (const t of b.details) {
+        const dx = Math.max(t.x0 - x, 0, x - t.x1);
+        const dz = Math.max(t.z0 - z, 0, z - t.z1);
+        t.mesh.visible = Math.hypot(dx, dz, up) <= dr;
+      }
+      if (b.wires) {
+        const [x0, z0] = this.data.blockOrigin(b.bx, b.bz);
+        const dx = Math.max(x0 - x, 0, x - (x0 + B));
+        const dz = Math.max(z0 - z, 0, z - (z0 + B));
+        b.wires.visible = Math.hypot(dx, dz, up) <= wr;
       }
     }
   }
@@ -749,34 +811,95 @@ export class City {
       b = this.build(bx, bz);
     }
     this.enableCollider(b);
+    this.pumpColliders(b, Infinity);
   }
 
   private enableCollider(b: Block): void {
-    if (b.collider || !b.solid) return;
+    if (b.colliding) return;
+    b.colliding = true;
+    const t0 = performance.now();
     const R = this.physics.R;
-    b.collider = this.physics.world.createCollider(R.ColliderDesc.trimesh(b.solid.v, b.solid.i).setFriction(0.8));
+    const world = this.physics.world;
+    if (b.solid) b.collider = world.createCollider(R.ColliderDesc.trimesh(b.solid.v, b.solid.i).setFriction(0.8));
+    b.collBox = 0;
+    b.collCyl = 0;
+    this.noteCollTime(performance.now() - t0);
+  }
+
+  /** Cria até `budget` colisores de casas, árvores e postes do bloco; devolve quanto sobrou. */
+  private pumpColliders(b: Block, budget: number): number {
+    const pc = b.propColl;
+    if (!pc || (b.collBox >= pc.boxes.length && b.collCyl >= pc.cyl.length)) return budget;
+    const t0 = performance.now();
+    const R = this.physics.R;
+    const world = this.physics.world;
+    const { boxes, cyl } = pc;
+    while (budget > 0 && b.collBox < boxes.length) {
+      const i = b.collBox;
+      const h = -boxes[i + 6] / 2;
+      const desc = R.ColliderDesc.cuboid(boxes[i + 3], boxes[i + 4], boxes[i + 5])
+        .setTranslation(boxes[i], boxes[i + 1], boxes[i + 2])
+        .setRotation({ x: 0, y: Math.sin(h), z: 0, w: Math.cos(h) });
+      b.propBodies.push(world.createCollider(desc));
+      b.collBox += 7;
+      budget--;
+    }
+    while (budget > 0 && b.collCyl < cyl.length) {
+      const i = b.collCyl;
+      b.propBodies.push(world.createCollider(R.ColliderDesc.cylinder(cyl[i + 4], cyl[i + 3]).setTranslation(cyl[i], cyl[i + 1], cyl[i + 2])));
+      b.collCyl += 5;
+      budget--;
+    }
+    this.noteCollTime(performance.now() - t0);
+    return budget;
+  }
+
+  private noteCollTime(ms: number): void {
+    this.profile['colisão ms'] = (this.profile['colisão ms'] ?? 0) + ms;
+    this.profile['colisão pior ms'] = Math.max(this.profile['colisão pior ms'] ?? 0, ms);
+  }
+
+  private disableCollider(b: Block): void {
+    const world = this.physics.world;
+    if (b.collider) world.removeCollider(b.collider, false);
+    b.collider = null;
+    for (const c of b.propBodies) world.removeCollider(c, false);
+    b.propBodies.length = 0;
+    b.collBox = 0;
+    b.collCyl = 0;
+    b.colliding = false;
   }
 
   private dispose(b: Block): void {
     this.scene.remove(b.terrain);
     b.terrain.geometry.dispose();
-    if (b.surface) {
-      this.scene.remove(b.surface);
-      b.surface.geometry.dispose();
+    for (const m of [b.surface, b.props, b.wires, b.pools, ...b.details.map((t) => t.mesh)]) {
+      if (!m) continue;
+      this.scene.remove(m);
+      m.geometry.dispose();
     }
-    if (b.collider) this.physics.world.removeCollider(b.collider, false);
+    this.disableCollider(b);
     this.blocks.delete(b.key);
   }
 
+  /** Acende os postes e as janelas das casas da cidade (0 = apagado, 1 = aceso). */
+  setNight(lamps: number, windows: number): void {
+    this.propUniforms.uLamp.value = lamps;
+    this.propUniforms.uWin.value = windows;
+    this.poolMat.visible = lamps > 0.5;
+  }
+
   /** Números para a tela de depuração. */
-  stats(): { blocks: number; colliders: number; tris: number } {
+  stats(): { blocks: number; colliders: number; tris: number; bodies: number } {
     let colliders = 0;
     let tris = 0;
+    let bodies = 0;
     for (const b of this.blocks.values()) {
-      if (b.collider) colliders++;
+      if (b.colliding) colliders++;
+      bodies += b.propBodies.length;
       tris += b.tris;
     }
-    return { blocks: this.blocks.size, colliders, tris };
+    return { blocks: this.blocks.size, colliders, tris, bodies };
   }
 
   private build(bx: number, bz: number): Block {
@@ -835,6 +958,52 @@ export class City {
       surface.name = `ruas ${key}`;
       this.scene.add(surface);
     }
+    // casas, árvores, postes e fios
+    let props: THREE.Mesh | null = null;
+    let wires: THREE.LineSegments | null = null;
+    let pools: THREE.Mesh | null = null;
+    let propColl: PropColliders | null = null;
+    const details: Block['details'] = [];
+    let propTris = 0;
+    if (bd?.props && this.data.propTable) {
+      const r = buildBlockProps(bd.props, this.data.propTable, this.propCols, x0, z0, this.data.blockSize, this.data.y0, (x, z) => this.data.heightAt(x, z));
+      if (r.mesh) {
+        props = new THREE.Mesh(r.mesh, this.propMat);
+        props.castShadow = !!this.opts.propShadows;
+        props.receiveShadow = true;
+        props.matrixAutoUpdate = false;
+        props.name = `casas ${key}`;
+        this.scene.add(props);
+        propTris = r.mesh.index!.count / 3;
+      }
+      r.details.forEach((t, q) => {
+        const mesh = new THREE.Mesh(t.geo, this.propMat);
+        mesh.castShadow = !!this.opts.propShadows;
+        mesh.receiveShadow = true;
+        mesh.matrixAutoUpdate = false;
+        mesh.visible = false;
+        mesh.name = `detalhes ${key} ${q}`;
+        this.scene.add(mesh);
+        details.push({ mesh, x0: t.x0, z0: t.z0, x1: t.x1, z1: t.z1 });
+        propTris += t.geo.index!.count / 3;
+      });
+      if (r.wires) {
+        wires = new THREE.LineSegments(r.wires, this.wireMat);
+        wires.matrixAutoUpdate = false;
+        wires.name = `fios ${key}`;
+        this.scene.add(wires);
+      }
+      if (r.pools) {
+        pools = new THREE.Mesh(r.pools, this.poolMat);
+        pools.matrixAutoUpdate = false;
+        pools.renderOrder = 2;
+        pools.name = `poças de luz ${key}`;
+        this.scene.add(pools);
+      }
+      if (r.colliders.boxes.length || r.colliders.cyl.length) propColl = r.colliders;
+    }
+    prof['casas tri'] = (prof['casas tri'] ?? 0) + propTris;
+    prof['casas ms'] = (prof['casas ms'] ?? 0) + (performance.now() - tPrev);
     const block: Block = {
       key,
       bx,
@@ -843,7 +1012,16 @@ export class City {
       surface,
       solid: solid.i.length ? { v: new Float32Array(solid.v), i: new Uint32Array(solid.i) } : null,
       collider: null,
-      tris: (terrain.geometry.index!.count + (geo ? geo.index!.count : 0)) / 3,
+      props,
+      wires,
+      pools,
+      details,
+      propColl,
+      propBodies: [],
+      collBox: 0,
+      collCyl: 0,
+      colliding: false,
+      tris: (terrain.geometry.index!.count + (geo ? geo.index!.count : 0)) / 3 + propTris,
     };
     this.blocks.set(key, block);
     return block;

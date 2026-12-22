@@ -22,7 +22,7 @@ python3 etapa7.py        # prédio de cada lote e o arquivo do jogo -> docs/mapa
 python3 numeros.py       # números do plano -> docs/mapa/numeros.json
 python3 pagina.py        # camadas do mapa interativo e fachadas -> docs/plano-mapa/
 python3 monta_pagina.py  # página de aprovação -> docs/plano-mapa/index.html
-python3 jogo.py          # entrega 1: chão em grade de 5 m e ruas por bloco -> public/mapa/cidade.json
+python3 jogo.py          # entregas 1 e 2: chão, ruas, casas, árvores e postes por bloco -> public/mapa/cidade.json
 ```
 
 A pasta `out/` guarda os arquivos intermediários e os desenhos de conferência; ela fica fora do Git.
@@ -40,7 +40,8 @@ A pasta `out/` guarda os arquivos intermediários e os desenhos de conferência;
 | `kits.py` | Etapa 6: regras de prédio e de rua de cada região, regra do vizinho e desenho das fachadas em SVG |
 | `detalhes.py` | Etapa 6: ficha de cada região (materiais, árvores, identidade) e biblioteca de materiais |
 | `etapa5.py`, `etapa6.py`, `etapa7.py` | Rodam as etapas |
-| `jogo.py` | Entrega 1: o arquivo que o jogo carrega (`public/mapa/cidade.json`): relevo final com as ruas planas, tipo de chão e ruas, calçadas e água de cada bloco de 250 m |
+| `jogo.py` | Entregas 1 e 2: o arquivo que o jogo carrega (`public/mapa/cidade.json`): relevo final com as ruas planas, tipo de chão e ruas, calçadas e água de cada bloco de 250 m, mais o que o `casas.py` monta |
+| `casas.py` | Entrega 2: a casa de cada lote (platô na altura da calçada, medidas, cores, telhado e fachada pela especificação), os prédios dos serviços, as árvores, os postes e os fios. No fim confere que nenhuma casa encosta em rua, calçada, rotatória, cabeceira de ponte ou água |
 | `numeros.py`, `pagina.py`, `monta_pagina.py` | Números e página de aprovação |
 | `render.py`, `desenha5.py`, `desenha_lotes.py`, `teste_lotes.py`, `ver.py` | Desenhos de conferência |
 | `entrada/etapas1a3.html` | A página das etapas 1 a 3; a página nova reaproveita essas seções |
@@ -81,3 +82,18 @@ Todos os contornos ficam numa grade de 0,1 m. O `etapa7.py` confere cada um e mo
 **`relevo.bin`**: alturas do terreno em float32 little-endian, numa grade de 10 m de 301 × 201 pontos. As linhas vão de z = 0 (norte) a z = 2000; em cada linha, x vai de 0 a 3000. As alturas vão de 4,0 m a 119,5 m.
 
 **`estatistica.json`, `numeros.json`**: contagens e medidas usadas no plano e na página.
+
+## O que sai em public/mapa/cidade.json (casas, árvores e postes)
+
+Cada bloco de 250 m traz, além do chão e das ruas, listas de números inteiros. As posições x e z são em decímetros a partir do canto do bloco e os ângulos em milirradianos.
+
+| Lista | Números por item |
+|---|---|
+| `casas` | 18: x, z, ângulo da frente, largura e fundo (dm), piso e base (cm, altura absoluta), altura das paredes (cm), telhado, altura do telhado (cm), cor, cor de cima, cor do telhado e cor das portas (índices em `casas_tab.cores`), fachada, andares, bits (1 caixa-d'água, 2 loja no térreo, 4 base de pedra, 8 janelas nos 4 lados, 16 laterais no tijolo) e semente |
+| `arvores` | 4: x, z, espécie e altura (dm) |
+| `postes` | 4: x, z, ângulo do braço (virado para a rua) e tipo |
+| `fios` | 5: x e z de um poste, x e z do seguinte, tipo de fiação |
+| `muros` | 6: x e z das duas pontas, altura (dm) e cor |
+
+`casas_tab` guarda os nomes dos telhados, fachadas, espécies, postes e fiações e a tabela de cores, na ordem dos índices.
+

@@ -1,4 +1,5 @@
 import { gunzipSync } from 'three/examples/jsm/libs/fflate.module.js';
+import type { PropSource, PropTable } from './Buildings';
 
 /**
  * Dados da cidade inteira (public/mapa/cidade.json, gerado por ferramentas/mapa/jogo.py).
@@ -108,6 +109,8 @@ export interface Plate {
 export interface BlockData {
   sidewalks: Sidewalk[];
   plates: Plate[];
+  /** Casas, árvores, postes, fios e muros (listas de inteiros do gerador; ver Buildings.ts). */
+  props: PropSource | null;
 }
 
 export interface WaterBody {
@@ -161,7 +164,19 @@ interface RawCity {
   aguas: { nome: string; nivel: number; a: number[][][] }[];
   riachos: { id: string; largura: number; pts: [number, number, number][] }[];
   verdes: { nome: string; tipo: string; a: number[][][] }[];
-  blocos: Record<string, { calcadas?: { m: string; h: number; a: number[][] }[]; cruzamentos?: { p: string; a: number[][] }[] }>;
+  blocos: Record<
+    string,
+    {
+      calcadas?: { m: string; h: number; a: number[][] }[];
+      cruzamentos?: { p: string; a: number[][] }[];
+      casas?: number[];
+      arvores?: number[];
+      postes?: number[];
+      fios?: number[];
+      muros?: number[];
+    }
+  >;
+  casas_tab?: PropTable;
 }
 
 const PEDESTRE = new Set(['calcadao', 'beco', 'trilha']);
@@ -205,6 +220,8 @@ export class CityData {
   readonly greens: Green[] = [];
   /** Trecho do protótipo: aqui manda o VilaVerde.ts (a cidade só põe o chão). */
   readonly prototype: Rect[];
+  /** Nomes dos telhados, fachadas, espécies, postes, fios e as cores das casas. */
+  readonly propTable: PropTable | null;
   /** Índice: em cada célula de 20 m, os pares (via, amostra) que passam perto. */
   private index = new Map<number, number[]>();
   private icols: number;
@@ -235,6 +252,7 @@ export class CityData {
     }
     this.ground = chao.slice(n * 2, n * 3);
     this.prototype = raw.prototipo.map(([a, b, c, d]) => [a - this.ox, b - this.oz, c - this.ox, d - this.oz] as Rect);
+    this.propTable = raw.casas_tab ?? null;
 
     for (const r of raw.regioes) this.regions.push({ id: r.id, nome: r.nome, classe: r.classe, cor: r.cor, polys: r.a.map((p) => this.rings(p)) });
     for (const v of raw.verdes) this.greens.push({ nome: v.nome, tipo: v.tipo, polys: v.a.map((p) => this.rings(p)) });
@@ -288,6 +306,7 @@ export class CityData {
           }
           return { piso: c.p, rings, minX, maxX, minZ, maxZ };
         }),
+        props: b.casas || b.arvores || b.postes || b.muros ? { casas: b.casas, arvores: b.arvores, postes: b.postes, fios: b.fios, muros: b.muros } : null,
       });
     }
     for (const v of raw.vias) this.vias.push(this.resample(v));
@@ -618,7 +637,9 @@ export class CityData {
 
   /** Lagoa, lago, mar ou riacho no ponto: devolve o nível da água (y do jogo) ou null. */
   waterLevelAt(x: number, z: number): number | null {
-    if ((this.groundByte(x, z) & 7) !== 7) return null;
+    // água (7) ou areia (5): perto da beira do mar o fundo é de areia
+    const t = this.groundByte(x, z) & 7;
+    if (t !== 7 && t !== 5) return null;
     for (const w of this.waters) {
       for (const p of w.polys) if (pointInRings(p, x, z)) return w.level;
     }

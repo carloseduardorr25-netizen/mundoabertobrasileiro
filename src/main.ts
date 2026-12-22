@@ -68,7 +68,13 @@ async function start(): Promise<void> {
   const camera = new THREE.PerspectiveCamera(touch ? 68 : 62, window.innerWidth / window.innerHeight, 0.25, fogFar + 40);
 
   // ---------- mundo, jogador, interação ----------
-  const city = new City(cityData, scene, physics, { loadRadius: touch ? 375 : 500, colliderRadius: 150 });
+  const city = new City(cityData, scene, physics, {
+    loadRadius: touch ? 375 : 500,
+    colliderRadius: 150,
+    propShadows: !touch,
+    detailRadius: touch ? 120 : 220,
+    wireRadius: touch ? 150 : 260,
+  });
   const builder = new Builder(scene, physics);
   const info = buildVilaVerde(builder);
   const input = new Input(renderer.domElement);
@@ -384,6 +390,7 @@ async function start(): Promise<void> {
     // a sombra fica no chão embaixo de quem voa alto
     const focus = alt > 15 ? new THREE.Vector3(p.x, p.y - alt + 15, p.z) : p;
     dayNight.update(clock, focus, camera.position);
+    city.setNight(dayNight.lampsOn ? 1 : 0, dayNight.windowsOn ? 1 : 0);
     // necessidades, luz e contas
     const hours = Math.max(0, clock.minutes - lastNeedMin) / 60;
     lastNeedMin = clock.minutes;
@@ -442,7 +449,7 @@ async function start(): Promise<void> {
       bigMap.clearMark();
       hud.toast('Você chegou no ponto marcado.', 3);
     }
-    city.update(p.x, p.z);
+    city.update(p.x, p.z, p.y);
     minimap.update(dt, p.x, p.z, cam.yaw, drv ? drv.heading : player.facing, drv ? Math.abs(drv.speed) : player.flying ? player.speed : 0, alt);
 
     fpsFrames++;

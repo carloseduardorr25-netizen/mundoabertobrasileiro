@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import type { GameClock } from '../core/GameClock';
 import type { AudioManager, LoopSound } from '../core/Audio';
@@ -39,12 +40,15 @@ export class DayNight {
   readonly sunDir = new THREE.Vector3();
   private sky = new Sky();
   private stars: THREE.Points;
-  private pools: THREE.Mesh[] = [];
+  /** Poças de luz embaixo dos postes do protótipo (uma malha só). */
+  private pools: THREE.Mesh | null = null;
   private lampLights: THREE.PointLight[] = [];
   private crickets: LoopSound;
   /** 0 = noite fechada, 1 = dia claro. */
   daylight = 1;
   lampsOn = false;
+  /** Janelas das casas acesas (do anoitecer até meia-noite e meia, e de madrugada). */
+  windowsOn = false;
 
   constructor(
     private scene: THREE.Scene,
@@ -104,13 +108,19 @@ export class DayNight {
     // poça de luz amarela no chão debaixo de cada poste (barata: sem luz real)
     const tex = poolTexture();
     const poolMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-    for (const p of builder.streetLamps) {
-      const m = new THREE.Mesh(new THREE.CircleGeometry(6, 24), poolMat);
-      m.rotation.x = -Math.PI / 2;
-      m.position.set(p.x, 0.04, p.z);
-      m.visible = false;
-      scene.add(m);
-      this.pools.push(m);
+    const discs = builder.streetLamps.map((p) => {
+      const g = new THREE.CircleGeometry(6, 24);
+      g.rotateX(-Math.PI / 2);
+      g.translate(p.x, 0.04, p.z);
+      return g;
+    });
+    if (discs.length) {
+      this.pools = new THREE.Mesh(mergeGeometries(discs), poolMat);
+      this.pools.visible = false;
+      this.pools.matrixAutoUpdate = false;
+      this.pools.name = 'poças de luz do protótipo';
+      scene.add(this.pools);
+      for (const g of discs) g.dispose();
     }
     // e luz de verdade só nos 6 postes mais perto do jogador
     for (let i = 0; i < 6; i++) {
@@ -167,7 +177,7 @@ export class DayNight {
     this.lampsOn = h >= LAMPS_ON || h < LAMPS_OFF;
     this.builder.lampMat.emissive.copy(this.lampsOn ? COLORS.lamp : new THREE.Color(0));
     this.builder.lampMat.emissiveIntensity = this.lampsOn ? 2.2 : 0;
-    for (const p of this.pools) p.visible = this.lampsOn;
+    if (this.pools) this.pools.visible = this.lampsOn;
     if (this.lampsOn) {
       const near = [...this.builder.streetLamps].sort((p, q) => p.distanceToSquared(focus) - q.distanceToSquared(focus));
       this.lampLights.forEach((l, i) => {
@@ -182,6 +192,7 @@ export class DayNight {
 
     // janelas das casas: acesas do anoitecer até meia-noite e meia, e das 4h30 até clarear
     const windowsOn = this.daylight < 0.5 && (h >= 17 || h < 0.5 || (h >= 4.5 && h < 7));
+    this.windowsOn = windowsOn;
     this.builder.windowMat.emissive.copy(windowsOn ? COLORS.window : new THREE.Color(0));
     this.builder.windowMat.emissiveIntensity = windowsOn ? 1.0 : 0;
 

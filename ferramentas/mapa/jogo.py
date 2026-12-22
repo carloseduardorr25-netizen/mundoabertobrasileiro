@@ -34,6 +34,7 @@ from shapely.geometry import LineString, MultiPoint, MultiPolygon, Point, Polygo
 from shapely.ops import substring, unary_union
 
 import base
+import casas
 
 T0 = time.time()
 CID = '../../docs/mapa/cidade.json'
@@ -45,6 +46,7 @@ ORIGEM = (800.0, 853.4)
 BLOCO = 250.0
 NBX, NBZ = int(base.W / BLOCO), int(base.H / BLOCO)
 MAR = 2.5            # nível do mar (m)
+PRAIA_AVANCO = 40.0  # a faixa de areia avança sobre o mar (m): mais espaço na praia
 FOLGA = 5.0          # faixa plana além da largura total da via (m): uma casa da grade inteira
 CONCORDA = 12.0      # largura da concordância entre a faixa plana e o terreno (m)
 
@@ -551,19 +553,42 @@ def main():
 
     # ------------------------------------------------------------ 2. água
     nat = c['natureza']
-    mar = unary_union([poligono(p) for p in nat['mar']])
-    praia = unary_union([poligono(p) for p in nat['praia']]).difference(mar)
+    mar0 = unary_union([poligono(p) for p in nat['mar']])
+    # a costa recua PRAIA_AVANCO m para dentro do mar (só onde há terra: a borda do mapa fica igual)
+    terra0 = box(0, 0, base.W, base.H).difference(mar0)
+    mar = max(poligonos(mar0.difference(terra0.buffer(PRAIA_AVANCO, quad_segs=16))), key=lambda p: p.area)
+    mar = mar.simplify(0.3)
+    praia = unary_union([poligono(p) for p in nat['praia']] + [mar0.difference(mar)])
+    # a areia vai até a calçada da avenida da praia: nada de faixa de mato entre as duas
+    for v in c['vias']:
+        if v['tipo'] == 'beiramar':
+            av = LineString([(p[0], p[1]) for p in v['pts']])
+            praia = praia.union(av.buffer(v['largura'] / 2 + 12).intersection(praia.buffer(12)))
+    praia = praia.difference(mar)
+    terra = box(0, 0, base.W, base.H).difference(mar)
     ilha = unary_union([poligono(p) for p in nat['ilha']])
     lagoa = unary_union([poligono(p) for p in nat['lagoa']]).difference(ilha)
     nivel_lagoa = float(nat['nivel_lagoa'])
     T2 = T1.copy()
 
     m_mar = G.mascara(mar)
-    d_dentro_mar = G.dist(~m_mar)          # distância até a costa, de dentro do mar
-    d_ate_mar = G.dist(m_mar)
-    T2[m_mar] = MAR - (0.4 + np.minimum(5.0, d_dentro_mar[m_mar] * 0.08))
-    m_praia = G.mascara(praia) | ((d_ate_mar > 0) & (d_ate_mar < 30))
-    T2[m_praia & ~m_mar] = np.minimum(T2, MAR + 0.15 + 0.06 * d_ate_mar)[m_praia & ~m_mar]
+    # distância com sinal até a costa (+ na terra, - no mar), exata perto dela: a altura cresce reto
+    # com ela dos dois lados, então a beira da água sai lisa (com a distância da grade ela saía em
+    # degraus de 5 m)
+    sd = np.where(m_mar, -G.dist(~m_mar), G.dist(m_mar))
+    perto = np.abs(sd) < 260
+    pts_c = shapely.points(G.X[perto], G.Z[perto])
+    shapely.prepare(mar)
+    shapely.prepare(terra)
+    sd[perto] = np.where(m_mar[perto], -shapely.distance(terra, pts_c), shapely.distance(mar, pts_c))
+    fundo = np.where(sd > -10, -0.06 * sd, 0.6 + 0.04 * (-sd - 10))
+    T2[m_mar] = (MAR - np.minimum(5.4, fundo))[m_mar]
+    # praia: areia molhada a 7% nos primeiros 10 m, depois sobe 2,5% até encontrar o terreno
+    m_praia = G.mascara(praia) | ((sd > 0) & (sd < 30))
+    perfil = MAR + np.where(sd < 10, 0.07 * sd, 0.7 + 0.025 * (sd - 10))
+    piso = MAR + np.minimum(0.04 * np.maximum(sd, 0), 0.6)
+    praia_h = np.maximum(np.minimum(T2, perfil), piso)
+    T2[m_praia & ~m_mar] = praia_h[m_praia & ~m_mar]
 
     aguas = [dict(nome='Mar', nivel=MAR, poly=mar)]
 
@@ -893,14 +918,23 @@ def main():
     ingreme = np.hypot(gxd, gzd) > 0.55
     tipo[ingreme & (tipo == TIPO_CHAO['mato'])] = TIPO_CHAO['pedra']
     tipo[m_praia & ~m_mar] = TIPO_CHAO['praia']
+    if 'praia' in reg_idx:
+        regcode[m_praia & ~m_mar] = reg_idx['praia']     # a areia toda é da Praia do Sol
     tipo[m_ilha] = TIPO_CHAO['grama']
     agua_m = m_mar | m_lagoa | m_riacho
     for m in m_lagos:
         agua_m |= m
     tipo[agua_m] = TIPO_CHAO['agua']
+    tipo[m_mar & (sd > -14)] = TIPO_CHAO['praia']
     tipo[m_zona] = TIPO_CHAO['areia']
     calcado = unary_union([pistas, cruz, calc, ilhas_u] + [e['pista'] for e in vias if e['v']['tipo'] in PEDESTRE])
     m_calcado = G.mascara(calcado.difference(zona).difference(area_pontes))
+    # rua que passa numa sobra de mata entre dois bairros leva o nome do bairro mais perto (até 40 m)
+    if 'mata' in reg_idx:
+        ruim = (regcode == 0) | (regcode == reg_idx['mata'])
+        d_bom, (ii, jj) = ndimage.distance_transform_edt(ruim, return_indices=True)
+        troca = m_calcado & ruim & (d_bom * PASSO <= 40.0)
+        regcode[troca] = regcode[ii[troca], jj[troca]]
     byte = (tipo & 7) | (m_calcado.astype(np.uint8) << 3) | (regcode << 4)
 
     # ------------------------------------------------------------ 6. por bloco
@@ -946,6 +980,19 @@ def main():
             caixa = box(bx * BLOCO, bz * BLOCO, (bx + 1) * BLOCO, (bz + 1) * BLOCO)
             ps = [p for p in poligonos(cruz.intersection(caixa)) if p.area >= 0.5]
             item['cruzamentos'] = [dict(p=piso_cruz(p), a=poly_dm(p)) for p in ps]
+
+    # ------------------------------------------------------------ 6b. casas, árvores, postes e fios (entrega 2)
+    ctx = dict(BLOCO=BLOCO, PASSO=PASSO, Gf=Gf, vias=vias, rot_geo=rot_geo, kits=kits, kit_de=kit_de,
+               pontes=pontes, rios=rios, agua=agua_total, mar=mar, zona=zona, calcado=calcado, calc=calc,
+               cruz=cruz, pistas=pistas, ilhas=ilhas_u, praia=praia, PEDESTRE=PEDESTRE,
+               via_por_id={e['v']['id']: e['line'] for e in vias})
+    casas_blocos, casas_tab = casas.monta(c, ctx)
+    for k, item in casas_blocos.items():
+        alvo = blocos.setdefault(k, {})
+        for chave, lista in item.items():
+            if lista:
+                alvo[chave] = lista
+    print(f'casas, árvores e postes ({time.time() - T0:.1f} s)')
 
     # ------------------------------------------------------------ 7. vias, pontes e rotatórias no arquivo
     # Posições ao longo de uma via (cortes, pontes) vão medidas no eixo como sai no arquivo.
@@ -1050,6 +1097,7 @@ def main():
                      a=[poly_dm(p) for p in poligonos(unary_union([poligono(q) for q in v['contorno']]))])
                 for v in nat['verdes']],
         blocos=blocos,
+        casas_tab=casas_tab,
     )
     txt = json.dumps(out, ensure_ascii=False, separators=(',', ':'))
     mapa_gz = gzip.compress(txt.encode('utf-8'), 9, mtime=0)
