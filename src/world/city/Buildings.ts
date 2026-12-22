@@ -282,10 +282,12 @@ function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: nu
     // a parte de dentro da platibanda
     const pc = (floors > 1 ? c2 : c1).clone().multiplyScalar(0.8);
     b.mat(pintura);
-    b.quad(P(hu, -hv, yr), P(hu, hv, yr), P(hu, hv, top), P(hu, -hv, top), pc, 0, f.D(-1, 0, 0));
-    b.quad(P(-hu, hv, yr), P(-hu, -hv, yr), P(-hu, -hv, top), P(-hu, hv, top), pc, 0, f.D(1, 0, 0));
-    b.quad(P(-hu, -hv, yr), P(hu, -hv, yr), P(hu, -hv, top), P(-hu, -hv, top), pc, 0, f.D(0, 1, 0));
-    b.quad(P(hu, hv, yr), P(-hu, hv, yr), P(-hu, hv, top), P(hu, hv, top), pc, 0, f.D(0, -1, 0));
+    b.soPerto(() => {
+      b.quad(P(hu, -hv, yr), P(hu, hv, yr), P(hu, hv, top), P(hu, -hv, top), pc, 0, f.D(-1, 0, 0));
+      b.quad(P(-hu, hv, yr), P(-hu, -hv, yr), P(-hu, -hv, top), P(-hu, hv, top), pc, 0, f.D(1, 0, 0));
+      b.quad(P(-hu, -hv, yr), P(hu, -hv, yr), P(hu, -hv, top), P(-hu, -hv, top), pc, 0, f.D(0, 1, 0));
+      b.quad(P(hu, hv, yr), P(-hu, hv, yr), P(-hu, hv, top), P(hu, hv, top), pc, 0, f.D(0, -1, 0));
+    });
     b.mat(matTelhado);
   } else if (roof === T_DUAS || roof === T_DUAS_LADO) {
     // duas águas: cumeeira ao longo do fundo (empena na fachada) ou ao longo da rua

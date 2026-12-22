@@ -369,7 +369,7 @@ export function buildPlayerHouse(b: Builder, ctx: PropCtx): { spawn: THREE.Vecto
     const mirror = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.6), b.mat('#cfe3ea', { metalness: 0.9, roughness: 0.05 }));
     mirror.position.set(-12.6, F + 1.6, z1 - T - 0.01);
     mirror.rotation.y = Math.PI;
-    b.scene.add(mirror);
+    b.fixa(mirror);
   }
 
   // ================= QUARTO =================
@@ -427,20 +427,18 @@ function hammock(b: Builder, ctx: PropCtx, xa: number, xb: number, z: number, F:
   cloth.castShadow = true;
   group.add(cloth);
   // cordas até os armadores
-  const ropeMat = new THREE.LineBasicMaterial({ color: '#e8dcc0' });
+  const cordas: THREE.Vector3[] = [];
   for (const side of [-1, 1]) {
     const hook = new THREE.Vector3((side < 0 ? xa : xb) - cx, 0, 0);
     const end = new THREE.Vector3((side * len) / 2, -(hookY - lowY) * 0.45 - 0.05, 0);
-    for (const dz of [-0.3, 0, 0.3]) {
-      const ge = new THREE.BufferGeometry().setFromPoints([hook, end.clone().setZ(dz)]);
-      group.add(new THREE.Line(ge, ropeMat));
-    }
+    for (const dz of [-0.3, 0, 0.3]) cordas.push(hook, end.clone().setZ(dz));
     // armador (gancho) na parede
     const arm = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 6, 12), b.mat('#444', { metalness: 0.7 }));
     arm.position.set(side < 0 ? xa : xb, hookY, z);
     arm.rotation.y = Math.PI / 2;
-    b.scene.add(arm);
+    b.fixa(arm);
   }
+  group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(cordas), new THREE.LineBasicMaterial({ color: '#e8dcc0' })));
 
   let t = 0;
   let lying = false;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { PropCtx } from '../interaction/props';
 import type { Action } from '../interaction/Interaction';
-import { CharacterModel } from '../player/CharacterModel';
+import { CharacterModel, SENTADO } from '../player/CharacterModel';
 import { brl } from '../economy/Wallet';
 import type { Household } from '../economy/Household';
 import type { CasaComPorta } from './city/portas';
@@ -39,12 +39,14 @@ export function buildSocorro(ctx: PropCtx, home: Household, casa: CasaComPorta |
     skin: '#c48c62',
     hair: '#e8e8e8',
     belly: true,
-    outfit: { name: 'Dona Socorro', shirt: '#7a3fa0', stripe: '#f28ab0', shorts: '#7a3fa0', cap: null, sandal: '#e8d9a6' },
+    mulher: true,
+    idosa: true,
+    outfit: { name: 'Dona Socorro', shirt: '#7a3fa0', stripe: '#f28ab0', shorts: '#7a3fa0', cap: null, sandal: '#e8d9a6', estampa: 'flores', saia: true },
   });
   b.scene.add(npc.group);
   // sentada
-  npc.legL.rotation.x = npc.legR.rotation.x = -Math.PI / 2;
-  npc.group.position.set(seatPos.x - 0.05, 0.45 + 0.42 - 0.7, seatPos.z);
+  npc.senta();
+  npc.group.position.set(seatPos.x - 0.05, 0.45 + 0.45 - SENTADO, seatPos.z);
   npc.group.rotation.y = Math.PI / 2;
 
   const outside = () => {
@@ -91,6 +93,6 @@ export function buildSocorro(ctx: PropCtx, home: Household, casa: CasaComPorta |
     if (!npc.group.visible) return;
     // balançando na cadeira
     npc.group.rotation.z = Math.sin(t * 1.4) * 0.05;
-    npc.armL.rotation.x = npc.armR.rotation.x = -0.6;
+    npc.head.rotation.y = Math.sin(t * 0.31) * 0.45;
   });
 }

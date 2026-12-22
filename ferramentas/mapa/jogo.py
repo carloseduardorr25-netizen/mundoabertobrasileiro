@@ -1064,13 +1064,16 @@ def main():
             if item:
                 blocos[f'{bx},{bz}'] = item
 
-    # piso de cada cruzamento: o da via mais larga que passa nele
+    # piso de cada cruzamento: o da via mais larga que passa nele (empate: a que ocupa mais dele)
     def piso_cruz(p):
-        rp = p.representative_point()
-        melhor = None
+        melhor, nota = None, (0.0, 0.0)
         for e in dirig:
-            if e['pista'].distance(rp) < 0.5 and (melhor is None or e['cw'] > melhor['cw']):
-                melhor = e
+            if e['cw'] < nota[0] or not e['pista'].intersects(p):
+                continue
+            a = e['pista'].intersection(p).area
+            n = (e['cw'], a)
+            if a >= min(6.0, 0.08 * p.area) and n > nota:
+                melhor, nota = e, n
         return melhor['v']['piso'] if melhor else 'asfalto'
 
     for k, item in blocos.items():

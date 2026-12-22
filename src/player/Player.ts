@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Physics } from '../core/Physics';
 import type { Input } from '../core/Input';
-import { CharacterModel, OUTFITS } from './CharacterModel';
+import { CharacterModel, OUTFITS, SENTADO, type Apoio } from './CharacterModel';
 import { groundHeight } from '../world/Terrain';
 
 const WALK_SPEED = 2.4; // m/s
@@ -36,17 +36,14 @@ export interface PoseAnchor {
   onExit?: () => void;
   /** Dirigindo: andar não faz levantar (só a ação de sair). */
   locked?: boolean;
-  /** Ângulo das pernas (pedalando) e dos braços (no guidão/volante). */
-  legs?: () => [number, number];
-  arms?: number;
-  /** Inclinação lateral (bicicleta na curva). */
-  roll?: () => number;
+  /** No veículo o corpo acompanha a carroceria (ladeira e curva): lugar do assento nela, pés e mãos. */
+  veiculo?: { corpo: THREE.Object3D; assento: THREE.Vector3; apoio: () => Apoio };
 }
 
 /**
  * Personagem do jogador: cápsula com controlador cinemático do Rapier
  * (sobe degraus de até 35 cm, gruda no chão ao descer, não escala paredes)
- * e um boneco greybox animado.
+ * e o corpo que aparece (CharacterModel).
  */
 export class Player {
   readonly body: RAPIER.RigidBody;
@@ -58,13 +55,10 @@ export class Player {
   private model = new THREE.Group();
   /** Sentado ou deitado em algum lugar (null = em pé). */
   anchor: PoseAnchor | null = null;
-  private legL!: THREE.Object3D;
-  private legR!: THREE.Object3D;
-  private armL!: THREE.Object3D;
-  private armR!: THREE.Object3D;
 
   private vy = 0;
-  private walkPhase = 0;
+  /** Relógio das poses (s). */
+  private t = 0;
   grounded = false;
   speed = 0;
   /** Fraqueza (fome, sede, sono) deixa mais lento. */
@@ -111,12 +105,8 @@ export class Player {
   }
 
   private buildModel(): void {
-    this.look = new CharacterModel({ skin: '#b07a52', hair: '#1f140c', outfit: OUTFITS[0] });
+    this.look = new CharacterModel({ skin: '#b07a52', hair: '#1f140c', outfit: OUTFITS[0] }, 2);
     this.model.add(this.look.group);
-    this.legL = this.look.legL;
-    this.legR = this.look.legR;
-    this.armL = this.look.armL;
-    this.armR = this.look.armR;
   }
 
   /** Aparência (para trocar de roupa). */
@@ -187,15 +177,17 @@ export class Player {
     const p = this.body.translation();
     this.body.setNextKinematicTranslation({ x: p.x + m.x, y: p.y + m.y, z: p.z + m.z });
 
-    // animação de caminhada
+    // pose: anda, corre, parado ou no ar
+    this.t += dt;
     const horiz = Math.hypot(m.x, m.z) / dt;
-    this.walkPhase += horiz * dt * 3.2;
-    const swing = this.grounded ? Math.sin(this.walkPhase) * Math.min(0.9, horiz * 0.18) : 0.5;
-    this.legL.rotation.x = swing;
-    this.legR.rotation.x = this.grounded ? -swing : -0.3;
-    this.armL.rotation.x = this.grounded ? -swing * 0.8 : -2.4;
-    this.armR.rotation.x = this.grounded ? swing * 0.8 : -2.4;
+    this.noAr = this.grounded ? 0 : this.noAr + dt;
+    if (this.noAr > 0.12) this.look.pose('ar', dt, () => this.look.pula());
+    else if (horiz > 0.12) this.look.pose('anda', dt, () => this.look.anda(horiz * dt, horiz));
+    else this.look.pose('parado', dt, () => this.look.idle(this.t));
   }
+
+  /** Há quanto tempo está sem chão (um degrau não conta como pulo). */
+  private noAr = 0;
 
   // ------------------------------------------------------------- voo
 
@@ -281,12 +273,8 @@ export class Player {
     this.speed = hs;
     const f = Math.min(1, hs / 25);
     this.tilt += (f * 1.25 - this.tilt) * Math.min(1, dt * 4);
-    this.walkPhase += dt * 4;
-    const flutter = Math.sin(this.walkPhase) * 0.12;
-    this.legL.rotation.x = flutter * (1 - f);
-    this.legR.rotation.x = -flutter * (1 - f);
-    this.armL.rotation.x = THREE.MathUtils.lerp(-0.5, -2.9, f) + flutter * 0.5;
-    this.armR.rotation.x = THREE.MathUtils.lerp(-0.5, -2.9, f) - flutter * 0.5;
+    this.t += dt;
+    this.look.pose('voo', dt, () => this.look.voa(f, this.t * 4));
   }
 
   /**
@@ -349,8 +337,6 @@ export class Player {
     this.vy = 0;
     this.model.position.set(0, 0, 0);
     this.model.rotation.set(0, this.facing, 0);
-    this.legL.rotation.x = this.legR.rotation.x = 0;
-    this.armL.rotation.x = this.armR.rotation.x = 0;
   }
 
   /** Copia a posição da física para o boneco. */
@@ -381,21 +367,26 @@ export class Player {
 
   private poseVisual(a: PoseAnchor): void {
     const sway = a.sway ? a.sway() : new THREE.Vector3();
-    if (a.kind === 'sit') {
-      const back = new THREE.Vector3(Math.sin(a.yaw), 0, Math.cos(a.yaw)).multiplyScalar(-0.12);
-      this.root.position.set(a.pos.x + back.x, a.pos.y - 0.68, a.pos.z + back.z).add(sway);
-      this.model.rotation.set(0, a.yaw, a.roll ? a.roll() : 0);
-      const [l, r] = a.legs ? a.legs() : [-Math.PI / 2, -Math.PI / 2];
-      this.legL.rotation.x = l;
-      this.legR.rotation.x = r;
-      this.armL.rotation.x = this.armR.rotation.x = a.arms ?? -0.35;
+    const dt = 1 / 60;
+    if (a.veiculo) {
+      const { corpo, assento, apoio } = a.veiculo;
+      const p = this.root.position.copy(assento);
+      p.y -= SENTADO;
+      p.applyQuaternion(corpo.quaternion).add(corpo.position);
+      this.model.quaternion.copy(corpo.quaternion);
+      this.look.pose('monta', dt, () => this.look.monta(apoio()));
+    } else if (a.kind === 'sit') {
+      // na cadeira, encosta nas costas do assento
+      const back = new THREE.Vector3(Math.sin(a.yaw), 0, Math.cos(a.yaw)).multiplyScalar(-0.1);
+      this.root.position.set(a.pos.x + back.x, a.pos.y - SENTADO, a.pos.z + back.z).add(sway);
+      this.model.rotation.set(0, a.yaw, 0);
+      this.look.pose('senta', dt, () => this.look.senta());
     } else {
       const head = new THREE.Vector3(-Math.sin(a.yaw), 0, -Math.cos(a.yaw));
       this.root.position.copy(a.pos).addScaledVector(head, -0.95).add(sway);
-      this.root.position.y = a.pos.y + 0.15 + sway.y;
+      this.root.position.y = a.pos.y + 0.13 + sway.y;
       this.model.rotation.set(-Math.PI / 2, a.yaw, 0);
-      this.legL.rotation.x = this.legR.rotation.x = 0;
-      this.armL.rotation.x = this.armR.rotation.x = -0.15;
+      this.look.pose('deita', dt, () => this.look.deita());
     }
   }
 
@@ -420,8 +411,6 @@ export class Player {
     if (!a) return;
     this.anchor = null;
     this.model.rotation.set(0, this.facing, 0);
-    this.legL.rotation.x = this.legR.rotation.x = 0;
-    this.armL.rotation.x = this.armR.rotation.x = 0;
     const exit = this.safeExit(a);
     this.collider.setEnabled(true);
     this.teleport(exit.clone().add(new THREE.Vector3(0, FOOT_OFFSET + 0.05, 0)));

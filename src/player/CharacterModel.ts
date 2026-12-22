@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { IMAGEM, JUNTA as J, corpo } from './corpo';
+import { pinta, type Estampa } from './roupa';
 
-/** Roupa e aparência do boneco greybox. */
+/** Roupa de uma pessoa. */
 export interface Outfit {
   name: string;
   shirt: string;
@@ -10,6 +12,14 @@ export interface Outfit {
   sandal?: string;
   /** Sem camisa (o calor de Fortaleza!). */
   shirtless?: boolean;
+  /** Desenho da camisa (sem isso, uma faixa no peito). */
+  estampa?: Estampa;
+  /** Número nas costas (camisa de time). */
+  numero?: string;
+  /** Touca de cozinha no lugar do boné. */
+  touca?: boolean;
+  /** Saia ou vestido no lugar da bermuda. */
+  saia?: boolean;
 }
 
 export interface Look {
@@ -20,80 +30,135 @@ export interface Look {
   belly?: boolean;
   /** Bigode. */
   mustache?: boolean;
+  mulher?: boolean;
+  /** Mais idade: marcas no rosto. */
+  idosa?: boolean;
+  /** Cabelo comprido solto (mulher; sem isso fica preso num coque). */
+  solto?: boolean;
 }
 
 export const OUTFITS: Outfit[] = [
-  { name: 'Camisa do Verdão', shirt: '#1f8f3a', stripe: '#ffffff', shorts: '#2f4f86', cap: '#d63a2f' },
-  { name: 'Regata branca', shirt: '#f2f2ee', stripe: '#f2f2ee', shorts: '#3a3a3a', cap: null },
-  { name: 'Camisa de surfe', shirt: '#2c9fd6', stripe: '#ffd21f', shorts: '#e98d2f', cap: '#1d1d1d' },
-  { name: 'Camisa do Tubarão', shirt: '#1d3f8f', stripe: '#d62f2f', shorts: '#f2f2ee', cap: '#1d3f8f' },
+  { name: 'Camisa do Verdão', shirt: '#1f8f3a', stripe: '#ffffff', shorts: '#2f4f86', cap: '#d63a2f', estampa: 'time', numero: '10' },
+  { name: 'Regata branca', shirt: '#f2f2ee', stripe: '#f2f2ee', shorts: '#3a3a3a', cap: null, estampa: 'regata' },
+  { name: 'Camisa de surfe', shirt: '#2c9fd6', stripe: '#ffd21f', shorts: '#e98d2f', cap: '#1d1d1d', estampa: 'surfe' },
+  { name: 'Camisa do Tubarão', shirt: '#1d3f8f', stripe: '#d62f2f', shorts: '#f2f2ee', cap: '#1d3f8f', estampa: 'listras', numero: '9' },
   { name: 'Sem camisa (calor!)', shirt: '#b07a52', stripe: '#b07a52', shorts: '#2f4f86', cap: null, shirtless: true },
 ];
 
-/** Uniforme de quem trabalha na padaria (camisa branca e touca). */
-export const UNIFORME_PADARIA: Outfit = { name: 'Uniforme da padaria', shirt: '#f7f7f2', stripe: '#c62828', shorts: '#2f2f2f', cap: '#ffffff', sandal: '#1d1d1d' };
+/** Uniforme de quem trabalha na padaria (camisa branca, avental e touca). */
+export const UNIFORME_PADARIA: Outfit = { name: 'Uniforme da padaria', shirt: '#f7f7f2', stripe: '#c62828', shorts: '#2f2f2f', cap: '#ffffff', sandal: '#1d1d1d', estampa: 'avental', touca: true };
+
+/** Onde as mãos e os pés se apoiam (pedal, guidão, volante), em metros a partir do assento: y para cima, z para a frente. */
+export interface Apoio {
+  peL: [number, number];
+  peR: [number, number];
+  mao: [number, number];
+  /** Quanto o tronco vai para a frente (rad). */
+  tronco: number;
+  /** Quanto os braços abrem para os lados (rad): guidão largo ou volante. */
+  abre: number;
+}
+
+/** Quanto o quadril de quem senta fica abaixo da posição em pé (o assento amassa um pouco). */
+export const SENTADO = 0.8;
+
+const COXA = J.quadril - J.joelho;
+const CANELA = J.joelho - J.tornozelo;
+const BRACO = J.ombro - J.cotovelo;
+/** Do cotovelo ao meio da palma da mão. */
+const ANTEBRACO = J.cotovelo - 0.79;
+const QUADRIL_Y = 0.93;
+const CINTURA_Y = 0.98;
+
+const suave = (t: number) => t * t * (3 - 2 * t);
+const Q = new THREE.Quaternion();
 
 /**
- * Boneco simples em blocos, usado pelo jogador e pelos NPCs. A origem fica
- * nos pés; frente para +z.
+ * Uma pessoa: uma malha só, dobrada por ossos, com rosto e roupa pintados numa imagem. Usada pelo
+ * jogador e por todo mundo do bairro. A origem fica nos pés; frente para +z.
+ *
+ * Coxas, braços e as outras juntas giram em x: negativo leva o membro para a frente; no joelho,
+ * positivo dobra a canela para trás; no cotovelo, negativo dobra o antebraço para a frente.
  */
 export class CharacterModel {
   readonly group = new THREE.Group();
-  legL!: THREE.Object3D;
-  legR!: THREE.Object3D;
-  armL!: THREE.Object3D;
-  armR!: THREE.Object3D;
-  private skin: THREE.MeshStandardMaterial;
-  private shirt = new THREE.MeshStandardMaterial({ roughness: 0.8 });
-  private sleeve = new THREE.MeshStandardMaterial({ roughness: 0.8 });
-  private stripe = new THREE.MeshStandardMaterial({ roughness: 0.8 });
-  private shorts = new THREE.MeshStandardMaterial({ roughness: 0.9 });
-  private capMat = new THREE.MeshStandardMaterial({ roughness: 0.7 });
-  private sandal = new THREE.MeshStandardMaterial({ roughness: 0.6 });
-  private capParts: THREE.Mesh[] = [];
-  private hairPart: THREE.Mesh;
+  readonly hips: THREE.Bone;
+  readonly spine: THREE.Bone;
+  readonly head: THREE.Bone;
+  readonly legL: THREE.Bone;
+  readonly legR: THREE.Bone;
+  readonly kneeL: THREE.Bone;
+  readonly kneeR: THREE.Bone;
+  readonly footL: THREE.Bone;
+  readonly footR: THREE.Bone;
+  readonly armL: THREE.Bone;
+  readonly armR: THREE.Bone;
+  readonly elbowL: THREE.Bone;
+  readonly elbowR: THREE.Bone;
+  private mesh: THREE.SkinnedMesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
+  private tela = document.createElement('canvas');
+  private ossos: THREE.Bone[] = [];
+  private fase = 0;
+  private antes = -1;
+  // passagem de uma pose para a outra
+  private estado = '';
+  private retrato: THREE.Quaternion[];
+  private retratoY = QUADRIL_Y;
+  private mistura = 1;
 
-  constructor(look: Look) {
-    this.skin = new THREE.MeshStandardMaterial({ color: look.skin, roughness: 0.7 });
-    const hair = new THREE.MeshStandardMaterial({ color: look.hair, roughness: 0.9 });
-    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, parent: THREE.Object3D, x: number, y: number, z: number) => {
-      const m = new THREE.Mesh(geo, mat);
-      m.position.set(x, y, z);
-      m.castShadow = true;
-      parent.add(m);
-      return m;
+  /** `nitidez` 2 dobra a imagem do rosto e da roupa (para quem fica sempre perto da câmera). */
+  constructor(
+    private look: Look,
+    private nitidez = 1,
+  ) {
+    const ombro = J.ombroX - (look.mulher ? 0.02 : 0);
+    const { ossos } = this;
+    const osso = (pai: THREE.Bone | null, base: [number, number, number], x: number, y: number, z: number): THREE.Bone => {
+      const b = new THREE.Bone();
+      b.position.set(x - base[0], y - base[1], z - base[2]);
+      pai?.add(b);
+      ossos.push(b);
+      return b;
     };
-    const g = this.group;
-    const bw = look.belly ? 0.56 : 0.5;
-    const bd = look.belly ? 0.36 : 0.28;
-    add(new THREE.BoxGeometry(bw, 0.6, bd), this.shirt, g, 0, 1.15, 0);
-    add(new THREE.BoxGeometry(bw + 0.01, 0.08, bd + 0.01), this.stripe, g, 0, 1.2, 0);
-    add(new THREE.BoxGeometry(0.48, 0.22, 0.27), this.shorts, g, 0, 0.78, 0);
-    add(new THREE.BoxGeometry(0.34, 0.36, 0.32), this.skin, g, 0, 1.68, 0);
-    this.hairPart = add(new THREE.BoxGeometry(0.35, 0.08, 0.33), hair, g, 0, 1.87, -0.01);
-    this.capParts.push(
-      add(new THREE.BoxGeometry(0.36, 0.12, 0.34), this.capMat, g, 0, 1.88, 0),
-      add(new THREE.BoxGeometry(0.3, 0.04, 0.2), this.capMat, g, 0, 1.83, 0.24),
-    );
-    const eye = new THREE.MeshStandardMaterial({ color: '#1a1a1a' });
-    add(new THREE.BoxGeometry(0.05, 0.05, 0.02), eye, g, -0.08, 1.7, 0.165);
-    add(new THREE.BoxGeometry(0.05, 0.05, 0.02), eye, g, 0.08, 1.7, 0.165);
-    if (look.mustache) add(new THREE.BoxGeometry(0.16, 0.035, 0.02), hair, g, 0, 1.6, 0.165);
+    const B: [number, number, number] = [0, QUADRIL_Y, 0];
+    const C: [number, number, number] = [0, CINTURA_Y, 0];
+    // (na ordem de OSSO, em corpo.ts)
+    this.hips = osso(null, [0, 0, 0], ...B);
+    this.spine = osso(this.hips, B, ...C);
+    this.head = osso(this.spine, C, 0, 1.45, -0.012);
+    const braco = (s: number) => {
+      const o: [number, number, number] = [s * ombro, J.ombro, 0];
+      const a = osso(this.spine, C, ...o);
+      return [a, osso(a, o, s * (ombro + 0.006), J.cotovelo, 0)];
+    };
+    [this.armL, this.elbowL] = braco(-1);
+    [this.armR, this.elbowR] = braco(1);
+    const perna = (s: number) => {
+      const o: [number, number, number] = [s * J.pernaX, J.quadril, 0];
+      const c = osso(this.hips, B, ...o);
+      return [c, osso(c, o, s * J.pernaX, J.joelho, 0.004)];
+    };
+    [this.legL, this.kneeL] = perna(-1);
+    [this.legR, this.kneeR] = perna(1);
+    this.footL = osso(this.kneeL, [0, J.joelho, 0.004], 0, J.tornozelo, -0.006);
+    this.footR = osso(this.kneeR, [0, J.joelho, 0.004], 0, J.tornozelo, -0.006);
 
-    const limb = (x: number, y: number, len: number, w: number, mat: THREE.Material, foot?: THREE.Material) => {
-      const pivot = new THREE.Group();
-      pivot.position.set(x, y, 0);
-      add(new THREE.BoxGeometry(w, len, w), mat, pivot, 0, -len / 2, 0);
-      if (foot) add(new THREE.BoxGeometry(w + 0.02, 0.04, w + 0.14), foot, pivot, 0, -len, 0.05);
-      g.add(pivot);
-      return pivot;
-    };
-    this.legL = limb(-0.13, 0.7, 0.68, 0.17, this.skin, this.sandal);
-    this.legR = limb(0.13, 0.7, 0.68, 0.17, this.skin, this.sandal);
-    this.armL = limb(-(bw / 2 + 0.07), 1.42, 0.6, 0.13, this.skin);
-    this.armR = limb(bw / 2 + 0.07, 1.42, 0.6, 0.13, this.skin);
-    add(new THREE.BoxGeometry(0.16, 0.18, 0.16), this.sleeve, this.armL, 0, -0.08, 0);
-    add(new THREE.BoxGeometry(0.16, 0.18, 0.16), this.sleeve, this.armR, 0, -0.08, 0);
+    this.retrato = ossos.map(() => new THREE.Quaternion());
+
+    this.tela.width = this.tela.height = IMAGEM * this.nitidez;
+    const tex = new THREE.CanvasTexture(this.tela);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: tex, vertexColors: true }));
+    this.mesh.name = 'pessoa';
+    this.mesh.castShadow = true;
+    // (tamanho fixo: não precisa recalcular a cada pose)
+    this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.25);
+    this.mesh.boundingBox = new THREE.Box3(new THREE.Vector3(-0.45, 0, -0.3), new THREE.Vector3(0.45, 1.8, 0.35));
+    this.mesh.add(this.hips);
+    this.mesh.updateMatrixWorld(true);
+    this.mesh.bind(new THREE.Skeleton(ossos));
+    this.group.add(this.mesh);
+    this.solta();
     this.setOutfit(look.outfit);
   }
 
@@ -102,31 +167,252 @@ export class CharacterModel {
 
   setOutfit(o: Outfit): void {
     this.outfit = o;
-    const skin = this.skin.color;
-    this.shirt.color.set(o.shirtless ? skin : new THREE.Color(o.shirt));
-    this.sleeve.color.copy(o.shirtless || o.name === 'Regata branca' ? skin : new THREE.Color(o.shirt));
-    this.stripe.color.set(o.shirtless ? skin : new THREE.Color(o.stripe));
-    this.shorts.color.set(o.shorts);
-    this.sandal.color.set(o.sandal ?? '#f2d21b');
-    for (const p of this.capParts) p.visible = !!o.cap;
-    this.hairPart.visible = !o.cap;
-    if (o.cap) this.capMat.color.set(o.cap);
+    const { look } = this;
+    const mulher = !!look.mulher;
+    const manga = !o.shirtless && o.estampa !== 'regata';
+    this.mesh.geometry = corpo({
+      mulher,
+      barriga: !!look.belly,
+      saia: !!o.saia,
+      manga,
+      cabeca: o.cap ? (o.touca ? 'touca' : 'bone') : mulher ? (look.solto ? 'solto' : 'coque') : 'curto',
+    });
+    const c = this.tela.getContext('2d')!;
+    c.setTransform(this.nitidez, 0, 0, this.nitidez, 0, 0);
+    pinta(c, {
+      pele: look.skin,
+      cabelo: look.hair,
+      mulher,
+      bigode: !!look.mustache,
+      idosa: !!look.idosa,
+      camisa: o.shirt,
+      detalhe: o.stripe,
+      baixo: o.shorts,
+      estampa: o.shirtless ? 'pele' : (o.estampa ?? 'faixa'),
+      numero: o.numero ?? '',
+      manga,
+      saia: !!o.saia,
+      bone: o.cap,
+      chinelo: o.sandal ?? '#f2d21b',
+    });
+    this.mesh.material.map!.needsUpdate = true;
   }
 
-  /** Passos (balança braços e pernas). */
-  walk(t: number): void {
-    const s = Math.sin(t * 8) * 0.55;
-    this.legL.rotation.x = s;
-    this.legR.rotation.x = -s;
-    this.armL.rotation.x = -s * 0.7;
-    this.armR.rotation.x = s * 0.7;
+  /** Troca a pele, o cabelo e o jeito (fregueses são sempre outros). */
+  vira(look: Look): void {
+    this.look = look;
+    this.setOutfit(look.outfit);
   }
 
-  /** Pose parada (braços soltos, pernas retas). */
+  // ------------------------------------------------------------- poses
+
+  /**
+   * Faz a pose de agora. Quando o `estado` muda (parou, pulou, sentou), a passagem é suave em vez
+   * de um pulo de uma pose para a outra.
+   */
+  pose(estado: string, dt: number, faz: () => void): void {
+    if (estado !== this.estado) {
+      this.ossos.forEach((b, i) => this.retrato[i].copy(b.quaternion));
+      this.retratoY = this.hips.position.y;
+      this.mistura = this.estado ? 0 : 1;
+      this.estado = estado;
+    }
+    faz();
+    if (this.mistura >= 1) return;
+    this.mistura = Math.min(1, this.mistura + dt / 0.17);
+    const k = suave(this.mistura);
+    this.ossos.forEach((b, i) => {
+      Q.copy(b.quaternion);
+      b.quaternion.slerpQuaternions(this.retrato[i], Q, k);
+    });
+    this.hips.position.y = THREE.MathUtils.lerp(this.retratoY, this.hips.position.y, k);
+  }
+
+  /** Volta para a pose em pé, braços soltos. */
+  solta(): void {
+    this.hips.position.set(0, QUADRIL_Y, 0);
+    for (const b of [this.hips, this.spine, this.head, this.legL, this.legR, this.kneeL, this.kneeR, this.footL, this.footR, this.armL, this.armR, this.elbowL, this.elbowR]) b.rotation.set(0, 0, 0);
+    this.armL.rotation.z = -0.07;
+    this.armR.rotation.z = 0.07;
+    this.elbowL.rotation.x = this.elbowR.rotation.x = -0.16;
+  }
+
+  /** Pose parada: respira e muda o peso de lado bem devagar. */
   idle(t: number): void {
-    const b = Math.sin(t * 1.6) * 0.04;
-    this.armL.rotation.x = b;
-    this.armR.rotation.x = -b;
-    this.legL.rotation.x = this.legR.rotation.x = 0;
+    this.solta();
+    const r = Math.sin(t * 1.6);
+    this.spine.rotation.x = r * 0.008;
+    this.armL.rotation.x = 0.02 + r * 0.02;
+    this.armR.rotation.x = 0.02 - r * 0.02;
+    this.head.rotation.y = Math.sin(t * 0.37) * 0.16;
+    this.head.rotation.x = Math.sin(t * 0.53) * 0.04;
   }
+
+  /** Anda sozinho no passo de 1,4 m/s (NPCs). `t` em segundos. */
+  walk(t: number): void {
+    const dt = this.antes < 0 ? 0 : THREE.MathUtils.clamp(t - this.antes, 0, 0.1);
+    this.antes = t;
+    this.anda(1.4 * dt, 1.4);
+  }
+
+  /**
+   * Anda ou corre `dist` metros na velocidade `v`: o pé que está no chão recua na mesma medida em
+   * que o corpo avança, então ele não escorrega.
+   */
+  anda(dist: number, v: number): void {
+    const corre = THREE.MathUtils.smoothstep(v, 2.8, 4.6);
+    const amp = Math.min(0.6, 0.12 + 0.25 * v) * (1 - 0.06 * corre);
+    const chao = 0.6 - 0.3 * corre;
+    const ciclo = (1.76 * Math.sin(amp)) / chao;
+    this.fase = (this.fase + dist / Math.max(0.2, ciclo)) % 1;
+    const perna = (f: number, coxa: THREE.Bone, joelho: THREE.Bone, pe: THREE.Bone) => {
+      let th: number;
+      let k: number;
+      let sola: number;
+      if (f < chao) {
+        // apoiado: do calcanhar na frente até a ponta do pé atrás
+        const u = f / chao;
+        th = -amp + 2 * amp * u;
+        k = 0.05 + (0.16 + 0.34 * corre) * Math.sin(Math.PI * Math.min(1, u * 1.15)) + 0.3 * Math.max(0, u - 0.75) * 4 * (0.4 + corre);
+        sola = u < 0.18 ? -0.28 * (1 - u / 0.18) * (1 - corre) : u > 0.6 ? ((u - 0.6) / 0.4) * (0.55 + 0.35 * corre) : 0;
+      } else {
+        const u = (f - chao) / (1 - chao);
+        const e = suave(u);
+        const k0 = 0.05 + 0.3 * (0.4 + corre);
+        th = amp - 2 * amp * e - (0.22 + 0.5 * corre) * Math.sin(Math.PI * u) * 0.6;
+        k = k0 * (1 - e) + 0.05 * e + (0.75 + 0.95 * corre) * Math.sin(Math.PI * Math.min(1, u * 1.12)) ** 1.4;
+        sola = (0.55 + 0.35 * corre) * (1 - e) - 0.28 * (1 - corre) * e + 0.5 * Math.sin(Math.PI * u) * (0.4 + corre);
+      }
+      coxa.rotation.x = th;
+      joelho.rotation.x = k;
+      pe.rotation.x = sola - th - k;
+    };
+    const f = this.fase;
+    perna(f, this.legL, this.kneeL, this.footL);
+    perna((f + 0.5) % 1, this.legR, this.kneeR, this.footR);
+    // braços contra as pernas; correndo, cotovelos dobrados
+    const s = Math.cos((f / 1) * Math.PI * 2 - (0.3 - chao / 2) * 2);
+    const b = amp * (0.62 + 0.5 * corre);
+    this.armL.rotation.x = s * b - 0.1 * corre;
+    this.armR.rotation.x = -s * b - 0.1 * corre;
+    this.elbowL.rotation.x = -0.24 - 1.15 * corre - Math.max(0, -s) * 0.35;
+    this.elbowR.rotation.x = -0.24 - 1.15 * corre - Math.max(0, s) * 0.35;
+    this.armL.rotation.z = -0.07 - 0.05 * corre;
+    this.armR.rotation.z = 0.07 + 0.05 * corre;
+    // tronco: inclina para a frente e torce de leve
+    this.spine.rotation.set(0.03 + 0.17 * corre, s * (0.06 + 0.1 * corre), 0);
+    this.hips.rotation.set(0, -s * 0.07, 0);
+    this.head.rotation.set(-0.03 - 0.1 * corre, -s * (0.02 + 0.05 * corre), 0);
+    this.assenta();
+    // na corrida os dois pés saem do chão
+    this.hips.position.y += corre * 0.05 * Math.abs(Math.sin((f - chao / 2) * Math.PI * 2));
+  }
+
+  /** Desce ou sobe o quadril até o pé mais baixo encostar no chão. */
+  private assenta(): void {
+    let baixo = 0;
+    for (const [c, k, p] of [[this.legL, this.kneeL, this.footL], [this.legR, this.kneeR, this.footR]]) {
+      const a = c.rotation.x;
+      const b = a + k.rotation.x;
+      const s = b + p.rotation.x;
+      const tornozelo = -COXA * Math.cos(a) - CANELA * Math.cos(b);
+      const sola = Math.min(-J.tornozelo * Math.cos(s) + 0.065 * Math.sin(s), -J.tornozelo * Math.cos(s) - 0.17 * Math.sin(s));
+      baixo = Math.min(baixo, tornozelo + sola);
+    }
+    this.hips.position.y = QUADRIL_Y - J.quadril - baixo;
+  }
+
+  /** No ar (pulo). */
+  pula(): void {
+    this.solta();
+    this.legL.rotation.x = -0.75;
+    this.kneeL.rotation.x = 1.15;
+    this.legR.rotation.x = 0.12;
+    this.kneeR.rotation.x = 0.75;
+    this.footL.rotation.x = this.footR.rotation.x = 0.35;
+    this.armL.rotation.set(-0.35, 0, -0.42);
+    this.armR.rotation.set(-0.6, 0, 0.42);
+    this.elbowL.rotation.x = this.elbowR.rotation.x = -0.95;
+    this.spine.rotation.x = 0.1;
+  }
+
+  /** Sentado num banco, sofá ou cadeira, mãos nas coxas. */
+  senta(): void {
+    this.solta();
+    this.legL.rotation.x = this.legR.rotation.x = -1.36;
+    this.legL.rotation.z = -0.09;
+    this.legR.rotation.z = 0.09;
+    this.kneeL.rotation.x = this.kneeR.rotation.x = 1.3;
+    this.footL.rotation.x = this.footR.rotation.x = 0.06;
+    this.armL.rotation.x = this.armR.rotation.x = -0.1;
+    this.elbowL.rotation.x = this.elbowR.rotation.x = -0.9;
+    this.spine.rotation.x = -0.04;
+  }
+
+  /** Deitado de barriga para cima. */
+  deita(): void {
+    this.solta();
+    this.armL.rotation.set(-0.1, 0, -0.16);
+    this.armR.rotation.set(-0.1, 0, 0.16);
+    this.elbowL.rotation.x = this.elbowR.rotation.x = -0.7;
+    this.footL.rotation.x = this.footR.rotation.x = 0.45;
+    this.legL.rotation.z = -0.06;
+    this.legR.rotation.z = 0.06;
+  }
+
+  /** Voando: `f` 0 parado no ar, 1 esticado para a frente. */
+  voa(f: number, t: number): void {
+    this.solta();
+    const s = Math.sin(t) * 0.12;
+    this.legL.rotation.x = -0.3 * (1 - f) + s * (1 - f);
+    this.legR.rotation.x = 0.1 * (1 - f) - s * (1 - f);
+    this.kneeL.rotation.x = 0.55 * (1 - f) + 0.05;
+    this.kneeR.rotation.x = 0.25 * (1 - f) + 0.05;
+    this.footL.rotation.x = this.footR.rotation.x = 0.7;
+    this.armL.rotation.set(THREE.MathUtils.lerp(-0.25, -2.95, f) + s * 0.4, 0, -0.4 * (1 - f));
+    this.armR.rotation.set(THREE.MathUtils.lerp(-0.25, -2.95, f) - s * 0.4, 0, 0.4 * (1 - f));
+    this.elbowL.rotation.x = this.elbowR.rotation.x = -0.35 * (1 - f) - 0.05;
+    this.head.rotation.x = -0.75 * f;
+  }
+
+  /** Montado num veículo: pés e mãos alcançam os apoios (o quadril está `SENTADO` mais baixo). */
+  monta(a: Apoio): void {
+    this.solta();
+    this.spine.rotation.x = a.tronco;
+    this.head.rotation.x = -a.tronco * 0.8;
+    // o quadril, visto do assento
+    const q = J.quadril - SENTADO;
+    for (const [c, k, p, [y, z]] of [[this.legL, this.kneeL, this.footL, a.peL], [this.legR, this.kneeR, this.footR, a.peR]] as [THREE.Bone, THREE.Bone, THREE.Bone, [number, number]][]) {
+      // o apoio é debaixo da frente do pé; o tornozelo fica acima e atrás
+      const ponta = THREE.MathUtils.clamp((-0.62 - y) * 2.4, 0, 0.45);
+      const ty = y + J.tornozelo + 0.09 * Math.sin(ponta) - q;
+      const tz = z - 0.09 * Math.cos(ponta);
+      const [th, kn] = dobra(COXA, CANELA, ty, tz);
+      c.rotation.x = -(th + kn[0]);
+      k.rotation.x = kn[1];
+      p.rotation.x = ponta - c.rotation.x - k.rotation.x;
+    }
+    this.legL.rotation.z = -0.05;
+    this.legR.rotation.z = 0.05;
+    // ombro depois de inclinar o tronco
+    const h = J.ombro - CINTURA_Y;
+    const oy = CINTURA_Y - SENTADO + h * Math.cos(a.tronco);
+    const oz = h * Math.sin(a.tronco);
+    const [th, kn] = dobra(BRACO, ANTEBRACO, a.mao[0] - oy, a.mao[1] - oz);
+    this.armL.rotation.set(-(th - kn[0]) - a.tronco, 0, -a.abre);
+    this.armR.rotation.set(-(th - kn[0]) - a.tronco, 0, a.abre);
+    this.elbowL.rotation.x = this.elbowR.rotation.x = -kn[1];
+  }
+}
+
+/**
+ * Dois ossos (l1, l2) alcançando o ponto (y, z) a partir da junta de cima. Devolve o ângulo do
+ * ponto (0 = para baixo, positivo = para a frente) e quanto a primeira e a segunda junta dobram.
+ */
+function dobra(l1: number, l2: number, y: number, z: number): [number, [number, number]] {
+  const d = THREE.MathUtils.clamp(Math.hypot(y, z), Math.abs(l1 - l2) + 0.01, l1 + l2 - 0.004);
+  const ang = Math.atan2(z, -y);
+  const a1 = Math.acos((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d));
+  const a2 = Math.PI - Math.acos((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2));
+  return [ang, [a1, a2]];
 }

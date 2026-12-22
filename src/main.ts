@@ -28,6 +28,7 @@ import { seat } from './interaction/props';
 import { Places } from './world/Places';
 import { Garage, Vehicle } from './vehicles/Vehicle';
 import { Traffic } from './vehicles/Traffic';
+import { carregaLeves, nivelaVeiculos } from './vehicles/models';
 import { terrainAt, setCity } from './world/Terrain';
 import { CityData } from './world/city/CityData';
 import { City } from './world/city/City';
@@ -49,9 +50,12 @@ async function start(): Promise<void> {
   const physics = new Physics();
   await physics.init();
   // mapa da cidade inteira (relevo, ruas, calçadas, água)
-  const cityData = await CityData.load(import.meta.env.BASE_URL + 'mapa/cidade.json', (f) => {
-    loading.textContent = `Carregando a cidade... ${Math.round(f * 100)}%`;
-  });
+  const [cityData] = await Promise.all([
+    CityData.load(import.meta.env.BASE_URL + 'mapa/cidade.json', (f) => {
+      loading.textContent = `Carregando a cidade... ${Math.round(f * 100)}%`;
+    }),
+    carregaLeves().catch((err) => console.warn('versões leves dos veículos não carregaram:', err)),
+  ]);
   setCity(cityData);
 
   // ---------- render (mais leve no celular) ----------
@@ -382,6 +386,7 @@ async function start(): Promise<void> {
     ix.update(dt, player.feet(), player.facing);
     places.update(dt, clock);
     cam.update(dt, input, player.cameraTarget());
+    nivelaVeiculos(camera.position, touch);
     // câmera colada no personagem (parede atrás): esconde o boneco para não tapar a visão
     player.root.visible = camera.position.distanceTo(player.cameraTarget()) > 0.9;
     audio.update(camera.position.clone().lerp(player.cameraTarget(), 0.6));

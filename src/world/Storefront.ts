@@ -3,6 +3,7 @@ import { interiorWallTexture, plaqueTexture, steelDoorTexture } from './textures
 import { RoomLight, type PropCtx } from '../interaction/props';
 import { cor } from './city/malha';
 import { quartoComLuz } from './city/luz';
+import { juntaObjeto } from './bake';
 import { novoComodo } from './comodos';
 import { FRENTE, FUNDO, batentes, fachadaDeLoja, pinturaDeDentro, type Loja } from './lojas';
 import { hoursText, isOpen, isOpenNow, nextOpening, placeInfo, type PlaceHours, type PlaceId } from '../economy/Schedule';
@@ -241,8 +242,9 @@ export class CeilingFan {
       blades.add(arm);
     }
     blades.position.y = -0.04;
+    juntaObjeto(blades);
     g.add(blades);
-    b.scene.add(g);
+    b.movel(g, [blades]);
     const sound = ctx.audio.loop('fan', pos, 0.12, 5);
     const floor = new THREE.Vector3(pos.x, 0.16, pos.z);
     ctx.needs?.addSource('calor', floor, 3.5, -25, () => this.speed > 4);
@@ -263,7 +265,7 @@ export function fanSwitch(ctx: PropCtx, pos: THREE.Vector3, normalYaw: number, f
   const plate = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.02), ctx.b.mat('#f3f0e6'));
   plate.position.copy(pos);
   plate.rotation.y = normalYaw;
-  ctx.b.scene.add(plate);
+  ctx.b.fixa(plate);
   ctx.ix.add({
     name: 'Interruptor dos ventiladores',
     pos: pos.clone().add(new THREE.Vector3(Math.sin(normalYaw) * 0.3, 0, Math.cos(normalYaw) * 0.3)),

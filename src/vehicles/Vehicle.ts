@@ -5,9 +5,10 @@ import type { Input } from '../core/Input';
 import type { EngineSound } from '../core/Audio';
 import type { Interactable } from '../interaction/Interaction';
 import type { Player, PoseAnchor } from '../player/Player';
+import type { Apoio } from '../player/CharacterModel';
 import { groundHeight, terrainAt, type TerrainInfo } from '../world/Terrain';
 import { LUZ } from '../world/city/luz';
-import { attachModel, MODELS } from './models';
+import { Carroceria, type LuzesDosVeiculos } from './models';
 
 /**
  * Veículos que o jogador usa: bicicleta e carro. Arcade, no estilo dos GTA
@@ -34,171 +35,19 @@ interface Spec {
   /** Assento do motorista (local, altura do assento). */
   seat: THREE.Vector3;
   step: number;
-  wheelR: number;
 }
 
 const SPECS: Record<VehicleKind, Spec> = {
-  bike: { half: [0.26, 0.5, 0.85], max: 8.5, reverse: 1.1, accel: 2.4, brake: 7, wheelBase: 1.05, steer: 0.45, seat: new THREE.Vector3(0, 0.98, -0.22), step: 0.36, wheelR: 0.33 },
+  bike: { half: [0.26, 0.5, 0.85], max: 8.5, reverse: 1.1, accel: 2.4, brake: 7, wheelBase: 1.05, steer: 0.45, seat: new THREE.Vector3(0, 1.02, -0.24), step: 0.36 },
   // cinquentinha 50cc: uns 55 km/h no asfalto, sobe meio-fio, empurra para trás
-  moto: { half: [0.3, 0.55, 0.92], max: 15.5, reverse: 0.9, accel: 3.4, brake: 8.5, wheelBase: 1.22, steer: 0.5, seat: new THREE.Vector3(0, 0.76, -0.22), step: 0.3, wheelR: 0.28 },
-  car: { half: [0.8, 0.6, 1.98], max: 17.5, reverse: 4.5, accel: 4.2, brake: 10, wheelBase: 2.45, steer: 0.62, seat: new THREE.Vector3(0.36, 0.5, -0.15), step: 0.2, wheelR: 0.31 },
+  moto: { half: [0.3, 0.55, 0.92], max: 15.5, reverse: 0.9, accel: 3.4, brake: 8.5, wheelBase: 1.22, steer: 0.5, seat: new THREE.Vector3(0, 0.76, -0.25), step: 0.3 },
+  car: { half: [0.8, 0.6, 1.98], max: 17.5, reverse: 4.5, accel: 4.2, brake: 10, wheelBase: 2.45, steer: 0.62, seat: new THREE.Vector3(0.36, 0.56, -0.15), step: 0.2 },
 };
 
 const GRAVITY = -18;
 const RAY_DOWN = { x: 1e-3, y: -1, z: 7e-4 };
 const RAY_DOWN_Y = 1 / Math.hypot(RAY_DOWN.x, RAY_DOWN.y, RAY_DOWN.z);
 export const KMH = 3.6;
-
-// ------------------------------------------------------------------ modelos
-
-function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D): THREE.Mesh {
-  const m = new THREE.Mesh(geo, mat);
-  m.position.set(x, y, z);
-  m.castShadow = true;
-  parent.add(m);
-  return m;
-}
-const boxGeo = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
-
-export interface CarModel {
-  group: THREE.Group;
-  wheels: THREE.Object3D[];
-  front: THREE.Object3D[];
-  head: THREE.MeshStandardMaterial;
-  tail: THREE.MeshStandardMaterial;
-}
-
-/** Carro popular dos anos 2000 (estilo fusca/gol quadrado). Origem no chão. */
-/** Peças greybox a esconder quando o modelo 3D chega (fica só faróis e lanternas). */
-export function greyboxParts(m: CarModel): THREE.Object3D[] {
-  return m.group.children.filter((c) => {
-    const mat = (c as THREE.Mesh).material;
-    return mat !== m.head && mat !== m.tail && !(c as THREE.Light).isLight && c.type !== 'Object3D';
-  });
-}
-
-export function carModel(color: string, kind: 'fusca' | 'popular' = 'popular'): CarModel {
-  const g = new THREE.Group();
-  const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.25 });
-  const glass = new THREE.MeshStandardMaterial({ color: '#1c2a34', roughness: 0.1, transparent: true, opacity: 0.55 });
-  const chrome = new THREE.MeshStandardMaterial({ color: '#cfd3d6', roughness: 0.25, metalness: 0.8 });
-  const dark = new THREE.MeshStandardMaterial({ color: '#1b1b1b', roughness: 0.9 });
-  const head = new THREE.MeshStandardMaterial({ color: '#fff6d8', emissive: '#000000' });
-  const tail = new THREE.MeshStandardMaterial({ color: '#8a1010', emissive: '#000000' });
-  if (kind === 'fusca') {
-    mesh(boxGeo(1.55, 0.5, 3.8), paint, 0, 0.58, 0, g);
-    // capô dianteiro inclinado e traseira arredondada (greybox)
-    const hood = mesh(boxGeo(1.4, 0.3, 1.2), paint, 0, 0.86, 1.25, g);
-    hood.rotation.x = 0.22;
-    const back = mesh(boxGeo(1.4, 0.35, 1.1), paint, 0, 0.86, -1.3, g);
-    back.rotation.x = -0.3;
-    mesh(boxGeo(1.36, 0.52, 1.6), glass, 0, 1.12, -0.15, g);
-    mesh(boxGeo(1.3, 0.08, 1.4), paint, 0, 1.42, -0.2, g);
-    // para-lamas
-    for (const [x, z] of [[-0.72, 1.25], [0.72, 1.25], [-0.72, -1.25], [0.72, -1.25]]) mesh(boxGeo(0.25, 0.3, 0.95), paint, x, 0.72, z, g);
-  } else {
-    mesh(boxGeo(1.62, 0.6, 3.85), paint, 0, 0.62, 0, g);
-    mesh(boxGeo(1.5, 0.5, 1.9), glass, 0, 1.17, -0.25, g);
-    mesh(boxGeo(1.52, 0.08, 1.8), paint, 0, 1.45, -0.25, g);
-  }
-  // para-choques, faróis e lanternas
-  mesh(boxGeo(1.6, 0.14, 0.12), chrome, 0, 0.42, 1.95, g);
-  mesh(boxGeo(1.6, 0.14, 0.12), chrome, 0, 0.42, -1.95, g);
-  const lamp = new THREE.CylinderGeometry(0.11, 0.11, 0.06, 12);
-  for (const x of [-0.55, 0.55]) {
-    const l = mesh(lamp, head, x, 0.72, 1.93, g);
-    l.rotation.x = Math.PI / 2;
-    mesh(boxGeo(0.26, 0.12, 0.05), tail, x, 0.72, -1.94, g);
-  }
-  // volante (visto pelo vidro)
-  const wheelGeo = new THREE.TorusGeometry(0.17, 0.025, 6, 14);
-  const sw = mesh(wheelGeo, dark, 0.36, 1.0, 0.4, g);
-  sw.rotation.x = -0.9;
-  // rodas
-  const wheels: THREE.Object3D[] = [];
-  const front: THREE.Object3D[] = [];
-  const tireGeo = new THREE.CylinderGeometry(0.31, 0.31, 0.22, 14);
-  const hubGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.23, 8);
-  for (const [x, z] of [[-0.74, 1.25], [0.74, 1.25], [-0.74, -1.25], [0.74, -1.25]]) {
-    const steer = new THREE.Group();
-    steer.position.set(x, 0.31, z);
-    g.add(steer);
-    const spin = new THREE.Group();
-    steer.add(spin);
-    const t = mesh(tireGeo, dark, 0, 0, 0, spin);
-    t.rotation.z = Math.PI / 2;
-    const h = mesh(hubGeo, chrome, 0, 0, 0, spin);
-    h.rotation.z = Math.PI / 2;
-    mesh(boxGeo(0.24, 0.05, 0.2), chrome, 0, 0, 0, spin);
-    wheels.push(spin);
-    if (z > 0) front.push(steer);
-  }
-  return { group: g, wheels, front, head, tail };
-}
-
-interface BikeModel {
-  group: THREE.Group;
-  wheels: THREE.Object3D[];
-  front: THREE.Object3D[];
-  crank: THREE.Object3D;
-}
-
-/** Bicicleta barra-forte com garupa. Origem no chão. */
-function bikeModel(color: string): BikeModel {
-  const g = new THREE.Group();
-  const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.3 });
-  const dark = new THREE.MeshStandardMaterial({ color: '#1a1a1a', roughness: 0.8 });
-  const chrome = new THREE.MeshStandardMaterial({ color: '#c8ccd0', roughness: 0.3, metalness: 0.8 });
-  const wheels: THREE.Object3D[] = [];
-  const front: THREE.Object3D[] = [];
-  const R = SPECS.bike.wheelR;
-  const tire = new THREE.TorusGeometry(R - 0.03, 0.035, 8, 22);
-  const spoke = new THREE.BoxGeometry(0.01, R * 1.9, 0.015);
-  const makeWheel = (z: number, steerable: boolean) => {
-    const steer = new THREE.Group();
-    steer.position.set(0, R, z);
-    g.add(steer);
-    const spin = new THREE.Group();
-    steer.add(spin);
-    const t = mesh(tire, dark, 0, 0, 0, spin);
-    t.rotation.y = Math.PI / 2;
-    for (let k = 0; k < 3; k++) mesh(spoke, chrome, 0, 0, 0, spin).rotation.x = (k * Math.PI) / 3;
-    wheels.push(spin);
-    if (steerable) front.push(steer);
-    return steer;
-  };
-  makeWheel(-0.52, false);
-  const fw = makeWheel(0.52, true);
-  // quadro: barra superior, tubo inferior, canote, garfo e guidão
-  const tube = (len: number, x: number, y: number, z: number, rx: number, parent: THREE.Object3D = g, mat = paint) => {
-    const m = mesh(new THREE.CylinderGeometry(0.025, 0.025, len, 6), mat, x, y, z, parent);
-    m.rotation.x = rx;
-    return m;
-  };
-  tube(0.78, 0, 0.78, 0.04, Math.PI / 2 - 0.08);
-  tube(0.78, 0, 0.56, 0.1, Math.PI / 2 - 0.75);
-  tube(0.58, 0, 0.62, -0.2, -0.3);
-  tube(0.6, 0, 0.33, -0.36, Math.PI / 2 + 0.1);
-  // garfo e guidão viram com a roda da frente
-  tube(0.62, 0, 0.3, -0.06, 0.18, fw, chrome);
-  const bar = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.6, 6), chrome, 0, 0.66, -0.15, fw);
-  bar.rotation.z = Math.PI / 2;
-  for (const x of [-0.27, 0.27]) {
-    const grip = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.1, 6), dark, x, 0.66, -0.15, fw);
-    grip.rotation.z = Math.PI / 2;
-  }
-  // selim e garupa
-  mesh(boxGeo(0.16, 0.06, 0.28), dark, 0, 0.92, -0.24, g);
-  mesh(boxGeo(0.2, 0.03, 0.42), chrome, 0, 0.74, -0.55, g);
-  // pedivela
-  const crank = new THREE.Group();
-  crank.position.set(0, 0.32, -0.02);
-  g.add(crank);
-  mesh(boxGeo(0.03, 0.34, 0.04), chrome, 0.08, 0, 0, crank);
-  mesh(boxGeo(0.1, 0.03, 0.06), dark, 0.13, 0.16, 0, crank);
-  mesh(boxGeo(0.1, 0.03, 0.06), dark, 0.03, -0.16, 0, crank);
-  return { group: g, wheels, front, crank };
-}
 
 // ------------------------------------------------------------------ veículo
 
@@ -217,11 +66,8 @@ export class Vehicle {
   readonly body: RAPIER.RigidBody;
   readonly collider: RAPIER.Collider;
   private controller: RAPIER.KinematicCharacterController;
-  readonly group: THREE.Group;
-  private wheels: THREE.Object3D[];
-  private front: THREE.Object3D[];
-  private crank: THREE.Object3D | null = null;
-  private lights: { head: THREE.MeshStandardMaterial; tail: THREE.MeshStandardMaterial } | null = null;
+  readonly group = new THREE.Group();
+  private carroceria: Carroceria;
   private engine: EngineSound | null = null;
   /** Direção (rad): frente = (sen, cos). */
   heading: number;
@@ -274,26 +120,9 @@ export class Vehicle {
     this.controller.setMaxSlopeClimbAngle((40 * Math.PI) / 180);
     this.controller.setSlideEnabled(true);
 
-    if (o.kind === 'car') {
-      const m = carModel(o.color, 'fusca');
-      this.group = m.group;
-      this.wheels = m.wheels;
-      this.front = m.front;
-      this.lights = { head: m.head, tail: m.tail };
-      this.engine = ctx.audio.engine(0.3, 35, 38);
-      attachModel(this.group, MODELS.fusca, greyboxParts(m));
-    } else {
-      const m = bikeModel(o.color);
-      this.group = m.group;
-      this.wheels = m.wheels;
-      this.front = m.front;
-      this.crank = m.crank;
-      attachModel(this.group, o.kind === 'moto' ? MODELS.moto : MODELS.bicicleta, [...this.group.children]);
-      if (o.kind === 'moto') {
-        this.crank = null;
-        this.engine = ctx.audio.engine(0.22, 28, 72);
-      }
-    }
+    this.carroceria = new Carroceria(this.group, o.kind === 'car' ? 'fusca' : o.kind === 'moto' ? 'moto_50cc' : 'bicicleta');
+    if (o.kind === 'car') this.engine = ctx.audio.engine(0.3, 35, 38);
+    else if (o.kind === 'moto') this.engine = ctx.audio.engine(0.22, 28, 72);
     ctx.b.scene.add(this.group);
     this.terrain = terrainAt(o.pos.x, o.pos.z);
 
@@ -380,9 +209,7 @@ export class Vehicle {
       yaw: this.heading,
       exit: this.position,
       locked: true,
-      arms: this.kind === 'car' ? -1.0 : this.kind === 'moto' ? -1.05 : -1.15,
-      legs: this.kind === 'bike' ? () => [-0.75 + Math.sin(this.pedal) * 0.45, -0.75 - Math.sin(this.pedal) * 0.45] : this.kind === 'moto' ? () => [-1.15, -1.15] : () => [-1.35, -1.35],
-      roll: () => (twoWheels(this.kind) ? this.lean() : 0),
+      veiculo: { corpo: this.group, assento: this.spec.seat, apoio: () => this.apoio() },
       onExit: () => {
         this.driven = false;
         this.anchor = null;
@@ -396,6 +223,15 @@ export class Vehicle {
     this.driven = true;
     ctx.audio.oneShot(this.kind === 'car' ? 'door' : 'click', this.position);
     this.onDrive?.(this, true);
+  }
+
+  /** Onde o piloto apoia os pés e as mãos, a partir do assento. */
+  private apoio(): Apoio {
+    if (this.kind === 'moto') return { peL: [-0.46, 0.3], peR: [-0.46, 0.3], mao: [0.18, 0.47], tronco: 0.15, abre: 0.3 };
+    if (this.kind === 'car') return { peL: [-0.31, 0.6], peR: [-0.31, 0.64], mao: [0.4, 0.4], tronco: -0.12, abre: 0.04 };
+    const y = Math.cos(this.pedal) * 0.135;
+    const z = Math.sin(this.pedal) * 0.135;
+    return { peL: [-0.73 + y, 0.15 + z], peR: [-0.73 - y, 0.15 - z], mao: [0.17, 0.43], tronco: 0.22, abre: 0.28 };
   }
 
   leave(): void {
@@ -542,7 +378,7 @@ export class Vehicle {
     this.pitch += (wantPitch - this.pitch) * Math.min(1, dt * 14);
     this.body.setNextKinematicTranslation({ x: nx, y: ny, z: nz });
     this.body.setNextKinematicRotation(this.quat());
-    if (this.crank) this.pedal += (Math.abs(this.speed) > 0.2 && throttle > 0.05 ? this.speed : this.speed * 0.15) * dt * 1.8;
+    if (this.kind === 'bike') this.pedal += (Math.abs(this.speed) > 0.2 && throttle > 0.05 ? this.speed : this.speed * 0.15) * dt * 1.8;
     // caiu por um buraco do mapa: volta para cima do chão
     const floor = groundHeight(p.x, p.z);
     if (p.y < floor - 5) {
@@ -598,7 +434,14 @@ export class Vehicle {
     LUZ.farolD.value.set(f.x, Math.sin(this.pitch) - 0.13, f.z).normalize();
   }
 
-  /** Atualiza o boneco, as rodas, luzes e o som (a cada quadro). */
+  /** Faróis e lanternas (só de quem está dirigindo). */
+  luzes(l: LuzesDosVeiculos): void {
+    if (!this.driven) return;
+    const on = this.noite();
+    l.acende(this.group, this.carroceria.ficha, on ? '#fff1c4' : null, this.braking ? '#ff3a24' : on ? '#8a1408' : null);
+  }
+
+  /** Atualiza o desenho e o som (a cada quadro). */
   syncVisual(dt: number): void {
     const p = this.position;
     const t = this.terrain;
@@ -610,14 +453,6 @@ export class Vehicle {
     this.group.position.set(p.x, p.y + jig, p.z);
     const parked = twoWheels(this.kind) && !this.driven && Math.abs(this.speed) < 0.1;
     this.group.rotation.set(-this.pitch + rough * 0.012 * Math.sin(now * 31), this.heading, parked ? (this.kind === 'moto' ? 0.09 : 0.14) : twoWheels(this.kind) ? -this.lean() : rough * 0.015 * Math.sin(now * 23), 'YXZ');
-    for (const w of this.wheels) w.rotation.x += (this.speed * dt) / this.spec.wheelR;
-    for (const f of this.front) f.rotation.y = this.steer * (this.kind === 'bike' ? 0.8 : 1);
-    if (this.crank) this.crank.rotation.x = this.pedal;
-    if (this.lights) {
-      const on = this.driven && this.noite();
-      this.lights.head.emissive.set(on ? '#fff1b0' : '#000000');
-      this.lights.tail.emissive.set(this.braking && this.driven ? '#ff2a1a' : on ? '#6a0a05' : '#000000');
-    }
     if (this.engine) {
       this.engine.on = this.driven;
       this.engine.pos.copy(p);

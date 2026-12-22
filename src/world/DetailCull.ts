@@ -12,6 +12,8 @@ interface Item {
 }
 
 const HIDDEN = 1;
+/** Camada normal da peça: 0, ou outra que ela escolheu (a que só faz sombra). */
+const camada = (o: THREE.Object3D): number => (o.userData.camada as number | undefined) ?? 0;
 const MAX_R = 3.5;
 
 /**
@@ -21,7 +23,7 @@ const MAX_R = 3.5;
  *
  * Usa a camada 1 (a câmera só desenha a 0), para não brigar com o `visible`
  * que o jogo liga e desliga. O cenário juntado e os blocos da cidade, que são
- * grandes, não entram.
+ * grandes, não entram; nem quem tem `userData.sempre`.
  */
 export class DetailCull {
   private items: Item[] = [];
@@ -84,12 +86,12 @@ export class DetailCull {
     for (const o of this.scene.children) {
       if (this.known.has(o)) continue;
       this.known.add(o);
-      if (o.name === 'cenario' || (o as THREE.Light).isLight || (o as THREE.Points).isPoints) continue;
+      if (o.name === 'cenario' || o.userData.sempre || (o as THREE.Light).isLight || (o as THREE.Points).isPoints) continue;
       const parts: THREE.Object3D[] = [];
       o.traverse((d) => {
         if ((d as THREE.Mesh).isMesh || (d as THREE.Line).isLine || (d as THREE.Sprite).isSprite) parts.push(d);
       });
-      if (!parts.length || parts.some((d) => !d.layers.isEnabled(0))) continue;
+      if (!parts.length || parts.some((d) => !d.layers.isEnabled(camada(d)))) continue;
       this.box.setFromObject(o);
       if (this.box.isEmpty()) continue;
       const size = this.box.getSize(new THREE.Vector3());
@@ -107,6 +109,6 @@ export class DetailCull {
     it.o.traverse((d) => {
       if ((d as THREE.Mesh).isMesh || (d as THREE.Line).isLine || (d as THREE.Sprite).isSprite) it.parts.push(d);
     });
-    for (const p of it.parts) p.layers.set(hidden ? HIDDEN : 0);
+    for (const p of it.parts) p.layers.set(hidden ? HIDDEN : camada(p));
   }
 }

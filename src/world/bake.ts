@@ -100,6 +100,38 @@ export function bakeStatics(scene: THREE.Scene, items: THREE.Object3D[], comodos
   return { before, after: groups.size };
 }
 
+/**
+ * Junta as peças de cor lisa de um objeto que se mexe inteiro (porta, TV, hélice) numa malha só,
+ * com cor de vértice. O que tem textura, brilho ou transparência, e o que está em `soltas`
+ * (peças que se mexem sozinhas), continua separado.
+ */
+export function juntaObjeto(g: THREE.Object3D, soltas: THREE.Object3D[] = []): void {
+  g.updateMatrixWorld(true);
+  const inv = g.matrixWorld.clone().invert();
+  const pecas: THREE.Mesh[] = [];
+  const olha = (o: THREE.Object3D) => {
+    for (const f of o.children) {
+      if (soltas.includes(f)) continue;
+      const m = f as THREE.Mesh;
+      if (m.isMesh && !Array.isArray(m.material) && m.material.userData.plain && m.visible) pecas.push(m);
+      olha(f);
+    }
+  };
+  olha(g);
+  if (pecas.length < 2) return;
+  const lista = pecas.map((m): Piece => {
+    const q = new THREE.Mesh(m.geometry);
+    q.matrixWorld.multiplyMatrices(inv, m.matrixWorld);
+    return { obj: q, start: 0, count: m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count, color: (m.material as THREE.MeshStandardMaterial).color };
+  });
+  const uma = new THREE.Mesh(mergeMeshes(lista, true), MAT_OBJETO);
+  uma.castShadow = pecas.some((m) => m.castShadow);
+  uma.receiveShadow = pecas.some((m) => m.receiveShadow);
+  for (const m of pecas) m.removeFromParent();
+  g.add(uma);
+}
+const MAT_OBJETO = new THREE.MeshLambertMaterial({ vertexColors: true });
+
 function mergeMeshes(list: Piece[], tint: boolean): THREE.BufferGeometry {
   // cada pedaço leva só os vértices que os seus triângulos usam
   let nv = 0;

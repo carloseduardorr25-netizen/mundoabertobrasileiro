@@ -18,6 +18,8 @@ export class Geo {
   private cap = 1024;
   private n = 0;
   i: number[] = [];
+  /** Triângulos que só aparecem de perto (lateral do meio-fio, saia das placas): vão no fim da lista. */
+  private perto: number[] = [];
 
   get count(): number {
     return this.n;
@@ -58,8 +60,17 @@ export class Geo {
     this.i.push(a, b, c);
   }
 
+  /** Triângulo que some de longe. */
+  tPerto(a: number, b: number, c: number): void {
+    this.perto.push(a, b, c);
+  }
+
+  /** A malha pronta; `userData.longe` diz quantos índices bastam quando ela está longe. */
   geometry(): THREE.BufferGeometry | null {
-    if (!this.i.length) return null;
+    const longe = this.i.length;
+    if (!longe) return null;
+    for (const k of this.perto) this.i.push(k);
+    this.perto.length = 0;
     const n = this.n;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos.slice(0, n * 3), 3));
@@ -69,6 +80,7 @@ export class Geo {
     g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(this.i) : new Uint16Array(this.i), 1));
     g.computeBoundingBox();
     g.boundingSphere = g.boundingBox!.getBoundingSphere(new THREE.Sphere());
+    g.userData.longe = longe;
     return g;
   }
 }
@@ -88,9 +100,11 @@ export class Solid {
  * se houver, para o colisor.
  */
 export class Mason {
+  /** Com `perto`, as peças somem de longe (ver `Geo.tPerto`). */
   constructor(
     private g: Geo,
     private solid: Solid | null,
+    private perto = false,
   ) {}
 
   /** Quadrilátero p0-p1-p2-p3 (anti-horário visto de fora), textura `T` m por repetição. */
@@ -118,8 +132,13 @@ export class Mason {
     const b = g.v(p1[0], p1[1], p1[2], nx, ny, nz, col.r, col.g, col.b, lu, 0, L);
     const c = g.v(p2[0], p2[1], p2[2], nx, ny, nz, col.r, col.g, col.b, lu, lv, L);
     const d = g.v(p3[0], p3[1], p3[2], nx, ny, nz, col.r, col.g, col.b, 0, lv, L);
-    g.t(a, b, c);
-    g.t(a, c, d);
+    if (this.perto) {
+      g.tPerto(a, b, c);
+      g.tPerto(a, c, d);
+    } else {
+      g.t(a, b, c);
+      g.t(a, c, d);
+    }
     if (this.solid && collide) {
       const s = this.solid;
       const sa = s.add(...p0);

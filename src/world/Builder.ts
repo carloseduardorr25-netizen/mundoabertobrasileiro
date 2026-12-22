@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Physics } from '../core/Physics';
 import { Atlas } from './atlas';
-import { bakeStatics, juntaPlacas } from './bake';
+import { bakeStatics, juntaObjeto, juntaPlacas } from './bake';
 import type { Comodo } from './comodos';
 import { Kit } from './Kit';
 import { wallTexture } from './textures';
@@ -65,10 +65,15 @@ export class Builder {
     if (this.atual >= 0) o.userData.comodo = this.atual;
   }
 
-  /** Põe na cena uma peça feita por fora que nunca vai se mexer (entra na junção do cenário). */
-  fixa<T extends THREE.Object3D>(o: T): T {
-    this.add(o);
-    return o;
+  /** Põe na cena peças feitas por fora que nunca vão se mexer (entram na junção do cenário). */
+  fixa(...os: THREE.Object3D[]): void {
+    for (const o of os) this.add(o);
+  }
+
+  /** Põe na cena um objeto que se mexe inteiro, com as peças de cor lisa numa malha só. */
+  movel(g: THREE.Object3D, soltas: THREE.Object3D[] = []): void {
+    juntaObjeto(g, soltas);
+    this.scene.add(g);
   }
 
   /** Tudo que `fn` criar é do cômodo, até as paredes (que senão contam como de fora). */
@@ -246,20 +251,12 @@ export class Builder {
     }
   }
 
-  /** Carro popular estacionado (só cenário por enquanto). */
-  parkedCar(x: number, z: number, rotY: number, color: string, kind: 'popular' | 'kombi' = 'popular'): void {
+  /** Kombi estacionada, feita de caixas (só cenário, até a entrega dos veículos). */
+  kombiParada(x: number, z: number, rotY: number, color: string): void {
     const f: Frame = { x, z, rotY };
-    const body = this.mat(color, { roughness: 0.4, metalness: 0.2 });
-    const glass = this.mat('#22303a', { roughness: 0.2 });
-    if (kind === 'kombi') {
-      this.box([1.8, 1.0, 4.3], [0, 0.85, 0], body, { frame: f });
-      this.box([1.78, 0.9, 4.28], [0, 1.8, 0], this.mat('#f2efe6'), { frame: f });
-      this.box([1.82, 0.5, 4.0], [0, 1.85, -0.1], glass, { frame: f, collide: false });
-    } else {
-      this.box([1.65, 0.65, 3.7], [0, 0.65, 0], body, { frame: f });
-      this.box([1.5, 0.6, 1.9], [0, 1.25, -0.2], body, { frame: f });
-      this.box([1.52, 0.45, 1.7], [0, 1.27, -0.2], glass, { frame: f, collide: false });
-    }
+    this.box([1.8, 1.0, 4.3], [0, 0.85, 0], this.mat(color, { roughness: 0.4, metalness: 0.2 }), { frame: f });
+    this.box([1.78, 0.9, 4.28], [0, 1.8, 0], this.mat('#f2efe6'), { frame: f });
+    this.box([1.82, 0.5, 4.0], [0, 1.85, -0.1], this.mat('#22303a', { roughness: 0.2 }), { frame: f, collide: false });
     const tire = this.mat('#1b1b1b');
     for (const [wx, wz] of [
       [-0.8, 1.2],

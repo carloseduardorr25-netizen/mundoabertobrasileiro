@@ -62,6 +62,8 @@ class Lista {
   uv = new Int16Array(256 * 2);
   n = 0;
   i: number[] = [];
+  /** Triângulos que só aparecem de perto (vão no fim da lista; ver `soPerto`). */
+  protected iPerto: number[] = [];
   protected cap = 256;
   private x0 = Infinity;
   private y0 = Infinity;
@@ -111,8 +113,12 @@ class Lista {
     return k;
   }
 
+  /** `userData.longe` diz quantos índices bastam quando a malha está longe. */
   protected base(uvNome: string): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
+    g.userData.longe = this.i.length;
+    for (const k of this.iPerto) this.i.push(k);
+    this.iPerto.length = 0;
     const n = this.n;
     g.setAttribute('position', new THREE.BufferAttribute(this.pos.slice(0, n * 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(this.nor.slice(0, n * 4), 4, true));
@@ -136,6 +142,14 @@ export class PB extends Lista {
   private o: number[] = [0, 0, 0, 1, 0];
   /** Altura do pé e do topo da parede que está sendo feita. */
   wall: [number, number] | null = null;
+
+  /** O que `fn` fizer some quando a malha está longe. */
+  soPerto(fn: () => void): void {
+    const i = this.i;
+    this.i = this.iPerto;
+    fn();
+    this.i = i;
+  }
 
   mat(n: FacName): this {
     this.lay = FAC[n];

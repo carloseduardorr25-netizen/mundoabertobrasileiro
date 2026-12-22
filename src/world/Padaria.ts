@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { plaqueTexture } from './textures';
 import type { Action } from '../interaction/Interaction';
-import { CharacterModel, OUTFITS, UNIFORME_PADARIA, type Outfit } from '../player/CharacterModel';
+import { CharacterModel, UNIFORME_PADARIA, type Look, type Outfit } from '../player/CharacterModel';
 import { brl } from '../economy/Wallet';
 import type { Job } from '../economy/Jobs';
 import { CeilingFan, Storefront, fanSwitch, shelfProducts } from './Storefront';
@@ -41,6 +41,36 @@ function randomOrder(): Order {
     o.set(id, id === 'leite' || id === 'bolo' ? 1 : pick([1, 1, 2]));
   }
   return o;
+}
+
+/**
+ * Aparência de um freguês: a mesma pessoa tem sempre o mesmo rosto (sai do nome), só a roupa muda.
+ */
+function freguesLook(f: { nome: string; jeito: string }): Look {
+  let h = 7;
+  for (const c of f.nome) h = (h * 31 + c.charCodeAt(0)) % 9973;
+  const mulher = f.jeito === 'senhora' || f.jeito === 'moça';
+  const velho = f.jeito === 'senhora' || f.jeito === 'senhor';
+  const pele = f.nome === 'Galego' ? '#e8b48c' : ['#d9a37a', '#b07a52', '#8a5a3b', '#6b4430', '#c08a5e', '#a06a44'][h % 6];
+  const cabelo = f.nome === 'Galego' ? '#a8763a' : velho ? ['#d6d6d2', '#9a9690', '#4a4642'][h % 3] : ['#1a1410', '#2b1a10', '#0f0c0a'][h % 3];
+  const cor = () => pick(['#e0443a', '#f2c12e', '#2c63b8', '#f28ab0', '#6a3fa0', '#2f8f3a', '#e98d2f', '#3aa6a0', '#f4efe2']);
+  const baixo = pick(['#2f4f86', '#3a3a3a', '#5a4a3a', '#6a6f4a', '#1f2f55']);
+  const camisa = cor();
+  const roupa: Outfit = { name: 'freguês', shirt: camisa, stripe: pick(['#f4efe2', '#ffffff', '#ffd21f', '#f28ab0'].filter((c) => c !== camisa)), shorts: baixo, cap: null, sandal: pick(['#f2d21b', '#3b2616', '#2c63b8', '#e8d9a6', '#1d1d1d']) };
+  if (mulher) {
+    roupa.estampa = velho || Math.random() < 0.4 ? 'flores' : 'faixa';
+    roupa.saia = velho || Math.random() < 0.5;
+    if (roupa.estampa === 'flores') roupa.shorts = velho ? camisa : baixo;
+  } else if (velho) {
+    roupa.estampa = 'botoes';
+    roupa.shirt = pick(['#f2f2ee', '#cfe0ea', '#e8dcc0', '#c9d8c0']);
+  } else {
+    roupa.estampa = pick(['time', 'faixa', 'listras', 'surfe', 'regata'] as const);
+    roupa.numero = String(2 + (h % 10));
+    if (roupa.estampa === 'regata') roupa.shirt = pick(['#f2f2ee', '#1d1d1d', '#c62828']);
+    if (Math.random() < 0.35) roupa.cap = cor();
+  }
+  return { skin: pele, hair: cabelo, mulher, idosa: velho, solto: mulher && !velho && h % 3 !== 0, belly: h % 3 === 1, mustache: f.jeito === 'senhor' && h % 2 === 0, outfit: roupa };
 }
 
 interface Customer {
@@ -114,17 +144,18 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
   };
   // cesto de pão francês (cheio de pãezinhos)
   b.box([0.7, 0.18, 0.45], [st.pao.x, F + 1.04, benchZ], b.mat('#b5813c'), { collide: false });
-  const breadMeshes: THREE.Mesh[] = [];
+  const paezinhos = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 8, 6), b.mat('#d9973f'), 14);
   for (let i = 0; i < 14; i++) {
-    const p = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), b.mat('#d9973f'));
-    p.scale.set(1.5, 0.8, 1);
-    p.position.set(st.pao.x - 0.25 + (i % 5) * 0.12, F + 1.15 + Math.floor(i / 10) * 0.05, benchZ - 0.12 + (Math.floor(i / 5) % 3) * 0.12);
-    b.scene.add(p);
-    breadMeshes.push(p);
+    const lugar = v(st.pao.x - 0.25 + (i % 5) * 0.12, F + 1.15 + Math.floor(i / 10) * 0.05, benchZ - 0.12 + (Math.floor(i / 5) % 3) * 0.12);
+    paezinhos.setMatrixAt(i, new THREE.Matrix4().makeScale(1.5, 0.8, 1).setPosition(lugar));
   }
+  b.scene.add(paezinhos);
   const FORNADA = 40;
   let breadStock = FORNADA;
-  const showBread = () => breadMeshes.forEach((m, i) => (m.visible = i < Math.ceil((breadStock / FORNADA) * breadMeshes.length)));
+  const showBread = () => {
+    paezinhos.count = Math.min(14, Math.ceil((breadStock / FORNADA) * 14));
+    paezinhos.visible = paezinhos.count > 0;
+  };
   // bandeja de pão doce
   b.box([0.6, 0.03, 0.4], [st.paodoce.x, F + 0.97, benchZ], b.mat('#9aa0a6', { metalness: 0.5 }), { collide: false });
   for (let i = 0; i < 6; i++) b.box([0.14, 0.07, 0.12], [st.paodoce.x - 0.2 + (i % 3) * 0.2, F + 1.02, benchZ - 0.08 + Math.floor(i / 3) * 0.16], b.mat('#e6b35a'), { collide: false });
@@ -297,7 +328,8 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
   const fatima = new CharacterModel({
     skin: '#c99a6e',
     hair: '#3b2416',
-    outfit: { name: 'Dona Fátima', shirt: '#f7f7f2', stripe: '#c62828', shorts: '#3a2f5a', cap: '#ffffff', sandal: '#1d1d1d' },
+    mulher: true,
+    outfit: { name: 'Dona Fátima', shirt: '#f7f7f2', stripe: '#c62828', shorts: '#3a2f5a', cap: '#ffffff', sandal: '#1d1d1d', estampa: 'avental', touca: true, saia: true },
   });
   const fatHome = v(caixaX, F, counterZ - 0.85);
   fatima.group.position.copy(fatHome);
@@ -317,17 +349,11 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
   let brewing = 0;
 
   // modelos dos fregueses (reaproveitados)
-  const skins = ['#f1c7a3', '#d9a37a', '#b07a52', '#8a5a3b', '#6b4430', '#e8b48c'];
-  const hairs = ['#1a1a1a', '#3b2a1a', '#cfcfcf', '#7a5a2a', '#1a1a1a', '#5a3a22'];
-  const pool = skins.map(
-    (skin, i) =>
-      new CharacterModel({ skin, hair: hairs[i], belly: i % 3 === 1, mustache: i % 2 === 0, outfit: OUTFITS[i % 4] }),
-  );
+  const pool = padaria.fregueses.slice(0, 6).map((f) => new CharacterModel(freguesLook(f)));
   for (const m of pool) {
     m.group.visible = false;
     b.scene.add(m.group);
   }
-  const shirts = ['#e0443a', '#f2c12e', '#2c63b8', '#f28ab0', '#6a3fa0', '#2f8f3a', '#f4efe2', '#e98d2f'];
   const slotPos = (k: number) => v(cx + 0.7, F, counterZ + 0.95 + k * 0.85);
   const doorIn = v(cx, F, -8.2);
 
@@ -335,11 +361,13 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
     const model = pool.find((m) => !customers.some((c) => c.model === m));
     if (!model) return;
     const slot = customers.filter((c) => !c.leaving).length;
-    model.setOutfit({ name: 'freguês', shirt: pick(shirts), stripe: pick(shirts), shorts: pick(['#2f4f86', '#3a3a3a', '#5a4a3a', '#f2f2ee']), cap: Math.random() < 0.3 ? pick(shirts) : null });
+    // ninguém aparece duas vezes na fila
+    const quem = pick(padaria.fregueses.filter((f) => !customers.some((c) => c.name === f.nome)));
+    model.vira(freguesLook(quem));
     model.group.position.copy(doorIn).add(v((Math.random() - 0.5) * 6, 0, 1));
     model.group.visible = true;
     const max = 30 + Math.random() * 15;
-    customers.push({ name: pick(padaria.fregueses), model, order: randomOrder(), patience: max, max, slot, path: [doorIn.clone(), slotPos(slot)], leaving: false, t: Math.random() * 10 });
+    customers.push({ name: quem.nome, model, order: randomOrder(), patience: max, max, slot, path: [doorIn.clone(), slotPos(slot)], leaving: false, t: Math.random() * 10 });
   };
   const leave = (c: Customer, line: string) => {
     c.leaving = true;
@@ -675,7 +703,7 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
           g.position.addScaledVector(d.normalize(), step);
           g.rotation.y = Math.atan2(d.x, d.z);
         }
-        c.model.walk(c.t);
+        c.model.pose('anda', dt, () => c.model.walk(c.t));
         if (c.leaving && !c.path.length) {
           g.visible = false;
           customers.splice(customers.indexOf(c), 1);
@@ -684,7 +712,7 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
       }
       if (c.leaving) continue;
       g.rotation.y += (Math.PI - g.rotation.y) * Math.min(1, dt * 5); // de frente para o balcão
-      c.model.idle(c.t);
+      c.model.pose('parado', dt, () => c.model.idle(c.t));
       c.patience -= dm;
       if (c.patience <= 0) {
         job.lost++;

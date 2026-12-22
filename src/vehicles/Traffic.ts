@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { PropCtx } from '../interaction/props';
 import type { EngineSound } from '../core/Audio';
-import { carModel, greyboxParts, type CarModel, type Garage, KMH } from './Vehicle';
-import { attachModel, MODELS } from './models';
+import { type Garage, KMH } from './Vehicle';
+import { Carroceria, LuzesDosVeiculos } from './models';
 
 /**
  * Semáforo do cruzamento da avenida com a Rua do Calçamento e os carros que
@@ -48,13 +48,17 @@ const along = (a: Approach, x: number, z: number) => x * a.dir[0] + z * a.dir[1]
 
 export class TrafficLights {
   t = 0;
-  private heads: { axis: Axis; r: THREE.MeshStandardMaterial; y: THREE.MeshStandardMaterial; g: THREE.MeshStandardMaterial }[] = [];
+  private heads: Axis[] = [];
+  /** As lentes de todos os semáforos num desenho só (três por caixa: vermelho, amarelo e verde). */
+  private lentes: THREE.InstancedMesh;
+  private agora = '';
 
   constructor(ctx: PropCtx) {
     const b = ctx.b;
     const pole = b.mat('#3b3f44', { metalness: 0.5, roughness: 0.5 });
     const housing = b.mat('#1d1f22');
     const white = b.mat('#f2f2ec');
+    const lugares: THREE.Vector3[] = [];
     // poste do lado direito de quem chega, braço por cima da pista
     const place = (axis: Axis, px: number, pz: number, ax: number, az: number, face: [number, number]) => {
       b.cylinder(0.09, 5.4, [px, 2.7, pz], pole);
@@ -67,17 +71,8 @@ export class TrafficLights {
       ]) {
         const h = b.box([0.34, 1.0, 0.34], [hx, hy, hz], housing, { collide: false });
         h.rotation.y = Math.atan2(face[0], face[1]);
-        const mk = (c: string) => new THREE.MeshStandardMaterial({ color: c, emissive: '#000000', roughness: 0.4 });
-        const r = mk('#4a1010');
-        const y = mk('#4a3a08');
-        const g = mk('#0c3a14');
-        const geo = new THREE.SphereGeometry(0.11, 12, 8);
-        [r, y, g].forEach((m, i) => {
-          const s = new THREE.Mesh(geo, m);
-          s.position.set(hx + face[0] * 0.15, hy + 0.3 - i * 0.3, hz + face[1] * 0.15);
-          b.scene.add(s);
-        });
-        this.heads.push({ axis, r, y, g });
+        for (let i = 0; i < 3; i++) lugares.push(new THREE.Vector3(hx + face[0] * 0.15, hy + 0.3 - i * 0.3, hz + face[1] * 0.15));
+        this.heads.push(axis);
       }
     };
     place('avenida', -10.2, 7.7, -10.2, 2.6, [-1, 0]);
@@ -87,6 +82,22 @@ export class TrafficLights {
     b.box([0.35, 0.012, 5.8], [-9.8, 0.023, 3.1], white, { collide: false, shadow: false });
     b.box([0.35, 0.012, 5.8], [6.4, 0.023, -3.1], white, { collide: false, shadow: false });
     b.box([3.8, 0.012, 0.35], [2.0, 0.023, 7.6], white, { collide: false, shadow: false });
+    this.lentes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 10, 7), new THREE.MeshBasicMaterial(), lugares.length);
+    this.lentes.name = 'lentes dos semáforos';
+    lugares.forEach((q, i) => this.lentes.setMatrixAt(i, new THREE.Matrix4().setPosition(q)));
+    b.scene.add(this.lentes);
+    this.pinta();
+  }
+
+  private pinta(): void {
+    const cor = new THREE.Color();
+    this.heads.forEach((axis, i) => {
+      const s = this.signal(axis);
+      this.lentes.setColorAt(i * 3, cor.set(s === 'vermelho' ? '#ff3a26' : '#2e0a0a'));
+      this.lentes.setColorAt(i * 3 + 1, cor.set(s === 'amarelo' ? '#ffb81a' : '#2e2408'));
+      this.lentes.setColorAt(i * 3 + 2, cor.set(s === 'verde' ? '#3dff78' : '#08240e'));
+    });
+    this.lentes.instanceColor!.needsUpdate = true;
   }
 
   signal(axis: Axis): Signal {
@@ -97,12 +108,10 @@ export class TrafficLights {
 
   update(dt: number): void {
     this.t += dt;
-    for (const h of this.heads) {
-      const s = this.signal(h.axis);
-      h.r.emissive.set(s === 'vermelho' ? '#ff2a1a' : '#000000');
-      h.y.emissive.set(s === 'amarelo' ? '#ffb300' : '#000000');
-      h.g.emissive.set(s === 'verde' ? '#2bff6a' : '#000000');
-    }
+    const agora = this.signal('avenida') + this.signal('rua');
+    if (agora === this.agora) return;
+    this.agora = agora;
+    this.pinta();
   }
 }
 
@@ -118,7 +127,8 @@ const COLORS = ['#e8e3d6', '#2a5aa8', '#3b7a3a', '#8c8c8c', '#d8b23a', '#6b1f2a'
 const HALF_LEN = 1.95;
 
 class TrafficCar {
-  model: CarModel;
+  readonly group = new THREE.Group();
+  readonly carroceria: Carroceria;
   body: RAPIER.RigidBody;
   speed = 0;
   cruise: number;
@@ -132,9 +142,8 @@ class TrafficCar {
     public x: number,
     color: string,
   ) {
-    this.model = carModel(color, 'popular');
-    ctx.b.scene.add(this.model.group);
-    attachModel(this.model.group, MODELS.carroPopular, greyboxParts(this.model), color);
+    this.carroceria = new Carroceria(this.group, 'carro_popular', color);
+    ctx.b.scene.add(this.group);
     const physics = ctx.b.physics;
     const R = physics.R;
     const h = this.heading;
@@ -170,6 +179,7 @@ export interface Obstacle {
 
 export class Traffic {
   readonly lights: TrafficLights;
+  private luzes: LuzesDosVeiculos;
   readonly cars: TrafficCar[] = [];
   /** Avanços de sinal vermelho do jogador (para a polícia, mais tarde). */
   redRuns = 0;
@@ -184,6 +194,7 @@ export class Traffic {
     private garage: Garage,
   ) {
     this.lights = new TrafficLights(ctx);
+    this.luzes = new LuzesDosVeiculos(ctx.b.scene);
     let k = 0;
     for (const lane of LANES) {
       for (let i = 0; i < 3; i++) {
@@ -219,6 +230,8 @@ export class Traffic {
     this.lights.update(dt);
     const obs = this.obstacles();
     const night = this.ctx.clock.hour < 5.6 || this.ctx.clock.hour > 17.7;
+    this.luzes.comeca();
+    for (const v of this.garage.list) v.luzes(this.luzes);
     for (const c of this.cars) {
       const s = c.s;
       let gap = Infinity;
@@ -286,14 +299,13 @@ export class Traffic {
       let y = 0;
       for (const bx of BUMPS) y = Math.max(y, 0.12 * Math.max(0, 1 - Math.abs(c.x - bx) / 0.9));
       c.body.setNextKinematicTranslation({ x: c.x, y: 0.62 + y, z: c.lane.z });
-      c.model.group.position.set(c.x, y, c.lane.z);
-      c.model.group.rotation.y = c.heading;
-      for (const w of c.model.wheels) w.rotation.x += (c.speed * dt) / 0.31;
-      c.model.head.emissive.set(night ? '#fff1b0' : '#000000');
-      c.model.tail.emissive.set(c.speed < target - 0.2 || c.speed === 0 ? '#ff2a1a' : night ? '#6a0a05' : '#000000');
+      c.group.position.set(c.x, y, c.lane.z);
+      c.group.rotation.y = c.heading;
+      this.luzes.acende(c.group, c.carroceria.ficha, night ? '#fff1c4' : null, c.speed < target - 0.2 || c.speed === 0 ? '#ff3a24' : night ? '#8a1408' : null);
       c.engine.pos.set(c.x, 0.6, c.lane.z);
       c.engine.rpm = Math.min(1, c.speed / 12);
     }
+    this.luzes.termina();
     this.watchPlayer(dt);
   }
 

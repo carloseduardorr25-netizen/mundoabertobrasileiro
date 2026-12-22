@@ -10,6 +10,7 @@ import type { Outfit } from '../player/CharacterModel';
 import type { Wallet } from '../economy/Wallet';
 import type { Needs } from '../economy/Needs';
 import type { PowerMeter } from '../economy/Household';
+import { juntaObjeto } from '../world/bake';
 import { LuzDeDentro } from '../world/city/luz';
 
 /** Tudo que um objeto usável precisa para funcionar. */
@@ -63,7 +64,7 @@ export class RoomLight {
     const base = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.04, 0.16), ctx.b.mat('#f1f1ec'));
     base.position.copy(pos).add(v(0, 0.04, 0));
     base.rotation.y = rotY;
-    ctx.b.scene.add(base);
+    ctx.b.fixa(base);
     this.light = new LuzDeDentro(color, 0, 10, 1.3);
     this.light.position.copy(pos).add(v(0, -0.25, 0));
   }
@@ -82,7 +83,7 @@ export function lightSwitch(ctx: PropCtx, pos: THREE.Vector3, normalYaw: number,
   const plate = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.02), ctx.b.mat('#f3f0e6'));
   plate.position.copy(pos);
   plate.rotation.y = normalYaw;
-  ctx.b.scene.add(plate);
+  ctx.b.fixa(plate);
   const key = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.02), ctx.b.mat('#d8d3c4'));
   key.position.copy(pos).add(v(Math.sin(normalYaw) * 0.015, 0, Math.cos(normalYaw) * 0.015));
   key.rotation.y = normalYaw;
@@ -261,7 +262,7 @@ export class Door {
     knob2.position.z = -0.05;
     this.pivot.add(knob, knob2);
     this.pivot.position.copy(hinge);
-    ctx.b.scene.add(this.pivot);
+    ctx.b.movel(this.pivot);
 
     const R = ctx.b.physics.R;
     this.body = ctx.b.physics.world.createRigidBody(
@@ -408,7 +409,7 @@ export class TubeTV {
     const bombril = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 5), ctx.b.mat('#b8b8b0', { metalness: 0.5, roughness: 0.9 }));
     bombril.position.set(-0.26, 1.06, -0.2);
     g.add(body, back, screen, knob, knob2, ant, ant2, bombril);
-    ctx.b.scene.add(g);
+    ctx.b.movel(g);
     this.glow = new LuzDeDentro('#9fb8ff', 0, 4, 2);
     this.glow.position.copy(pos).add(v(Math.sin(yaw) * 0.6, 0.35, Math.cos(yaw) * 0.6));
     this.sound = ctx.audio.loop('tv', pos, 0.35, 9);
@@ -573,7 +574,7 @@ export class StandFan {
     base.position.copy(pos).add(v(0, 0.025, 0));
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.1), m);
     pole.position.copy(pos).add(v(0, 0.6, 0));
-    ctx.b.scene.add(base, pole);
+    ctx.b.fixa(base, pole);
     this.head.position.copy(pos).add(v(0, 1.2, 0));
     this.head.rotation.y = yaw;
     const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.16, 12), m);
@@ -591,8 +592,9 @@ export class StandFan {
       this.blades.add(holder);
     }
     this.blades.position.z = 0.04;
+    juntaObjeto(this.blades);
     this.head.add(this.blades);
-    ctx.b.scene.add(this.head);
+    ctx.b.movel(this.head, [this.blades]);
     ctx.b.physics.world.createCollider(ctx.b.physics.R.ColliderDesc.cylinder(0.6, 0.2).setTranslation(pos.x, pos.y + 0.6, pos.z));
     this.sound = ctx.audio.loop('fan', this.head.position, 0.5, 8);
     ctx.meter?.add(60, pos, () => this.speed > 0, () => this.set(0));
@@ -651,7 +653,7 @@ export function radio(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
     g.add(s, cone);
   }
   g.add(body, display);
-  ctx.b.scene.add(g);
+  ctx.b.movel(g);
   const sound = ctx.audio.loop('radio', pos, 0.55, 14);
   let on = false;
   const dispMat = display.material as THREE.MeshBasicMaterial;
@@ -699,7 +701,8 @@ export function faucet(ctx: PropCtx, spout: THREE.Vector3, yaw: number, name: st
   );
   water.position.copy(spout).add(v(0, -0.12, 0));
   water.visible = false;
-  ctx.b.scene.add(neck, arm, handle, water);
+  ctx.b.fixa(neck, arm);
+  ctx.b.scene.add(handle, water);
   const sound = ctx.audio.loop('water', spout, 0.35, 8);
   let open = false;
   ctx.ix.add({
@@ -758,7 +761,7 @@ export function shower(ctx: PropCtx, head: THREE.Vector3, floorY: number): void 
   const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.9), ctx.b.mat('#1a1a1a'));
   wire.position.copy(head).add(v(-0.3, 0.5, 0.05));
   wire.rotation.z = 0.3;
-  ctx.b.scene.add(body, pipe, wire);
+  ctx.b.fixa(body, pipe, wire);
 
   const N = 220;
   const pos = new Float32Array(N * 3);
@@ -858,7 +861,8 @@ export function stove(ctx: PropCtx, pos: THREE.Vector3, yaw: number): { lit: () 
     const flame = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.08, 12, 1, true), flameMat);
     flame.position.copy(p).add(v(0, 0.04, 0));
     flame.visible = false;
-    ctx.b.scene.add(ring, flame);
+    ctx.b.fixa(ring);
+    ctx.b.scene.add(flame);
     flames.push(flame);
   }
   // panela na boca da frente
@@ -928,7 +932,8 @@ export function fridge(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
   const melonTop = new THREE.Mesh(new THREE.CircleGeometry(0.13, 12), ctx.b.mat('#e0443a'));
   melonTop.rotation.x = -Math.PI / 2;
   melonTop.position.set(mx, pos.y + 0.751, mz);
-  ctx.b.scene.add(bottle, melon, melonTop);
+  ctx.b.scene.add(bottle);
+  ctx.b.fixa(melon, melonTop);
 
   // porta com dobradiça do lado esquerdo (visto de frente)
   const pivot = new THREE.Group();
@@ -943,7 +948,7 @@ export function fridge(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
   const magnet = new THREE.Mesh(new THREE.CircleGeometry(0.04, 10), ctx.b.mat('#ffd21f'));
   magnet.position.set(0.3, 1.3, 0.051);
   pivot.add(door, handle, magnet);
-  ctx.b.scene.add(pivot);
+  ctx.b.movel(pivot);
   const light = new LuzDeDentro('#eaf6ff', 0, 1.6, 2);
   const [lx, lz] = ctx.b.toWorld(f, 0, 0.1);
   light.position.set(lx, pos.y + 1.4, lz);
@@ -1028,7 +1033,7 @@ export function clayFilter(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void 
   tap.rotation.y = yaw;
   const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.08, 10), ctx.b.mat('#e2c64a', { metalness: 0.6, roughness: 0.3 }));
   cup.position.copy(pos).add(v(Math.cos(yaw) * 0.22, 0.04 + 0.0, -Math.sin(yaw) * 0.22));
-  ctx.b.scene.add(top, lid, bottom, tap, cup);
+  ctx.b.fixa(top, lid, bottom, tap, cup);
   ctx.ix.add({
     name: 'Filtro de barro',
     pos: pos.clone().add(v(Math.sin(yaw) * 0.5, 0.4, Math.cos(yaw) * 0.5)),
@@ -1097,7 +1102,7 @@ export function wardrobe(ctx: PropCtx, pos: THREE.Vector3, yaw: number, outfits:
       mirror.position.set(-W / 4, (H - 0.12) / 2 + 0.1, 0.032);
       pivot.add(mirror);
     }
-    ctx.b.scene.add(pivot);
+    ctx.b.movel(pivot);
     leaves.push(pivot);
   }
 

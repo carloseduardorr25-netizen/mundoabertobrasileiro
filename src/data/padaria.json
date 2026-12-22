@@ -60,20 +60,20 @@
     }
   },
   "fregueses": [
-    "Dona Maria",
-    "Seu Raimundo",
-    "Toinho",
-    "Dona Francisca",
-    "Chiquinho",
-    "Neide",
-    "Seu Valdir",
-    "Cleide",
-    "Dona Socorro",
-    "Zezinho",
-    "Seu Expedito",
-    "Lúcia",
-    "Galego",
-    "Dona Rita"
+    { "nome": "Dona Maria", "jeito": "senhora" },
+    { "nome": "Seu Raimundo", "jeito": "senhor" },
+    { "nome": "Toinho", "jeito": "rapaz" },
+    { "nome": "Dona Francisca", "jeito": "senhora" },
+    { "nome": "Chiquinho", "jeito": "rapaz" },
+    { "nome": "Neide", "jeito": "moça" },
+    { "nome": "Seu Valdir", "jeito": "senhor" },
+    { "nome": "Cleide", "jeito": "moça" },
+    { "nome": "Dona Neuza", "jeito": "senhora" },
+    { "nome": "Zezinho", "jeito": "rapaz" },
+    { "nome": "Seu Expedito", "jeito": "senhor" },
+    { "nome": "Lúcia", "jeito": "moça" },
+    { "nome": "Galego", "jeito": "rapaz" },
+    { "nome": "Dona Rita", "jeito": "senhora" }
   ],
   "falas": {
     "feliz": [

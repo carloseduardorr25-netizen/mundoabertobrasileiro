@@ -87,6 +87,11 @@ export interface CityOptions {
   buildBudget?: number;
 }
 
+/** Além desta distância (m), as ruas do bloco são desenhadas sem a lateral do meio-fio e sem as saias. */
+const LONGE = 80;
+/** Quanto o chão de longe desce (m), para nunca passar por cima das ruas. */
+const DESCE_LONGE = 0.03;
+
 /** Colisores de casas, muros, árvores e postes criados por quadro (o resto fica para os próximos). */
 const COLLIDERS_PER_FRAME = 120;
 
@@ -404,6 +409,71 @@ function densify(r: Float32Array, L: number): { x: number[]; z: number[] } {
   return { x, z };
 }
 
+/**
+ * O chão do bloco visto de longe: junta de 4 em 4 (e de 2 em 2) os quadrados da grade onde ele é
+ * quase plano. A de longe passa no máximo 3 cm por cima da de perto, e o bloco inteiro desce esses
+ * 3 cm quando ela aparece (senão furaria as ruas). Na divisa usa os mesmos pontos, para não abrir
+ * fresta com o bloco vizinho.
+ */
+function chaoDeLonge(n: number, alt: (i: number, j: number) => number, g: Geo): void {
+  const ABAIXO = 0.2;
+  const w = n + 1;
+  /** O quadrado de lado `s` pode virar um só? */
+  const plano = (i: number, j: number, s: number): boolean => {
+    const a = alt(i, j);
+    const b = alt(i, j + s);
+    const c = alt(i + s, j);
+    const e = alt(i + s, j + s);
+    for (let p = 0; p <= s; p++) {
+      for (let q = 0; q <= s; q++) {
+        const u = q / s;
+        const v = p / s;
+        // a mesma diagonal da versão de perto
+        const y = u + v <= 1 ? a + (b - a) * u + (c - a) * v : e + (c - e) * (1 - u) + (b - e) * (1 - v);
+        const dif = y - alt(i + p, j + q);
+        if (dif > DESCE_LONGE || dif < -ABAIXO) return false;
+      }
+    }
+    return true;
+  };
+  const dono = new Uint8Array(n * n);
+  const folhas: [number, number, number][] = [];
+  const usado = new Uint8Array(w * w);
+  for (const s of [4, 2, 1]) {
+    for (let i = 0; i + s <= n; i += s) {
+      for (let j = 0; j + s <= n; j += s) {
+        if (dono[i * n + j] || dono[(i + s - 1) * n + j + s - 1] || (s > 1 && !plano(i, j, s))) continue;
+        for (let p = 0; p < s; p++) for (let q = 0; q < s; q++) dono[(i + p) * n + j + q] = 1;
+        folhas.push([i, j, s]);
+        usado[i * w + j] = usado[i * w + j + s] = usado[(i + s) * w + j] = usado[(i + s) * w + j + s] = 1;
+      }
+    }
+  }
+  for (let k = 0; k <= n; k++) usado[k] = usado[n * w + k] = usado[k * w] = usado[k * w + n] = 1;
+  const volta: number[] = [];
+  for (const [i, j, s] of folhas) {
+    const a = i * w + j;
+    const b = a + s;
+    const c = a + s * w;
+    const e = c + s;
+    // os pontos dos vizinhos menores que caem no meio dos lados também entram
+    volta.length = 0;
+    if (s > 1) {
+      for (let q = 0; q < s; q++) if (usado[c + q]) volta.push(c + q);
+      for (let p = s; p > 0; p--) if (usado[a + p * w + s]) volta.push(a + p * w + s);
+      for (let q = s; q > 0; q--) if (usado[a + q]) volta.push(a + q);
+      for (let p = 0; p < s; p++) if (usado[a + p * w]) volta.push(a + p * w);
+    }
+    if (volta.length <= 4) {
+      g.t(a, c, b);
+      g.t(b, c, e);
+      continue;
+    }
+    const meio = a + (s / 2) * w + s / 2;
+    for (let k = 0; k < volta.length; k++) g.t(meio, volta[k], volta[(k + 1) % volta.length]);
+  }
+}
+
 /** Distância (m) de um ponto a um retângulo (0 dentro). */
 function distRet(r: { x0: number; z0: number; x1: number; z1: number }, x: number, z: number): number {
   return Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1));
@@ -647,7 +717,15 @@ export class City {
     const up = y === undefined ? 0 : Math.max(0, y - this.data.heightAt(x, z) - 12);
     for (const b of this.blocks.values()) {
       for (const t of b.pedacos) if (t.mesh) t.mesh.visible = Math.hypot(distRet(t, x, z), up) <= dr;
-      if (b.wires) b.wires.visible = Math.hypot(this.distBloco(b, x, z), up) <= wr;
+      const d = Math.hypot(this.distBloco(b, x, z), up);
+      if (b.wires) b.wires.visible = d <= wr;
+      // de longe, as ruas perdem a lateral do meio-fio (menos de um ponto da tela)
+      if (b.surface) b.surface.geometry.setDrawRange(0, d > LONGE ? b.surface.geometry.userData.longe : Infinity);
+      const chao = b.terrain.geometry;
+      if (d > LONGE) chao.setDrawRange(0, chao.userData.longe);
+      else chao.setDrawRange(chao.userData.longe, Infinity);
+      b.terrain.matrix.elements[13] = d > LONGE ? -DESCE_LONGE : 0;
+      if (b.props) b.props.geometry.setDrawRange(0, d > 2 * LONGE ? b.props.geometry.userData.longe : Infinity);
     }
   }
 
@@ -944,6 +1022,9 @@ export class City {
       }
     }
     const w = n + 1;
+    // primeiro os triângulos de quando o bloco está longe, depois os de perto (ver `updateDetail`)
+    chaoDeLonge(n, (i, j) => H[(i0 + i) * d.nx + j0 + j], g);
+    const longe = g.i.length;
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < n; j++) {
         const a = i * w + j;
@@ -955,7 +1036,10 @@ export class City {
         g.t(b, c, e);
       }
     }
-    return g.geometry()!;
+    const geo = g.geometry()!;
+    geo.userData.longe = longe;
+    geo.setDrawRange(longe, Infinity);
+    return geo;
   }
 
   // ---------------------------------------------------------------- vias
@@ -1121,7 +1205,7 @@ export class City {
     const segs = this.segs.get(key);
     if (!segs) return;
     const d = this.data;
-    const ms = new Mason(g, null);
+    const ms = new Mason(g, null, true);
     for (let q = 0; q < segs.length; q += 2) {
       if (q % 160 === 158) yield;
       const vi = segs[q];
@@ -1416,11 +1500,11 @@ export class City {
         const iB0 = g.v(x0, b0y, z0, nx, 0, nz, 1, 1, 1, run / Tc, 0, Lc);
         const iB1 = g.v(x1, b1y, z1, nx, 0, nz, 1, 1, 1, (run + len) / Tc, 0, Lc);
         if (outRight) {
-          g.t(iT0, iT1, iB0);
-          g.t(iT1, iB1, iB0);
+          g.tPerto(iT0, iT1, iB0);
+          g.tPerto(iT1, iB1, iB0);
         } else {
-          g.t(iT0, iB0, iT1);
-          g.t(iT1, iB0, iB1);
+          g.tPerto(iT0, iB0, iT1);
+          g.tPerto(iT1, iB0, iB1);
         }
         if (solid && curb !== null) {
           const s0 = solid.add(x0, t0y, z0);
@@ -1440,14 +1524,27 @@ export class City {
   /**
    * Pontes (calçada ou guarda-rodas, mureta, a laje vista de lado e de baixo, os encontros nas
    * margens) e as bocas das galerias. O asfalto da ponte é a faixa da própria via; aqui vai só a
-   * colisão dele. Tudo numa malha e num colisor só, para a cidade inteira.
+   * colisão dele. Cada ponte e cada galeria é uma malha (a tela só desenha as que aparecem); o
+   * colisor é um só para a cidade inteira.
    */
   private buildBridges(): void {
     const d = this.data;
     if (!d.bridges.length && !d.culverts.length) return;
-    const g = new Geo();
     const solid = new Solid();
-    const ms = new Mason(g, solid);
+    let g = new Geo();
+    let ms = new Mason(g, solid);
+    const entrega = (nome: string) => {
+      const geo = g.geometry();
+      g = new Geo();
+      ms = new Mason(g, solid);
+      if (!geo) return;
+      const mesh = new THREE.Mesh(geo, this.surfaceMat);
+      mesh.name = nome;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.matrixAutoUpdate = false;
+      this.scene.add(mesh);
+    };
     const pt = { x: 0, z: 0, dx: 0, dz: 0 };
     for (const b of d.bridges) {
       const v = b.via;
@@ -1528,6 +1625,7 @@ export class City {
         const th = 0.6;
         ms.box(pt.x - pt.dx * dir * (th / 2), pt.z - pt.dz * dir * (th / 2), Math.min(low, b.water) - 0.9, yDeck - 0.06, pt.dx, pt.dz, th / 2, half, 'cimento', CONCRETE);
       }
+      entrega('ponte');
     }
     // galerias: cabeceira de concreto com a boca escura onde o riacho sai de baixo da rua
     for (const c of d.culverts) {
@@ -1548,15 +1646,7 @@ export class City {
         const hi = m.level + 0.55;
         ms.face([ox - vx * bw, lo, oz - vz * bw], [ox + vx * bw, lo, oz + vz * bw], [ox + vx * bw, hi, oz + vz * bw], [ox - vx * bw, hi, oz - vz * bw], ux, uz, 'cimento', CULVERT_DARK, false);
       }
-    }
-    const geo = g.geometry();
-    if (geo) {
-      const mesh = new THREE.Mesh(geo, this.surfaceMat);
-      mesh.name = 'pontes';
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      mesh.matrixAutoUpdate = false;
-      this.scene.add(mesh);
+      entrega('galeria');
     }
     if (solid.i.length) {
       const R = this.physics.R;
