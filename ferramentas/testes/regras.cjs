@@ -38,7 +38,7 @@ const REGRAS = [
     return ok;
   }, nome, { timeout: 40000 }).then(() => true, () => false);
   const falta = [];
-  for (const nome of ['fusca', 'moto_50cc', 'bicicleta', 'carro_popular']) {
+  for (const nome of ['fusca', 'cinquentinha', 'bicicleta', 'carro_popular']) {
     // o carro popular só existe no trânsito: chega perto de um
     if (nome === 'carro_popular') await page.evaluate(() => {
       const g = window.__game, c = g.traffic.cars[0].group.position;

@@ -1,7 +1,7 @@
 # Bairro Real: plano do mapa
 
 > Documento de planejamento do mapa novo, feito a partir da imagem de referência "Bairro 2000 – Mapa Completo – Versão 2.0".
-> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1, 2 e 3a prontas; a próxima é a 3b, quando for pedida.**
+> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1, 2 e 3a prontas. Da 3b saíram os 3 primeiros veículos, que esperam aprovação do estilo.**
 
 O plano tem duas partes:
 
@@ -23,7 +23,7 @@ O plano tem duas partes:
 | Escala | **1 unidade = 1 m**. Eixos: x para leste, z para sul, y para cima |
 | Visual | **O mais realista possível**, dentro do limite do celular |
 | Ilha da lagoa | **Sem passarela.** Chega-se de pedalinho, barquinho, lancha ou helicóptero, que entram junto com os veículos (3b) |
-| Veículos | **Feitos do zero em código** na 3b, com **nomes parecidos, mas inventados**. Os modelos 3D de hoje ficam só até lá |
+| Veículos | **Feitos do zero em código** na 3b, com **nomes parecidos, mas inventados**. Já são assim a Magrela, a Cinquentinha e o Fusquete; o modelo 3D dos carros da avenida fica só até o Unico |
 | Caminhões | Dois: um pequeno, tipo HR, e um grande |
 
 ---
@@ -333,7 +333,7 @@ O teste `limite.cjs` mede mais 40 ruas espalhadas pela cidade, e nenhuma passa d
 | 1 | Terreno e ruas | Pronta e revisada |
 | 2 | Lotes, casas, árvores e postes | Pronta e revisada |
 | 3a | Casa, bodega, padaria e lojas dentro da Vila Nova | Pronta |
-| **3b** | **27 veículos feitos em código** | **Próxima** |
+| **3b** | **27 veículos feitos em código** | **3 prontos, esperando aprovação do estilo** |
 | 4 | Varandas e letreiros | |
 | 5 | Trânsito e ônibus | |
 | 6 | Serviços e moradores | |
@@ -439,14 +439,32 @@ A lista de 23 tinha 22 nomes. Com um caminhão a mais, os 3 barcos e o helicópt
 | 26 | Lancha | Lancha | Lagoa e ilha, mais rápida | Compra ou aluguel |
 | 27 | Helicóptero | Helicóptero | Voa pela cidade e pousa na ilha | No alto de um prédio |
 
-Os nomes, os preços e o jeito de conseguir são ideias: dá para mudar tudo antes de começar a 3b.
+Os nomes, os preços e o jeito de conseguir são ideias: dá para mudar tudo antes de fazer cada um.
+
+**Teste de estilo (pronto): Magrela, Cinquentinha e Fusquete**
+
+| Veículo | O que tem |
+|---|---|
+| Fusquete 1300 | Lataria curva com vincos e frestas, bancos, painel, volante, pedais, para-choque cromado, calota e placa |
+| Cinquentinha Jangada 50 | Escudo creme, motor com aletas, corrente, escapamento, molas, raios, cavalete, espelhos e selim costurado |
+| Magrela | Quadro de tubo curvo, raios, corrente, catraca, pedais, selim de molas, bagageiro e campainha |
+
+- As partes que se mexem (rodas, guidão, volante, pedais, para-lama da frente) giram de verdade, e o personagem alcança o apoio certo com as mãos e os pés.
+- A pintura reflete o céu da hora e escurece embaixo e nas frestas.
+- Cada um é desenhado em uma ou duas partes, seja qual for o detalhe, para não pesar no celular.
+
+| Triângulos | Computador, de perto | Celular, de perto | Longe |
+|---|---|---|---|
+| Fusquete | 29 mil | 16 mil | 1,7 mil |
+| Cinquentinha | 18 mil (antes 50 mil) | 10 mil | 1,6 mil |
+| Magrela | 11 mil | 6 mil | 1,2 mil |
 
 **Como vai ser feito**
 
 - Todos são **desenhados do zero em código**, sem usar os modelos 3D enviados antes.
-- Primeiro saem o Fusca, a Cinquentinha e a bicicleta simples, para aprovar o estilo. Só depois vêm os outros.
-- Cada veículo é uma ficha: medidas, peças, cores, motor, lugares e uso. Um só código monta e dirige todos.
-- Cada um tem uma versão detalhada de perto, uma simples de longe e física leve. A Cinquentinha de hoje tem uns 50 mil triângulos; a meta é uns 10 mil.
+- Primeiro saíram o Fusca, a Cinquentinha e a bicicleta simples, para aprovar o estilo. Só depois da aprovação vêm os outros 24.
+- Cada veículo é uma ficha: medidas, peças, cores, motor, lugares e uso. Um só código monta e dirige todos (`src/vehicles/oficina/`).
+- Cada um tem uma versão detalhada de perto, uma simples de longe e física leve. A meta é de uns 10 mil triângulos no celular.
 - Barcos só andam na água; o helicóptero usa os controles do voo.
 
 ### 4. Varandas e letreiros

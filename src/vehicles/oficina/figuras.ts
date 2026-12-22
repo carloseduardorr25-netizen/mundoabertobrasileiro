@@ -1,0 +1,393 @@
+import * as THREE from 'three';
+
+/**
+ * Folha de figuras dos veículos, desenhada na hora: placa, velocímetro, letreiros, borracha do
+ * pneu, tecido do banco. Tudo numa imagem só, para cada veículo ser um desenho só.
+ */
+const LADO = 1024;
+/** Lugar de cada figura na folha (x, y, largura, altura em pontos, a partir de cima). */
+const LUGAR = {
+  liso: [8, 8, 16, 16],
+  placaCarro: [40, 8, 256, 96],
+  placaMoto: [304, 8, 160, 128],
+  velocimetro: [480, 8, 224, 224],
+  piso: [712, 8, 128, 128],
+  pisoMoto: [848, 8, 128, 128],
+  lateralPneu: [40, 144, 128, 96],
+  banco: [176, 144, 192, 192],
+  grade: [376, 144, 96, 96],
+  letreiroFusca: [8, 352, 384, 96],
+  letreiroMotor: [400, 352, 160, 64],
+  letreiroMoto: [568, 352, 384, 96],
+  letreiroBici: [8, 456, 512, 96],
+  emblema: [712, 144, 160, 160],
+  sombra: [528, 456, 256, 256],
+  farol: [792, 456, 192, 192],
+  lanterna: [8, 560, 160, 160],
+  painelMoto: [176, 560, 256, 160],
+  corrente: [440, 560, 64, 64],
+  faixaMoto: [8, 728, 512, 96],
+  borracha: [440, 632, 64, 64],
+} as const;
+export type NomeFigura = keyof typeof LUGAR;
+
+/** Lugar de cada figura em u, v (com meio ponto de folga). */
+export const FIGURA = Object.fromEntries(
+  Object.entries(LUGAR).map(([k, [x, y, w, h]]) => [k, [(x + 1) / LADO, 1 - (y + h - 1) / LADO, (x + w - 1) / LADO, 1 - (y + 1) / LADO]]),
+) as Record<NomeFigura, [number, number, number, number]>;
+
+type G = CanvasRenderingContext2D;
+type Desenho = (g: G, w: number, h: number) => void;
+
+function sorte(s: number): () => number {
+  return () => (s = (s * 16807) % 2147483647) / 2147483647;
+}
+
+function texto(g: G, t: string, x: number, y: number, larg: number): void {
+  const m = g.measureText(t).width;
+  g.save();
+  g.translate(x, y);
+  if (m > larg) g.scale(larg / m, 1);
+  g.fillText(t, 0, 0);
+  g.restore();
+}
+
+function placa(g: G, w: number, h: number, cidade: string, a: string, b: string, duas: boolean): void {
+  g.fillStyle = '#b9bcbd';
+  g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#3a3c3e';
+  g.lineWidth = 3;
+  g.strokeRect(5, 5, w - 10, h - 10);
+  g.fillStyle = '#17181a';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = `bold ${duas ? 17 : 16}px Arial, sans-serif`;
+  texto(g, cidade, w / 2, duas ? 21 : 18, w - 24);
+  g.font = `bold ${duas ? 50 : 58}px "Arial Narrow", Arial, sans-serif`;
+  if (duas) {
+    texto(g, a, w / 2, 56, w - 40);
+    texto(g, b, w / 2, 102, w - 20);
+  } else texto(g, `${a} ${b}`, w / 2, 60, w - 28);
+}
+
+const DESENHO: Record<NomeFigura, Desenho> = {
+  liso: (g, w, h) => {
+    g.fillStyle = '#fff';
+    g.fillRect(-4, -4, w + 8, h + 8);
+  },
+  placaCarro: (g, w, h) => placa(g, w, h, 'CE - FORTALEZA', 'HUX', '1978', false),
+  placaMoto: (g, w, h) => placa(g, w, h, 'CE - FORTALEZA', 'HWB', '5050', true),
+  velocimetro: (g, w) => {
+    const c = w / 2;
+    g.fillStyle = '#0c0d0e';
+    g.beginPath();
+    g.arc(c, c, c, 0, 7);
+    g.fill();
+    g.translate(c, c);
+    g.fillStyle = '#eef0ea';
+    g.strokeStyle = '#eef0ea';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = 'bold 19px Arial, sans-serif';
+    for (let k = 0; k <= 28; k++) {
+      const a = Math.PI * (0.78 + (1.44 * k) / 28);
+      const gr = k % 4 === 0;
+      g.lineWidth = gr ? 4 : 2;
+      g.beginPath();
+      g.moveTo(Math.cos(a) * (c - 8), Math.sin(a) * (c - 8));
+      g.lineTo(Math.cos(a) * (c - (gr ? 24 : 17)), Math.sin(a) * (c - (gr ? 24 : 17)));
+      g.stroke();
+      if (gr) g.fillText(String(k * 5), Math.cos(a) * (c - 40), Math.sin(a) * (c - 40));
+    }
+    g.font = '13px Arial, sans-serif';
+    g.fillText('km/h', 0, -26);
+    g.fillStyle = '#e7e2cf';
+    g.fillRect(-32, 22, 64, 17);
+    g.fillStyle = '#111';
+    g.font = 'bold 15px monospace';
+    g.fillText('084 371', 0, 31);
+    g.fillStyle = '#d8411f';
+    g.rotate(Math.PI * 0.78);
+    g.fillRect(-14, -3, c - 16, 6);
+    g.fillStyle = '#222';
+    g.beginPath();
+    g.arc(0, 0, 13, 0, 7);
+    g.fill();
+  },
+  // um gomo do piso do pneu (repete em volta): os sulcos são escuros
+  piso: (g, w, h) => {
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#5a5a5a';
+    for (const y of [0.24, 0.41, 0.59, 0.76]) {
+      g.beginPath();
+      for (let x = 0; x <= 8; x++) g.lineTo((x / 8) * w, h * y - 4 + (x % 2 ? 7 : 0));
+      for (let x = 8; x >= 0; x--) g.lineTo((x / 8) * w, h * y + 4 + (x % 2 ? 7 : 0));
+      g.fill();
+    }
+    g.lineWidth = 5;
+    g.strokeStyle = '#6a6a6a';
+    for (let x = 0; x < 4; x++) {
+      for (const [y0, y1] of [[0, 0.17], [0.83, 1]]) {
+        g.beginPath();
+        g.moveTo(((x + 0.5) / 4) * w, y0 * h);
+        g.lineTo(((x + 0.7) / 4) * w, y1 * h);
+        g.stroke();
+      }
+    }
+  },
+  pisoMoto: (g, w, h) => {
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#5a5a5a';
+    g.lineWidth = 9;
+    for (let x = -1; x < 3; x++) {
+      g.beginPath();
+      g.moveTo(((x + 0.1) / 2) * w, 0);
+      g.lineTo(((x + 0.75) / 2) * w, h * 0.42);
+      g.moveTo(((x + 0.6) / 2) * w, h);
+      g.lineTo(((x + 1.25) / 2) * w, h * 0.58);
+      g.stroke();
+    }
+    g.lineWidth = 6;
+    g.beginPath();
+    g.moveTo(0, h / 2);
+    g.lineTo(w, h / 2);
+    g.stroke();
+  },
+  lateralPneu: (g, w, h) => {
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#c9c9c9';
+    g.fillRect(0, h * 0.2, w, 3);
+    g.fillRect(0, h * 0.8, w, 2);
+  },
+  banco: (g, w, h) => {
+    const r = sorte(11);
+    g.fillStyle = '#f4f4f4';
+    g.fillRect(0, 0, w, h);
+    // napa com gomos costurados
+    for (let k = 0; k < 6; k++) {
+      const x = ((k + 0.5) / 6) * w;
+      const l = g.createLinearGradient(x - w / 12, 0, x + w / 12, 0);
+      l.addColorStop(0, 'rgba(0,0,0,0.42)');
+      l.addColorStop(0.16, 'rgba(0,0,0,0.04)');
+      l.addColorStop(0.84, 'rgba(0,0,0,0.04)');
+      l.addColorStop(1, 'rgba(0,0,0,0.42)');
+      g.fillStyle = l;
+      g.fillRect(x - w / 12, 0, w / 6, h);
+    }
+    for (let k = 0; k < 1500; k++) {
+      g.fillStyle = `rgba(0,0,0,${0.03 + r() * 0.07})`;
+      g.fillRect(r() * w, r() * h, 1.6, 1.6);
+    }
+  },
+  grade: (g, w, h) => {
+    g.fillStyle = '#9a9a9a';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#0e0e0e';
+    for (let y = 0; y < 6; y++) g.fillRect(4, (y / 6) * h + 4, w - 8, h / 12);
+  },
+  letreiroFusca: (g, w, h) => {
+    g.fillStyle = '#fff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = 'italic bold 76px "Brush Script MT", "Segoe Script", cursive, serif';
+    texto(g, 'Fusquete', w / 2, h / 2 + 2, w - 16);
+  },
+  letreiroMotor: (g, w, h) => {
+    g.fillStyle = '#fff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = 'italic bold 56px Georgia, serif';
+    texto(g, '1300', w / 2, h / 2 + 2, w - 12);
+  },
+  letreiroMoto: (g, w, h) => {
+    g.fillStyle = '#fff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = 'italic 900 62px "Arial Black", Arial, sans-serif';
+    texto(g, 'JANGADA 50', w / 2, h / 2 + 2, w - 16);
+  },
+  letreiroBici: (g, w, h) => {
+    g.fillStyle = '#fff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = 'italic 900 70px "Arial Black", Arial, sans-serif';
+    g.letterSpacing = '6px';
+    texto(g, 'MAGRELA', w / 2, h / 2 + 3, w - 24);
+  },
+  // emblema inventado: jangada com a vela, num círculo
+  emblema: (g, w) => {
+    const c = w / 2;
+    g.strokeStyle = '#fff';
+    g.fillStyle = '#fff';
+    g.lineWidth = 9;
+    g.beginPath();
+    g.arc(c, c, c - 8, 0, 7);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(c - 6, 28);
+    g.quadraticCurveTo(c + 52, 60, c + 46, 96);
+    g.lineTo(c - 6, 96);
+    g.fill();
+    g.fillRect(c - 16, 24, 6, 78);
+    g.beginPath();
+    g.moveTo(34, 106);
+    g.lineTo(w - 32, 106);
+    g.lineTo(w - 46, 122);
+    g.lineTo(48, 122);
+    g.fill();
+  },
+  // mancha macia no chão, embaixo do veículo
+  sombra: (g, w, h) => {
+    const d = g.createImageData(w, h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const a = Math.abs((x / (w - 1)) * 2 - 1);
+        const b = Math.abs((y / (h - 1)) * 2 - 1);
+        const m = (t: number) => {
+          const q = Math.max(0, Math.min(1, (1 - t) / 0.42));
+          return q * q * (3 - 2 * q);
+        };
+        const i = (y * w + x) * 4;
+        d.data[i] = d.data[i + 1] = d.data[i + 2] = 255;
+        d.data[i + 3] = m(a) * m(b) * 255;
+      }
+    }
+    const t = document.createElement('canvas');
+    t.width = w;
+    t.height = h;
+    t.getContext('2d')!.putImageData(d, 0, 0);
+    g.drawImage(t, 0, 0);
+  },
+  // fundo do farol: espelho com riscos do vidro
+  farol: (g, w) => {
+    const c = w / 2;
+    const l = g.createRadialGradient(c, c * 0.8, 4, c, c, c);
+    l.addColorStop(0, '#ffffff');
+    l.addColorStop(0.18, '#f3f3ea');
+    l.addColorStop(0.3, '#8f959a');
+    l.addColorStop(0.62, '#dfe4e6');
+    l.addColorStop(1, '#7d8387');
+    g.fillStyle = l;
+    g.fillRect(0, 0, w, w);
+    g.lineWidth = 2;
+    for (let k = -9; k <= 9; k++) {
+      g.strokeStyle = k % 2 ? 'rgba(255,255,255,0.55)' : 'rgba(40,48,56,0.38)';
+      g.beginPath();
+      g.moveTo(c + k * 10, 0);
+      g.lineTo(c + k * 10, w);
+      g.stroke();
+    }
+    g.strokeStyle = 'rgba(40,48,56,0.3)';
+    for (const y of [0.34, 0.66]) {
+      g.beginPath();
+      g.moveTo(0, w * y);
+      g.lineTo(w, w * y);
+      g.stroke();
+    }
+  },
+  // lanterna redonda: freio vermelho, seta âmbar em cima e ré branca no meio
+  lanterna: (g, w) => {
+    const c = w / 2;
+    g.fillStyle = '#b3140f';
+    g.fillRect(0, 0, w, w);
+    g.fillStyle = '#e8820e';
+    g.fillRect(0, 0, w, w * 0.36);
+    g.fillStyle = '#e9e6df';
+    g.fillRect(w * 0.34, w * 0.62, w * 0.32, w * 0.2);
+    g.fillStyle = 'rgba(0,0,0,0.5)';
+    g.fillRect(0, w * 0.35, w, 4);
+    g.strokeStyle = 'rgba(255,255,255,0.16)';
+    g.lineWidth = 2;
+    for (let r = 10; r < c; r += 10) {
+      g.beginPath();
+      g.arc(c, c, r, 0, 7);
+      g.stroke();
+    }
+  },
+  painelMoto: (g, w, h) => {
+    g.fillStyle = '#101112';
+    g.fillRect(0, 0, w, h);
+    g.save();
+    g.translate(w * 0.36, h * 0.56);
+    g.strokeStyle = g.fillStyle = '#f1f1ea';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = 'bold 14px Arial, sans-serif';
+    for (let k = 0; k <= 16; k++) {
+      const a = Math.PI * (0.85 + (1.3 * k) / 16);
+      const gr = k % 4 === 0;
+      g.lineWidth = gr ? 4 : 2;
+      g.beginPath();
+      g.moveTo(Math.cos(a) * 66, Math.sin(a) * 66);
+      g.lineTo(Math.cos(a) * (gr ? 54 : 59), Math.sin(a) * (gr ? 54 : 59));
+      g.stroke();
+      if (gr) g.fillText(String(k * 5), Math.cos(a) * 40, Math.sin(a) * 40);
+    }
+    g.fillStyle = '#e0451f';
+    g.rotate(Math.PI * 0.85);
+    g.fillRect(-8, -2, 58, 4);
+    g.restore();
+    for (const [y, cor, t] of [[0.24, '#2faa4a', 'N'], [0.5, '#2f7fd0', 'O'], [0.76, '#e8a11c', '<>']] as const) {
+      g.fillStyle = cor;
+      g.beginPath();
+      g.arc(w * 0.84, h * y, 13, 0, 7);
+      g.fill();
+      g.fillStyle = '#fff';
+      g.font = 'bold 13px Arial, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(t, w * 0.84, h * y + 1);
+    }
+  },
+  corrente: (g, w, h) => {
+    g.fillStyle = '#6f6a62';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#17150f';
+    for (let k = 0; k < 4; k++) g.fillRect((k / 4) * w + 6, h * 0.3, w / 4 - 12, h * 0.4);
+  },
+  faixaMoto: (g, w, h) => {
+    for (const [y, cor, a] of [[0.12, '#ffffff', 0.3], [0.46, '#f2b01e', 0.2], [0.7, '#e4572e', 0.14]] as const) {
+      g.fillStyle = cor;
+      g.beginPath();
+      g.moveTo(0, h * (y + a * 0.7));
+      g.lineTo(w * 0.86, h * y);
+      g.lineTo(w, h * (y - 0.1));
+      g.lineTo(w * 0.94, h * (y + a));
+      g.lineTo(0, h * (y + a));
+      g.fill();
+    }
+  },
+  borracha: (g, w, h) => {
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#8a8a8a';
+    for (let k = 0; k < 8; k++) g.fillRect(0, (k / 8) * h, w, h / 20);
+  },
+};
+
+let folha: THREE.CanvasTexture | null = null;
+
+export function folhaDeFiguras(): THREE.Texture {
+  if (folha) return folha;
+  const c = document.createElement('canvas');
+  c.width = c.height = LADO;
+  const g = c.getContext('2d')!;
+  for (const [nome, [x, y, w, h]] of Object.entries(LUGAR) as unknown as [NomeFigura, number[]][]) {
+    g.save();
+    g.translate(x, y);
+    if (nome !== 'liso') {
+      g.beginPath();
+      g.rect(0, 0, w, h);
+      g.clip();
+    }
+    DESENHO[nome](g, w, h);
+    g.restore();
+  }
+  folha = new THREE.CanvasTexture(c);
+  folha.colorSpace = THREE.SRGBColorSpace;
+  folha.anisotropy = 4;
+  return folha;
+}

@@ -98,14 +98,15 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
   - Aluguel de R$ 150 por mês (o primeiro vence seg 08/03). Atrasou: multa de R$ 2 por dia; 10 dias de atraso: cadeado na porta.
   - Conta de luz: o medidor conta o que fica ligado na casa (o chuveiro elétrico pesa!). Leitura no dia 11/03 e a cada 30 dias,
     vence 7 dias depois; 10 dias de atraso: a Celuz corta a luz (religação R$ 5).
-- **Veículos:**
-  - **Sua bicicleta** na calçada da casa: pedala, freia, dá uma ré curtinha, tem campainha; desce da calçada alta
+- **Veículos** (Magrela, Fusquete e Cinquentinha são desenhados do zero em código, sem modelo 3D pronto):
+  - **Sua Magrela**, a bicicleta na calçada da casa: pedala, freia, dá uma ré curtinha, tem campainha; desce da calçada alta
     e sobe pelos degraus. Pedalar cansa e dá sede.
-  - **Fusca do primo Joca** na rua de calçamento: motor com som de marchas, buzina, ré, freio de mão,
+  - **Fusquete do primo Joca** na rua de calçamento: motor com som de marchas, buzina, ré, freio de mão,
     faróis e lanternas acesos à noite, luz de freio. Sobe meio-fio baixo, mas não a calçada alta; bate em parede e poste.
-  - **Cinquentinha 50cc** parada na rua, perto da sua casa: motor de 50cc, buzina, inclina nas curvas,
+  - **Cinquentinha Jangada 50** parada na rua, perto da sua casa: motor de 50cc, buzina, inclina nas curvas,
     chega a uns 50 km/h no asfalto, sobe meio-fio baixo (não a calçada alta) e sofre na areia.
-    Modelo 3D enviado pelo jogador, na qualidade original (~50 mil triângulos) quando se olha de perto.
+  - As rodas, os raios, o guidão, o volante e os pedais se mexem de verdade, e o personagem segura o guidão e pisa no
+    pedal no lugar certo. Cada veículo tem quatro versões, da mais caprichada à mais simples, conforme a distância.
   - **Terrenos diferentes**: asfalto é liso e rápido; calçamento trepida e segura a velocidade;
     areia derrapa e prende (até a pé você anda um pouco mais devagar); calçada é para ir devagar.
   - **Semáforo** no cruzamento da avenida com a Rua do Calçamento, com linhas de parada. O HUD mostra a
@@ -113,9 +114,8 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
     (a polícia vai usar isso numa etapa futura).
   - **Trânsito na avenida**: carros que param no vermelho, mantêm distância do da frente, diminuem na lombada,
     param para você (a pé ou de veículo) e buzinam se você ficar no meio da pista.
-- **Modelos 3D** do Fusca, da bicicleta e dos carros da avenida, gerados no [Triverse](https://triverse.ai)
-  (licença CC BY 4.0). Cada veículo tem quatro versões, da inteira à mais simples, que trocam conforme a distância
-  (`public/models/leves.json`). Na parte 3b todos os veículos serão refeitos do zero em código.
+- **Carros da avenida:** por enquanto um só modelo 3D, gerado no [Triverse](https://triverse.ai) (licença CC BY 4.0).
+  Sai do jogo quando o carro popular for feito em código, na continuação da parte 3b.
 - Ao levantar de um assento encostado na parede, o personagem procura um lugar livre ao lado (não trava mais).
 - **Cadeiras e bancos da rua** (calçadas, praça, ponto de ônibus): dá para sentar em todos.
 - Bodega: rádio do Seu Zé (pede pra desligar), garrafão de água, sacos de arroz e feijão a granel, balança, interruptor do ventilador.
@@ -149,7 +149,7 @@ src/data         dados editáveis (horários, produtos, itens e efeitos, receita
 src/vehicles     bicicleta, moto, carro, semáforo e trânsito da avenida
 src/ui           HUD, menu, minimapa, mapa grande, medidor, painéis e estilos
 public/mapa      a cidade que o jogo carrega (feita por ferramentas/mapa)
-public/models    modelos 3D dos veículos
-ferramentas      gerador da cidade, versões leves dos modelos e testes automáticos
+public/models    modelo 3D dos carros da avenida
+ferramentas      gerador da cidade, estúdio de fotos dos veículos e testes automáticos
 docs             planos, prints da revisão e o arquivo completo da cidade
 ```

@@ -29,7 +29,7 @@ SAIDA=/tmp/fotos node vistas.cjs teste -150,100,60,0.6,-0.55,70
 | `limite.cjs` | O peso no celular contra o limite, nas 4 direções: os lugares do começo do jogo e mais ruas espalhadas pela cidade | `node limite.cjs 40` (quantas ruas), `node limite.cjs 40 1/2` (só metade), `node limite.cjs 0 1/1 16.5` (outra hora do dia), `node limite.cjs 0 1/2 18.5 2` (dia 2, com todas as lojas abertas), `LADOS=8 node limite.cjs` (8 direções em vez de 4) | `0 acima do limite` |
 | `andar.cjs` | O boneco sobe a pé todos os becos, escadarias e trilhas, da ponta mais baixa à mais alta | `node andar.cjs` (todos), `node andar.cjs beco`, `node andar.cjs todos 1/3` | 128 caminhos, todos completos |
 | `salvar.cjs` | O jogo salvo: volta igual depois de fechar a página, em outro aparelho, com arquivo estragado e com o mapa trocado | `node salvar.cjs` ou uma parte: `aparelho`, `veiculos`, `novo`, `internet` | `tudo certo` |
-| `regras.cjs` | O jogo aberto com as mesmas regras de segurança da página do aplicativo (não pode buscar nada de fora nem `data:`): os quatro modelos de veículo têm de chegar inteiros | `node regras.cjs` | `tudo certo` |
+| `regras.cjs` | O jogo aberto com as mesmas regras de segurança da página do aplicativo (não pode buscar nada de fora nem `data:`): os veículos têm de chegar inteiros | `node regras.cjs` | `tudo certo` |
 | `telas.cjs` | Todas as telas (começo, jogo, aviso, menu, voo, carro, bodega, compras, sacola, painéis das lojas, trabalho e mapa) num tamanho de celular: nada pode cobrir nada nem sair da tela. Sem número, usa 809×317, a área que sobra para o jogo dentro do aplicativo | `node telas.cjs`, `node telas.cjs 844 390`, `node telas.cjs 412 800` (em pé) | `tudo certo` |
 | `travadas.cjs` | Quantos desenhos a placa de vídeo prepara no meio do jogo (cada um trava a tela um instante). Tudo tem de ficar pronto na tela de carregar | `node travadas.cjs` | `tudo certo` |
 | `camera.cjs` | Poste, árvore e carro não podem puxar a câmera; parede não pode ficar entre ela e o personagem | `node camera.cjs 60` (quantos objetos) | nenhum puxou, nenhuma parede no meio |
@@ -46,7 +46,18 @@ SAIDA=/tmp/fotos node vistas.cjs teste -150,100,60,0.6,-0.55,70
 | `voo.cjs` | Voo no computador: decolar, subir, pousar (terra, água, perto da casa) e o mapa grande | `node voo.cjs` | `erros []` |
 | `voo-cel.cjs` | Voo e mapa no celular: botões, tocar no minimapa, pinça, marcar e voar até lá | `node voo-cel.cjs` | `erros []` |
 | `lados.cjs` | Entra e sai de cada veículo pelos dois lados | `node lados.cjs celular` | todos `entrou: true saiu: true` |
+| `maos.cjs` | As mãos chegam ao guidão ou ao volante e os pés aos pedais, com a direção reta e virada | `node maos.cjs` | `tudo certo` |
 | `carga.cjs` | Carrega o jogo e mede a cidade em volta do início | `node carga.cjs celular` | — |
 | `praca.cjs` | Pouso do voo em cima da praça perto da casa e controles de subir e descer | `node praca.cjs` | `erros []` |
 
 O `rua.cjs` aceita a região das vias no mapa (`vilanova`, `morro`, `centro`, `esperanca`, `praia`, `residencial`, `alto`, `jardim`, `palmeiras`, `lagoa`, `industrial`, `distrito`, `rural`, `serra`, `mata` ou `publica`) ou o id de uma via (por exemplo `av_quinze`). O número depois dos dois-pontos escolhe a via da lista e o seguinte, a fração do comprimento (0,5 = meio).
+
+## Fotos de estúdio dos veículos
+
+O [`estudio.cjs`](../veiculos/estudio.cjs) desenha só o veículo, sem abrir o jogo (uns 10 s), de qualquer lado e em qualquer das quatro versões:
+
+```bash
+node ferramentas/veiculos/estudio.cjs saida.png 2 960x600 '[{"veiculo":"fusca","volta":35,"nivel":0},{"veiculo":"bicicleta","volta":90,"nivel":1}]'
+```
+
+`volta` é o lado de onde se olha, em graus (0 = de frente); `nivel` vai de 0 (perto, no computador) a 3 (longe). Com `"modo":"verso"` as partes do avesso aparecem em rosa.

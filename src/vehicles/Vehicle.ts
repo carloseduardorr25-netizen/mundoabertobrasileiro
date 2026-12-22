@@ -6,10 +6,10 @@ import type { EngineSound } from '../core/Audio';
 import { GRUPO_FINO } from '../core/Physics';
 import type { Interactable } from '../interaction/Interaction';
 import type { Player, PoseAnchor } from '../player/Player';
-import type { Apoio } from '../player/CharacterModel';
 import { groundHeight, terrainAt, type TerrainInfo } from '../world/Terrain';
 import { LUZ } from '../world/city/luz';
-import { Carroceria, type LuzesDosVeiculos } from './models';
+import type { LuzesDosVeiculos } from './models';
+import { Feito } from './oficina';
 import { lista, num, type Dados } from '../core/Salvo';
 
 /**
@@ -43,7 +43,7 @@ const SPECS: Record<VehicleKind, Spec> = {
   bike: { half: [0.26, 0.5, 0.85], max: 8.5, reverse: 1.1, accel: 2.4, brake: 7, wheelBase: 1.05, steer: 0.45, seat: new THREE.Vector3(0, 1.02, -0.24), step: 0.36 },
   // cinquentinha 50cc: uns 55 km/h no asfalto, sobe meio-fio, empurra para trás
   moto: { half: [0.3, 0.55, 0.92], max: 15.5, reverse: 0.9, accel: 3.4, brake: 8.5, wheelBase: 1.22, steer: 0.5, seat: new THREE.Vector3(0, 0.76, -0.25), step: 0.3 },
-  car: { half: [0.8, 0.6, 1.98], max: 17.5, reverse: 4.5, accel: 4.2, brake: 10, wheelBase: 2.45, steer: 0.62, seat: new THREE.Vector3(0.36, 0.56, -0.15), step: 0.28 },
+  car: { half: [0.8, 0.6, 1.98], max: 17.5, reverse: 4.5, accel: 4.2, brake: 10, wheelBase: 2.45, steer: 0.62, seat: new THREE.Vector3(0.36, 0.43, -0.17), step: 0.28 },
 };
 
 const GRAVITY = -18;
@@ -75,7 +75,7 @@ export class Vehicle {
   readonly collider: RAPIER.Collider;
   private controller: RAPIER.KinematicCharacterController;
   readonly group = new THREE.Group();
-  private carroceria: Carroceria;
+  readonly feito: Feito;
   private engine: EngineSound | null = null;
   /** Direção (rad): frente = (sen, cos). */
   heading: number;
@@ -90,6 +90,8 @@ export class Vehicle {
   private roll = 0;
   private grounded = true;
   private pedal = 0;
+  /** Quanto as rodas já rodaram (rad). */
+  private roda = 0;
   private shakeT = 0;
   private bumpCool = 0;
   braking = false;
@@ -131,7 +133,7 @@ export class Vehicle {
     this.controller.setMaxSlopeClimbAngle((40 * Math.PI) / 180);
     this.controller.setSlideEnabled(true);
 
-    this.carroceria = new Carroceria(this.group, o.kind === 'car' ? 'fusca' : o.kind === 'moto' ? 'moto_50cc' : 'bicicleta');
+    this.feito = new Feito(this.group, o.kind === 'car' ? 'fusca' : o.kind === 'moto' ? 'cinquentinha' : 'bicicleta', o.color);
     if (o.kind === 'car') this.engine = ctx.audio.engine(0.3, 35, 38);
     else if (o.kind === 'moto') this.engine = ctx.audio.engine(0.22, 28, 72);
     ctx.b.scene.add(this.group);
@@ -227,7 +229,7 @@ export class Vehicle {
       yaw: this.heading,
       exit: this.position,
       locked: true,
-      veiculo: { corpo: this.group, assento: this.spec.seat, apoio: () => this.apoio() },
+      veiculo: { corpo: this.group, assento: this.spec.seat, apoio: () => this.feito.apoio(this.spec.seat) },
       onExit: () => {
         this.driven = false;
         this.anchor = null;
@@ -241,15 +243,6 @@ export class Vehicle {
     this.driven = true;
     ctx.audio.oneShot(this.kind === 'car' ? 'door' : 'click', this.position);
     this.onDrive?.(this, true);
-  }
-
-  /** Onde o piloto apoia os pés e as mãos, a partir do assento. */
-  private apoio(): Apoio {
-    if (this.kind === 'moto') return { peL: [-0.46, 0.3], peR: [-0.46, 0.3], mao: [0.18, 0.47], tronco: 0.15, abre: 0.3 };
-    if (this.kind === 'car') return { peL: [-0.31, 0.6], peR: [-0.31, 0.64], mao: [0.4, 0.4], tronco: -0.12, abre: 0.04 };
-    const y = Math.cos(this.pedal) * 0.135;
-    const z = Math.sin(this.pedal) * 0.135;
-    return { peL: [-0.73 + y, 0.15 + z], peR: [-0.73 - y, 0.15 - z], mao: [0.17, 0.43], tronco: 0.22, abre: 0.28 };
   }
 
   leave(): void {
@@ -462,7 +455,7 @@ export class Vehicle {
   luzes(l: LuzesDosVeiculos): void {
     if (!this.driven) return;
     const on = this.noite();
-    l.acende(this.group, this.carroceria.ficha, on ? '#fff1c4' : null, this.braking ? '#ff3a24' : on ? '#8a1408' : null);
+    l.acende(this.group, this.feito.ficha, on ? '#fff1c4' : null, this.braking ? '#ff3a24' : on ? '#8a1408' : null, this.feito.pecas);
   }
 
   /** Atualiza o desenho e o som (a cada quadro). */
@@ -476,7 +469,9 @@ export class Vehicle {
     const jig = rough * 0.025 * Math.sin(now * 47) + (this.shakeT > 0 ? Math.sin(now * 60) * 0.04 * this.shakeT : 0);
     this.group.position.set(p.x, p.y + jig, p.z);
     const parked = twoWheels(this.kind) && !this.driven && Math.abs(this.speed) < 0.1;
-    this.group.rotation.set(-this.pitch + rough * 0.012 * Math.sin(now * 31), this.heading, parked ? (this.kind === 'moto' ? 0.09 : 0.14) : twoWheels(this.kind) ? -this.lean() : this.roll + rough * 0.015 * Math.sin(now * 23), 'YXZ');
+    this.group.rotation.set(-this.pitch + rough * 0.012 * Math.sin(now * 31), this.heading, parked ? (this.kind === 'moto' ? -0.09 : -0.14) : twoWheels(this.kind) ? -this.lean() : this.roll + rough * 0.015 * Math.sin(now * 23), 'YXZ');
+    this.roda = (this.roda + (this.speed * dt) / this.feito.ficha.raio) % (Math.PI * 2);
+    this.feito.mexe({ vira: this.steer, roda: this.roda, pedal: this.pedal, parado: parked, tomba: twoWheels(this.kind) ? this.group.rotation.z : 0 });
     if (this.engine) {
       this.engine.on = this.driven;
       this.engine.pos.copy(p);

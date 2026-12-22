@@ -51,7 +51,7 @@ export class Menu {
           <div class="ov-texto">
             <p>Você acabou de ficar desempregado, e o aluguel de <b>R$ 150</b> vence em <b>7 dias</b>.</p>
             <p>Na avenida tem a <b>bodega do Seu Zé</b> e a <b>Padaria Pão Quente</b>: peça emprego à Dona Fátima. Sua
-              <b>bicicleta</b> está na calçada; a <b>cinquentinha</b> e o <b>Fusca</b> do primo Joca, na rua.</p>
+              <b>bicicleta</b> está na calçada; a <b>cinquentinha</b> e o <b>Fusquete</b> do primo Joca, na rua.</p>
             <p>Para conhecer a cidade, ${touch ? 'toque no <b>minimapa</b> e use <b>VOAR</b>' : 'aperte <b>M</b> para o mapa e <b>V</b> para voar'}.</p>
           </div>
           <div class="ov-resumo"></div>

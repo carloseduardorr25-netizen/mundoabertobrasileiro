@@ -1,20 +1,16 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CAMADA_SOMBRA } from '../world/city/sombras';
+import { nivelaFeitos } from './oficina';
+import type { Luz } from './oficina/ficha';
 
 /**
- * Modelos 3D dos veículos (gerados no Triverse, licença CC BY 4.0; a moto foi enviada pelo
- * jogador). Cada um tem quatro versões: o desenho inteiro só aparece bem de perto, e as mais leves
+ * Modelo 3D pronto dos carros da avenida (gerado no Triverse, licença CC BY 4.0), até o carro popular
+ * também ser desenhado em código (parte 3b; os já feitos estão em ./oficina). Tem quatro versões: o desenho inteiro só aparece bem de perto, e as mais leves
  * (public/models/leves.json, feitas por ferramentas/modelos) entram conforme a câmera se afasta. A
  * sombra usa sempre a mais simples. Enquanto o modelo inteiro não chega, a simples aparece.
  */
-export type NomeModelo = 'fusca' | 'bicicleta' | 'carro_popular' | 'moto_50cc';
-
-interface Luz {
-  /** Lugar (x, y, z) e meio tamanho (largura, altura) da lente. */
-  p: [number, number, number];
-  r: [number, number];
-}
+export type NomeModelo = 'carro_popular';
 
 interface Ficha {
   /** Comprimento final (m) ao longo da frente. */
@@ -26,20 +22,12 @@ interface Ficha {
 }
 
 const FICHAS: Record<NomeModelo, Ficha> = {
-  fusca: {
-    length: 3.95,
-    yaw: 0,
-    farois: [-0.66, 0.66].map((x) => ({ p: [x, 0.73, 1.705], r: [0.115, 0.115] })),
-    lanternas: [-0.73, 0.73].map((x) => ({ p: [x, 0.66, -1.78], r: [0.055, 0.055] })),
-  },
   carro_popular: {
     length: 3.75,
     yaw: 0,
     farois: [-0.6, 0.6].map((x) => ({ p: [x, 0.78, 1.765], r: [0.14, 0.07] })),
     lanternas: [-0.8, 0.8].map((x) => ({ p: [x, 0.85, -1.82], r: [0.07, 0.13] })),
   },
-  bicicleta: { length: 1.55, yaw: Math.PI / 2, farois: [], lanternas: [] },
-  moto_50cc: { length: 1.85, yaw: -Math.PI / 2, farois: [{ p: [0, 0.94, 0.49], r: [0.1, 0.05] }], lanternas: [{ p: [0, 0.66, -0.83], r: [0.1, 0.04] }] },
 };
 
 type Nivel = 'inteiro' | 'perto' | 'medio' | 'longe';
@@ -245,6 +233,7 @@ export class Carroceria {
 export function nivelaVeiculos(camera: THREE.Vector3, celular: boolean): void {
   alcance = celular ? ALCANCE.celular : ALCANCE.computador;
   for (const c of todas) c.nivela(P.setFromMatrixPosition(c.pai.matrixWorld).distanceTo(camera));
+  nivelaFeitos(camera, celular);
 }
 
 const P = new THREE.Vector3();
@@ -276,8 +265,11 @@ export class LuzesDosVeiculos {
     this.n = 0;
   }
 
-  /** Acende os faróis (`frente`) e as lanternas (`tras`) de um veículo. Sem cor fica apagado. */
-  acende(corpo: THREE.Object3D, ficha: Ficha, frente: string | null, tras: string | null): void {
+  /**
+   * Acende os faróis (`frente`) e as lanternas (`tras`) de um veículo. Sem cor fica apagado. `pecas` são
+   * as que se mexem (o farol da moto vira com o guidão).
+   */
+  acende(corpo: THREE.Object3D, ficha: { farois: Luz[]; lanternas: Luz[] }, frente: string | null, tras: string | null, pecas?: THREE.Matrix4[]): void {
     corpo.updateMatrixWorld();
     for (const [luzes, cor, atras] of [
       [ficha.farois, frente, false],
@@ -289,6 +281,7 @@ export class LuzesDosVeiculos {
         L.makeTranslation(...l.p);
         if (atras) L.multiply(COSTAS);
         L.scale(P.set(l.r[0], l.r[1], 1));
+        if (pecas && l.peca) L.premultiply(pecas[l.peca]);
         this.mesh.setMatrixAt(this.n, M.multiplyMatrices(corpo.matrixWorld, L));
         this.mesh.setColorAt(this.n++, this.cor.set(cor));
       }

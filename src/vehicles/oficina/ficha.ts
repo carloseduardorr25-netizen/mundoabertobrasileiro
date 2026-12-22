@@ -1,0 +1,65 @@
+import * as THREE from 'three';
+import type { Apoio } from '../../player/CharacterModel';
+import type { V3 } from './conta';
+import type { Forja, Nivel } from './forja';
+
+/** Lente de farol ou lanterna: lugar (x, y, z), meio tamanho (largura, altura) e a peça em que está presa. */
+export interface Luz {
+  p: V3;
+  r: [number, number];
+  peca?: number;
+}
+
+/** Como o veículo está agora (o que mexe as peças dele). */
+export interface Estado {
+  /** Quanto o guidão está virado (rad, positivo = direita). */
+  vira: number;
+  /** Quanto as rodas já rodaram (rad). */
+  roda: number;
+  /** Volta do pedal (rad). */
+  pedal: number;
+  /** Parado no pezinho. */
+  parado: boolean;
+  /** Quanto está tombado de lado (rad). */
+  tomba: number;
+}
+
+/** Tudo que o jogo precisa saber de um veículo feito em código. */
+export interface Ficha {
+  faz(nivel: Nivel): { chapa: Forja; vidro: Forja | null };
+  /** Raio da roda (m). */
+  raio: number;
+  farois: Luz[];
+  lanternas: Luz[];
+  /** Põe cada peça que se mexe no lugar (a 0 é o corpo e não muda). */
+  mexe(m: THREE.Matrix4[], e: Estado): void;
+  /** Onde o piloto põe os pés e as mãos, a partir do assento. */
+  apoio(m: THREE.Matrix4[], assento: THREE.Vector3): Apoio;
+}
+
+/** Peça do chão: a sombra macia, que não tomba junto com a moto. */
+export const CHAO = 9;
+
+const A = new THREE.Matrix4();
+const E = new THREE.Vector3();
+
+/** `m` = gira em volta de um eixo que passa por `p`. */
+export function giraEm(m: THREE.Matrix4, p: V3, eixo: V3, ang: number): THREE.Matrix4 {
+  m.makeRotationAxis(E.set(...eixo), ang);
+  // (o ponto `p` fica parado)
+  E.set(...p).applyMatrix4(m);
+  return m.setPosition(p[0] - E.x, p[1] - E.y, p[2] - E.z);
+}
+
+/** Roda que gira no eixo dela, dentro de outra peça (o garfo) quando houver. */
+export function rodando(m: THREE.Matrix4, eixo: V3, ang: number, dentro?: THREE.Matrix4): void {
+  giraEm(m, eixo, [1, 0, 0], ang);
+  if (dentro) m.copy(A.multiplyMatrices(dentro, m));
+}
+
+const G = new THREE.Vector3();
+/** Lugar de um ponto da peça, visto do assento. */
+export function doAssento(m: THREE.Matrix4, p: V3, assento: THREE.Vector3): V3 {
+  G.set(...p).applyMatrix4(m);
+  return [G.x - assento.x, G.y - assento.y, G.z - assento.z];
+}

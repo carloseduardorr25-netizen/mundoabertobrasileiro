@@ -41,6 +41,8 @@ import { Places } from './world/Places';
 import { Garage, Vehicle } from './vehicles/Vehicle';
 import { Traffic } from './vehicles/Traffic';
 import { carregaLeves, nivelaVeiculos, quemPrepara } from './vehicles/models';
+import { fabrica } from './vehicles/oficina';
+import { reflexoDoCeu } from './vehicles/oficina/pintura';
 import { groundHeight, terrainAt, setCity } from './world/Terrain';
 import { CityData } from './world/city/CityData';
 import { City } from './world/city/City';
@@ -85,6 +87,9 @@ async function start(): Promise<void> {
     carregaLeves().catch((err) => console.warn('versões leves dos veículos não carregaram:', err)),
   ]);
   setCity(cityData);
+  await fabrica(touch, (f) => {
+    loading.textContent = `Montando os veículos... ${Math.round(f * 100)}%`;
+  });
 
   // ---------- render (mais leve no celular) ----------
   const app = document.getElementById('app')!;
@@ -116,6 +121,7 @@ async function start(): Promise<void> {
   // ---------- mundo, jogador, interação ----------
   luzNosObjetos();
   const ceu = new Ceu();
+  reflexoDoCeu(ceu.cores);
   const alcanceSombra = touch ? 34 : 48;
   const city = new City(
     cityData,
@@ -228,11 +234,11 @@ async function start(): Promise<void> {
       });
     }
   });
-  // veículos: sua bicicleta na calçada e o fusca do primo Joca na rua
+  // veículos: sua bicicleta na calçada e o Fusquete do primo Joca na rua
   const garage = new Garage();
-  const bike = garage.add(new Vehicle(ctx, { id: 'bicicleta', kind: 'bike', name: 'Sua bicicleta', color: '#1f5fbf', pos: new THREE.Vector3(-5.0, 0.45, 19.0), heading: 0 }));
-  const car = garage.add(new Vehicle(ctx, { id: 'fusca', kind: 'car', name: 'Fusca do primo Joca', color: '#c8262b', pos: new THREE.Vector3(2.4, 0, 31), heading: Math.PI }));
-  const moto = garage.add(new Vehicle(ctx, { id: 'cinquentinha', kind: 'moto', name: 'Cinquentinha 50cc', color: '#7a1414', pos: new THREE.Vector3(-2.6, 0, 24.5), heading: Math.PI }));
+  const bike = garage.add(new Vehicle(ctx, { id: 'bicicleta', kind: 'bike', name: 'Sua Magrela', color: '#1f5fbf', pos: new THREE.Vector3(-5.0, 0.45, 19.0), heading: 0 }));
+  const car = garage.add(new Vehicle(ctx, { id: 'fusca', kind: 'car', name: 'Fusquete do primo Joca', color: '#c8262b', pos: new THREE.Vector3(2.4, 0, 31), heading: Math.PI }));
+  const moto = garage.add(new Vehicle(ctx, { id: 'cinquentinha', kind: 'moto', name: 'Cinquentinha Jangada 50', color: '#7a1414', pos: new THREE.Vector3(-2.6, 0, 24.5), heading: Math.PI }));
   const traffic = new Traffic(ctx, garage);
   const places = new Places([bodega, padaria.store, ...comercio]);
   const showMoney = () => {
@@ -292,7 +298,7 @@ async function start(): Promise<void> {
     ];
     for (const v of garage.list) {
       if (v === drv) continue;
-      pois.push({ x: v.position.x, z: v.position.z, nome: v.kind === 'car' ? 'Fusca' : v.kind === 'moto' ? 'Moto' : 'Bicicleta', cor: '#1565c0', sigla: v.kind === 'car' ? 'F' : v.kind === 'moto' ? 'M' : 'B' });
+      pois.push({ x: v.position.x, z: v.position.z, nome: v.kind === 'car' ? 'Fusquete' : v.kind === 'moto' ? 'Cinquentinha' : 'Magrela', cor: '#1565c0', sigla: v.kind === 'car' ? 'F' : v.kind === 'moto' ? 'M' : 'B' });
     }
     bigMap.open(pp.x, pp.z, drv ? drv.heading : player.facing, pois);
   };
@@ -672,7 +678,7 @@ async function start(): Promise<void> {
     }
     if (drv) {
       const ahead = traffic.ahead();
-      hud.setVehicle(`${Math.round(drv.kmh())} km/h`, [`${drv.kind === 'car' ? 'Fusca' : drv.kind === 'moto' ? 'Moto 50cc' : 'Bicicleta'} · ${drv.terrain.nome}`, ...(ahead ? [ahead] : [])], !!ahead && ahead.includes('VERMELHO'));
+      hud.setVehicle(`${Math.round(drv.kmh())} km/h`, [`${drv.kind === 'car' ? 'Fusquete' : drv.kind === 'moto' ? 'Cinquentinha' : 'Magrela'} · ${drv.terrain.nome}`, ...(ahead ? [ahead] : [])], !!ahead && ahead.includes('VERMELHO'));
     } else if (player.flying) {
       hud.setVehicle(`${Math.round(player.speed * 3.6)} km/h`, [`${player.landing ? 'Pousando' : 'Voando'} · ${Math.round(alt)} m de altura`]);
     } else hud.setVehicle(null);

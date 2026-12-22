@@ -26,10 +26,9 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 PASTA = os.path.join(AQUI, '..', '..', 'public', 'models')
 # nome: comprimento no jogo (m), giro, triângulos de perto, do meio e de longe
 MODELOS = {
-    'fusca': (3.95, 0.0, 9000, 4600, 1100),
+    # (o fusca, a bicicleta e a moto agora são feitos em código, em src/vehicles/oficina; os modelos
+    # de antes ficaram guardados em ferramentas/modelos/antigos)
     'carro_popular': (3.75, 0.0, 9000, 4600, 1100),
-    'bicicleta': (1.55, math.pi / 2, 9000, 4800, 1500),
-    'moto_50cc': (1.85, -math.pi / 2, 15000, 7000, 1700),
 }
 DOBRA = math.cos(math.radians(55))
 

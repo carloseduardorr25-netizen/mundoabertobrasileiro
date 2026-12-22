@@ -52,15 +52,16 @@ export const OUTFITS: Outfit[] = [
 /** Uniforme de quem trabalha na padaria (camisa branca, avental e touca). */
 export const UNIFORME_PADARIA: Outfit = { name: 'Uniforme da padaria', shirt: '#f7f7f2', stripe: '#c62828', shorts: '#2f2f2f', cap: '#ffffff', sandal: '#1d1d1d', estampa: 'avental', touca: true };
 
-/** Onde as mãos e os pés se apoiam (pedal, guidão, volante), em metros a partir do assento: y para cima, z para a frente. */
+type Ponto = [number, number, number];
+/**
+ * Onde as mãos e os pés se apoiam (pedal, guidão, volante), em metros a partir do assento: x para o
+ * lado esquerdo do veículo, y para cima, z para a frente. Primeiro o lado esquerdo (x positivo), depois o direito.
+ */
 export interface Apoio {
-  peL: [number, number];
-  peR: [number, number];
-  mao: [number, number];
+  pes: [Ponto, Ponto];
+  maos: [Ponto, Ponto];
   /** Quanto o tronco vai para a frente (rad). */
   tronco: number;
-  /** Quanto os braços abrem para os lados (rad): guidão largo ou volante. */
-  abre: number;
 }
 
 /** Quanto o quadril de quem senta fica abaixo da posição em pé (o assento amassa um pouco). */
@@ -395,29 +396,41 @@ export class CharacterModel {
     this.solta();
     this.spine.rotation.x = a.tronco;
     this.head.rotation.x = -a.tronco * 0.8;
-    // o quadril, visto do assento
+    // o quadril, visto do assento (os ossos `R` ficam do lado de x positivo)
     const q = J.quadril - SENTADO;
-    for (const [c, k, p, [y, z]] of [[this.legL, this.kneeL, this.footL, a.peL], [this.legR, this.kneeR, this.footR, a.peR]] as [THREE.Bone, THREE.Bone, THREE.Bone, [number, number]][]) {
+    for (const [c, k, p, [x, y, z]] of [[this.legR, this.kneeR, this.footR, a.pes[0]], [this.legL, this.kneeL, this.footL, a.pes[1]]] as [THREE.Bone, THREE.Bone, THREE.Bone, Ponto][]) {
       // o apoio é debaixo da frente do pé; o tornozelo fica acima e atrás
       const ponta = THREE.MathUtils.clamp((-0.62 - y) * 2.4, 0, 0.45);
-      const ty = y + J.tornozelo + 0.09 * Math.sin(ponta) - q;
-      const tz = z - 0.09 * Math.cos(ponta);
-      const [th, kn] = dobra(COXA, CANELA, ty, tz);
-      c.rotation.x = -(th + kn[0]);
-      k.rotation.x = kn[1];
-      p.rotation.x = ponta - c.rotation.x - k.rotation.x;
+      const giro = alcanca(c, k, COXA, CANELA, x - c.position.x, y + J.tornozelo + 0.09 * Math.sin(ponta) - q, z - 0.09 * Math.cos(ponta), 1, 0);
+      p.rotation.x = ponta - giro;
     }
-    this.legL.rotation.z = -0.05;
-    this.legR.rotation.z = 0.05;
     // ombro depois de inclinar o tronco
     const h = J.ombro - CINTURA_Y;
     const oy = CINTURA_Y - SENTADO + h * Math.cos(a.tronco);
     const oz = h * Math.sin(a.tronco);
-    const [th, kn] = dobra(BRACO, ANTEBRACO, a.mao[0] - oy, a.mao[1] - oz);
-    this.armL.rotation.set(-(th - kn[0]) - a.tronco, 0, -a.abre);
-    this.armR.rotation.set(-(th - kn[0]) - a.tronco, 0, a.abre);
-    this.elbowL.rotation.x = this.elbowR.rotation.x = -kn[1];
+    for (const [c, k, [x, y, z]] of [[this.armR, this.elbowR, a.maos[0]], [this.armL, this.elbowL, a.maos[1]]] as [THREE.Bone, THREE.Bone, Ponto][]) alcanca(c, k, BRACO, ANTEBRACO, x - c.position.x, y - oy, z - oz, -1, a.tronco);
   }
+}
+
+const RETO = new THREE.Vector3();
+const ALVO = new THREE.Vector3();
+const EIXO_X = new THREE.Vector3(1, 0, 0);
+/**
+ * Põe a ponta de um membro de dois ossos no lugar (x, y, z), visto da junta de cima. `s` 1 = joelho
+ * (dobra para trás), -1 = cotovelo. `tronco` é quanto o corpo onde ele está preso já girou. Devolve
+ * quanto a ponta girou ao todo.
+ */
+function alcanca(osso: THREE.Bone, junta: THREE.Bone, l1: number, l2: number, x: number, y: number, z: number, s: 1 | -1, tronco: number): number {
+  // primeiro de frente (sem ir para o lado), com o mesmo comprimento; depois abre até o lugar
+  ALVO.set(x, y, z);
+  const k = ALVO.length() / (Math.hypot(y, z) || 1);
+  const [th, [a1, a2]] = dobra(l1, l2, y * k, z * k);
+  const giro = -(th + s * a1);
+  osso.quaternion.setFromAxisAngle(EIXO_X, -tronco);
+  osso.quaternion.multiply(Q.setFromUnitVectors(RETO.set(0, y, z).normalize(), ALVO.normalize()));
+  osso.quaternion.multiply(Q.setFromAxisAngle(EIXO_X, giro));
+  junta.rotation.x = s * a2;
+  return giro + s * a2;
 }
 
 /**
