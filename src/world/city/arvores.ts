@@ -33,6 +33,7 @@ export const ESPECIES: Record<string, Especie> = {
 /** Tronco de 5 lados, afinando de r0 a r1 e inclinado (lx, lz). */
 function tronco(b: PB, x: number, y: number, z: number, r0: number, r1: number, h: number, lx: number, lz: number, col: THREE.Color): void {
   const n = 5;
+  b.eixo = [[x, y, z], [x + lx, y + h, z + lz]];
   for (let i = 0; i < n; i++) {
     const a0 = (i / n) * Math.PI * 2;
     const a1 = ((i + 1) / n) * Math.PI * 2;
@@ -51,6 +52,7 @@ function tronco(b: PB, x: number, y: number, z: number, r0: number, r1: number, 
       i < 2 ? 0.85 : 1,
     );
   }
+  b.eixo = null;
 }
 
 /** Pedaço da textura do galho (metade de cima, à esquerda), direto e espelhado. */

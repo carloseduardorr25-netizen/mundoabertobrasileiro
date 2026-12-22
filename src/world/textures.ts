@@ -2,8 +2,7 @@ import * as THREE from 'three';
 
 /**
  * Texturas desenhadas em canvas: dão o "jeitão" de bairro sem precisar de
- * arquivos de imagem no protótipo. Depois serão trocadas por texturas feitas
- * pelos artistas.
+ * arquivos de imagem.
  */
 
 function rng(seed: number): () => number {

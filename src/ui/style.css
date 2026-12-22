@@ -251,7 +251,8 @@ body.flying .tbtn-a2 { display: none; }
 .medidor { left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 5px 10px; border-radius: 8px; background: rgba(0,0,0,.62);
   font: 11px/1.45 monospace; text-align: center; text-shadow: none; white-space: nowrap; }
 .medidor[hidden] { display: none; }
-body.touch .medidor { left: max(8px, env(safe-area-inset-left)); transform: none; padding: 4px 8px; font-size: 10px; text-align: left; }
+.medidor div { overflow: hidden; text-overflow: ellipsis; }
+body.touch .medidor { left: max(8px, env(safe-area-inset-left)); transform: none; padding: 4px 8px; font-size: 10px; text-align: left; max-width: 178px; }
 .medidor div:first-child { font-size: 13px; font-weight: bold; color: #ffd21f; }
 .medidor[data-ritmo=bom] div:first-child { color: #7dff7a; }
 .medidor[data-ritmo=ruim] div:first-child { color: #ff8a7a; }
@@ -261,7 +262,7 @@ body.touch .medidor { left: max(8px, env(safe-area-inset-left)); transform: none
   body.touch .hud-top-left { max-width: calc(100vw - 114px - 162px); }
   body.touch .title { font-size: 14px; letter-spacing: .5px; }
   body.touch .hud-top-right { right: 10px; max-width: 142px; line-height: 1.25; }
-  body.touch .hud-top-right .job { font-size: 11px; }
+  body.touch .hud-top-right .job { font-size: 11px; margin-left: auto; max-width: calc(100vw - 258px); }
   body.touch .hud-toast { top: 264px; width: 92vw; }
   body.touch .hud-work { top: 262px; width: 92vw; }
   body.touch.working .hud-toast { top: 370px; }
@@ -270,5 +271,5 @@ body.touch .medidor { left: max(8px, env(safe-area-inset-left)); transform: none
 /* celular deitado: o cartão do trabalho e os avisos não cobrem os botões */
 @media (orientation: landscape) {
   body.touch.working .hud-top-left { display: none; }
-  body.touch .hud-toast { max-width: max(300px, calc(100vw - 500px)); }
+  body.touch .hud-toast { top: 166px; max-width: calc(100vw - 300px); }
 }

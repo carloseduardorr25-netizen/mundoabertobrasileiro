@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ESPECIES, arvore, type Copa } from './arvores';
 import { facTexture, folhaTexture, type FacName } from './fachadas';
 import { comLuz } from './luz';
-import { COL, Frame, LE_COR, LF, PB, UV_ESCALA, UV_FOLHA, rng, type HeightFn, type PropColliders, type V3 } from './malha';
+import { EIXO_ESCALA, COL, Frame, LE_COR, LF, PB, UV_ESCALA, UV_FOLHA, rng, type HeightFn, type PropColliders, type V3 } from './malha';
 import { MURO_REC, muro, pontasDosMuros, type MurosDoBloco } from './muros';
 
 /**
@@ -597,9 +597,11 @@ function poste(b: PB, x: number, y: number, z: number, ang: number, tipo: string
     [-1, -1, -1, 1, f.D(-1, 0, 0)],
     [-1, 1, 1, 1, f.D(0, 1, 0)],
   ];
+  b.eixo = [[x, ya, z], [x, yb, z]];
   for (const [au, av, bu, bv, out] of sides) {
     b.quad(P(au * r0, av * r0, ya), P(bu * r0, bv * r0, ya), P(bu * r1, bv * r1, yb), P(au * r1, av * r1, yb), col, 0, out, av === bv ? 0.9 : 1);
   }
+  b.eixo = null;
   b.quad(P(r1, r1, yb), P(r1, -r1, yb), P(-r1, -r1, yb), P(-r1, r1, yb), col, 0, [0, 1, 0]);
   if (refletor) {
     f.box(b, -0.05, 0.9, -0.05, 0.05, yb - 0.6, yb - 0.5, COL.trafo, COL.trafo);
@@ -734,10 +736,21 @@ function fiosDoBloco(fs: number[], tab: PropTable, ox: number, oz: number, heigh
 // ------------------------------------------------------------------ materiais
 
 /**
+ * O que os materiais da cidade recebem do jogo: a luz dos postes e das janelas (0 a 1) e quem joga
+ * (peito, em x, y e z, e quantos metros em volta precisam aparecer). Folhas, troncos e postes somem
+ * entre a câmera e quem joga: senão, andando na calçada, cada árvore tapava o personagem.
+ */
+export interface DaCena {
+  uLamp: { value: number };
+  uWin: { value: number };
+  uQuem: { value: THREE.Vector4 };
+}
+
+/**
  * Material das casas, muros e postes: textura em camadas, sujeira no pé da parede, sombra do
  * beiral e o brilho da noite. `perto` = os detalhes colados na parede (porta, janela).
  */
-export function materialDasCasas(uniforms: { uLamp: { value: number }; uWin: { value: number } }, perto = false): THREE.MeshLambertMaterial {
+export function materialDasCasas(uniforms: DaCena, perto = false): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   if (perto) {
     m.polygonOffset = true;
@@ -748,11 +761,13 @@ export function materialDasCasas(uniforms: { uLamp: { value: number }; uWin: { v
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uLamp = uniforms.uLamp;
     sh.uniforms.uWin = uniforms.uWin;
+    sh.uniforms.uQuem = uniforms.uQuem;
     sh.uniforms.tFac = { value: tex };
     sh.vertexShader = sh.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
+uniform vec4 uQuem;
 attribute vec4 peca;
 attribute vec2 uvL;
 attribute vec2 par;
@@ -763,7 +778,19 @@ varying vec2 vPar;`,
       )
       .replace(
         '#include <begin_vertex>',
+        // tronco e poste entre a câmera e quem joga afinam até sumir
         `#include <begin_vertex>
+if (peca.z > 0.5) {
+  vec2 eo = (peca.zw - 128.0) / ${EIXO_ESCALA}.0;
+  vec2 ea = transformed.xz - eo - cameraPosition.xz;
+  vec2 eq = uQuem.xz - cameraPosition.xz;
+  float et = clamp(dot(ea, eq) / max(dot(eq, eq), 0.01), 0.0, 1.0);
+  float er = 0.4 + 0.35 * uQuem.w * et;
+  float ek = (1.0 - smoothstep(er * 0.7, er * 1.3, length(ea - eq * et))) * (1.0 - smoothstep(0.84, 0.95, et));
+  transformed.xz -= eo * ek;
+  // (fino demais: vai para baixo da terra, senão sobrava um risco)
+  if (ek > 0.95) transformed.y -= 300.0;
+}
 vLayer = peca.x;
 vGlow = peca.y;
 vUvL = uvL / ${UV_ESCALA}.0;
@@ -806,13 +833,27 @@ if (vGlow > 0.5) totalEmissiveRadiance += vGlow < 1.5 ? vec3(1.0, 0.8, 0.48) * 2
 }
 
 /** Folhas, grades e cercas recortadas, dos dois lados, com a luz da copa (não da folha). */
-export function materialDasFolhas(): THREE.MeshLambertMaterial {
+export function materialDasFolhas(uniforms: DaCena): THREE.MeshLambertMaterial {
   const tex = folhaTexture();
   tex.repeat.set(1 / UV_FOLHA, 1 / UV_FOLHA);
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex, alphaTest: 0.42, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', LE_COR);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
+    sh.uniforms.uQuem = uniforms.uQuem;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec4 uQuem;')
+      .replace(
+        '#include <color_fragment>',
+        // as que tapam quem joga somem ponto a ponto, mais no meio e menos na beira
+        `#include <color_fragment>
+vec3 fv = vWp - cameraPosition;
+vec3 fq = uQuem.xyz - cameraPosition;
+float ft = clamp(dot(fv, fq) / dot(fq, fq), 0.0, 1.0);
+float fr = mix(0.55, uQuem.w, ft);
+float fk = (1.0 - smoothstep(fr * 0.45, fr * 1.4, length(fv - fq * ft))) * (1.0 - smoothstep(0.86, 0.98, ft));
+if (fk > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;`,
+      )
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
     comLuz(sh, 'folha');
   };
   m.customProgramCacheKey = () => 'cidade-folhas';

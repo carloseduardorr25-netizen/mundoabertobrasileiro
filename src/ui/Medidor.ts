@@ -25,15 +25,15 @@ export class Medidor {
   private desenhos = 0;
   private triangulos = 0;
   private falta = 0;
-  private readonly tela: string;
+  private readonly placa: string;
 
   constructor(private renderer: THREE.WebGLRenderer) {
     this.el = document.createElement('div');
     this.el.className = 'hud medidor';
     this.el.hidden = true;
-    for (let i = 0; i < 5; i++) this.el.appendChild(document.createElement('div'));
+    for (let i = 0; i < 6; i++) this.el.appendChild(document.createElement('div'));
     document.body.appendChild(this.el);
-    this.tela = nomeDaPlaca(renderer.getContext());
+    this.placa = nomeDaPlaca(renderer.getContext());
   }
 
   liga(sim: boolean): void {
@@ -62,10 +62,11 @@ export class Medidor {
     const { clientWidth: w, clientHeight: h } = this.renderer.domElement;
     const linhas = [
       `${Math.round(media)} FPS · pior ${pior < 10 ? pior.toFixed(1).replace('.', ',') : Math.round(pior)}`,
-      `${this.desenhos} desenhos · ${Math.round(this.triangulos / 1000)} mil triângulos`,
+      `${this.desenhos} desenhos · ${Math.round(this.triangulos / 1000)} mil tri.`,
       `${p.hora} · x ${Math.round(p.x)} y ${Math.round(p.y)} z ${Math.round(p.z)}`,
-      p.lugar.slice(0, 34),
-      `${w}×${h} ×${String(this.renderer.getPixelRatio()).slice(0, 4).replace('.', ',')} · ${this.tela}`,
+      p.lugar,
+      `tela ${w}×${h} ×${String(this.renderer.getPixelRatio()).slice(0, 4).replace('.', ',')}`,
+      this.placa,
     ];
     linhas.forEach((t, i) => (this.el.children[i].textContent = t));
     this.el.dataset.ritmo = media >= 45 ? 'bom' : media >= 28 ? 'medio' : 'ruim';

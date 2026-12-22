@@ -6,7 +6,7 @@ import type { PropSource, PropTable } from './Buildings';
  *
  * O arquivo vem em coordenadas da cidade (X leste, Z sul, metros, de 0 a 3000 e de 0 a 2000);
  * aqui tudo passa para as coordenadas do jogo: x = X - 800, z = Z - 853,4 e y = Y - Y0, para o
- * trecho do protótipo continuar exatamente onde está.
+ * trecho do começo do jogo (casa, lojas da avenida, praça e campinho) continuar exatamente onde está.
  */
 
 export const GROUND_TYPES = ['areia', 'grama', 'terra', 'mato', 'cimento', 'praia', 'pedra', 'agua'] as const;
@@ -258,7 +258,7 @@ export class CityData {
   readonly rivers: River[] = [];
   readonly regions: Region[] = [];
   readonly greens: Green[] = [];
-  /** Trecho do protótipo: aqui manda o VilaVerde.ts (a cidade só põe o chão). */
+  /** Trecho do começo do jogo: aqui manda o Comeco.ts (a cidade só põe o chão). */
   readonly prototype: Rect[];
   /** Nomes dos telhados, fachadas, espécies, postes, fios e as cores das casas. */
   readonly propTable: PropTable | null;
@@ -570,7 +570,7 @@ export class CityData {
     return r > 0 ? this.regions[r - 1] ?? null : null;
   }
 
-  /** Dentro do trecho do protótipo? */
+  /** Dentro do trecho do começo do jogo? */
   inPrototype(x: number, z: number, margin = 0): boolean {
     for (const [x0, z0, x1, z1] of this.prototype) {
       if (x >= x0 - margin && x <= x1 + margin && z >= z0 - margin && z <= z1 + margin) return true;

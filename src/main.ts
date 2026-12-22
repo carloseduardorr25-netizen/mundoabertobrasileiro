@@ -561,7 +561,9 @@ async function start(): Promise<void> {
     touchUi?.setMode(!!drv, player.flying ? (player.landing ? 'pousando' : 'voando') : 'nao');
     ix.update(dt, player.feet(), player.facing);
     places.update(dt, clock);
-    cam.update(real, input, player.cameraTarget());
+    const alvo = player.cameraTarget();
+    cam.update(real, input, alvo);
+    city.mostra(alvo, drv?.kind === 'car' ? 2.4 : drv ? 1.6 : 1.3);
     nivelaVeiculos(camera.position, touch);
     // câmera colada no personagem (parede atrás): esconde o boneco para não tapar a visão
     player.root.visible = camera.position.distanceTo(player.cameraTarget()) > 0.9;

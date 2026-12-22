@@ -7,7 +7,7 @@ import { Geo, Mason, Solid, type P3 } from './geo';
 import { Agua } from './agua';
 import type { CoresDoCeu } from '../Ceu';
 import { LUZ, lampadasDaCidade, mapaDeLuz, type Lampada } from './luz';
-import { materialDasCasas, materialDasFolhas, montaBloco, type Pedaco } from './Buildings';
+import { materialDasCasas, materialDasFolhas, montaBloco, type DaCena, type Pedaco } from './Buildings';
 import { Sombras } from './sombras';
 
 /**
@@ -500,7 +500,7 @@ export class City {
   private nrm = { x: 0, y: 1, z: 0 };
   /** Colisor do chão da cidade inteira (campo de alturas). */
   readonly heightfield: RAPIER.Collider;
-  /** Caixa que envolve o trecho do protótipo (teste rápido). */
+  /** Caixa que envolve o trecho do começo do jogo (teste rápido). */
   private protoBox: [number, number, number, number];
   /** Triângulos e tempo de montagem por parte (depuração). */
   readonly profile: Record<string, number> = {};
@@ -508,11 +508,11 @@ export class City {
   private grids = new Map<number, ViaGrid>();
   /** Quanto a pista, as placas e as calçadas tiveram de subir onde o chão furava (máximo, m). */
   readonly lifted = { pista: 0, placa: 0, calcada: 0 };
-  /** Luz dos postes e das janelas (0 a 1), ligada pelo ciclo do dia. */
-  private propUniforms = { uLamp: { value: 0 }, uWin: { value: 0 } };
+  /** Luz dos postes e das janelas, ligada pelo ciclo do dia, e quem joga (ver `DaCena`). */
+  private propUniforms: DaCena = { uLamp: { value: 0 }, uWin: { value: 0 }, uQuem: { value: new THREE.Vector4(0, -1000, 0, 1) } };
   readonly propMat = materialDasCasas(this.propUniforms);
   readonly nearMat = materialDasCasas(this.propUniforms, true);
-  readonly leafMat = materialDasFolhas();
+  readonly leafMat = materialDasFolhas(this.propUniforms);
   private wireMat = (() => {
     const m = new THREE.LineBasicMaterial({ color: '#26282b', transparent: true, depthWrite: false });
     m.onBeforeCompile = (sh) => {
@@ -829,6 +829,11 @@ export class City {
     this.propUniforms.uWin.value = windows;
   }
 
+  /** Onde está quem joga e quantos metros em volta precisam aparecer: o que tapa some. */
+  mostra(p: THREE.Vector3, raio: number): void {
+    this.propUniforms.uQuem.value.set(p.x, p.y, p.z, raio);
+  }
+
   /** Números para a tela de depuração. */
   stats(): { blocks: number; colliders: number; tris: number; bodies: number } {
     let colliders = 0;
@@ -1045,7 +1050,7 @@ export class City {
 
   // ---------------------------------------------------------------- vias
 
-  /** Partes [t0, t1] de um pedaço de via fora do protótipo. */
+  /** Partes [t0, t1] de um pedaço de via fora do trecho do começo. */
   private outsideProto(ax: number, az: number, bx: number, bz: number): [number, number][] {
     const [px0, pz0, px1, pz1] = this.protoBox;
     if (Math.max(ax, bx) < px0 || Math.min(ax, bx) > px1 || Math.max(az, bz) < pz0 || Math.min(az, bz) > pz1) return [[0, 1]];
@@ -1083,7 +1088,7 @@ export class City {
 
   /**
    * Partes [t0, t1] do pedaço i da via que ganham faixa de asfalto: fora das placas dos cruzamentos
-   * (os `cortes` da via) e fora do protótipo.
+   * (os `cortes` da via) e fora do trecho do começo.
    */
   private segParts(v: Via, i: number): [number, number][] {
     const s0 = v.s[i];

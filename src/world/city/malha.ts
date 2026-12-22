@@ -51,6 +51,9 @@ export const UV_ESCALA = 512;
 /** Idem para as folhas (repetição da textura no material). */
 export const UV_FOLHA = 2048;
 
+/** Distância até o eixo do tronco guardada em inteiro: 200 = 1 m. */
+export const EIXO_ESCALA = 200;
+
 /** Marca dos vértices que não são de parede (longe do pé e do topo). */
 const FORA_DA_PAREDE = 32000;
 
@@ -133,7 +136,10 @@ class Lista {
 
 /** Peças opacas com a textura em camadas das construções. */
 export class PB extends Lista {
-  /** Camada da textura e brilho da noite (1 = lâmpada, 2 = janela com luz). */
+  /**
+   * Camada da textura, brilho da noite (1 = lâmpada, 2 = janela com luz) e, no tronco e no poste, a
+   * distância do vértice até o eixo (meio centímetro por passo, 128 = no eixo; 0 = não é fino).
+   */
   private peca = new Uint8Array(256 * 4);
   /** Centímetros acima do pé da parede e até o topo dela (sujeira, beiral e luz do poste). */
   private par = new Int16Array(256 * 2);
@@ -142,6 +148,8 @@ export class PB extends Lista {
   private o: number[] = [0, 0, 0, 1, 0];
   /** Altura do pé e do topo da parede que está sendo feita. */
   wall: [number, number] | null = null;
+  /** Eixo do tronco ou poste que está sendo feito (pé e ponta): ele afina quando tapa quem joga. */
+  eixo: [V3, V3] | null = null;
 
   /** O que `fn` fizer some quando a malha está longe. */
   soPerto(fn: () => void): void {
@@ -187,6 +195,12 @@ export class PB extends Lista {
     const i = this.poe(q[0], q[1], q[2], nx, ny, nz, col.r * k, col.g * k, col.b * k, u * UV_ESCALA, v * UV_ESCALA);
     this.peca[i * 4] = this.lay;
     this.peca[i * 4 + 1] = glow;
+    if (this.eixo) {
+      const [e0, e1] = this.eixo;
+      const t = (q[1] - e0[1]) / (e1[1] - e0[1]);
+      this.peca[i * 4 + 2] = 128 + Math.round((q[0] - e0[0] - (e1[0] - e0[0]) * t) * EIXO_ESCALA);
+      this.peca[i * 4 + 3] = 128 + Math.round((q[2] - e0[2] - (e1[2] - e0[2]) * t) * EIXO_ESCALA);
+    }
     this.par[i * 2] = pe;
     this.par[i * 2 + 1] = topo;
     return i;

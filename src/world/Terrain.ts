@@ -61,12 +61,12 @@ const CHAO: TerrainId[] = ['areia', 'grama', 'terra', 'mato', 'cimento', 'areia'
 
 let city: CityData | null = null;
 
-/** Liga o chão da cidade (fora do trecho do protótipo). */
+/** Liga o chão da cidade (fora do trecho do começo do jogo). */
 export function setCity(c: CityData): void {
   city = c;
 }
 
-/** Altura do chão (y) em (x, z): o relevo da cidade (0 no protótipo e sem cidade). */
+/** Altura do chão (y) em (x, z): o relevo da cidade (0 no trecho do começo e sem cidade). */
 export function groundHeight(x: number, z: number): number {
   return city ? city.heightAt(x, z) : 0;
 }
