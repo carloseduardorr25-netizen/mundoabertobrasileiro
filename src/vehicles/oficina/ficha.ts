@@ -30,8 +30,11 @@ export interface Estado {
   /** Portas de trás (na Kombosa a da direita é a de correr). */
   atrasE: number;
   atrasD: number;
+  /** Reboque da carreta: quanto ele dobra para o lado e quanto empina, a partir do cavalo (rad). */
+  dobra: number;
+  empina: number;
 }
-export const FECHADO: Estado = { vira: 0, roda: 0, pedal: 0, parado: 1, tomba: 0, portaE: 0, portaD: 0, capo: 0, tampa: 0, atrasE: 0, atrasD: 0 };
+export const FECHADO: Estado = { vira: 0, roda: 0, pedal: 0, parado: 1, tomba: 0, portaE: 0, portaD: 0, capo: 0, tampa: 0, atrasE: 0, atrasD: 0, dobra: 0, empina: 0 };
 
 /** Uma tampa ou porta que se abre de fora, a pé. */
 export interface Abre {
@@ -40,6 +43,8 @@ export interface Abre {
   nome: string;
   artigo: string;
   peca: number;
+  /** A outra folha, nas portas que abrem em duas (uma mão em cada). */
+  folha?: number;
   /** Onde as mãos pegam (x = distância do meio, nas tampas). */
   ponta: V3;
   /** Onde a pessoa fica: x e z em volta do veículo. */
@@ -67,6 +72,10 @@ export interface Portas {
   meia: number;
   /** Tampo do painel (y, z), onde a mão se apoia. */
   painel: readonly [number, number];
+  /** Cabine alta: degraus para subir ([x, y, z] de cada um, de baixo para cima). */
+  degraus?: V3[];
+  /** Ônibus: a porta é só do lado direito. Caminho dos pés, da calçada até o banco de quem dirige. */
+  corredor?: V3[];
 }
 
 /** Tudo que o jogo precisa saber de um veículo feito em código. */
@@ -80,6 +89,10 @@ export interface Ficha {
   /** Tem letreiro no teto (acende de noite)? Tem sirene? */
   letreiro?: boolean;
   sirene?: boolean;
+  /** Tem som e luzinhas de festa? */
+  festa?: boolean;
+  /** Reboque engatado: onde fica o pino (z, a partir da origem), a distância dele até os eixos de trás e a caixa de bater (meia largura, altura do chão, altura, de onde até onde em z). */
+  reboque?: { pino: number; comp: number; caixa: { x: number; y: [number, number]; z: [number, number] } };
   /** Só nos carros: portas da frente e tudo que se abre de fora. */
   portas?: Portas;
   abre?: Abre[];

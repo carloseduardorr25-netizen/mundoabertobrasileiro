@@ -49,9 +49,9 @@ export const desenho = (nome: Icone): string =>
 
 /** Qual desenho combina com uma ação (a primeira regra que serve ganha). */
 const REGRAS: [RegExp, Icone][] = [
-  [/^(Sair do|Descer d)/, 'sair'],
+  [/^(Sair d[ao]|Descer d)/, 'sair'],
   [/Buzinar|campainha/, 'buzina'],
-  [/Entrar no carro/, 'volante'],
+  [/^Entrar n[ao] (carro|ambulância|caminhão|ônibus|carreta)/, 'volante'],
   [/^(Subir na moto|Montar na)/, 'rodas'],
   [/porta-malas|capô do motor/, 'tampa'],
   [/\.\.\.|: falta |^Sem tempo|^Já está/, 'relogio'],

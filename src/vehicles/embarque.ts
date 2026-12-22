@@ -277,6 +277,115 @@ export function entraNoCarro(p: Palco, s: 1 | -1, q: Portas): Roteiro {
   };
 }
 
+/** Onde a pessoa para antes de subir no ônibus: na calçada, de frente para a porta (x sem o lado). */
+export const lugarDoOnibus = (q: Portas): [number, number] => [-q.corredor![0][0], q.corredor![0][2]];
+
+/** Subir na cabine alta pelos degraus: abre a porta, sobe virado para dentro e gira para sentar (−1 = pela porta do carona, que passa para o outro banco). */
+export function sobeNaCabine(p: Palco, s: 1 | -1, q: Portas): Roteiro {
+  const [ax, az] = lugarDaPorta(q);
+  const f = dirigindo(p);
+  const { porta, macaneta, quina, alca, soleira, piso, meia, painel } = q;
+  const [d1, d2] = q.degraus!;
+  const { x, y, z } = p.assento;
+  const dentro = -1.42 * s;
+  const a = emPe(p, ax * s, az, -1.25 * s);
+  const zb = d1[2] - 0.12;
+  const b = emPe(p, (d1[0] + 0.44) * s, zb, dentro, 0.02);
+  const c = (x: number, y: number, z: number): Onde => () => p.corpo(x * s, y, z);
+  const naPorta = ([x, y, z]: readonly number[]): Onde => () => p.corpo(x * s, y, z, s > 0 ? porta[0] : porta[1]);
+  // virado para dentro, a mão e o pé de fora são os da frente do veículo
+  const [n, l] = s > 0 ? [0, 1] : [1, 0];
+  const carona = s < 0;
+  const meioPasso = (i: number, alto: number): Onde => () => a.pes[i]().lerp(b.pes[i](), 0.5).add(new THREE.Vector3(0, alto, 0));
+  const coluna = c(meia - 0.02, soleira + 0.62, q.tras + 0.03);
+  const quadril: Trilha = [
+    [0, a.q], [0.5, a.q], [1.0, b.q], [1.18, b.q],
+    [1.5, c(d1[0] + 0.17, d1[1] + SENTADO - 0.04, zb)], [1.62, c(d1[0] + 0.14, d1[1] + SENTADO - 0.03, zb)],
+    [1.95, c(d2[0] + 0.02, d2[1] + SENTADO - 0.06, zb - 0.02)], [2.1, c(d2[0] - 0.06, d2[1] + SENTADO - 0.03, (zb + z) / 2 + 0.04)],
+    [2.42, c((x + d2[0]) / 2 - 0.04, Math.max(y + 0.12, piso + 0.52), z + 0.09)], [2.72, c(x, y, z)],
+  ];
+  const pePerto: Trilha = [[0, a.pes[n]], [0.52, a.pes[n]], [0.7, meioPasso(n, 0.07)], [0.86, b.pes[n]], [1.52, b.pes[n]], [1.68, c(d1[0] + 0.1, d1[1] + 0.12, zb + 0.12)], [1.86, c(d2[0], d2[1] + 0.015, zb + 0.11)], [2.42, c(d2[0], d2[1] + 0.015, zb + 0.11)], [2.6, c(meia - 0.02, piso + 0.2, z + 0.5)], [2.78, c(x + 0.13, piso + 0.025, z + 0.55)]];
+  const peLonge: Trilha = [[0, a.pes[l]], [0.72, a.pes[l]], [0.88, meioPasso(l, 0.07)], [1.02, b.pes[l]], [1.12, b.pes[l]], [1.26, c(d1[0] + 0.14, d1[1] + 0.1, zb - 0.1)], [1.4, c(d1[0], d1[1] + 0.015, zb - 0.09)], [1.98, c(d1[0], d1[1] + 0.015, zb - 0.09)], [2.16, c(meia - 0.02, piso + 0.13, zb - 0.02)], [2.34, c(x + 0.1, piso + 0.025, z + 0.5)], [2.62, c(x + 0.02, piso + 0.025, z + 0.55)]];
+  const maoPerto: Trilha = [[0, null], [0.24, naPorta(macaneta)], [0.62, naPorta(macaneta)], [0.98, naPorta(quina)], [1.5, naPorta(quina)], [1.85, naPorta(alca)], [3.02, naPorta(alca)]];
+  const maoLonge: Trilha = [[0, null], [0.8, null], [1.12, coluna], [2.05, coluna]];
+  if (carona) {
+    maoLonge.push([2.5, c(0.02, ...painel)], [3.15, c(0.02, ...painel)], [3.6, f.maos[l]]);
+    quadril.push([3.1, c(x, y, z)], [3.5, () => p.corpo(0, y + 0.08, z + 0.03)], [3.85, f.q]);
+    pePerto.push([3.38, c(x + 0.13, piso + 0.025, z + 0.55)], [3.6, () => p.corpo(0, piso + 0.2, z + 0.55)], [3.9, f.pes[n]]);
+    peLonge.push([3.12, c(x + 0.02, piso + 0.025, z + 0.55)], [3.36, () => p.corpo(0.06, piso + 0.2, z + 0.55)], [3.64, f.pes[l]]);
+    maoPerto.push([3.5, null], [3.95, f.maos[n]]);
+  } else {
+    maoLonge.push([2.5, f.maos[l]]);
+    pePerto.push([2.95, f.pes[n]]);
+    peLonge.push([2.8, f.pes[l]]);
+    maoPerto.push([3.32, f.maos[n]]);
+  }
+  return {
+    dura: carona ? 4.05 : 3.35,
+    quadril,
+    rumo: [[0, -1.25 * s], [0.5, -1.25 * s], [0.95, dentro], [2.08, dentro], [2.42, -0.7 * s], [2.72, 0]],
+    junto: [[1.1, 0], [2.0, 1]],
+    tronco: [[0, 0], [0.25, 0.12], [0.62, 0.04], [1.15, 0.2], [1.5, 0.3], [1.95, 0.5], [2.35, 0.62], [2.7, 0.1], [3.05, 0.04], [3.3 + (carona ? 0.15 : 0), carona ? 0.45 : f.tronco], ...(carona ? ([[3.95, f.tronco]] as Valores) : [])],
+    lado: [[2.5, 0], [2.78, -0.2 * s], [2.95, -0.2 * s], [3.2, 0]],
+    pes: troca(s, pePerto, peLonge),
+    pontas: [[[2.4, 0], [2.9, f.pontas[0]]], [[2.4, 0], [2.9, f.pontas[1]]]],
+    maos: troca(s, maoPerto, maoLonge),
+    porta: [[0.26, 0], [0.88, 1], [2.62, 1], [3.02, 0]],
+    sons: [[0.26, 'click', 'door'], [3.0, 'door', 'click']],
+    de: p.piso(ax * s, az),
+  };
+}
+
+/** Entrar no ônibus: a porta dobra, a pessoa sobe os degraus, anda até o banco de quem dirige e senta. */
+export function entraNoOnibus(p: Palco, q: Portas): Roteiro {
+  const f = dirigindo(p);
+  const [rua, ...anda] = q.corredor!;
+  const dentro = 1.5;
+  const a = emPe(p, rua[0], rua[2], dentro);
+  const { x, y, z } = p.assento;
+  const c = (x: number, y: number, z: number): Onde => () => p.corpo(x, y, z);
+  // um passo por lugar do caminho: direito, esquerdo, direito...; no fim os dois pés juntos
+  const T0 = 0.95;
+  const PASSO = 0.33;
+  const pes: Par<Trilha> = [[[0, a.pes[0]]], [[0, a.pes[1]]]];
+  const quadril: Trilha = [[0, a.q], [T0 - 0.12, a.q]];
+  const lugares: V3[] = [...anda, anda[anda.length - 1]];
+  let antes: V3 = rua;
+  for (const [k, w] of lugares.entries()) {
+    const i = k % 2 ? 0 : 1;
+    const t = T0 + k * PASSO;
+    const onde: V3 = [w[0] + 0.06, w[1] + 0.015, w[2] + (i ? 0.09 : -0.09)];
+    const ultimo = pes[i][pes[i].length - 1][1]!;
+    // (o degrau pede o pé mais alto, e só depois para a frente)
+    pes[i].push([t, ultimo], [t + PASSO * 0.5, () => ultimo().lerp(p.corpo(...onde), 0.5).add(new THREE.Vector3(0, w[1] > antes[1] ? 0.17 : 0.06, 0))], [t + PASSO * 0.95, c(...onde)]);
+    const baixo = k ? antes : rua;
+    quadril.push([t + PASSO * 0.9, c(antes[0] + (w[0] - antes[0]) * 0.6, Math.min(w[1], baixo[1] + 0.12) + SENTADO - 0.01, antes[2] + (w[2] - antes[2]) * 0.6)]);
+    antes = w;
+  }
+  const t1 = T0 + lugares.length * PASSO;
+  const fim = antes;
+  quadril.push([t1 + 0.1, c(fim[0], fim[1] + SENTADO - 0.01, fim[2])], [t1 + 0.32, c(fim[0] + 0.05, fim[1] + SENTADO - 0.04, fim[2] - 0.02)], [t1 + 0.62, c((fim[0] + x) / 2, Math.max(y + 0.07, fim[1] + SENTADO - 0.12), z + 0.04)], [t1 + 0.9, f.q]);
+  // vira para a frente e passa uma perna de cada vez para baixo do volante
+  pes[0].push([t1 + 0.12, pes[0][pes[0].length - 1][1]], [t1 + 0.4, c((fim[0] + x) / 2 + 0.05, q.piso + 0.14, z + 0.42)], [t1 + 0.68, f.pes[0]]);
+  pes[1].push([t1 + 0.5, pes[1][pes[1].length - 1][1]], [t1 + 0.74, c((fim[0] + x) / 2, q.piso + 0.12, z + 0.44)], [t1 + 0.98, f.pes[1]]);
+  const [bx, by, bz] = q.alca;
+  const barra = c(-bx, by, bz);
+  const empurra = c(-q.meia - 0.03, 1.28, q.corredor![0][2] + 0.04);
+  return {
+    dura: t1 + 1.3,
+    quadril,
+    rumo: [[0, dentro], [t1 - 0.05, dentro], [t1 + 0.42, 0.25], [t1 + 0.7, 0]],
+    junto: [[T0 + 0.2, 0], [T0 + 1.0, 1]],
+    tronco: [[0, 0], [0.24, 0.1], [0.6, 0.02], [T0 + 0.35, 0.24], [T0 + 1.1, 0.12], [t1, 0.03], [t1 + 0.5, 0.3], [t1 + 0.85, 0.1], [t1 + 1.2, f.tronco]],
+    pes,
+    pontas: [[[t1 + 0.4, 0], [t1 + 0.7, f.pontas[0]]], [[t1 + 0.7, 0], [t1 + 1, f.pontas[1]]]],
+    maos: [[[0, null], [t1 + 0.1, null], [t1 + 0.55, f.maos[0]]], [[0, null], [0.24, empurra], [0.4, empurra], [0.62, null], [T0 + 0.1, null], [T0 + 0.42, barra], [T0 + 0.86, barra], [T0 + 1.25, null], [t1 + 0.6, null], [t1 + 1.1, f.maos[1]]]],
+    porta: [[0.3, 0], [0.86, 1], [t1 + 0.35, 1], [t1 + 0.95, 0]],
+    sons: [[0.3, 'click', 'door'], [t1 + 0.93, 'door', 'click']],
+    de: p.piso(rua[0], rua[2]),
+  };
+}
+
 /** Subir na cinquentinha ou na Popinha: segura o guidão e passa a perna por dentro, na altura `alto`, entre a frente e o banco. */
 export function montaNaMoto(p: Palco, s: 1 | -1, alto: number): Roteiro {
   const [ax, az] = LUGAR.moto;
@@ -380,12 +489,12 @@ const emenda = (a: Par<Trilha>, b: Par<Trilha>): Par<Trilha> => [[...a[0], ...b[
 export function abreTampa(p: Palco, q: Abre, z: number = q.lugar[1]): Roteiro {
   const s = Math.sign(z);
   const rumo = s > 0 ? Math.PI : 0;
-  const { peca, ponta, chega, solta = 1.02 } = q;
+  const { peca, folha = peca, ponta, chega, solta = 1.02 } = q;
   const a = emPe(p, 0, z, rumo);
   const perto = emPe(p, 0, q.lugar[1] - s * chega, rumo, q.abaixa);
   const alto = emPe(p, 0, z - s * 0.02, rumo);
-  // o corpo está virado para o carro: a mão esquerda fica do lado dele
-  const mao = (l: number): Onde => () => p.corpo(ponta[0] * l * -s, ponta[1], ponta[2], peca);
+  // o corpo está virado para o carro: a mão esquerda fica do lado dele (e cada uma puxa a sua folha)
+  const mao = (l: number): Onde => () => p.corpo(ponta[0] * l * -s, ponta[1], ponta[2], l * -s > 0 ? peca : folha);
   const m = (l: number): Trilha => [[0, null], [0.34, mao(l)], [solta, mao(l)], [Math.min(1.3, solta + 0.3), null]];
   // (tampa que abre para trás: um passo para chegar, outro para sair do caminho dela)
   const anda = chega > 0.16;
@@ -408,9 +517,26 @@ export function abreDeLado(p: Palco, q: Abre, x: number = q.lugar[0]): Roteiro {
   const s = Math.sign(x);
   const z = q.lugar[1];
   const { peca, ponta, corre = 0 } = q;
-  const rumo = (corre ? -1.45 : -1.2) * s;
+  const rumo = (q.folha ? -1.55 : corre ? -1.45 : -1.2) * s;
   const a = emPe(p, x, z, rumo);
   const pega: Onde = () => p.corpo(...ponta, peca);
+  if (q.folha) {
+    // porta de ônibus: empurra as duas folhas, que dobram para dentro
+    const na = (l: number, folha: number): Onde => () => p.corpo(ponta[0], ponta[1], ponta[2] - 0.12 * l * -s, folha);
+    const m = (l: number, folha: number): Trilha => [[0, null], [0.3, na(l, folha)], [0.46, na(l, folha)], [0.85, null]];
+    return {
+      dura: 1.2,
+      quadril: [[0, a.q], [0.36, a.q]],
+      rumo: [[0, rumo]],
+      junto: [[0, 0]],
+      tronco: [[0, 0], [0.32, 0.16], [0.7, 0.03], [1.2, 0]],
+      pes: [[[0, a.pes[0]]], [[0, a.pes[1]]]],
+      maos: s < 0 ? [m(1, q.folha), m(-1, peca)] : [m(1, peca), m(-1, q.folha)],
+      tampa: [[0.32, 0], [1.0, 1]],
+      sons: [[0.32, 'click', 'door']],
+      de: p.piso(x, z),
+    };
+  }
   if (!corre) {
     return {
       dura: 1.2,

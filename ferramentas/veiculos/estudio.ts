@@ -42,10 +42,10 @@ w.foto = (o, larg, alt) => {
   scene.background = new THREE.Color('#b9cfdf');
   scene.add(new THREE.HemisphereLight('#cfe8ff', '#bda889', 2.3));
   const sol = new THREE.DirectionalLight('#fff1d6', 3.3);
-  sol.position.set(5, 9, 4);
+  sol.position.set(10, 18, 8);
   sol.castShadow = true;
   sol.shadow.mapSize.set(2048, 2048);
-  Object.assign(sol.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 30 });
+  Object.assign(sol.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 40 });
   sol.shadow.bias = -0.0004;
   sol.shadow.normalBias = 0.04;
   scene.add(sol);

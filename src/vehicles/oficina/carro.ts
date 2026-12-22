@@ -3,7 +3,7 @@ import { fazAbertoDoCarro } from './carro-aberto';
 import { type Casca, type Medidas, type Risco, barra, casca, coluna, contornado, corre, remendo, riscaFrente, riscaLado, segueInteiro } from './carroceria';
 import { type V2, type V3, contorno, entre, lerp, linha, macio, menos, passos, ponto, soma, une } from './conta';
 import { dentroDoCarro } from './carro-dentro';
-import { type Abre, CHAO, type Ficha, type Luz, giraEm, rodando } from './ficha';
+import { type Abre, CHAO, type Estado, type Ficha, type Luz, giraEm, rodando } from './ficha';
 import type { NomeFigura } from './figuras';
 import { CAPRICHO, Forja, type Nivel, type Tinta } from './forja';
 import { type Lataria, type Pt, type Recorte, type Vista, fresta, friso, meiaCana } from './lataria';
@@ -16,7 +16,7 @@ import { ACO, BORRACHA, CROMO, ESCURO, PRETO, rodaDeCarro } from './roda';
  */
 
 /** Peças que se mexem. */
-export const P = { frenteE: 1, frenteD: 2, tras: 3, volante: 4, portaE: 5, portaD: 6, capo: 7, tampa: 8, atrasE: 10, atrasD: 11 };
+export const P = { frenteE: 1, frenteD: 2, tras: 3, volante: 4, portaE: 5, portaD: 6, capo: 7, tampa: 8, atrasE: 10, atrasD: 11, tampaD: 12, tras2: 13, reboque: 14, rodaReboque: 15 };
 /** Peças que trocam de lado no espelho. */
 export const ESPELHO = { [P.frenteE]: P.frenteD, [P.portaE]: P.portaD, [P.atrasE]: P.atrasD };
 
@@ -26,8 +26,8 @@ export const BRANCA: Tinta = { cor: '#f1f0ea', rug: 0.2 };
 /** Letreiros colados: sem brilho em volta das letras. */
 export const PRATA: Tinta = { cor: '#d3d7d9', rug: 0.96 };
 export const GIZ: Tinta = { cor: '#f4f3ee', rug: 0.96 };
-const VIDRO: Tinta = { cor: '#141d1c', rug: 0.03 };
-const VIDRO_LONGE: Tinta = { cor: '#1a2226', rug: 0.06 };
+export const VIDRO: Tinta = { cor: '#141d1c', rug: 0.03 };
+export const VIDRO_LONGE: Tinta = { cor: '#1a2226', rug: 0.06 };
 
 export type Canto = [number, number, number];
 type Parte = 'lado' | 'janelas' | 'frente' | 'capo' | 'moldura' | 'teto' | 'mala' | 'tras';
@@ -38,7 +38,7 @@ export interface Projeto {
   tintas?: Partial<Record<Parte, Tinta>>;
   /** Faixas ao longo da lateral: de onde até onde (0 = cintura, 1 = soleira) e a cor. */
   bandas?: [number, number, Tinta][];
-  rodas: { z: V2; x: number; raio: number; largura: number; aro: number; tinta: Tinta; calota: number; arco: number; capa?: (f: Forja, nivel: Nivel) => void };
+  rodas: { z: V2; x: number; raio: number; largura: number; aro: number; tinta: Tinta; calota: number; arco: number; capa?: (f: Forja, nivel: Nivel) => void; /** Roda própria (a de caminhão). */ faz?: (f: Forja, nivel: Nivel) => void };
   /** Vão da porta da frente (z, y, raio do canto): começa em cima na frente, desce, vai para trás e sobe. */
   porta: Canto[];
   /** Porta de trás. `corre` = é de correr, só do lado direito, e anda isto para trás. */
@@ -46,8 +46,8 @@ export interface Projeto {
   vidros: { cont: Canto[]; em?: 'porta' | 'atras' }[];
   /** Beirada de chapa em volta dos vidros da frente e de trás, em fileiras do painel: [lado, embaixo, em cima]. */
   quadros: { frente: V3; tras: V3 };
-  /** Tampa de trás: desce até `ate` (y) com meia largura `meia` na traseira; `vidro` = o vidro de trás sobe com ela. */
-  tampa: { ate: number; meia: number; abre: number; vidro: boolean };
+  /** Tampa de trás: desce até `ate` (y) com meia largura `meia` na traseira; `vidro` = o vidro de trás sobe com ela; `folhas` = são duas portas que abrem para os lados. Sem ela, é só a cabine de um caminhão: o resto vem em `veste`. */
+  tampa?: { ate: number; meia: number; abre: number; vidro: boolean; folhas?: boolean };
   /** Quanto o capô abre (rad). Sem ele, a frente é inteira. */
   capo?: number;
   /** Tampa do motor atrás, embaixo da porta de trás (Kombosa): de `ate` até `de`. */
@@ -58,12 +58,12 @@ export interface Projeto {
   volante: { p: V3; giro: number; raio: number; tinta?: Tinta };
   /** Painel: altura do alto dele, o z da face e a meia largura. */
   painel: { y: number; z: number; meia: number; tinta: Tinta; estilo: 'antigo' | 'quadrado' | 'redondo' };
-  cores: { forro: Tinta; banco: Tinta; meio: Tinta; estampa?: NomeFigura };
+  cores: { forro: Tinta; banco: Tinta; meio: Tinta; estampa?: NomeFigura; /** Forro de baixo das laterais e das portas (o normal é a cor do banco). */ lateral?: Tinta };
   /** Bancos de trás: [z, altura do quadril]. */
   atrasBanco: V2[];
   encosto: { alto: number; cabeca: boolean };
   macaneta: { y: number; tipo: 'cromada' | 'preta' };
-  retrovisor: { p: V2; tipo: 'redondo' | 'caixa'; tinta: Tinta };
+  retrovisor: { p: V2; tipo: 'redondo' | 'caixa' | 'alto'; tinta: Tinta };
   farois: Luz[];
   lanternas: Luz[];
   letreiro?: boolean;
@@ -74,6 +74,12 @@ export interface Projeto {
   veste(k: Kit): void;
   /** O que aparece com o capô e a tampa abertos. */
   recheio(k: Kit, h: Forja): void;
+  /** Ponta da frente e de trás do veículo inteiro, quando ele é maior que a cabine. */
+  pontas?: V2;
+  /** Degraus para subir na cabine alta: [x, y, z] de cada um, de baixo para cima. */
+  degraus?: V3[];
+  /** Mais coisas que se abrem de fora e mais peças que se mexem (caçamba, reboque, segundo eixo). */
+  mais?: { abre?: Abre[]; mexe?(m: THREE.Matrix4[], e: Estado): void };
 }
 
 const TUDO: [number, number, number, number] = [0, 1, 0, 1];
@@ -90,6 +96,10 @@ export interface Partes {
 export class Kit {
   readonly perto: boolean;
   readonly partes: Partes = { porta: [], atras: [], tampa: [] };
+  /** Peças que trocam de lado no espelho deste carro. */
+  readonly espelho: Record<number, number>;
+  /** Contorno do vidro de trás, em (costela, linha). */
+  vigia: V2[] = [];
 
   constructor(
     readonly f: Forja,
@@ -99,6 +109,7 @@ export class Kit {
     readonly nivel: Nivel,
   ) {
     this.perto = nivel < 2;
+    this.espelho = p.tampa?.folhas ? { ...ESPELHO, [P.tampa]: P.tampaD } : ESPELHO;
   }
 
   /** Quantos gomos usar nesta versão. */
@@ -108,7 +119,7 @@ export class Kit {
 
   /** Faz dos dois lados, nas duas forjas. */
   dois(fn: () => void): void {
-    this.f.dosDois(() => this.g.dosDois(fn, ESPELHO), ESPELHO);
+    this.f.dosDois(() => this.g.dosDois(fn, this.espelho), this.espelho);
   }
 
   /** Tudo que `fn` fizer mexe junto com a peça. */
@@ -248,17 +259,18 @@ function semQuinas(r: Risco): Risco[] {
 }
 
 /** Meio contorno da tampa de trás visto de trás (x, y): fecha com folga por cima. */
-const riscoDaTampa = (p: Projeto, seg: number): V2[] => contorno([[-0.4, 9, 0], [-0.4, p.tampa.ate, 0], [p.tampa.meia, p.tampa.ate, 0.05], [p.tampa.meia, 9, 0]], seg);
+const riscoDaTampa = (t: NonNullable<Projeto['tampa']>, seg: number): V2[] => contorno([[-0.4, 9, 0], [-0.4, t.ate, 0], [t.meia, t.ate, 0.05], [t.meia, 9, 0]], seg);
 
 /** Beirada da tampa de trás (meio carro), do meio de cima até o meio de baixo. */
 export function beiraDaTampa(c: Casca, p: Projeto, k: number): Risco {
-  const cima = p.tampa.vidro ? c.vigia : c.mala!;
-  const lado = p.tampa.vidro ? (t: number) => corre(c.vigia, [[t, 1]])[0] : (t: number) => corre(c.mala!, [[t, 1]])[0];
-  const v1 = c.tras.acha('frente', [p.tampa.meia, c.tras.em(0, 0.5)[1]], TUDO).v;
+  const q = p.tampa!;
+  const cima = q.vidro ? c.vigia : c.mala!;
+  const lado = q.vidro ? (t: number) => corre(c.vigia, [[t, 1]])[0] : (t: number) => corre(c.mala!, [[t, 1]])[0];
+  const v1 = c.tras.acha('frente', [q.meia, c.tras.em(0, 0.5)[1]], TUDO).v;
   const r = corre(cima, passos(k, 0, 0.98).map((v) => [0, v]));
   r.push(...passos(k * 2).map(lado));
   r.push(...corre(c.tras, passos(2, 0.96, v1).map((v) => [0, v])));
-  r.push(...c.tras.risca('frente', contornado([[p.tampa.meia, c.tras.em(0, v1)[1] - 0.03, 0], [p.tampa.meia, p.tampa.ate, 0.05], [0, p.tampa.ate, 0]], 2, 0.14).filter((q, i, l) => i === 0 || Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) > 1e-4).filter((_, i, l) => i <= l.findIndex((q) => q[0] < 1e-6)), TUDO));
+  r.push(...c.tras.risca('frente', contornado([[q.meia, c.tras.em(0, v1)[1] - 0.03, 0], [q.meia, q.ate, 0.05], [0, q.ate, 0]], 2, 0.14).filter((w, i, l) => i === 0 || Math.hypot(w[0] - l[i - 1][0], w[1] - l[i - 1][1]) > 1e-4).filter((_, i, l) => i <= l.findIndex((w) => w[0] < 1e-6)), TUDO));
   return r;
 }
 
@@ -286,6 +298,21 @@ function horaDeSoltar(ponta: V3, p: V3, ang: number, perto: number, longe: numbe
   return Math.min(t, 1.02);
 }
 
+/** Mãos dos lados do volante (acompanham um pouco a volta dele) e pés nos pedais. */
+export const maosNoVolante =
+  (volante: Projeto['volante'], piso: number): Ficha['apoio'] =>
+  (m, a) => {
+    const volta = entre(Math.atan2(m[P.volante].elements[1], m[P.volante].elements[0]) * 0.4, -0.7, 0.7);
+    const { p: v, raio, giro } = volante;
+    const mao = (s: number): V3 => {
+      const g = 0.22 + volta * s;
+      return [v[0] - a.x + s * Math.cos(g) * raio, v[1] + Math.sin(g) * raio * Math.cos(giro) - a.y, v[2] + Math.sin(g) * raio * Math.sin(giro) - a.z];
+    };
+    const pe = piso + 0.02 - a.y;
+    const zPe = Math.min(0.64, v[2] - a.z + 0.16);
+    return { pes: [[0.1, pe, zPe - 0.04], [-0.03, pe + 0.01, zPe]], maos: [mao(1), mao(-1)], tronco: -0.13 };
+  };
+
 export function montaCarro(p: Projeto): Ficha & { assento: V3 } {
   const c = casca(p.medidas);
   const { rodas: r, volante } = p;
@@ -298,13 +325,14 @@ export function montaCarro(p: Projeto): Ficha & { assento: V3 } {
   const dobra = {
     porta: { p: [xDobra, 0, frentePorta] as V3, abre: 1.15 },
     capo: c.capo && p.capo ? { p: soma(c.capo.em(1, 0), [0, -0.02, -0.01]), abre: p.capo } : null,
-    tampa: { p: soma(p.tampa.vidro ? c.vigia.em(0, 0) : c.mala!.em(0, 0), [0, -0.015, 0.02]), abre: p.tampa.abre },
+    tampa: p.tampa && !p.tampa.folhas ? { p: soma(p.tampa.vidro ? c.vigia.em(0, 0) : c.mala!.em(0, 0), [0, -0.015, 0.02]), abre: p.tampa.abre } : null,
+    folhas: p.tampa?.folhas ? { p: soma(c.tras.em(0, 1), [-0.02, 0, 0.0]), abre: p.tampa.abre } : null,
     motor: p.motorAtras ? { p: soma(c.tras.em(c.tras.acha('frente', [0, p.motorAtras.de], TUDO).u, 0), [0, 0, 0.01]), abre: p.motorAtras.abre } : null,
     atras: p.atras && !p.atras.corre ? { p: [xDobra, 0, p.atras.cont[0][0]] as V3, abre: 1.1 } : null,
   };
   const fundo = { frente: p.medidas.frente.reduce((m, q) => Math.max(m, q[1]), 0), tras: p.medidas.tras.reduce((m, q) => Math.min(m, q[1]), 0) };
   const abre: Abre[] = [];
-  const nomes = { capo: ['Motor', 'o capô do motor'] as [string, string], tampa: p.tampa.vidro ? (['Porta-malas', 'a tampa de trás'] as [string, string]) : (['Porta-malas', 'o porta-malas'] as [string, string]), atras: ['Porta de trás', 'a porta de trás'] as [string, string], ...p.nomes };
+  const nomes = { capo: ['Motor', 'o capô do motor'] as [string, string], tampa: p.tampa?.vidro ? (['Porta-malas', 'a tampa de trás'] as [string, string]) : (['Porta-malas', 'o porta-malas'] as [string, string]), atras: ['Porta de trás', 'a porta de trás'] as [string, string], ...p.nomes };
   if (dobra.capo) {
     const q = c.capo!.em(0, 0.16);
     const ponta: V3 = [0.12, q[1] - 0.02, q[2] + 0.01];
@@ -315,8 +343,14 @@ export function montaCarro(p: Projeto): Ficha & { assento: V3 } {
     const k = c.tras.acha('frente', [0.12, p.motorAtras!.ate + 0.03], TUDO);
     abre.push({ qual: 'capo', nome: nomes.capo[0], artigo: nomes.capo[1], peca: P.capo, ponta: soma(c.tras.em(k.u, k.v), [0, 0, -0.02]), lugar: [0, fundo.tras - 0.55], chega: 0.15, abaixa: 0.3 });
   }
-  {
-    const k = c.tras.acha('frente', [0.12, p.tampa.ate + 0.03], TUDO);
+  if (dobra.folhas) {
+    // duas portas: cada mão puxa uma, e a pessoa recua para elas passarem
+    const y = p.macaneta.y;
+    const k = c.tras.acha('frente', [0.05, y], TUDO);
+    abre.push({ qual: 'tampa', nome: nomes.tampa[0], artigo: nomes.tampa[1], peca: P.tampa, folha: P.tampaD, ponta: soma(c.tras.em(k.u, k.v), [0.02, 0, -0.03]), lugar: [0, fundo.tras - 1.0], chega: 0.5, abaixa: 0, solta: 0.72 });
+  }
+  if (dobra.tampa) {
+    const k = c.tras.acha('frente', [0.12, p.tampa!.ate + 0.03], TUDO);
     const q = c.tras.em(k.u, k.v);
     // fica fora do caminho da tampa e chega perto para pegar
     const [dy, dz] = [q[1] - dobra.tampa.p[1], q[2] - dobra.tampa.p[2]];
@@ -337,6 +371,7 @@ export function montaCarro(p: Projeto): Ficha & { assento: V3 } {
       abre.push({ qual, nome: nomes.atras[0], artigo: nomes.atras[1], peca, ponta: [(x + 0.03) * s, p.macaneta.y, zm], lugar: [s * (x + 0.5), p.atras.corre ? zm - 0.12 : z1 - 0.1], chega: 0, abaixa: 0, corre: p.atras.corre });
     }
   }
+  abre.push(...(p.mais?.abre ?? []));
   const zs = p.porta.map((q) => q[0]);
   const ys = p.porta.map((q) => q[1]);
   const trasPorta = Math.min(...zs);
@@ -355,7 +390,7 @@ export function montaCarro(p: Projeto): Ficha & { assento: V3 } {
     letreiro: p.letreiro,
     sirene: p.sirene,
     abre,
-    portas: { porta: [P.portaE, P.portaD], macaneta: [xm + 0.035, p.macaneta.y, trasPorta + 0.1], quina: [xm - 0.03, cinta + 0.04, trasPorta + 0.02], alca: [xEm(trasPorta + 0.4, cinta - 0.12) - 0.09, cinta - 0.12, trasPorta + 0.4], tras: trasPorta, soleira, piso: p.piso, meia: xEm(trasPorta + 0.3, soleira + 0.03), painel: [p.painel.y + 0.02, p.painel.z + 0.04] },
+    portas: { porta: [P.portaE, P.portaD], macaneta: [xm + 0.035, p.macaneta.y, trasPorta + 0.1], quina: [xm - 0.03, cinta + 0.04, trasPorta + 0.02], alca: [xEm(trasPorta + 0.4, cinta - 0.12) - 0.09, cinta - 0.12, trasPorta + 0.4], tras: trasPorta, soleira, piso: p.piso, meia: xEm(trasPorta + 0.3, soleira + 0.03), painel: [p.painel.y + 0.02, p.painel.z + 0.04], degraus: p.degraus },
     faz: (nivel) => faz(p, nivel),
     mexe(m, e) {
       for (const [q, x] of [[P.frenteE, r.x], [P.frenteD, -r.x]]) {
@@ -364,12 +399,16 @@ export function montaCarro(p: Projeto): Ficha & { assento: V3 } {
       }
       rodando(m[P.tras], [0, r.raio, r.z[1]], e.roda);
       giraEm(m[P.volante], volante.p, coluna, -e.vira * 3);
-      const { porta, capo, tampa, motor, atras } = dobra;
+      const { porta, capo, tampa, folhas, motor, atras } = dobra;
       giraEm(m[P.portaE], porta.p, [0, 1, 0], -porta.abre * e.portaE);
       giraEm(m[P.portaD], [-porta.p[0], 0, porta.p[2]], [0, 1, 0], porta.abre * e.portaD);
       if (capo) giraEm(m[P.capo], capo.p, [1, 0, 0], -capo.abre * e.capo);
       else if (motor) giraEm(m[P.capo], motor.p, [1, 0, 0], motor.abre * e.capo);
-      giraEm(m[P.tampa], tampa.p, [1, 0, 0], tampa.abre * e.tampa);
+      if (tampa) giraEm(m[P.tampa], tampa.p, [1, 0, 0], tampa.abre * e.tampa);
+      else if (folhas) {
+        giraEm(m[P.tampa], folhas.p, [0, 1, 0], -folhas.abre * e.tampa);
+        giraEm(m[P.tampaD], [-folhas.p[0], 0, folhas.p[2]], [0, 1, 0], folhas.abre * e.tampa);
+      }
       if (atras) {
         giraEm(m[P.atrasE], atras.p, [0, 1, 0], -atras.abre * e.atrasE);
         giraEm(m[P.atrasD], [-atras.p[0], 0, atras.p[2]], [0, 1, 0], atras.abre * e.atrasD);
@@ -377,20 +416,10 @@ export function montaCarro(p: Projeto): Ficha & { assento: V3 } {
         // primeiro salta para fora, depois corre pelo trilho
         m[P.atrasD].makeTranslation(-0.075 * macio(0, 0.18, e.atrasD), 0, -p.atras.corre * macio(0.1, 1, e.atrasD));
       }
+      p.mais?.mexe?.(m, e);
       m[CHAO].identity();
     },
-    apoio(m: THREE.Matrix4[], a) {
-      // as mãos ficam nos lados do volante e acompanham um pouco a volta dele
-      const volta = entre(Math.atan2(m[P.volante].elements[1], m[P.volante].elements[0]) * 0.4, -0.7, 0.7);
-      const { p: v, raio } = volante;
-      const mao = (s: number): V3 => {
-        const g = 0.22 + volta * s;
-        return [v[0] - a.x + s * Math.cos(g) * raio, v[1] + Math.sin(g) * raio * Math.cos(giro) - a.y, v[2] + Math.sin(g) * raio * Math.sin(giro) - a.z];
-      };
-      const pe = p.piso + 0.02 - a.y;
-      const zPe = Math.min(0.64, v[2] - a.z + 0.16);
-      return { pes: [[0.1, pe, zPe - 0.04], [-0.03, pe + 0.01, zPe]], maos: [mao(1), mao(-1)], tronco: -0.13 };
-    },
+    apoio: maosNoVolante(volante, p.piso),
   };
 }
 
@@ -413,6 +442,9 @@ function faz(p: Projeto, nivel: Nivel): { chapa: Forja; vidro: Forja | null; abe
   // ------------------------------------------------------------ lateral e janelas
   const roda = (z: number): Recorte => ({ vista: 'lado', cont: passos([26, 20, 14, 8][nivel]).slice(0, -1).map((t) => [z + Math.cos(t * Math.PI * 2) * r.arco, r.raio + Math.sin(t * Math.PI * 2) * r.arco]), onde: TUDO });
   const vao = (cont: Canto[]): Recorte => ({ vista: 'lado', cont: contorno(cont, seg), onde: TUDO });
+  // (a cabine de caminhão só tem o eixo da frente)
+  const eixos = p.tampa ? r.z : r.z.slice(0, 1);
+  const arcos = eixos.map(roda);
   const portas = [vao(p.porta), ...(p.atras ? [vao(p.atras.cont)] : [])];
   const vidros = p.vidros.map((q) => vao(q.cont));
   const pecaDe = { porta: P.portaE, atras: P.atrasE };
@@ -427,9 +459,9 @@ function faz(p: Projeto, nivel: Nivel): { chapa: Forja; vidro: Forja | null; abe
     const nv = v(L, 4);
     for (const [a, b, tinta] of p.bandas ?? [[0, 1, de('lado')] as [number, number, Tinta]]) {
       f.tinta(tinta);
-      const partes = L.chapa(f, nu, [a, ...nv.filter((q) => q > a + 1e-3 && q < b - 1e-3), b], [roda(r.z[0]), roda(r.z[1]), ...portas]);
-      poe(L, partes[2], P.portaE, 'porta');
-      if (partes[3]) poe(L, partes[3], P.atrasE, 'atras');
+      const partes = L.chapa(f, nu, [a, ...nv.filter((q) => q > a + 1e-3 && q < b - 1e-3), b], [...arcos, ...portas]);
+      poe(L, partes[arcos.length], P.portaE, 'porta');
+      if (portas[1]) poe(L, partes[arcos.length + 1], P.atrasE, 'atras');
     }
     f.tinta(de('janelas'));
     const partes = J.chapa(f, nivel === 3 ? poupa(J.tu, 5) : J.tu, nivel === 3 ? poupa(J.tv, 2) : J.tv, [...vidros, ...portas]);
@@ -450,6 +482,8 @@ function faz(p: Projeto, nivel: Nivel): { chapa: Forja; vidro: Forja | null; abe
     const [n, m] = [l.tu.length - 1, l.tv.length - 1];
     const [i0, i1] = emPe ? [b, n - d] : [d, n - b];
     const j = Math.min(m - 0.3, coluna(a / 6));
+    // (nas portas de duas folhas cada uma tem o vidro dela)
+    if (!emPe && p.tampa?.folhas) return contorno([[i0, 0.45, 0.25], [i1, 0.45, 0.25], [i1, j, 0.25], [i0, j, 0.25]], seg);
     return contorno([[i0, -m, 0], [i1, -m, 0], [i1, j, 0.45], [i0, j, 0.45]], seg);
   };
   const vidrado = (l: Lataria, q: V3, emPe: boolean, peca: number, parte: Parte) => {
@@ -468,7 +502,7 @@ function faz(p: Projeto, nivel: Nivel): { chapa: Forja; vidro: Forja | null; abe
   let contT: V2[] = [];
   k.dois(() => {
     contF = vidrado(c.parabrisa, p.quadros.frente, true, 0, 'moldura');
-    contT = vidrado(c.vigia, p.quadros.tras, false, p.tampa.vidro ? P.tampa : 0, 'moldura');
+    contT = vidrado(c.vigia, p.quadros.tras, false, p.tampa?.vidro ? P.tampa : 0, 'moldura');
     f.tinta(de('teto'));
     c.teto.chapa(f, u(c.teto, 5), v(c.teto), []);
     f.tinta(de('frente'));
@@ -486,7 +520,11 @@ function faz(p: Projeto, nivel: Nivel): { chapa: Forja; vidro: Forja | null; abe
       f.peca = 0;
     }
     f.tinta(de('tras'));
-    const cortes: Recorte[] = [{ vista: 'frente', cont: riscoDaTampa(p, seg), onde: TUDO }];
+    if (!p.tampa) {
+      c.tras.chapa(f, u(c.tras, 4), v(c.tras), []);
+      return;
+    }
+    const cortes: Recorte[] = [{ vista: 'frente', cont: riscoDaTampa(p.tampa, seg), onde: TUDO }];
     const q = p.motorAtras;
     if (q) cortes.push({ vista: 'frente', cont: contorno([[-0.4, q.de, 0], [-0.4, q.ate, 0], [q.meia, q.ate, 0.04], [q.meia, q.de, 0.04]], seg), onde: TUDO });
     const [tampa, motor] = c.tras.chapa(f, u(c.tras, 4), v(c.tras), cortes);
@@ -500,10 +538,12 @@ function faz(p: Projeto, nivel: Nivel): { chapa: Forja; vidro: Forja | null; abe
     f.peca = 0;
   });
 
+  k.vigia = contT;
+
   // ------------------------------------------------------------ caixas de roda e assoalho
   const xi = r.x - r.largura / 2 - 0.09;
   k.dois(() => {
-    for (const z of r.z) {
+    for (const z of eixos) {
       const ys = L.em(L.acha('lado', [z + r.arco, 0.3], TUDO).u, 1)[1];
       const a = Math.asin(entre((ys - r.raio) / r.arco, -0.9, 0.9));
       const giros = passos([20, 14, 9, 5][nivel], a, Math.PI - a);
@@ -516,9 +556,12 @@ function faz(p: Projeto, nivel: Nivel): { chapa: Forja; vidro: Forja | null; abe
       friso(f, beira, perto ? [[-0.013, 0.0005], [-0.006, 0.007], [0.001, 0.005], [0.002, -0.05]] : [[-0.012, 0.0005], [0.001, 0.005], [0.002, -0.05]]);
     }
     f.tinta(ESCURO);
-    const [a, b] = r.z;
     const fim = [L.em(0, 1)[2], L.em(1, 1)[2]];
-    for (const [z0, z1, dentro] of [[fim[0], a + r.arco, false], [a + r.arco, a - r.arco, true], [a - r.arco, b + r.arco, false], [b + r.arco, b - r.arco, true], [b - r.arco, fim[1], false]] as const) {
+    // trechos do fundo: sobe em cima de cada eixo
+    const cortesZ = [fim[0], ...eixos.flatMap((z) => [z + r.arco, z - r.arco]), fim[1]];
+    for (const [i, z0] of cortesZ.slice(0, -1).entries()) {
+      const [z1, dentro] = [cortesZ[i + 1], i % 2 === 1];
+      if (z0 <= z1) continue;
       f.superficie(dentro ? [0, 1] : [0, 0.5, 1], [0, 1], (t, q) => {
         const s = L.em(L.acha('lado', [lerp(z0, z1, t), 0.3], TUDO).u, 1);
         return [q * (dentro ? xi : s[0]), dentro ? r.raio : s[1], lerp(z0, z1, t)];
@@ -530,13 +573,14 @@ function faz(p: Projeto, nivel: Nivel): { chapa: Forja; vidro: Forja | null; abe
   const fazRoda = (z: number, peca: number) =>
     k.na(peca, () =>
       f.em([r.x, r.raio, z], [0, 0, 0], () => {
-        rodaDeCarro(f, nivel, { raio: r.raio, largura: r.largura, aro: r.aro, roda: r.tinta, calota: r.calota });
+        if (r.faz) r.faz(f, nivel);
+        else rodaDeCarro(f, nivel, { raio: r.raio, largura: r.largura, aro: r.aro, roda: r.tinta, calota: r.calota });
         r.capa?.(f, nivel);
       }),
     );
   k.dois(() => {
     fazRoda(r.z[0], P.frenteE);
-    fazRoda(r.z[1], P.tras);
+    if (p.tampa) fazRoda(r.z[1], P.tras);
   });
 
   // ------------------------------------------------------------ frestas, borrachas e puxadores
@@ -545,10 +589,10 @@ function faz(p: Projeto, nivel: Nivel): { chapa: Forja; vidro: Forja | null; abe
   f.sombreia((q, n, peca) => (peca === P.volante ? 1 : 1 - 0.42 * macio(0.5, 0.1, q[1]) * macio(0.75, -0.35, n[1])));
   const aberto = fazAbertoDoCarro(k);
   if (nivel === 3) return { chapa: f, vidro: null, aberto };
-  if (perto) dentroDoCarro(k, [roda(r.z[0]), roda(r.z[1]), ...portas], [...vidros, ...portas]);
+  if (perto) dentroDoCarro(k, [...arcos, ...portas], [...vidros, ...portas]);
   g.tinta({ cor: '#000000', rug: 1 }, 0.72);
   g.peca = CHAO;
-  const [zf, zt] = [L.em(0, 0.6)[2] + 0.25, L.em(1, 0.6)[2] - 0.25];
+  const [zf, zt] = p.pontas ? [p.pontas[0] + 0.25, p.pontas[1] - 0.25] : [L.em(0, 0.6)[2] + 0.25, L.em(1, 0.6)[2] - 0.25];
   g.adesivo([0, 0.018, (zf + zt) / 2], (r.x + r.largura) * 2.75, (zf - zt) * 1.06, [0, 1, 0], [0, 0, 1], 'sombra');
   return { chapa: f, vidro: g, aberto };
 }
@@ -563,7 +607,14 @@ function detalhes(k: Kit, contF: V2[], contT: V2[]): void {
     k.na(P.portaE, () => k.risco(vao(p.porta), 0.007, true));
     if (p.atras && !p.atras.corre) k.na(P.atrasE, () => k.risco(vao(p.atras!.cont), 0.007, true));
     if (c.capo && p.capo) k.na(P.capo, () => k.risco(beiraDoCapo(c, perto ? 4 : 2), 0.008));
-    k.na(P.tampa, () => k.risco(beiraDaTampa(c, p, perto ? 4 : 2), 0.008));
+    if (p.tampa) k.na(P.tampa, () => k.risco(beiraDaTampa(c, p, perto ? 4 : 2), 0.008));
+    if (p.tampa?.folhas) {
+      const m = perto ? 6 : 3;
+      const v1 = c.tras.acha('frente', [0, p.tampa.ate], TUDO).u;
+      k.na(P.tampa, () => k.risco([...corre(c.vigia, passos(m, 0.02, 0.98).map((t) => [t, 0.004])), ...corre(c.tras, passos(m, 0, v1).map((t) => [t, 0.004]))], 0.01));
+      f.tinta(BORRACHA);
+      k.na(P.tampa, () => friso(f, segueInteiro(c.vigia, contT), meiaCana(0.03, 0.008, 2), { fecha: true }));
+    }
     const m = p.motorAtras;
     if (m) k.na(P.capo, () => k.risco(riscaFrente(c.tras, contornado([[0, m.de, 0], [m.meia, m.de, 0.04], [m.meia, m.ate, 0.04], [0, m.ate, 0]], seg, 0.14).slice(0, -1)), 0.008));
     // borrachas das janelas de lado
@@ -589,7 +640,8 @@ function detalhes(k: Kit, contF: V2[], contT: V2[]): void {
     }, ESPELHO);
   }
   // borracha dos vidros da frente e de trás, dando a volta inteira
-  for (const [l, cont, peca] of [[c.parabrisa, contF, 0], [c.vigia, contT, p.tampa.vidro ? P.tampa : 0]] as const) {
+  for (const [l, cont, peca] of [[c.parabrisa, contF, 0], [c.vigia, contT, p.tampa?.vidro ? P.tampa : 0]] as const) {
+    if (l === c.vigia && p.tampa?.folhas) continue;
     const meia = cont.filter((q) => q[1] > -0.5);
     // o contorno vem fechado por fora do meio do carro: aqui só a metade de dentro, e o espelho dela
     const [i0, i1] = [cont[0][0], cont[1][0]];
@@ -631,6 +683,17 @@ function detalhes(k: Kit, contF: V2[], contT: V2[]): void {
           f.em([0, 0, -0.002], [0, Math.PI, 0], () => f.disco(0.0515, k.s(18), undefined, 0.02));
           f.tinta({ cor: '#cfd9de', metal: 1, rug: 0.03 });
           f.em([0, 0, 0.0045], [0, 0, 0], () => f.disco(0.048, k.s(18)));
+        });
+        return;
+      }
+      if (q.tipo === 'alto') {
+        // espelhão de caminhão, em pé, preso por dois braços
+        for (const y of [-0.02, 0.36]) f.tubo([soma(e.p, [-0.03, y, 0]), soma(e.p, [0.2, y + 0.02, 0.05])], 0.011, perto ? 6 : 3);
+        f.em(soma(e.p, [0.24, 0.18, 0.05]), [0, -0.16, 0], () => {
+          f.caixa(0.2, 0.44, 0.07, 0.03, 2);
+          f.tinta({ cor: '#cfd9de', metal: 1, rug: 0.03 });
+          f.adesivo([0, 0.05, -0.0355], 0.168, 0.29, [0, 0, -1], [0, 1, 0], 'liso');
+          f.adesivo([0, -0.155, -0.0355], 0.168, 0.09, [0, 0, -1], [0, 1, 0], 'liso');
         });
         return;
       }

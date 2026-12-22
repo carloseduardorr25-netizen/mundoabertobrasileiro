@@ -1,4 +1,4 @@
-import { ESPELHO, type Kit, P, TINTA, beiraDaTampa, beiraDoCapo } from './carro';
+import { type Kit, P, TINTA, beiraDaTampa, beiraDoCapo } from './carro';
 import { type Risco, contornado, riscaLado } from './carroceria';
 import { corta } from './carro-dentro';
 import { type V2, type V3, contorno, linha, mistura, passos, soma } from './conta';
@@ -99,6 +99,9 @@ export function fazAbertoDoCarro(k: Kit): Forja {
       const [z0, z1, y0] = [Math.max(...zs), Math.min(...zs), Math.min(...ys)];
       const cinta = cont[0][1];
       const larg = z0 - z1;
+      // (a porta recortada na roda é mais curta embaixo)
+      const pe = cont.filter((w) => w[1] < y0 + 0.2).map((w) => w[0]);
+      const [meio, base] = [(Math.max(...pe) + Math.min(...pe)) / 2, Math.max(...pe) - Math.min(...pe)];
       const x = riscaLado(c, [[(z0 + z1) / 2, cinta - 0.2]])[0].p[0] - 0.047;
       if (!corre) {
         // puxador, manivela do vidro, alça e bolsa
@@ -112,7 +115,7 @@ export function fazAbertoDoCarro(k: Kit): Forja {
         const [a0, a1] = [z1 + 0.27, Math.min(z1 + 0.53, z0 - 0.18)];
         h.tubo(linha([[x + 0.004, cinta - 0.115, a0], [x - 0.03, cinta - 0.12, a0 + 0.04], [x - 0.036, cinta - 0.122, (a0 + a1) / 2], [x - 0.03, cinta - 0.125, a1 - 0.04], [x + 0.004, cinta - 0.13, a1]], 10), 0.0105, 6);
         h.tinta(p.cores.banco);
-        h.em([x - 0.006, y0 + 0.17, (z0 + z1) / 2], [0, 0, 0.03], () => h.caixa(0.03, 0.15, larg * 0.62, 0.012, 1));
+        h.em([x - 0.006, y0 + 0.17, meio], [0, 0, 0.03], () => h.caixa(0.03, 0.15, base * 0.62, 0.012, 1));
         h.em([x - 0.012, cinta - 0.2, (z0 + z1) / 2 - larg * 0.1], [0, 0, 0], () => h.caixa(0.05, 0.035, larg * 0.5, 0.012, 1));
       }
       h.tinta({ cor: '#8d8d8a', metal: 0.8, rug: 0.4 });
@@ -120,14 +123,14 @@ export function fazAbertoDoCarro(k: Kit): Forja {
       h.peca = 0;
       h.em([x + 0.026, p.macaneta.y, z1 - 0.001], [0, 0, 0], () => h.caixa(0.026, 0.05, 0.006, 0.002));
       // soleira
-      const xs = riscaLado(c, [[(z0 + z1) / 2, y0]])[0].p[0];
+      const xs = riscaLado(c, [[meio, y0]])[0].p[0];
       h.tinta({ cor: '#2b2b2c', rug: 0.8 });
-      h.em([xs - 0.055, y0 - 0.045, (z0 + z1) / 2], [0, 0, 0], () => h.caixa(0.1, 0.075, larg, 0.012));
+      h.em([xs - 0.055, y0 - 0.045, meio], [0, 0, 0], () => h.caixa(0.1, 0.075, base, 0.012));
       h.tinta(ACO);
-      h.em([xs - 0.045, y0 - 0.0055, (z0 + z1) / 2], [0, 0, 0], () => h.caixa(0.035, 0.004, larg * 0.92, 0.001));
+      h.em([xs - 0.045, y0 - 0.0055, meio], [0, 0, 0], () => h.caixa(0.035, 0.004, base * 0.92, 0.001));
     };
-    if (corre) h.outroLado(poe, ESPELHO);
-    else h.dosDois(poe, ESPELHO);
+    if (corre) h.outroLado(poe, k.espelho);
+    else h.dosDois(poe, k.espelho);
   });
 
   // ------------------------------------------------------------ cofre do motor
@@ -145,7 +148,7 @@ export function fazAbertoDoCarro(k: Kit): Forja {
     });
   }
   // ------------------------------------------------------------ porta-malas
-  const r = beiraDaTampa(c, p, n);
+  const r = p.tampa ? beiraDaTampa(c, p, n) : [];
   if (c.mala) {
     const zT = p.medidas.tras[p.medidas.tras.length - 1][1] + 0.1;
     const z0 = c.lado.em(c.cabine[1], 0)[2] + 0.12;
@@ -158,7 +161,7 @@ export function fazAbertoDoCarro(k: Kit): Forja {
       for (const { l, p: q } of k.partes.tampa) l.solda(h, q, { afasta: -0.014, vira: true });
       h.peca = 0;
     });
-  } else {
+  } else if (p.tampa) {
     h.dosDois(() => {
       h.tinta(TINTA);
       friso(h, r, [[0, 0], [0, -0.034]]);
@@ -176,6 +179,7 @@ export function fazAbertoDoCarro(k: Kit): Forja {
       if (perto) {
         h.tinta(BORRACHA);
         friso(h, r, meiaCana(0.013, 0.011, 2).map(([a, b]) => [a - 0.014, b - 0.034]));
+        if (p.tampa!.folhas) return;
         // amortecedor que segura a tampa
         const [a, b] = [c.vigia.em(0.75, 0.93), c.vigia.em(0.1, 0.9)];
         h.tinta(PRETO);
@@ -183,7 +187,7 @@ export function fazAbertoDoCarro(k: Kit): Forja {
         h.tinta(ACO);
         h.tubo([mistura(soma(a, [0, 0, 0.05]), b, 0.6), soma(b, [0, -0.02, 0])], 0.005, 5);
       }
-    });
+    }, k.espelho);
   }
   const desde = h.pontos;
   p.recheio(k, h);

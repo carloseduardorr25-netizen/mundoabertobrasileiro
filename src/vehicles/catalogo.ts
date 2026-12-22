@@ -20,10 +20,14 @@ export interface Spec {
   /** Assento do motorista (local, altura do assento). */
   seat: THREE.Vector3;
   step: number;
+  /** Nos compridos: onde ficam os eixos da frente e de trás (z). O chão é sentido embaixo deles, e a curva gira em volta do de trás. */
+  eixos?: [number, number];
+  /** Meio do colisor (z), quando não é a origem do veículo. */
+  centro?: number;
 }
 
-/** Como a pessoa entra: pela porta, passando a perna por dentro, por cima do banco ou por trás do selim. */
-export type Entrada = { jeito: 'porta' } | { jeito: 'dentro'; alto: number } | { jeito: 'cima'; perna: [V3, V3, V3] } | { jeito: 'selim' };
+/** Como a pessoa entra: pela porta, subindo os degraus da cabine alta, pela porta do ônibus, passando a perna por dentro, por cima do banco ou por trás do selim. */
+export type Entrada = { jeito: 'porta' | 'cabine' | 'onibus' } | { jeito: 'dentro'; alto: number } | { jeito: 'cima'; perna: [V3, V3, V3] } | { jeito: 'selim' };
 
 /** O que muda de um veículo para outro no jogo (o desenho fica na oficina). */
 export interface Modelo {
@@ -37,6 +41,10 @@ export interface Modelo {
   entrada: Entrada;
   /** A que distância a câmera acompanha (m), nos maiores. */
   camera?: number;
+  /** Nos compridos a câmera acompanha o meio do veículo: altura e lugar (z). */
+  mira?: [number, number];
+  /** Palavras dos botões de entrar e de sair (sem elas, as do carro). */
+  fala?: [string, string];
 }
 
 const lugar = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -46,7 +54,10 @@ const POR_TRAS = (y: number): Entrada => ({ jeito: 'cima', perna: [[0.36, 0.6, -
 const ENTRE: Entrada = { jeito: 'cima', perna: [[0.33, 0.62, 0.02], [0.06, 1.0, -0.1], [-0.22, 0.78, -0.06]] };
 
 /** Assento desenhado na ficha do carro. */
-const banco = (n: 'unico' | 'kombosa' | 'opalino' | 'golaco' | 'santino' | 'viatura') => lugar(...FICHAS[n].assento);
+const banco = (n: 'unico' | 'kombosa' | 'opalino' | 'golaco' | 'santino' | 'viatura' | 'ambulancia' | 'bombeiros' | 'ht100' | 'ht1600' | 'escolar' | 'circular' | 'carreta') => lugar(...FICHAS[n].assento);
+
+const CAMINHAO: [string, string] = ['Entrar no caminhão', 'Sair do caminhão'];
+const ONIBUS: [string, string] = ['Entrar no ônibus', 'Sair do ônibus'];
 
 export const MODELOS: Record<NomeFeito, Modelo> = {
   bicicleta: {
@@ -120,5 +131,35 @@ export const MODELOS: Record<NomeFeito, Modelo> = {
   viatura: {
     kind: 'car', nome: 'Viatura', sigla: 'V', entrada: { jeito: 'porta' }, motor: [0.36, 45, 34], camera: 7.4,
     spec: { half: [0.88, 0.75, 2.26], max: 28, reverse: 5.5, accel: 6.2, brake: 12, wheelBase: 2.72, steer: 0.6, seat: banco('viatura'), step: 0.32 },
+  },
+  ambulancia: {
+    kind: 'car', nome: 'Ambulância', sigla: 'A', entrada: { jeito: 'porta' }, motor: [0.36, 45, 32], camera: 8.4, fala: ['Entrar na ambulância', 'Sair da ambulância'],
+    spec: { half: [0.96, 1.22, 2.6], max: 27, reverse: 5, accel: 4.6, brake: 11, wheelBase: 3.1, steer: 0.62, seat: banco('ambulancia'), step: 0.3 },
+  },
+  ht100: {
+    kind: 'car', nome: 'HT 100', sigla: 'H', entrada: { jeito: 'porta' }, motor: [0.38, 46, 31], camera: 8.8, fala: CAMINHAO,
+    spec: { half: [0.99, 1.38, 2.62], max: 22, reverse: 4.5, accel: 3.6, brake: 9.5, wheelBase: 2.9, steer: 0.62, seat: banco('ht100'), step: 0.3 },
+  },
+  // os compridos: pesados para sair e para parar, e a traseira corta a curva por dentro
+  bombeiros: {
+    kind: 'car', nome: 'Bombeiros', sigla: 'B', entrada: { jeito: 'cabine' }, motor: [0.46, 60, 26], camera: 11, mira: [2.4, 0.4], fala: CAMINHAO,
+    spec: { half: [1.2, 1.55, 4.18], max: 23, reverse: 4, accel: 3.4, brake: 9, wheelBase: 4.64, steer: 0.68, seat: banco('bombeiros'), step: 0.36, eixos: [2.62, -2.02] },
+  },
+  ht1600: {
+    kind: 'car', nome: 'HT 1600', sigla: 'H', entrada: { jeito: 'cabine' }, motor: [0.46, 60, 25], camera: 11, mira: [2.1, 0.3], fala: CAMINHAO,
+    spec: { half: [1.2, 1.3, 4.3], max: 21, reverse: 4, accel: 2.8, brake: 8.5, wheelBase: 5.62, steer: 0.7, seat: banco('ht1600'), step: 0.36, eixos: [3.22, -2.4] },
+  },
+  escolar: {
+    kind: 'car', nome: 'Escolar', sigla: 'E', entrada: { jeito: 'onibus' }, motor: [0.42, 55, 28], camera: 10.5, mira: [2.3, 0.2], fala: ONIBUS,
+    spec: { half: [1.08, 1.4, 3.6], max: 21, reverse: 4, accel: 3, brake: 9, wheelBase: 3.44, steer: 0.62, seat: banco('escolar'), step: 0.34, eixos: [1.72, -1.72] },
+  },
+  circular: {
+    kind: 'car', nome: 'Circular', sigla: 'C', entrada: { jeito: 'onibus' }, motor: [0.46, 60, 24], camera: 13, mira: [2.6, 0], fala: ONIBUS,
+    spec: { half: [1.23, 1.52, 5.46], max: 20, reverse: 4, accel: 2.6, brake: 8.5, wheelBase: 5.14, steer: 0.72, seat: banco('circular'), step: 0.34, eixos: [2.72, -2.42] },
+  },
+  // (o colisor é só do cavalo; o reboque tem o dele)
+  carreta: {
+    kind: 'car', nome: 'Carreta Vendaval', sigla: 'V', entrada: { jeito: 'cabine' }, motor: [0.5, 65, 23], camera: 14, mira: [2.8, -1.6], fala: ['Entrar na carreta', 'Sair da carreta'],
+    spec: { half: [1.2, 1.3, 2.62], max: 18, reverse: 3.2, accel: 2.4, brake: 8, wheelBase: 3.52, steer: 0.7, seat: banco('carreta'), step: 0.36, eixos: [3.22, -0.3], centro: 1.64 },
   },
 };

@@ -369,8 +369,8 @@ export class Forja {
     anel(cont, -h + quina, cont, h - quina, 0);
   }
 
-  /** Retângulo com uma figura (placa, relógio, letreiro), de frente para `n`, com `cima` para cima. */
-  adesivo(centro: V3, w: number, h: number, n: V3, cima: V3, figura: NomeFigura): void {
+  /** Retângulo com uma figura (placa, relógio, letreiro), de frente para `n`, com `cima` para cima. `espelhado` = para ler no retrovisor. */
+  adesivo(centro: V3, w: number, h: number, n: V3, cima: V3, figura: NomeFigura, espelhado = false): void {
     const N = une(n);
     const X = une(cruz(cima, N));
     const Y = cruz(N, X);
@@ -380,8 +380,9 @@ export class Forja {
       [1, -1, g[2], g[1]],
       [1, 1, g[2], g[3]],
       [-1, 1, g[0], g[3]],
-    ] as const).map(([a, b, u, v]) => this.v(soma(soma(centro, X, (a * w) / 2), Y, (b * h) / 2), N, [u, v]));
-    this.quad(ids[0], ids[1], ids[2], ids[3]);
+    ] as const).map(([a, b, u, v]) => this.v(soma(soma(centro, X, ((espelhado ? -a : a) * w) / 2), Y, (b * h) / 2), N, [u, v]));
+    if (espelhado) this.quad(ids[0], ids[3], ids[2], ids[1]);
+    else this.quad(ids[0], ids[1], ids[2], ids[3]);
   }
 
   /** Disco de frente para +z (vidro de relógio, fundo de farol), abaulado para fora em `sai` metros. */

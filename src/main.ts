@@ -78,6 +78,11 @@ const FILA: [NomeFeito, string][] = [
 const CARROS: [NomeFeito, string][] = [
   ['unico', '#8a1a22'], ['golaco', '#1f5fa8'], ['kombosa', '#b5532c'], ['opalino', '#1f4a34'], ['santino', '#f2b705'], ['viatura', '#f1f0ea'],
 ];
+/** Os grandes, lado a lado no pátio de terra da avenida de baixo, com a frente alinhada e virada para o portão. */
+const GRANDES: [NomeFeito, string, number][] = [
+  ['ambulancia', '#f1f0ea', 2.6], ['ht100', '#1d4f91', 2.65], ['bombeiros', '#b3131a', 4.2], ['ht1600', '#b5371f', 4.3],
+  ['escolar', '#f0b40e', 3.7], ['circular', '#1f5fae', 5.6], ['carreta', '#6a2bc2', 4.3],
+];
 const NECESSIDADES: [NeedId, Icone][] = [
   ['fome', 'comer'],
   ['sede', 'agua'],
@@ -263,6 +268,10 @@ async function start(): Promise<void> {
   for (const [i, [modelo, color]] of FILA.entries()) garage.add(new Vehicle(ctx, { id: modelo, modelo, name: MODELOS[modelo].nome, color, pos: new THREE.Vector3(-56.1, cityData.heightAt(-56.1, 37.5 + i * 1.75), 37.5 + i * 1.75), heading: Math.PI / 2 }));
   // e os carros ficam enfileirados do outro lado, entre a calçada e a linha do campo
   for (const [i, [modelo, color]] of CARROS.entries()) garage.add(new Vehicle(ctx, { id: modelo, modelo, name: MODELOS[modelo].nome, color, pos: new THREE.Vector3(-82.9, cityData.heightAt(-82.9, 37 + i * 6.7), 37 + i * 6.7), heading: Math.PI }));
+  for (const [i, [modelo, color, frente]] of GRANDES.entries()) {
+    const [x, z] = [-99 + i * 6.2, 126 + frente];
+    garage.add(new Vehicle(ctx, { id: modelo, modelo, name: MODELOS[modelo].nome, color, pos: new THREE.Vector3(x, cityData.heightAt(x, z), z), heading: Math.PI }));
+  }
   const traffic = new Traffic(ctx, garage);
   const places = new Places([bodega, padaria.store, ...comercio]);
   const showMoney = () => {
@@ -686,7 +695,7 @@ async function start(): Promise<void> {
     // (durante a cena de entrar ela fica perto, para dar para ver)
     cam.minDistance = drv && !player.emCena ? (drv.kind === 'car' ? (drv.modelo.camera ?? 6.8) : drv.kind === 'moto' ? 5.0 : 4.6) : player.flying ? 6 : 0;
     // voando: dá para afastar bem e olhar quase reto para baixo
-    cam.maxDistance = player.flying ? 30 : 9;
+    cam.maxDistance = player.flying ? 30 : Math.max(9, cam.minDistance + 3);
     cam.minPitch = player.flying ? -1.45 : -1.2;
     cam.nasAlturas = player.flying && player.altitude() > 25;
     touchUi?.setMode(!!drv, player.flying ? (player.landing ? 'pousando' : 'voando') : 'nao');
@@ -696,7 +705,7 @@ async function start(): Promise<void> {
     cam.perto = mirando ? 3.1 : Infinity;
     ix.update(dt, player.feet(), player.facing, mirando ? { de: camera.position, dir: camera.getWorldDirection(new THREE.Vector3()) } : null);
     const alvo = player.cameraTarget();
-    cam.update(real, input, alvo);
+    cam.update(real, input, drv ? drv.miraDaCamera(alvo.clone(), real) : alvo);
     city.mostra(alvo, drv?.kind === 'car' ? 2.4 : drv ? 1.6 : 1.3);
     nivelaVeiculos(camera.position, touch);
     // câmera colada no personagem (parede atrás): esconde o boneco para não tapar a visão

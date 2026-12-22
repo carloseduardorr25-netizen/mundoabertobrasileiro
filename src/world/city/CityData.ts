@@ -232,6 +232,37 @@ function assinatura(texto: string): string {
   return (h >>> 0).toString(36);
 }
 
+/**
+ * Portões abertos em muros depois que o mapa ficou pronto (de x0 a x1, num muro que corre de leste a oeste
+ * em z). Fica aqui, e não no arquivo do mapa, para o jogo salvo continuar valendo.
+ */
+const PORTOES = [{ x0: -81, x1: -69, z: 110.8 }];
+const POR_MURO = 7;
+
+function abrePortoes(raw: RawCity): void {
+  const tab = raw.casas_tab;
+  if (!tab) return;
+  const portao = tab.muros.indexOf('portao_garagem');
+  for (const { x0, x1, z } of PORTOES) {
+    const [X0, X1, Z] = [x0 + raw.origem[0], x1 + raw.origem[0], z + raw.origem[1]];
+    const [i, j] = [Math.floor(X0 / raw.bloco), Math.floor(Z / raw.bloco)];
+    const ms = raw.blocos[`${i},${j}`]?.muros;
+    if (!ms) continue;
+    // em decímetros, a partir do canto do bloco
+    const [a, b, c] = [X0 - i * raw.bloco, X1 - i * raw.bloco, Z - j * raw.bloco].map((q) => Math.round(q * 10));
+    for (let k = 0; k < ms.length; k += POR_MURO) {
+      const [p, pz, q, qz, alto, cor, tipo] = ms.slice(k, k + POR_MURO);
+      if (Math.max(Math.abs(pz - c), Math.abs(qz - c)) > 5 || Math.min(p, q) > a || Math.max(p, q) < b) continue;
+      const em = (x: number) => Math.round(pz + ((qz - pz) * (x - p)) / (q - p));
+      const [perto, longe] = p < q ? [a, b] : [b, a];
+      // a folha de correr fica aberta, encostada no muro por dentro
+      const verde = tab.cores.push('#2f5a49') - 1;
+      ms.splice(k, POR_MURO, p, pz, perto, em(perto), alto, cor, tipo, longe, em(longe), q, qz, alto, cor, tipo, b + 2, em(b) + 4, b + 2 + (b - a), em(b) + 4, 22, verde, portao);
+      break;
+    }
+  }
+}
+
 export class CityData {
   /** Origem do jogo na cidade (X, Z) e altura de referência Y0. */
   readonly ox: number;
@@ -424,6 +455,7 @@ export class CityData {
     const pack = JSON.parse(text) as { formato: string; chao: string; mapa: string };
     const chao = gunzipSync(b64(pack.chao));
     const raw = JSON.parse(new TextDecoder().decode(gunzipSync(b64(pack.mapa)))) as RawCity;
+    abrePortoes(raw);
     return new CityData(raw, chao, assinatura(text));
   }
 

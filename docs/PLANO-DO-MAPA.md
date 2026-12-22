@@ -1,7 +1,7 @@
 # Bairro Real: plano do mapa
 
 > Documento de planejamento do mapa novo, feito a partir da imagem de referência "Bairro 2000 – Mapa Completo – Versão 2.0".
-> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1, 2 e 3a prontas. Da 3b estão aprovados os 3 primeiros veículos, a tela mais limpa com a mira e o grupo 1 (mais 8, de duas rodas); o grupo 2 (6 carros) espera aprovação.**
+> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1, 2 e 3a prontas. Da 3b estão aprovados os 3 primeiros veículos, a tela mais limpa com a mira, o grupo 1 (8 de duas rodas) e o grupo 2 (6 carros); o grupo 3 (7 grandes) está em andamento.**
 
 O plano tem duas partes:
 
@@ -333,7 +333,7 @@ O teste `limite.cjs` mede mais 40 ruas espalhadas pela cidade, e nenhuma passa d
 | 1 | Terreno e ruas | Pronta e revisada |
 | 2 | Lotes, casas, árvores e postes | Pronta e revisada |
 | 3a | Casa, bodega, padaria e lojas dentro da Vila Nova | Pronta |
-| **3b** | **28 veículos feitos em código** | **17 prontos: 11 aprovados e os 6 carros do grupo 2 esperando aprovação** |
+| **3b** | **28 veículos feitos em código** | **17 prontos e aprovados; o grupo 3 está em andamento** |
 | 4 | Varandas e letreiros | |
 | 5 | Trânsito e ônibus | |
 | 6 | Serviços e moradores | |
@@ -448,8 +448,8 @@ Os nomes, os preços e o jeito de conseguir são ideias: dá para mudar tudo ant
 |---|---|---|
 | Teste | Magrela, Cinquentinha, Fusquete | Aprovados |
 | 1. Duas rodas | Magrela 18, Magrela Motor, Popinha 100, Titânia 125, Titânia 150, Trovão 300, Moto do Gás, Moto da Água | Aprovadas |
-| 2. Carros | Unico, Kombosa, Opalino 67, Golaço Bolinha, Táxi Santino, Viatura | Prontos, esperando aprovação |
-| 3. Grandes | Ambulância, Bombeiros, HT 100, HT 1600, Escolar, Circular, Carreta Vendaval | A fazer |
+| 2. Carros | Unico, Kombosa, Opalino 67, Golaço Bolinha, Táxi Santino, Viatura | Aprovados |
+| 3. Grandes | Ambulância, Bombeiros, HT 100, HT 1600, Escolar, Circular, Carreta Vendaval | Em andamento |
 | 4. Água e ar | Pedalinho, Barquinho, Lancha, Helicóptero | A fazer |
 
 Nesta etapa eles ficam prontos para dirigir e abrir. Os trabalhos (táxi, entregas, bombeiros) vêm depois dos 25.

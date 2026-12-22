@@ -40,9 +40,12 @@ const { chromium } = require('playwright');
       };
       const fora = [];
       const dados = {};
+      // os compridos começam mais para a frente (longe dos que estão parados na rua) e precisam de mais tempo para dobrar
+      const comprido = !!v.spec.eixos;
+      const z0 = comprido ? 66 : 38;
       const poe = () => {
         g.player.standUp();
-        v.place(new V(0.2, g.cityData.heightAt(0.2, 38) + 0.15, 38), 0);
+        v.place(new V(0.2, g.cityData.heightAt(0.2, z0) + 0.15, z0), 0);
         passa(0.4);
       };
       // alcance das mãos e dos pés, reto e virado
@@ -66,9 +69,9 @@ const { chromium } = require('playwright');
       v.steer = virou;
       v.leave();
       // entra e sai pelos dois lados, com a animação
-      for (const lado of [1, -1]) {
+      for (const lado of v.lados) {
         poe();
-        const q = v.position.addScaledVector(v.left(), lado * 1.6);
+        const q = v.position.addScaledVector(v.left(), lado * Math.max(1.6, v.spec.half[0] + 0.8)).addScaledVector(v.forward(), comprido ? v.meioDaPorta : 0);
         g.player.teleport(q.setY(q.y + 1));
         g.player.root.position.copy(q.setY(q.y - 1));
         v.entra();
@@ -77,15 +80,14 @@ const { chromium } = require('playwright');
         if (!v.driven || v.cena) fora.push(`não entrou (lado ${lado})`);
         v.sai();
         if (!v.cena) fora.push(`sem animação de sair (lado ${lado})`);
-        passa(4);
+        passa(4.4);
         if (v.driven) fora.push(`não saiu (lado ${lado})`);
-        const d = g.player.root.position.distanceTo(v.position);
+        const d = g.player.root.position.distanceTo(comprido ? v.piso(0, v.meioDaPorta) : v.position);
         if (d > 2.6 || d < 0.4) fora.push(`saiu longe: ${d.toFixed(2)} m`);
       }
       // anda
       poe();
       v.enter();
-      const z0 = v.position.z;
       passa(2.6, 0, 1);
       dados.kmh = Math.round(v.kmh());
       const z1 = v.position.z;
@@ -99,9 +101,9 @@ const { chromium } = require('playwright');
       for (const [nome, x] of [['direita', 1], ['esquerda', -1]]) {
         poe();
         v.enter();
-        passa(1.1, 0, 1);
+        passa(comprido ? 1.8 : 1.1, 0, 1);
         const h = v.heading;
-        passa(0.9, x, 0.4);
+        passa(comprido ? 1.6 : 0.9, x, 0.4);
         const g1 = ((h - v.heading) * 180) / Math.PI;
         dados[nome] = `${Math.round(Math.abs(g1))}°`;
         if (g1 * x < 12) fora.push(`quase não dobrou para a ${nome}: ${g1.toFixed(0)}°`);

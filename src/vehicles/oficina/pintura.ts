@@ -3,7 +3,7 @@ import { comLuz } from '../../world/city/luz';
 import { folhaDeFiguras } from './figuras';
 
 /** Quantas peças que se mexem um veículo pode ter (roda, guidão, volante, pedal...). */
-export const PECAS = 12;
+export const PECAS = 16;
 
 /** Cores do céu de agora, para o reflexo na lataria (quem manda é o céu do jogo). */
 export const REFLEXO = {

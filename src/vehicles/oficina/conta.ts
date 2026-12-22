@@ -79,7 +79,8 @@ export function contorno(pts: [number, number, number][], seg = 5): V2[] {
     const ub: V2 = [(bx - px) / lb, (by - py) / lb];
     const ang = Math.acos(entre(ua[0] * ub[0] + ua[1] * ub[1], -1, 1));
     const d = r / Math.tan(ang / 2);
-    if (r <= 0 || !Number.isFinite(d)) {
+    // (ponto no meio de uma reta não tem canto para arredondar)
+    if (r <= 0 || !Number.isFinite(d) || ang > Math.PI - 1e-3) {
       out.push([px, py]);
       continue;
     }

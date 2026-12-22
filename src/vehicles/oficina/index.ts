@@ -1,12 +1,19 @@
 import * as THREE from 'three';
 import type { Apoio } from '../../player/CharacterModel';
 import { CAMADA_SOMBRA } from '../../world/city/sombras';
+import { AMBULANCIA } from './ambulancia';
 import { MAGRELA18, MAGRELA_MOTOR } from './bicicletas';
+import { BOMBEIROS } from './bombeiros';
+import { CARRETA } from './carreta';
+import { CIRCULAR } from './circular';
 import { CINQUENTINHA } from './cinquentinha';
+import { ESCOLAR } from './escolar';
 import { type Estado, FECHADO, type Ficha } from './ficha';
 import type { Nivel } from './forja';
 import { FUSCA } from './fusca';
 import { GOLACO } from './golaco';
+import { HT100 } from './ht100';
+import { HT1600 } from './ht1600';
 import { KOMBOSA } from './kombosa';
 import { MAGRELA } from './magrela';
 import { MOTO_AGUA, MOTO_GAS, POPINHA, TITANIA125, TITANIA150, TROVAO } from './motos';
@@ -38,6 +45,13 @@ export const FICHAS = {
   golaco: GOLACO,
   santino: SANTINO,
   viatura: VIATURA,
+  ambulancia: AMBULANCIA,
+  bombeiros: BOMBEIROS,
+  ht100: HT100,
+  ht1600: HT1600,
+  escolar: ESCOLAR,
+  circular: CIRCULAR,
+  carreta: CARRETA,
 } satisfies Record<string, Ficha>;
 export type NomeFeito = keyof typeof FICHAS;
 
@@ -80,8 +94,15 @@ function vulto(nome: NomeFeito, passo: number): THREE.BufferGeometry {
   g.setAttribute('acab', new THREE.BufferAttribute(new Uint8Array(acab), 4, true));
   g.setIndex(idx);
   g.computeBoundingSphere();
+  folga(nome, g);
   sombras.set(nome, g);
   return g;
+}
+
+/** Quem puxa reboque precisa de mais folga para a câmera não sumir com ele dobrado. */
+function folga(nome: NomeFeito, g: THREE.BufferGeometry): void {
+  const { reboque } = FICHAS[nome] as Ficha;
+  if (reboque) g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.8, reboque.pino), reboque.pino - reboque.caixa.z[0] + 1);
 }
 
 function malha(nome: NomeFeito, nivel: Nivel): Malha {
@@ -90,6 +111,7 @@ function malha(nome: NomeFeito, nivel: Nivel): Malha {
   if (!m) {
     const { chapa, vidro, aberto } = (FICHAS[nome] as Ficha).faz(nivel);
     m = { chapa: chapa.pronta(), vidro: vidro?.pronta() ?? null, aberto: aberto?.pronta() ?? null };
+    for (const g of [m.chapa, m.vidro, m.aberto]) if (g) folga(nome, g);
     malhas.set(ch, m);
   }
   return m;
@@ -120,6 +142,9 @@ const VAGAS: Record<'celular' | 'computador', [number, Nivel][]> = {
 };
 
 const todos: Feito[] = [];
+const L = new THREE.Vector3();
+const F = new THREE.Vector3();
+const D = new THREE.Vector3();
 
 /** O desenho de um veículo feito em código. */
 export class Feito {
@@ -132,6 +157,8 @@ export class Feito {
   /** Interior das portas e tampas: só aparece com alguma aberta. */
   private aberto: THREE.Mesh | null = null;
   private nivel: Nivel = 3;
+  /** Nos compridos: até onde vai o meio dele (z), para a distância contar da ponta mais perto. */
+  private meio: [number, number] = [0, 0];
 
   constructor(
     readonly pai: THREE.Object3D,
@@ -163,8 +190,19 @@ export class Feito {
       this.aberto.receiveShadow = true;
       pai.add(this.aberto);
     }
+    longe.chapa.computeBoundingBox();
+    const { min, max } = longe.chapa.boundingBox!;
+    if (max.z - min.z > 5.5) this.meio = [min.z + 2.2, max.z - 2.2];
     this.mexe(FECHADO);
     todos.push(this);
+  }
+
+  /** Distância da câmera até o veículo (até a parte mais perto dele, nos compridos). */
+  distancia(camera: THREE.Vector3): number {
+    const m = this.pai.matrixWorld;
+    L.setFromMatrixPosition(m);
+    F.setFromMatrixColumn(m, 2);
+    return L.addScaledVector(F, THREE.MathUtils.clamp(D.copy(camera).sub(L).dot(F), ...this.meio)).distanceTo(camera);
   }
 
   mexe(e: Estado): void {
@@ -196,8 +234,7 @@ export class Feito {
   }
 }
 
-const L = new THREE.Vector3();
 export function nivelaFeitos(camera: THREE.Vector3, celular: boolean): void {
-  const fila = todos.map((f) => ({ f, d: L.setFromMatrixPosition(f.pai.matrixWorld).distanceTo(camera) })).sort((a, b) => a.d - b.d);
+  const fila = todos.map((f) => ({ f, d: f.distancia(camera) })).sort((a, b) => a.d - b.d);
   for (const [i, { f, d }] of fila.entries()) f.nivela(d, celular, i);
 }

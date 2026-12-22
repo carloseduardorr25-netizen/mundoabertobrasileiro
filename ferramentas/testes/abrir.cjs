@@ -60,14 +60,16 @@ const { chromium } = require('playwright');
           let salto = 0;
           let antes = null;
           // só entre pegar e soltar
-          const [h0, h1] = q.corre ? [0.4, 1.1] : x ? [0.34, 0.68] : [0.38, Math.min(0.98, q.solta ?? 1)];
+          const [h0, h1] = q.corre ? [0.4, 1.1] : x ? [0.34, q.folha ? 0.45 : 0.68] : [0.38, Math.min(0.98, q.solta ?? 1)];
           const seg = passa(7, () => {
             const c = v.cena;
             if (!c) return false;
             if (antes) salto = Math.max(salto, player.root.position.distanceTo(antes));
             antes = player.root.position.clone();
             if (!c.anda && c.t > h0 && c.t < h1) {
-              const ds = [q.ponta[0], -q.ponta[0]].slice(0, x ? 1 : 2).flatMap((px) => [0, 1].map((i) => palma(i).distanceTo(new V(px, q.ponta[1], q.ponta[2]).applyMatrix4(v.feito.pecas[q.peca]).applyQuaternion(v.group.quaternion).add(v.group.position))));
+              // (porta de duas folhas: cada mão na sua; a do ônibus se empurra perto do meio)
+              const onde = x ? (q.folha ? [[q.ponta[0], q.ponta[2] + 0.12, q.peca], [q.ponta[0], q.ponta[2] - 0.12, q.folha]] : [[q.ponta[0], q.ponta[2], q.peca]]) : [[Math.abs(q.ponta[0]), q.ponta[2], q.peca], [-Math.abs(q.ponta[0]), q.ponta[2], q.folha ?? q.peca]];
+              const ds = onde.flatMap(([px, pz, peca]) => [0, 1].map((i) => palma(i).distanceTo(new V(px, q.ponta[1], pz).applyMatrix4(v.feito.pecas[peca]).applyQuaternion(v.group.quaternion).add(v.group.position))));
               mao = Math.max(mao, Math.min(...ds));
             }
             return true;
@@ -95,6 +97,17 @@ const { chromium } = require('playwright');
         const d = noite();
         g.clock.minutes = antes;
         out.push(`${n > 0 && d === 0 ? 'OK   ' : 'FALHA'} ${v.id.padEnd(9)} letreiro aceso só de noite`);
+      }
+      if (v.feito.ficha.festa) {
+        const acao = v.item.actions()[1];
+        acao.run();
+        let a = 0;
+        let c = 0;
+        const t0 = performance.now();
+        while (performance.now() - t0 < 1200) { v.syncVisual(0); a = Math.max(a, v.feito.acesos.z); c = Math.max(c, v.feito.acesos.w); }
+        const nome = v.item.actions()[1].label;
+        out.push(`${acao.label === 'Ligar a festa' && nome === 'Desligar a festa' && a > 0 && c > 0 && v.somDaFesta.gain === 1 ? 'OK   ' : 'FALHA'} ${v.id.padEnd(9)} música e luzinhas da festa`);
+        v.item.actions()[1].run();
       }
       if (v.feito.ficha.sirene) {
         const acao = v.item.actions()[1];

@@ -4,7 +4,7 @@ import * as THREE from 'three';
  * Folha de figuras dos veículos, desenhada na hora: placa, velocímetro, letreiros, borracha do
  * pneu, tecido do banco. Tudo numa imagem só, para cada veículo ser um desenho só.
  */
-const LADO = 1024;
+const LADO = 1536;
 const LARGO = 2048;
 /** Lugar de cada figura na folha (x, y, largura, altura em pontos, a partir de cima). */
 const LUGAR = {
@@ -72,6 +72,36 @@ const LUGAR = {
   fone190: [1616, 912, 160, 96],
   frota: [8, 904, 256, 96],
   tecido: [272, 904, 112, 112],
+  // (fileiras de baixo: ambulância, bombeiros, caminhões e ônibus)
+  ambulancia: [8, 1032, 512, 96],
+  bombeiros: [528, 1032, 512, 96],
+  vendaval: [1048, 1032, 640, 160],
+  cruz: [1696, 1032, 160, 160],
+  brasaoFogo: [1864, 1032, 160, 160],
+  escolar: [8, 1136, 512, 96],
+  frete: [528, 1136, 512, 128],
+  fone192: [8, 1240, 160, 96],
+  fone193: [176, 1240, 160, 96],
+  nomeHt100: [344, 1240, 176, 64],
+  nomeHt1600: [344, 1312, 176, 64],
+  frase: [528, 1272, 512, 64],
+  linha: [1048, 1200, 512, 96],
+  viacao: [1568, 1200, 456, 80],
+  numeroDoCarro: [1568, 1288, 128, 56],
+  entrada: [1704, 1288, 140, 56],
+  saida: [1852, 1288, 140, 56],
+  placaAmbulancia: [8, 1384, 192, 72],
+  placaBombeiros: [208, 1384, 192, 72],
+  placaHt100: [408, 1384, 192, 72],
+  placaHt1600: [608, 1384, 192, 72],
+  placaEscolar: [808, 1384, 192, 72],
+  placaCircular: [1008, 1384, 192, 72],
+  placaCarreta: [1208, 1384, 192, 72],
+  festa: [1416, 1352, 320, 168],
+  arabesco: [1744, 1352, 288, 96],
+  refletiva: [8, 1464, 256, 48],
+  aviso: [272, 1464, 256, 48],
+  prefixo: [536, 1464, 256, 56],
 } as const;
 export type NomeFigura = keyof typeof LUGAR;
 
@@ -683,6 +713,159 @@ const DESENHO: Record<NomeFigura, Desenho> = {
     letreiro('PONTO DA AVENIDA', 26, 'bold', 'Arial, sans-serif')(g, w, h * 0.5);
     g.font = '900 34px "Arial Black", Arial, sans-serif';
     texto(g, '3252-0028', w / 2, h * 0.66, w - 24);
+  },
+  ambulancia: letreiro('AMBULÂNCIA', 78, '900'),
+  bombeiros: letreiro('BOMBEIROS', 82, '900'),
+  escolar: letreiro('ESCOLAR', 92, '900'),
+  nomeHt100: letreiro('HT 100', 50, 'italic 900'),
+  nomeHt1600: letreiro('HT 1600', 46, 'italic 900'),
+  viacao: letreiro('VIAÇÃO DUNAS', 56, 'italic 900'),
+  numeroDoCarro: letreiro('0512', 46, 'bold', 'Arial, sans-serif'),
+  entrada: letreiro('ENTRADA', 32, 'bold', 'Arial, sans-serif'),
+  saida: letreiro('SAÍDA', 34, 'bold', 'Arial, sans-serif'),
+  aviso: letreiro('MANTENHA DISTÂNCIA', 24, 'bold', 'Arial, sans-serif'),
+  prefixo: letreiro('ABT-07', 48, 'bold', 'Arial, sans-serif'),
+  frase: letreiro('DEVAGAR EU CHEGO LÁ', 42, 'italic bold', 'Georgia, serif'),
+  frete: (g, w, h) => {
+    letreiro('FRETES E MUDANÇAS', 46, '900')(g, w, h * 0.72);
+    g.font = 'bold 36px Arial, sans-serif';
+    texto(g, 'JANGADA · 3252-0100', w / 2, h * 0.78, w - 60);
+  },
+  fone192: (g, w, h) => {
+    letreiro('192', 80, '900')(g, w, h * 0.84);
+    g.font = 'bold 15px Arial, sans-serif';
+    texto(g, 'EMERGÊNCIA', w / 2, h * 0.88, w - 16);
+  },
+  fone193: (g, w, h) => {
+    letreiro('193', 80, '900')(g, w, h * 0.84);
+    g.font = 'bold 15px Arial, sans-serif';
+    texto(g, 'EMERGÊNCIA', w / 2, h * 0.88, w - 16);
+  },
+  // nome da carreta: letras amarelas com contorno, em cima de um raio
+  vendaval: (g, w, h) => {
+    forma(g, w, h, '#ffffff', [[0.02, 0.62], [0.3, 0.5], [0.27, 0.62], [0.72, 0.5], [0.68, 0.62], [0.98, 0.44], [0.6, 0.98], [0.64, 0.8], [0.24, 0.98], [0.3, 0.78]]);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    for (const [t, y, tam, cor] of [['CARRETA', 0.2, 52, '#ffffff'], ['VENDAVAL 2000', 0.62, 84, '#ffd21e']] as const) {
+      g.font = `italic 900 ${tam}px "Arial Black", Arial, sans-serif`;
+      const k = Math.min(1, (w - 40) / g.measureText(t).width);
+      g.save();
+      g.translate(w / 2, h * y);
+      g.scale(k, 1);
+      g.lineWidth = 16;
+      g.strokeStyle = '#1b1464';
+      g.strokeText(t, 0, 0);
+      g.fillStyle = cor;
+      g.fillText(t, 0, 0);
+      g.restore();
+    }
+  },
+  // socorro: coração com a cruz e a linha dos batimentos
+  cruz: (g, w, h) => {
+    g.fillStyle = '#c4161c';
+    g.beginPath();
+    g.moveTo(w * 0.5, h * 0.92);
+    g.bezierCurveTo(w * -0.12, h * 0.5, w * 0.12, h * 0.02, w * 0.5, h * 0.26);
+    g.bezierCurveTo(w * 0.88, h * 0.02, w * 1.12, h * 0.5, w * 0.5, h * 0.92);
+    g.fill();
+    g.fillStyle = '#ffffff';
+    g.fillRect(w * 0.43, h * 0.3, w * 0.14, h * 0.44);
+    g.fillRect(w * 0.28, h * 0.45, w * 0.44, h * 0.14);
+  },
+  // brasão inventado: chama dentro do escudo
+  brasaoFogo: (g, w, h) => {
+    forma(g, w, h, '#f0c23a', [[0.5, 0], [0.95, 0.16], [0.9, 0.62], [0.5, 1], [0.1, 0.62], [0.05, 0.16]]);
+    forma(g, w, h, '#8e0f12', [[0.5, 0.08], [0.87, 0.22], [0.82, 0.58], [0.5, 0.9], [0.18, 0.58], [0.13, 0.22]]);
+    for (const [cor, k] of [['#f39a1d', 1], ['#ffe27a', 0.55]] as const) {
+      g.fillStyle = cor;
+      g.save();
+      g.translate(w * 0.5, h * 0.76);
+      g.scale(k, k);
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.bezierCurveTo(w * -0.34, h * -0.08, w * -0.2, h * -0.34, w * -0.06, h * -0.56);
+      g.bezierCurveTo(w * -0.02, h * -0.4, w * 0.08, h * -0.42, w * 0.08, h * -0.34);
+      g.bezierCurveTo(w * 0.3, h * -0.24, w * 0.24, h * -0.04, 0, 0);
+      g.fill();
+      g.restore();
+    }
+  },
+  // letreiro da linha: letras cor de âmbar num fundo preto
+  linha: (g, w, h) => {
+    g.fillStyle = '#0d0d0c';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#ffc64a';
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    g.font = 'bold 74px "Arial Narrow", Arial, sans-serif';
+    g.fillText('051', 18, h / 2 + 4);
+    g.textAlign = 'center';
+    g.font = 'bold 34px "Arial Narrow", Arial, sans-serif';
+    texto(g, 'CIRCULAR', w * 0.63, h * 0.3, w * 0.66);
+    texto(g, 'ESPERANÇA - CENTRO', w * 0.63, h * 0.72, w * 0.66);
+  },
+  placaAmbulancia: placaDe('HZS', '0192', '#f0f0ec', '#17181a'),
+  placaBombeiros: placaDe('HZB', '0193', '#f0f0ec', '#17181a'),
+  placaHt100: placaDe('HVF', '1000', '#a5161a', '#f6f3f3'),
+  placaHt1600: placaDe('HVF', '1600', '#a5161a', '#f6f3f3'),
+  placaEscolar: placaDe('HVE', '0708', '#a5161a', '#f6f3f3'),
+  placaCircular: placaDe('HVC', '0512', '#a5161a', '#f6f3f3'),
+  placaCarreta: placaDe('HVV', '2000', '#a5161a', '#f6f3f3'),
+  // lateral da carreta: raios de cor saindo de um canto, com estrelas
+  festa: (g, w, h) => {
+    const cores = ['#ff2d6f', '#ff8a1e', '#ffd21e', '#2fc24a', '#1ea7e8', '#5a35d6', '#d62fc0'];
+    for (let k = 0; k < 21; k++) {
+      const [a, b] = [k, k + 1].map((q) => (q / 21) * Math.PI);
+      g.fillStyle = cores[k % 7];
+      g.beginPath();
+      g.moveTo(w / 2, h * 1.15);
+      g.lineTo(w / 2 - Math.cos(a) * w, h * 1.15 - Math.sin(a) * w);
+      g.lineTo(w / 2 - Math.cos(b) * w, h * 1.15 - Math.sin(b) * w);
+      g.fill();
+    }
+    const r = sorte(77);
+    g.fillStyle = '#ffffff';
+    for (let k = 0; k < 16; k++) {
+      const [x, y, t] = [r() * w, r() * h, 4 + r() * 9];
+      g.beginPath();
+      for (let j = 0; j < 10; j++) {
+        const a = -Math.PI / 2 + (j * Math.PI) / 5;
+        g.lineTo(x + Math.cos(a) * (j % 2 ? t * 0.42 : t), y + Math.sin(a) * (j % 2 ? t * 0.42 : t));
+      }
+      g.fill();
+    }
+  },
+  // enfeite pintado na carroceria de madeira
+  arabesco: (g, w, h) => {
+    g.lineCap = 'round';
+    for (const s of [1, -1]) {
+      g.save();
+      g.translate(w / 2, h / 2);
+      g.scale(s, 1);
+      g.strokeStyle = '#f2c21a';
+      g.lineWidth = 7;
+      g.beginPath();
+      g.moveTo(14, 0);
+      g.bezierCurveTo(50, -46, 92, -34, 88, -6);
+      g.bezierCurveTo(84, 14, 58, 6, 66, -8);
+      g.stroke();
+      g.strokeStyle = '#f4f3ee';
+      g.lineWidth = 5;
+      g.beginPath();
+      g.moveTo(18, 6);
+      g.bezierCurveTo(60, 44, 110, 34, 134, 4);
+      g.stroke();
+      g.restore();
+    }
+    forma(g, w, h, '#c4161c', [[0.5, 0.2], [0.55, 0.5], [0.5, 0.8], [0.45, 0.5]]);
+  },
+  // faixa refletiva de caminhão: vermelho e branco
+  refletiva: (g, w, h) => {
+    for (let k = 0; k < 4; k++) {
+      g.fillStyle = k % 2 ? '#e9e7e0' : '#b5141a';
+      g.fillRect((k * w) / 4, 0, w / 4, h);
+    }
   },
   // tecido de banco listrado
   tecido: (g, w, h) => {

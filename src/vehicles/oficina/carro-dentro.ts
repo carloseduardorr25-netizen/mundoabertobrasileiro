@@ -1,4 +1,4 @@
-import { type Kit, P, PLASTICO, ESPELHO, type Projeto } from './carro';
+import { type Kit, P, PLASTICO, type Projeto } from './carro';
 import { type V3, linha, macio, passos } from './conta';
 import type { Forja, Tinta } from './forja';
 import type { Recorte } from './lataria';
@@ -30,6 +30,31 @@ export function banco(f: Forja, p: Projeto, [x, y, z]: V3, larg: number, cabecas
   }
 }
 
+/** Volante com a coluna de direção. */
+export function fazVolante(f: Forja, q: Projeto['volante'], antigo: boolean): void {
+  const { p: v, giro, raio } = q;
+  f.peca = P.volante;
+  f.em(v, [Math.PI + giro, 0, 0], () => {
+    f.tinta(q.tinta ?? { cor: '#141414', rug: 0.45 });
+    f.tubo(passos(22).slice(0, -1).map((t) => [Math.cos(t * Math.PI * 2) * raio, Math.sin(t * Math.PI * 2) * raio, 0] as V3), antigo ? 0.011 : 0.014, 5, { fecha: true });
+    if (antigo) {
+      f.tinta(CROMO);
+      for (const s of [-1, 1]) f.tubo(linha([[s * raio * 0.97, -0.02, 0], [s * raio * 0.5, 0.004, 0.028], [s * 0.02, 0.012, 0.04]], 5), 0.007, 5);
+      f.tinta(PRETO);
+      f.bola([0, 0.01, 0.035], [0.042, 0.042, 0.02], 10, 4);
+    } else {
+      f.tinta(PLASTICO);
+      for (const s of [-1, 1]) f.em([s * raio * 0.55, -0.012, 0.018], [0, s * 0.16, 0], () => f.caixa(raio * 0.86, 0.045, 0.016, 0.006));
+      f.em([0, -raio * 0.52, 0.016], [0.16, 0, 0], () => f.caixa(0.07, raio * 0.8, 0.016, 0.006));
+      f.em([0, -0.005, 0.03], [0, 0, 0], () => f.caixa(0.15, 0.1, 0.035, 0.014, 1));
+    }
+  });
+  f.peca = 0;
+  f.tinta(PRETO);
+  const eixo = 0.36;
+  f.tubo([[v[0], v[1], v[2] + 0.02], [v[0], v[1] - eixo * Math.sin(giro) * 0.9, v[2] + eixo * Math.cos(giro)]], 0.024, 8);
+}
+
 export function dentroDoCarro(k: Kit, cortesLado: Recorte[], cortesJanela: Recorte[]): void {
   const { f, c, p } = k;
   const desde = f.pontos;
@@ -43,8 +68,8 @@ export function dentroDoCarro(k: Kit, cortesLado: Recorte[], cortesJanela: Recor
   const L = c.lado.levada(some);
   const J = c.janelas.levada(some);
   const T = c.teto.levada(some);
-  const escuro: Tinta = { cor: p.cores.banco.cor, rug: 0.8 };
-  const portas = cortesLado.slice(2);
+  const escuro: Tinta = p.cores.lateral ?? { cor: p.cores.banco.cor, rug: 0.8 };
+  const portas = cortesLado.slice(p.tampa ? 2 : 1);
   const nJ = cortesJanela.length - portas.length;
 
   // forro: laterais, colunas e teto
@@ -65,7 +90,7 @@ export function dentroDoCarro(k: Kit, cortesLado: Recorte[], cortesJanela: Recor
     });
     f.tinta(forro);
     T.chapa(f, T.tu, T.tv, [], { vira: true });
-  }, ESPELHO);
+  }, k.espelho);
 
   // assoalho, parede do motor e o fundo
   const zA = corta(p);
@@ -86,16 +111,26 @@ export function dentroDoCarro(k: Kit, cortesLado: Recorte[], cortesJanela: Recor
     f.em([0, y, (z0 + z1) / 2], [0, 0, 0], () => f.caixa(meia * 1.72, 0.03, Math.abs(z0 - z1) + 0.1, 0.01));
     f.em([0, (y + p.piso) / 2, z0 + 0.05], [-0.15, 0, 0], () => f.caixa(meia * 1.8, y - p.piso, 0.03, 0.01));
   } else {
-    // forro da tampa e do canto da traseira
+    // forro da tampa e do canto da traseira (ou a parede de trás da cabine)
     f.dosDois(() => {
       f.tinta(escuro);
       const t = c.tras;
+      if (!p.tampa || p.tampa.folhas) {
+        // (o vidro de trás é pequeno: a chapa em volta dele também tem forro)
+        f.peca = p.tampa ? P.tampa : 0;
+        c.vigia.chapa(f, c.vigia.tu, c.vigia.tv, [{ vista: 'malha', cont: k.vigia, onde: [0, 1, 0, 1] }], { afasta: -0.02, vira: true });
+        f.peca = 0;
+      }
+      if (!p.tampa) {
+        t.chapa(f, t.tu, t.tv, [], { afasta: -0.03, vira: true });
+        return;
+      }
       const cont: Recorte = { vista: 'frente', cont: [[-0.4, 9], [-0.4, p.tampa.ate], [p.tampa.meia, p.tampa.ate], [p.tampa.meia, 9]], onde: [0, 1, 0, 1] };
       const [tampa] = t.chapa(f, t.tu, t.tv, [cont], { afasta: -0.03, vira: true });
       f.peca = P.tampa;
       t.solda(f, tampa, { afasta: -0.035, vira: true });
       f.peca = 0;
-    });
+    }, k.espelho);
   }
 
   // painel
@@ -190,28 +225,7 @@ export function dentroDoCarro(k: Kit, cortesLado: Recorte[], cortesJanela: Recor
   const t = T.em(0.09, 0.6);
   for (const s of [1, -1]) f.em([t[0] * s, t[1] - 0.025, t[2]], [0.26, 0, 0], () => f.caixa(0.3, 0.014, 0.14, 0.006));
 
-  // volante
-  const { p: v, giro, raio } = p.volante;
-  f.peca = P.volante;
-  f.em(v, [Math.PI + giro, 0, 0], () => {
-    f.tinta(p.volante.tinta ?? { cor: '#141414', rug: 0.45 });
-    f.tubo(passos(22).slice(0, -1).map((q) => [Math.cos(q * Math.PI * 2) * raio, Math.sin(q * Math.PI * 2) * raio, 0] as V3), estilo === 'antigo' ? 0.011 : 0.014, 5, { fecha: true });
-    if (estilo === 'antigo') {
-      f.tinta(CROMO);
-      for (const s of [-1, 1]) f.tubo(linha([[s * raio * 0.97, -0.02, 0], [s * raio * 0.5, 0.004, 0.028], [s * 0.02, 0.012, 0.04]], 5), 0.007, 5);
-      f.tinta(PRETO);
-      f.bola([0, 0.01, 0.035], [0.042, 0.042, 0.02], 10, 4);
-    } else {
-      f.tinta(PLASTICO);
-      for (const s of [-1, 1]) f.em([s * raio * 0.55, -0.012, 0.018], [0, s * 0.16, 0], () => f.caixa(raio * 0.86, 0.045, 0.016, 0.006));
-      f.em([0, -raio * 0.52, 0.016], [0.16, 0, 0], () => f.caixa(0.07, raio * 0.8, 0.016, 0.006));
-      f.em([0, -0.005, 0.03], [0, 0, 0], () => f.caixa(0.15, 0.1, 0.035, 0.014, 1));
-    }
-  });
-  f.peca = 0;
-  f.tinta(PRETO);
-  const eixo = 0.36;
-  f.tubo([[v[0], v[1], v[2] + 0.02], [v[0], v[1] - eixo * Math.sin(giro) * 0.9, v[2] + eixo * Math.cos(giro)]], 0.024, 8);
+  fazVolante(f, p.volante, estilo === 'antigo');
 
   // dentro do carro é mais escuro, ainda mais perto do chão
   const teto = p.medidas.teto[0][0];

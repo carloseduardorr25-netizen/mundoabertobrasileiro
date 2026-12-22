@@ -214,10 +214,10 @@ export class Traffic {
     const out: Obstacle[] = [];
     const pl = this.ctx.player;
     for (const v of this.garage.list) {
-      const p = v.position;
-      const eastWest = Math.abs(Math.sin(v.heading)) > 0.7;
-      const [hw, , hl] = v.spec.half;
-      out.push({ x: p.x, z: p.z, half: eastWest ? hl : hw, width: eastWest ? hw : hl, player: v.driven });
+      for (const { x, z, rumo, hx, hz } of v.caixas()) {
+        const eastWest = Math.abs(Math.sin(rumo)) > 0.7;
+        out.push({ x, z, half: eastWest ? hz : hx, width: eastWest ? hx : hz, player: v.driven });
+      }
     }
     // (voando lá em cima ninguém precisa parar)
     if (!this.garage.driving && !(pl.flying && pl.altitude() > 3)) {

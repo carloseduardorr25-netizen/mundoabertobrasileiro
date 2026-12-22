@@ -6,7 +6,10 @@ import * as THREE from 'three';
  * Volume cai com a distância do jogador. O navegador só libera o som depois
  * de um toque ou clique, por isso `unlock()`.
  */
-export type LoopKind = 'water' | 'shower' | 'fan' | 'static' | 'tv' | 'flame' | 'radio' | 'crickets' | 'fliper';
+export type LoopKind = 'water' | 'shower' | 'fan' | 'static' | 'tv' | 'flame' | 'radio' | 'crickets' | 'fliper' | 'festa';
+
+/** Batida da música de festa (as luzinhas da carreta piscam junto). */
+export const FESTA_BPM = 130;
 
 export class LoopSound {
   gain = 0;
@@ -164,21 +167,22 @@ export class AudioManager {
   }
 
   /** Som curto. */
-  oneShot(kind: 'click' | 'flush' | 'door' | 'ignite' | 'drink' | 'horn' | 'horn2' | 'bell' | 'bump', pos: THREE.Vector3): void {
+  oneShot(kind: 'click' | 'flush' | 'door' | 'ignite' | 'drink' | 'horn' | 'horn2' | 'horn3' | 'bell' | 'bump', pos: THREE.Vector3): void {
     if (!this.ctx) return;
     const ctx = this.ctx;
-    const att = this.attenuation(pos, kind === 'horn' || kind === 'horn2' ? 45 : 14);
+    const att = this.attenuation(pos, kind.startsWith('horn') ? 45 : 14);
     if (att <= 0) return;
     const t = ctx.currentTime;
     const g = ctx.createGain();
     g.connect(this.master);
-    if (kind === 'horn' || kind === 'horn2') {
+    if (kind === 'horn' || kind === 'horn2' || kind === 'horn3') {
       // buzina "fom-fom": duas notas juntas, rouca
       const f = ctx.createBiquadFilter();
       f.type = 'lowpass';
       f.frequency.value = 1600;
       f.connect(g);
-      const freqs = kind === 'horn' ? [392, 494] : [330, 415];
+      // (a 3 é a de caminhão e ônibus: grave e cheia)
+      const freqs = kind === 'horn' ? [392, 494] : kind === 'horn2' ? [330, 415] : [185, 233, 277];
       for (const fr of freqs) {
         const o = ctx.createOscillator();
         o.type = 'square';
@@ -326,13 +330,15 @@ export class AudioManager {
   }
 
   private buffer(kind: LoopKind): AudioBuffer {
-    const key: LoopKind = kind === 'radio' || kind === 'fan' || kind === 'crickets' || kind === 'fliper' ? kind : 'water';
+    const key: LoopKind = kind === 'radio' || kind === 'fan' || kind === 'crickets' || kind === 'fliper' || kind === 'festa' ? kind : 'water';
     let b = this.buffers.get(key);
     if (b) return b;
     const ctx = this.ctx!;
     const rate = ctx.sampleRate;
     if (key === 'radio') {
       b = this.forro(ctx);
+    } else if (key === 'festa') {
+      b = this.festa(ctx);
     } else if (key === 'crickets') {
       // grilos: trens de cricrilados em alturas diferentes, espalhados
       const len = rate * 4;
@@ -387,6 +393,39 @@ export class AudioManager {
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     }
     this.buffers.set(key, b);
+    return b;
+  }
+
+  /** Música de carreta de festa, feita aqui mesmo: bumbo em todo tempo, palmas, baixo no contratempo e um tecladinho. */
+  private festa(ctx: AudioContext): AudioBuffer {
+    const rate = 22050;
+    const meio = 60 / FESTA_BPM / 2;
+    const len = Math.floor(meio * 32 * rate);
+    const b = ctx.createBuffer(1, len, rate);
+    const d = b.getChannelData(0);
+    const add = (start: number, dur: number, fn: (t: number) => number) => {
+      const s0 = Math.floor(start * rate);
+      const n = Math.floor(dur * rate);
+      for (let i = 0; i < n; i++) d[(s0 + i) % len] += fn(i / rate);
+    };
+    const nota = (n: number) => 440 * Math.pow(2, n / 12);
+    const baixo = [-36, -36, -31, -29];
+    for (let k = 0; k < 32; k++) {
+      const t0 = k * meio;
+      if (k % 2 === 0) add(t0, 0.26, (t) => Math.sin(2 * Math.PI * (46 * t + 5.2 * (1 - Math.exp(-t * 34)))) * Math.exp(-t * 11) * 0.85);
+      if (k % 4 === 2) add(t0, 0.13, (t) => (Math.random() * 2 - 1) * Math.exp(-t * 26) * 0.32);
+      add(t0, 0.05, (t) => (Math.random() * 2 - 1) * Math.exp(-t * (k % 2 ? 60 : 110)) * 0.12);
+      const f = nota(baixo[k >> 3] + (k % 8 === 7 ? 12 : 0)) * 2;
+      if (k % 2) add(t0, meio * 0.9, (t) => (((f * t) % 1) * 2 - 1) * Math.min(1, t * 90) * Math.exp(-t * 7) * 0.3);
+    }
+    // melodia em lá menor (null = pausa)
+    const canto = [12, null, 12, 15, null, 12, 10, 7, 12, null, 12, 15, 17, null, 15, 12, 10, null, 10, 14, null, 10, 7, 5, 7, 7, null, 10, 12, null, 11, null];
+    for (const [k, n] of canto.entries()) {
+      if (n === null) continue;
+      const f = nota(n);
+      add(k * meio, meio * 1.5, (t) => ((f * t) % 1 < 0.5 ? 1 : -1) * Math.min(1, t * 120) * Math.exp(-t * 7) * 0.085 + (((f * 1.006 * t) % 1) * 2 - 1) * Math.exp(-t * 6) * 0.07);
+    }
+    for (let i = 0; i < len; i++) d[i] = Math.tanh(d[i] * 1.2);
     return b;
   }
 
