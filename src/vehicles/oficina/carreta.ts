@@ -168,16 +168,16 @@ const PROJETO: Projeto = {
         for (const z of [-0.1, -1.24, -6.74, -7.88]) lado(z, ym, 1.12, 0.6, 'festa');
         cola(k, [s * C.x, ym, -4.0], 2.36, 0.59, [s, 0, 0], 'vendaval', NEUTRA, 0.008);
         for (const z of [-2.6, -3.75, -4.9]) lado(z - 0.3, 0.9, 1.14, 0.6, 'festa');
-        f.luz = 1;
+        k.g.luz = 1;
         cola(k, [s * (C.x + 0.03), C.y2 - 0.18, -3.99], 1.36, 0.34, [s, 0, 0], 'vendaval', NEUTRA, 0.006);
-        f.luz = 0;
+        k.g.luz = 0;
       }
       if (nivel === 3) return;
       // (os letreiros do alto acendem de noite)
-      f.luz = 1;
+      k.g.luz = 1;
       cola(k, [0, 3.1, C.z0], 2.3, 0.575, [0, 0, 1], 'vendaval', NEUTRA, 0.008);
       cola(k, [0, C.y2 - 0.18, C.z1 - 0.04], 1.36, 0.34, [0, 0, -1], 'vendaval', NEUTRA, 0.006);
-      f.luz = 0;
+      k.g.luz = 0;
       for (const s of [1, -1]) cola(k, [s * 0.85, (C.y0 + C.y1) / 2, C.z1], 0.7, 0.37, [0, 0, -1], 'festa', NEUTRA, 0.006);
       // luzinhas: duas turmas que se revezam
       const nb = perto ? (nivel ? 14 : 26) : 7;

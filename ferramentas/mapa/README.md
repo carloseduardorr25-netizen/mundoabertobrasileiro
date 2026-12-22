@@ -30,6 +30,8 @@ O que rodar depois de mudar cada parte:
 - `casas.py`, `jogo.py`, `lagoa.py` ou os muros e passagens do `nucleo.py`: só o `jogo.py`.
 - `base.py`, `ruas.py`, `quadras.py`, `vilas.py`, `servicos.py` ou os lotes do `nucleo.py`: tudo, na ordem acima.
 
+O portão do terreno dos veículos grandes não vem do gerador: o jogo abre o muro ao carregar (`PORTOES` em `src/world/city/CityData.ts`), para o arquivo do mapa não mudar e o jogo salvo continuar valendo.
+
 A pasta `out/` guarda os arquivos intermediários e os desenhos de conferência; ela fica fora do Git.
 
 ## O que ele confere sozinho

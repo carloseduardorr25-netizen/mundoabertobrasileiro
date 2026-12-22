@@ -1,7 +1,7 @@
 # Bairro Real: plano do mapa
 
 > Documento de planejamento do mapa novo, feito a partir da imagem de referência "Bairro 2000 – Mapa Completo – Versão 2.0".
-> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1, 2 e 3a prontas. Da 3b estão aprovados os 3 primeiros veículos, a tela mais limpa com a mira, o grupo 1 (8 de duas rodas) e o grupo 2 (6 carros); o grupo 3 (7 grandes) está em andamento.**
+> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1, 2 e 3a prontas. Da 3b estão aprovados os 3 primeiros veículos, a tela mais limpa com a mira, o grupo 1 (8 de duas rodas) e o grupo 2 (6 carros); o grupo 3 (7 grandes) está pronto e espera aprovação.**
 
 O plano tem duas partes:
 
@@ -333,7 +333,7 @@ O teste `limite.cjs` mede mais 40 ruas espalhadas pela cidade, e nenhuma passa d
 | 1 | Terreno e ruas | Pronta e revisada |
 | 2 | Lotes, casas, árvores e postes | Pronta e revisada |
 | 3a | Casa, bodega, padaria e lojas dentro da Vila Nova | Pronta |
-| **3b** | **28 veículos feitos em código** | **17 prontos e aprovados; o grupo 3 está em andamento** |
+| **3b** | **28 veículos feitos em código** | **24 prontos, 17 deles aprovados; falta o grupo 4 (água e ar)** |
 | 4 | Varandas e letreiros | |
 | 5 | Trânsito e ônibus | |
 | 6 | Serviços e moradores | |
@@ -449,7 +449,7 @@ Os nomes, os preços e o jeito de conseguir são ideias: dá para mudar tudo ant
 | Teste | Magrela, Cinquentinha, Fusquete | Aprovados |
 | 1. Duas rodas | Magrela 18, Magrela Motor, Popinha 100, Titânia 125, Titânia 150, Trovão 300, Moto do Gás, Moto da Água | Aprovadas |
 | 2. Carros | Unico, Kombosa, Opalino 67, Golaço Bolinha, Táxi Santino, Viatura | Aprovados |
-| 3. Grandes | Ambulância, Bombeiros, HT 100, HT 1600, Escolar, Circular, Carreta Vendaval | Em andamento |
+| 3. Grandes | Ambulância, Bombeiros, HT 100, HT 1600, Escolar, Circular, Carreta Vendaval | Prontos, esperando aprovação |
 | 4. Água e ar | Pedalinho, Barquinho, Lancha, Helicóptero | A fazer |
 
 Nesta etapa eles ficam prontos para dirigir e abrir. Os trabalhos (táxi, entregas, bombeiros) vêm depois dos 25.
@@ -469,8 +469,20 @@ Nesta etapa eles ficam prontos para dirigir e abrir. Os trabalhos (táxi, entreg
 - O letreiro do Táxi Santino acende de noite, com alguém dirigindo. Na Viatura, a buzina vira a sirene, que liga e desliga; ela para quando se sai do carro.
 - Andando, o que ficou aberto bate e fecha.
 - A lataria sai de um molde só (`carroceria.ts` e `carro.ts`): cada carro é uma tabela de medidas mais os detalhes dele. Os do grupo 3 começam daí.
-- No celular, a sombra dos veículos usa uma forma simplificada, e de longe o desenho é mais leve. No campinho, com os 14 veículos parados, o pior ponto medido dá 114 desenhos e 300 mil triângulos, bem no limite: o grupo 3 precisa ficar em outro lugar.
+- No celular, a sombra dos veículos usa uma forma simplificada, e de longe o desenho é mais leve. No campinho, com os 14 veículos parados, o pior ponto medido dá 114 desenhos e 300 mil triângulos, bem no limite: por isso o grupo 3 fica em outro lugar.
 - O `abrir.cjs` abre e fecha cada porta e cada tampa e confere a sirene e o letreiro.
+
+**Grupo 3: onde estão e o que mudou**
+
+- Os sete esperam no terreno de terra murado da Av. Quinze de Novembro, uns 100 m ao sul da casa. O muro ganhou um portão de 12 m, que fica aberto, e eles aparecem no mapa grande.
+- Nos caminhões o personagem sobe pelo estribo. No Escolar e no Circular ele entra pela porta da frente e anda até o volante.
+- O que abre: capô ou tampa do motor em todos, menos no HT 100 e no Bombeiros; portas de trás e porta de correr na Ambulância; as duas portas do baú no HT 100; as portas de trás da cabine e a tampa da bomba no Bombeiros; a tampa da carroceria no HT 1600; a porta de trás no Circular.
+- Ambulância e Bombeiros têm sirene com luz. Na Carreta, a buzina vira a festa: música e luzinhas, que continuam com o motorista fora.
+- O reboque da Carreta dobra no pino, segue o cavalo e bate no que encontra. O jogo guarda a dobra dele.
+- A câmera se afasta conforme o tamanho do veículo.
+- No celular, com os sete parados, o pior ponto medido no terreno dá 95 desenhos e 286 mil triângulos.
+- O `patio.cjs` tira cada um do terreno pelo portão, entra na avenida e dá ré.
+- Ainda não há gente dançando na Carreta, alunos no Escolar nem jato de água: vêm com os trabalhos e eventos.
 
 **Teste de estilo (aprovado): Magrela, Cinquentinha e Fusquete**
 
