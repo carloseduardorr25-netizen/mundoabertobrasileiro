@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { GRUPO_FINO, MEIO_FINO, type Physics } from '../../core/Physics';
 import { CityData, type Rings, type Roundabout, type Via } from './CityData';
+import type { Recorte } from '../recorte';
 import { LAYER, TILE, pisoLayer, layerMaterial, type LayerName } from './layers';
 import { Geo, Mason, Solid, type P3 } from './geo';
 import { Agua } from './agua';
@@ -944,6 +945,19 @@ export class City {
     this.blocks.set(key, block);
     this.versao++;
     return block;
+  }
+
+  /** De dentro de uma casa ou loja: só desenha os blocos que aparecem pelas portas e janelas. */
+  recorta(r: Recorte | null): void {
+    const B = this.data.blockSize;
+    const poe = (o: THREE.Object3D | null, ve: boolean): void => void o?.layers.set(ve ? 0 : 1);
+    for (const b of this.blocks.values()) {
+      const [x, z] = this.data.blockOrigin(b.bx, b.bz);
+      // (telhado e copa passam um pouco da beira do bloco)
+      const ve = !r || r.veCaixa(x - 6, -40, z - 6, x + B + 6, 120, z + B + 6);
+      for (const o of [b.terrain, b.surface, b.props, b.leaves, b.wires]) poe(o, ve);
+      for (const p of b.pedacos) poe(p.mesh, ve && (!r || r.veCaixa(p.x0 - 3, -40, p.z0 - 3, p.x1 + 3, 60, p.z1 + 3)));
+    }
   }
 
   // ---------------------------------------------------------------- terreno

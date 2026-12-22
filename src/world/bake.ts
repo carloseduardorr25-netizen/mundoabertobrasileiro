@@ -274,7 +274,8 @@ export function juntaPlacas(scene: THREE.Scene, placas: THREE.Mesh[], fundos: { 
     return mesh;
   };
   const caixa = new THREE.Box3();
-  const pintado = new THREE.MeshLambertMaterial({ map: tex });
+  // (a parede da cidade é puxada para a frente; o letreiro pintado nela, mais ainda, senão some visto de lado)
+  const pintado = new THREE.MeshLambertMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -2.5, polygonOffsetUnits: -6 });
   const grupos = new Map<number, THREE.Mesh[]>();
   for (const m of placas) {
     m.updateMatrixWorld(true);

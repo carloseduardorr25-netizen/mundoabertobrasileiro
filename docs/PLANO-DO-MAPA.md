@@ -1,7 +1,7 @@
 # Bairro Real: plano do mapa
 
 > Documento de planejamento do mapa novo, feito a partir da imagem de referência "Bairro 2000 – Mapa Completo – Versão 2.0".
-> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1 e 2 prontas e revisadas; a próxima é a 3a, quando for pedida.**
+> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1, 2 e 3a prontas; a próxima é a 3b, quando for pedida.**
 
 O plano tem duas partes:
 
@@ -332,8 +332,8 @@ O teste `limite.cjs` mede mais 40 ruas espalhadas pela cidade, e nenhuma passa d
 |---|---|---|
 | 1 | Terreno e ruas | Pronta e revisada |
 | 2 | Lotes, casas, árvores e postes | Pronta e revisada |
-| **3a** | **Casa, bodega, padaria e lojas dentro da Vila Nova** | **Próxima** |
-| 3b | 27 veículos feitos em código | Depois da 3a |
+| 3a | Casa, bodega, padaria e lojas dentro da Vila Nova | Pronta |
+| **3b** | **27 veículos feitos em código** | **Próxima** |
 | 4 | Varandas e letreiros | |
 | 5 | Trânsito e ônibus | |
 | 6 | Serviços e moradores | |
@@ -388,9 +388,22 @@ O teste `limite.cjs` mede mais 40 ruas espalhadas pela cidade, e nenhuma passa d
 | Menu e medidor | Botão MENU (ou Esc) com pausa, salvar e medidor da velocidade do jogo |
 | Textos | Saíram "protótipo" e "Vila Verde" |
 
-### 3a. O jogo atual dentro da Vila Nova (próxima)
+### 3a. O jogo atual dentro da Vila Nova (pronta)
 
 Tudo o que já funciona passa a fazer parte da cidade, sem perder nada: a casa alugada com o aluguel, a bodega, a padaria com o trabalho e as lojas. O lugar de cada uma não muda.
+
+O que foi feito:
+
+| Parte | Como ficou |
+|---|---|
+| Casa, bodega e padaria | Mesmo lugar, mesmas funções. Piso, paredes, móveis e produtos refeitos, com a luz da lâmpada e da porta calculada em cada canto |
+| Sete lojas da avenida | Antes, um desenho atrás da porta. Agora se entra andando, com dono, fregueses e uso: fliperama, bar, lan house, salão, farmácia, restaurante e locadora |
+| Da rua | Pela porta aberta se vê o interior de verdade; de longe, uma foto dele. Os letreiros não somem mais quando vistos de lado |
+| Mapa grande | Ícone e nome de todas as lojas |
+| Jogo salvo | Corte de cabelo, filme alugado, tempo da lan house e recordes do fliperama |
+| Peso no celular | De dentro, só é desenhada a parte da rua que aparece pelas portas e janelas (uns 40% a menos nas lojas) |
+
+Ficam para depois: jogar de verdade nas máquinas e nos computadores, e emprego nessas lojas.
 
 ### 3b. Os 27 veículos
 

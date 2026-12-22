@@ -195,7 +195,12 @@ export function buildBodega(ctx: ShopCtx, cx: number): Storefront {
       m.cano(pts, 0.011, '#c9a86a', 5);
     }
     m.mat('inox');
-    for (let i = 0; i < 4; i++) m.em(1.25 + i * 0.27, 0.18 - (i % 2) * 0.03, 0.02, 0, () => m.torno([[0.02, 0], [0.09 + i * 0.012, 0.01], [0.1 + i * 0.012, 0.07]], [0, 0, 0], '#e2e5e8', 12), Math.PI / 2);
+    // frigideiras de alumínio pelo cabo
+    for (let i = 0; i < 4; i++) {
+      const [x, r] = [1.22 + i * 0.28, 0.085 + (i % 3) * 0.014];
+      m.bloco([0.022, 0.18, 0.012], [x, 0.17, 0.02], i % 2 ? '#2a2a2c' : '#d9dde0', { faces: 'fde', tapa: false });
+      m.em(x, 0.18 - r, -0.005, 0, () => m.cilindro(r, r * 0.86, 0.04, [0, 0, 0], '#e2e5e8', { lados: 14, tapa: false, corTampa: '#c3c9ce' }), Math.PI / 2);
+    }
   });
 
   const radioSound = ctx.audio.loop('radio', radioPos, 0.22, 9);

@@ -2,7 +2,7 @@
 
 Jogo de mundo aberto num bairro fictício de periferia de Fortaleza em 2004. Roda no navegador, no computador e no celular.
 
-**Fase atual:** a cidade inteira (3 × 2 km) está pronta por fora, com as entregas 1 e 2 do mapa revisadas. A próxima é a 3a: casa, bodega, padaria e lojas dentro da Vila Nova.
+**Fase atual:** a cidade inteira (3 × 2 km) está pronta por fora, e a casa, a bodega, a padaria e as sete lojas da avenida têm interior (entrega 3a). A próxima é a 3b: os 27 veículos feitos em código, quando for pedida.
 
 - [Plano do mapa e das próximas entregas](docs/PLANO-DO-MAPA.md)
 - [Pesquisa e plano do jogo](docs/PLANO-DO-JOGO.md)
@@ -119,8 +119,16 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
 - Ao levantar de um assento encostado na parede, o personagem procura um lugar livre ao lado (não trava mais).
 - **Cadeiras e bancos da rua** (calçadas, praça, ponto de ônibus): dá para sentar em todos.
 - Bodega: rádio do Seu Zé (pede pra desligar), garrafão de água, sacos de arroz e feijão a granel, balança, interruptor do ventilador.
-- **Lojas com horário**: as outras lojas da avenida abrem e fecham sozinhas pelo horário
-  (portas de aço sobem e descem, o fundo acende). Os horários ficam em `src/data/estabelecimentos.json`.
+- **As sete lojas da avenida**, com dono, freguês e o que fazer. Todas abrem e fecham pelo horário (a porta de aço sobe
+  e desce; se você estiver dentro na hora de fechar, a loja espera). Horários em `src/data/estabelecimentos.json`;
+  donos, produtos, preços e falas em `src/data/lojas.json`:
+  - **Fliperama Turbo** (Naldo): compre fichas no balcão e jogue quatro máquinas com recorde, totó, sinuca e dardos.
+  - **Bar do Chico**: caldo, espetinho e bebida para comer sentado, dominó com a turma, TV com o jogo e forró.
+  - **Lan House Conecta** (Júnior): compre meia hora, uma hora ou três e use em qualquer computador livre; o tempo que sobra fica guardado.
+  - **Salão da Netinha**: corte, máquina, luzes, tintura, bigode e barba mudam o personagem de verdade, e o jogo salva.
+  - **Farmácia Popular** (Dona Lúcia): soro, vitamina e outros, balança, pressão e água de graça.
+  - **Restaurante Sabor** (Dona Raimunda): sirva-se no bufê ou peça um prato no caixa, sente e coma.
+  - **Locadora Estrela** (Cíntia): alugue um filme, veja na TV de casa e devolva no prazo, senão paga multa.
 - **Dinheiro**: começa com R$ 37,50; o HUD mostra o dinheiro e quanto deve no fiado.
 - Sons gerados no próprio código (água, ventilador, TV, rádio, descarga, portas).
 - **O começo do jogo, na Vila Nova:** avenida com comércio, Rua do Calçamento com calçada alta,
@@ -131,6 +139,8 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
 ```
 src/core         loop, física (Rapier), teclado e mouse, relógio, som e jogo salvo
 src/world        casa do jogador, bodega, padaria, lojas, céu, dia e noite, texturas desenhadas em código
+src/world/dentro    como os interiores são feitos: móveis, produtos, texturas e a luz calculada em cada cômodo
+src/world/comercio  as sete lojas da avenida e quem fica dentro delas
 src/world/city   a cidade: lê o mapa, monta chão, ruas, casas, muros, árvores, água e luz por bloco
 src/player       personagem (corpo, roupa e poses) e câmera
 src/interaction  sistema de interação e objetos usáveis da casa

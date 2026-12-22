@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { comodoEm, dentro, type Comodo } from './comodos';
+import type { Sala, Vao } from './dentro/sala';
+import { Recorte } from './recorte';
 
 interface Item {
   o: THREE.Object3D;
@@ -32,6 +34,9 @@ export class DetailCull {
   private scanT = 0;
   private c = new THREE.Vector3();
   private box = new THREE.Box3();
+  private readonly recorte = new Recorte();
+  /** O interior onde a câmera está, quando a rua está recortada. */
+  private sala: Comodo | null = null;
   /** Quais interiores estão aparecendo agora. */
   readonly vendo: boolean[];
 
@@ -42,11 +47,31 @@ export class DetailCull {
     private comodos: Comodo[] = [],
     /** Metros a mais por metro de raio do objeto. */
     private perMeter = 30,
+    /** Interiores (de dentro deles, a rua só aparece pelas portas e janelas). */
+    private salas: Sala[] = [],
+    /** Esconde os blocos da cidade que não aparecem pelas portas (nulo: mostra todos). */
+    private cidade: (r: Recorte | null) => void = () => {},
   ) {
     this.vendo = comodos.map(() => true);
   }
 
+  private saidas = new Map<Sala, Vao[][]>();
+  private guarda(s: Sala): Vao[][] {
+    const l = s.saidas();
+    this.saidas.set(s, l);
+    return l;
+  }
+
+  /** A câmera está dentro de casa ou de uma loja? Então a rua só é desenhada pelas portas e janelas. */
+  private recorta(cam: THREE.Vector3): void {
+    const s = this.salas.find(({ o }) => cam.x > o.x0 && cam.x < o.x1 && cam.z > o.z0 && cam.z < o.z1 && cam.y > o.y0 && cam.y < o.y1);
+    const antes = this.sala;
+    this.sala = s && this.recorte.aponta(cam, this.saidas.get(s) ?? this.guarda(s)) ? s.comodo : null;
+    if (this.sala || antes) this.cidade(this.sala ? this.recorte : null);
+  }
+
   update(dt: number, cam: THREE.Vector3, jogador: THREE.Vector3): void {
+    this.recorta(cam);
     this.scanT -= dt;
     if (this.scanT <= 0) {
       this.scanT = 2;
@@ -82,6 +107,8 @@ export class DetailCull {
       if (!far) {
         const k = comodoEm(this.comodos, this.c);
         if (k >= 0 && !this.vendo[k]) far = true;
+        // (o recorte acompanha a câmera a cada quadro; esta lista, 10 vezes por segundo: por isso a folga)
+        else if (this.sala && this.comodos[k] !== this.sala && !this.recorte.veBola(this.c, it.r + 1.2)) far = true;
       }
       if (far !== it.hidden) this.set(it, far);
     }

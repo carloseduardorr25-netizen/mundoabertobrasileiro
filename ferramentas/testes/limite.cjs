@@ -4,6 +4,7 @@
 const { chromium } = require('playwright');
 const DESENHOS = 150;
 const TRIANGULOS = 300000;
+const LADOS = Number(process.env.LADOS ?? 4); // para quantos lados olha em cada lugar
 const LUGARES = [
   ['rua da casa', 0, 20], ['meio da rua', 0, 50], ['calçada da casa', -5, 19, 1.7], ['frente da bodega', 30, -6], ['frente da padaria', -27, -6],
   ['praça', 32, 16], ['avenida', 0, 0], ['sala', -9.5, 20, 1.75], ['quarto', -8.6, 25.5, 1.6], ['cozinha', -13.5, 15, 1.6],
@@ -17,8 +18,9 @@ const LUGARES = [
   const hora = Number(process.argv[4] ?? 7.5);
   const dia = Number(process.argv[5] ?? 0);
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  // metade do tamanho de um celular deitado: o peso é o mesmo e o teste anda mais depressa
-  const ctx = await browser.newContext({ viewport: { width: 422, height: 195 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  // metade da área que sobra para o jogo no aplicativo com o celular deitado (809×317): mesma
+  // proporção, mesmo peso, e o teste anda mais depressa
+  const ctx = await browser.newContext({ viewport: { width: 404, height: 158 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   const erros = [];
   page.on('pageerror', (e) => erros.push(e.message));
@@ -60,7 +62,7 @@ const LUGARES = [
     }, [x, z, y]);
     await page.waitForTimeout(350);
     let pior = [0, 0, 0];
-    for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    for (const yaw of Array.from({ length: LADOS }, (_, i) => (i * 2 * Math.PI) / LADOS - (i * 2 > LADOS ? 2 * Math.PI : 0))) {
       const [n, t] = await page.evaluate(async (yaw) => {
         const g = window.__game;
         g.cam.yaw = yaw; g.cam.pitch = -0.15; g.cam.snap();

@@ -65,8 +65,16 @@ export class Sala {
   private lampadas: { p: V3; ry: number }[] = [];
   private moveis: { molde: Molde; malha: THREE.Mesh }[] = [];
   readonly malhas: THREE.Mesh[] = [];
+  /** Portas para os outros cômodos (abertas ou fechadas). */
+  readonly passagens: { vao: Vao; para: Sala }[] = [];
   /** Milissegundos gastos no cálculo da luz (para medir). */
   tempo = 0;
+
+  /** Caminhos do olhar até a rua: as portas de dentro que ele atravessa e, por último, a porta ou janela de fora. */
+  saidas(veio: Sala[] = [], portas: Vao[] = []): Vao[][] {
+    const visto = [...veio, this];
+    return [...this.o.vaos.map((v) => [...portas, v]), ...this.passagens.filter((p) => !visto.includes(p.para)).flatMap((p) => p.para.saidas(visto, [...portas, p.vao]))];
+  }
 
   constructor(
     readonly comodo: Comodo,

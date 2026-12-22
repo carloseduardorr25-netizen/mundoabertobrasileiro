@@ -250,7 +250,7 @@ async function start(): Promise<void> {
   // peças de cenário do começo do jogo: junta por material (menos chamadas de desenho no celular)
   const baked = builder.bake(city.nearMat, renderer);
   // gente e carros longe da câmera somem (voltam ao chegar perto), e também os interiores vistos de fora
-  const detail = new DetailCull(scene, touch ? 45 : 90, builder.comodos);
+  const detail = new DetailCull(scene, touch ? 45 : 90, builder.comodos, 30, builder.salas, (r) => city.recorta(r));
 
   const touchUi = touch ? new TouchControls(input) : null;
   const minimap = new Minimap(cityData, touch);

@@ -130,6 +130,19 @@ const NO_MAPA = ['.bm-title', '.bm-hint', '.bm-close', '.bm-tools button', '.bm-
   await cabe('sacola', '.panel-box', ['.panel-close', '.leave']);
   await fecha();
   await espera(300);
+  // os painéis das lojas novas (serviço do salão, com rodapé, e os filmes da locadora)
+  // (as necessidades param: com o salto no relógio, o boneco desmaiava de sono)
+  await E(() => { const g = window.__game; g.needs.update = () => {}; g.clock.minutes = (2 * 24 + 14) * 60; });
+  for (const [loja, x, z, dono, acao] of [['salao', -8.4, -12.6, 'Netinha', 'Pedir'], ['filmes', 23, -14.6, 'Cíntia', 'Alugar'], ['farmacia', 0.2, -14.4, 'Dona Lúcia', 'Comprar']]) {
+    await vai(x, z);
+    await espera(1500);
+    await confere(`loja-${loja}`, NO_JOGO);
+    await E(([dono, acao]) => { const it = window.__game.ix.list.find((i) => i.name === dono); it.actions().find((q) => q.label.startsWith(acao))?.run(); }, [dono, acao]);
+    await espera(400);
+    await cabe(`painel-${loja}`, '.panel-box', ['.panel-close', '.leave']);
+    await fecha();
+    await espera(200);
+  }
   await vai(-27, -16);
   await E(() => { const g = window.__game; g.job.firstDay = 0; g.job.start(g.clock); });
   await espera(7000);

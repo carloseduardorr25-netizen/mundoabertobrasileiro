@@ -1,3 +1,4 @@
+import { itemName } from '../economy/Items';
 import { brl, type Wallet } from '../economy/Wallet';
 
 export interface Product {
@@ -60,7 +61,7 @@ export class ShopPanel {
       const room = opts.fiadoLimit - debt;
       const bag = [...w.items.entries()]
         .filter(([, n]) => n > 0)
-        .map(([id, n]) => `${n}× ${opts.names[id] ?? id}`)
+        .map(([id, n]) => `${n}× ${opts.names[id] ?? itemName(id)}`)
         .join(', ');
       this.root.innerHTML = `
         <div class="panel-box">
