@@ -1,9 +1,12 @@
 # Bairro Real
 
-Jogo de mundo aberto num bairro fictício de periferia de Fortaleza em 2004.
-Fase atual: **protótipo em HTML** (greybox), etapa 7 concluída. Funciona no computador e no celular.
+Jogo de mundo aberto num bairro fictício de periferia de Fortaleza em 2004. Roda no navegador, no computador e no celular.
 
+**Fase atual:** a cidade inteira (3 × 2 km) está pronta por fora, com as entregas 1 e 2 do mapa revisadas. A próxima é a 3a: casa, bodega, padaria e lojas dentro da Vila Nova.
+
+- [Plano do mapa e das próximas entregas](docs/PLANO-DO-MAPA.md)
 - [Pesquisa e plano do jogo](docs/PLANO-DO-JOGO.md)
+- [Gerador da cidade](ferramentas/mapa/README.md) e [testes automáticos](ferramentas/testes/README.md)
 
 ## Como rodar
 
@@ -14,7 +17,7 @@ npm install
 npm run dev
 ```
 
-Abra o endereço que aparecer (normalmente http://localhost:5173) e clique na tela.
+Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **Começar**.
 
 ## Controles
 
@@ -28,6 +31,11 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique na te
 | Mouse | Arrastar no lado direito | Girar a câmera |
 | Z / C | — | Girar a câmera sem mouse |
 | Rodinha | Pinça com dois dedos | Aproximar / afastar a câmera |
+| I | Botão SACOLA | Ver o que você tem |
+| M | Tocar no minimapa | Mapa grande da cidade |
+| V | Botão VOAR / POUSAR | Voar para conhecer a cidade |
+| Espaço / Shift (voando) | SUBIR / DESCER | Mudar a altura |
+| Esc | Botão MENU | Pausa, medidor de velocidade e começar de novo |
 | Segurar T | — | Acelerar o tempo 40x (para testar) |
 | W / S (no veículo) | Analógico para frente / para trás | Acelerar / frear e dar ré |
 | A / D (no veículo) | Analógico para os lados | Virar |
@@ -36,6 +44,13 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique na te
 
 ## O que já tem
 
+- **A cidade**, de 3 × 2 km, com 15 regiões:
+  - 65 km de ruas, becos e trilhas, com pontes, 13 rotatórias, morro, serra, praia e uma lagoa com ilha;
+  - mais de 5 mil casas e prédios com muro, portão e quintal, e toda casa com saída para uma rua ou beco;
+  - árvores, postes com fios, água com ondas e nuvens; à noite os postes iluminam a rua e as paredes;
+  - **mapa grande** com os nomes das ruas e dos bairros, minimapa e **voo** para ver tudo de cima.
+- **O jogo salva sozinho**, no aparelho e, quando a página está aberta no Claude, também na internet.
+- **Medidor de velocidade** (liga no MENU): mostra os quadros por segundo e o peso da cena no seu aparelho.
 - Personagem em terceira pessoa: anda, corre, pula, sobe degraus, senta e deita.
 - **Casa alugada do jogador (nº 47)**, com sala, quarto, cozinha e banheiro. Tudo funciona:
   - luz de cada cômodo no interruptor; portas que abrem e fecham (a da rua tranca);
@@ -82,15 +97,15 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique na te
   da tarde, e atende na janela até as 22h):
   - Aluguel de R$ 150 por mês (o primeiro vence seg 08/03). Atrasou: multa de R$ 2 por dia; 10 dias de atraso: cadeado na porta.
   - Conta de luz: o medidor conta o que fica ligado na casa (o chuveiro elétrico pesa!). Leitura no dia 11/03 e a cada 30 dias,
-    vence 7 dias depois; 10 dias de atraso: a Coelce corta a luz (religação R$ 5).
-- **Veículos** (etapa 7):
+    vence 7 dias depois; 10 dias de atraso: a Celuz corta a luz (religação R$ 5).
+- **Veículos:**
   - **Sua bicicleta** na calçada da casa: pedala, freia, dá uma ré curtinha, tem campainha; desce da calçada alta
     e sobe pelos degraus. Pedalar cansa e dá sede.
   - **Fusca do primo Joca** na rua de calçamento: motor com som de marchas, buzina, ré, freio de mão,
     faróis e lanternas acesos à noite, luz de freio. Sobe meio-fio baixo, mas não a calçada alta; bate em parede e poste.
   - **Cinquentinha 50cc** parada na rua, perto da sua casa: motor de 50cc, buzina, inclina nas curvas,
     chega a uns 50 km/h no asfalto, sobe meio-fio baixo (não a calçada alta) e sofre na areia.
-    Modelo 3D enviado pelo jogador, mantido na qualidade original (~50 mil triângulos).
+    Modelo 3D enviado pelo jogador, na qualidade original (~50 mil triângulos) quando se olha de perto.
   - **Terrenos diferentes**: asfalto é liso e rápido; calçamento trepida e segura a velocidade;
     areia derrapa e prende (até a pé você anda um pouco mais devagar); calçada é para ir devagar.
   - **Semáforo** no cruzamento da avenida com a Rua do Calçamento, com linhas de parada. O HUD mostra a
@@ -99,8 +114,8 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique na te
   - **Trânsito na avenida**: carros que param no vermelho, mantêm distância do da frente, diminuem na lombada,
     param para você (a pé ou de veículo) e buzinam se você ficar no meio da pista.
 - **Modelos 3D** do Fusca, da bicicleta e dos carros da avenida, gerados no [Triverse](https://triverse.ai)
-  (licença CC BY 4.0) e simplificados para ~8 mil triângulos (glTF com tudo embutido, 1,3 a 1,8 MB cada) para rodar no celular.
-  Ficam em `public/models/`; enquanto carregam, aparece o desenho greybox.
+  (licença CC BY 4.0). Cada veículo tem quatro versões, da inteira à mais simples, que trocam conforme a distância
+  (`public/models/leves.json`). Na parte 3b todos os veículos serão refeitos do zero em código.
 - Ao levantar de um assento encostado na parede, o personagem procura um lugar livre ao lado (não trava mais).
 - **Cadeiras e bancos da rua** (calçadas, praça, ponto de ônibus): dá para sentar em todos.
 - Bodega: rádio do Seu Zé (pede pra desligar), garrafão de água, sacos de arroz e feijão a granel, balança, interruptor do ventilador.
@@ -108,18 +123,23 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique na te
   (portas de aço sobem e descem, o fundo acende). Os horários ficam em `src/data/estabelecimentos.json`.
 - **Dinheiro**: começa com R$ 37,50; o HUD mostra o dinheiro e quanto deve no fiado.
 - Sons gerados no próprio código (água, ventilador, TV, rádio, descarga, portas).
-- Trecho da Vila Verde: avenida com comércio, rua de calçamento com casas e calçada alta,
-  rua de areia, campinho, praça, orelhão, ponto de ônibus, banca, postes e coqueiros.
+- **O começo do jogo, na Vila Nova:** avenida com comércio, Rua do Calçamento com calçada alta,
+  campinho cercado de casas, praça, orelhão, ponto de ônibus, banca e uma escada que sobe para uma laje.
 
 ## Estrutura
 
 ```
-src/core      loop, física (Rapier), teclado e mouse
-src/world     montagem do cenário e texturas desenhadas em código
-src/player    personagem (poses sentado/deitado) e câmera
+src/core         loop, física (Rapier), teclado e mouse, relógio, som e jogo salvo
+src/world        casa do jogador, bodega, padaria, lojas, céu, dia e noite, texturas desenhadas em código
+src/world/city   a cidade: lê o mapa, monta chão, ruas, casas, muros, árvores, água e luz por bloco
+src/player       personagem (corpo, roupa e poses) e câmera
 src/interaction  sistema de interação e objetos usáveis da casa
-src/economy   carteira, fiado e horários de funcionamento
-src/data      dados editáveis (horários, produtos, itens e efeitos, receitas, empregos, contas, falas)
-src/vehicles  bicicleta, carro, semáforo e trânsito da avenida
-src/ui        HUD, painel de compra e estilos
+src/economy      carteira, fiado, contas, emprego, necessidades e horários
+src/data         dados editáveis (horários, produtos, itens e efeitos, receitas, empregos, contas, falas)
+src/vehicles     bicicleta, moto, carro, semáforo e trânsito da avenida
+src/ui           HUD, menu, minimapa, mapa grande, medidor, painéis e estilos
+public/mapa      a cidade que o jogo carrega (feita por ferramentas/mapa)
+public/models    modelos 3D dos veículos
+ferramentas      gerador da cidade, versões leves dos modelos e testes automáticos
+docs             planos, prints da revisão e o arquivo completo da cidade
 ```

@@ -1,6 +1,6 @@
 # Mundo Aberto Brasileiro: pesquisa e plano inicial
 
-> Documento de planejamento. Ainda não é o jogo: aqui ficam a pesquisa, as decisões e a ordem de construção.
+> Documento de planejamento: aqui ficam a pesquisa, as decisões e a ordem de construção. O mapa e as próximas entregas estão em [PLANO-DO-MAPA.md](PLANO-DO-MAPA.md).
 > Versão 0.3, dezembro de 2026. A pesquisa foi feita a partir de conhecimento geral, sem consulta à internet: datas e preços são aproximados e devem ser conferidos.
 
 ---
@@ -29,11 +29,11 @@ Um mundo aberto em terceira pessoa, num **bairro de periferia de Fortaleza em 20
 | História | **Tem história principal, mas o jogo é livre**: o jogador faz missões quando quiser |
 | Interiores | **Lugares pequenos e abertos sem carregamento**; **lugares grandes ou fechados com transição** (ver seção 6) |
 | Nome do jogo | **Bairro Real** |
-| Nome do bairro | **Vila Verde** (até o mapa novo; ver docs/PLANO-DO-MAPA.md) |
+| Nome do bairro | **Vila Nova**, um dos 15 lugares da cidade (ver [PLANO-DO-MAPA.md](PLANO-DO-MAPA.md)) |
 | Velocidade do tempo | **1 dia do jogo = 48 minutos reais** |
 | Armas | **Sim, com armas de fogo** |
 | Morte | **Cutscene da ambulância resgatando o personagem e ele saindo do hospital** |
-| Plataformas | **Navegador no computador e no celular** (controles de toque desde o protótipo) |
+| Plataformas | **Navegador no computador e no celular** (controles de toque desde o começo) |
 | Aluguel | **R$ 150,00**, primeiro vencimento em **7 dias do jogo** |
 | Premissa | **Desempregado, precisa pagar o aluguel e crescer na vida**; quatro caminhos com histórias próprias (seção 7.12) |
 
@@ -137,7 +137,9 @@ Tudo com **nome e desenho próprios**, inspirado na época, mas sem copiar:
 ## 5. O mapa inicial: o bairro
 
 ### Nome
-Bairro fictício, para ter liberdade e evitar retratar um lugar real de forma negativa. **Vila Verde** (fictício).
+Bairro fictício, para ter liberdade e evitar retratar um lugar real de forma negativa: a **Vila Nova**.
+
+> **Esta seção é a ideia do primeiro mapa**, de um bairro só. Ela foi trocada pela cidade de 3 × 2 km com 15 regiões, descrita em [PLANO-DO-MAPA.md](PLANO-DO-MAPA.md). Ficou aqui pela lista de lugares e pelas ideias de cada um.
 
 ### Tamanho
 Cerca de **400 m × 400 m** no começo (umas 4 × 4 quadras), para encher de detalhe e rodar bem no navegador.
@@ -291,7 +293,7 @@ Todo objeto declara **o que dá para fazer com ele** por um **tipo**:
 
 ### 7.12 História (opcional, mas presente)
 
-**Premissa**: o personagem acabou de ficar **desempregado**, mora de aluguel numa casa simples na Vila Verde e o **aluguel está para vencer**. O primeiro objetivo é arrumar dinheiro para pagar; o objetivo maior é **crescer na vida**.
+**Premissa**: o personagem acabou de ficar **desempregado**, mora de aluguel numa casa simples na Vila Nova e o **aluguel está para vencer**. O primeiro objetivo é arrumar dinheiro para pagar; o objetivo maior é **crescer na vida**.
 
 O jogador escolhe (e pode misturar) **quatro caminhos**, cada um com sua história em capítulos:
 
@@ -319,12 +321,13 @@ O jogador escolhe (e pode misturar) **quatro caminhos**, cada um com sua histór
 - Andar armado à vista assusta NPCs e chama a atenção da polícia.
 
 ### 7.13 Salvar o jogo
-- Salvar no navegador (armazenamento local) no protótipo; depois em arquivo.
-- Sugestão: salvar só ao dormir em casa ou num ponto específico, além de um salvamento automático.
+- **O jogo salva sozinho** no aparelho e, quando a página está aberta no Claude, também num lugar particular do jogador na internet.
+- Guarda dinheiro, emprego, contas, sacola, necessidades, veículos, lugar e hora. O MENU mostra quando salvou e deixa começar de novo.
+- Se o mapa mudar numa atualização, o jogador e os veículos voltam para o começo e o resto continua igual.
 
 ---
 
-## 8. Tecnologia para o protótipo em HTML
+## 8. Tecnologia
 
 | Parte | Escolha | Por quê |
 |---|---|---|
@@ -336,9 +339,9 @@ O jogador escolhe (e pode misturar) **quatro caminhos**, cada um com sua histór
 | Interface | HTML/CSS por cima do 3D | Menus e HUD fáceis de mudar |
 | Dados | Arquivos **JSON** | Lojas, horários, empregos, preços e crimes sem mexer no código |
 
-- O protótipo é **3D desde o começo**, mas em **"greybox"**: caixas e cores simples no lugar dos modelos. Os modelos entram depois.
+- O jogo é **3D desde o começo**. Começou em **"greybox"** (caixas e cores simples) e foi ganhando acabamento realista, quase todo desenhado em código.
 - Desempenho: objetos repetidos desenhados juntos (*instancing*), interiores só processados de perto, poucas luzes reais, NPCs distantes simplificados.
-- Futuro: o jogo final provavelmente vai para **Godot, Unity ou Unreal**. Por isso a lógica e os dados ficam separados do desenho na tela, e o protótipo vira a referência de como cada sistema deve funcionar.
+- Futuro: o jogo final provavelmente vai para **Godot, Unity ou Unreal**. Por isso a lógica e os dados ficam separados do desenho na tela, e este jogo vira a referência de como cada sistema deve funcionar.
 
 ### Organização do código
 ```
@@ -364,6 +367,8 @@ mundoabertobrasileiro/
 ## 9. Plano de construção (etapas)
 
 Cada etapa termina com algo **jogável e testável no navegador**.
+
+> As etapas 0 a 7 estão prontas. Dali em diante a ordem é a das entregas do [PLANO-DO-MAPA.md](PLANO-DO-MAPA.md); as etapas 8 a 15 continuam aqui como lista do que ainda falta no jogo.
 
 | Etapa | Entrega | Teste de "pronto" |
 |---|---|---|
@@ -393,7 +398,7 @@ Cada etapa termina com algo **jogável e testável no navegador**.
 | Risco | Como evitar |
 |---|---|
 | Escopo grande demais | Bairro pequeno; cada etapa fica pronta antes da próxima |
-| Navegador lento | Greybox, instancing, interiores por proximidade, medir desempenho a cada etapa |
+| Navegador lento | Peças desenhadas juntas, versões leves de longe, interiores por proximidade, medir desempenho a cada etapa |
 | Interações repetitivas | Sistema de interação por tipos de objeto, definido em dados |
 | Marcas, times e bandas reais | Tudo inventado desde o início |
 | Retrato negativo ou estereotipado de Fortaleza | Bairro fictício, moradores com rotinas e personalidades variadas, crime com consequência e sem glamour; se possível, ouvir pessoas de Fortaleza durante o desenvolvimento |
@@ -409,7 +414,7 @@ Cada etapa termina com algo **jogável e testável no navegador**.
 
 - [x] Pesquisa e plano
 - [x] Etapa 0: base do projeto (Vite + TypeScript + Three.js + Rapier)
-- [x] Etapa 1: personagem em terceira pessoa (andar, correr, pular, subir calçada e escada) num trecho greybox da Vila Verde
+- [x] Etapa 1: personagem em terceira pessoa (andar, correr, pular, subir calçada e escada) num primeiro trecho de rua
 - [x] Etapa 2: casa cearense totalmente funcional + controles de toque para celular
 - [x] Etapa 3: relógio (1 dia = 48 min), calendário a partir de seg 01/03/2004, dia e noite de Fortaleza, postes, janelas acesas, grilos, dormir adianta o tempo, contagem do aluguel
 - [x] Etapa 4: bodega do Seu Zé com horário, compra e fiado; lojas da avenida abrem e fecham pelo horário; dinheiro no HUD; guarda-roupa com troca de roupa; noite mais clara
@@ -418,4 +423,9 @@ Cada etapa termina com algo **jogável e testável no navegador**.
 - [x] Etapa 5.1: padaria toda funcional (banquinhos, prateleira, vitrine, forno com fornada, geladeira, pia, ventiladores)
 - [x] Etapa 6: necessidades (fome, sede, energia, higiene, calor, diversão), desmaio, medidor de luz, conta de luz e corte, aluguel com multa e despejo, Dona Socorro, assentos da rua
 - [x] Etapa 7: veículos (bicicleta e Fusca), terrenos (asfalto, calçamento, areia, calçada), semáforo com linha de parada, trânsito na avenida que para no vermelho
-- [ ] Etapa 8: NPCs (moradores com rotina)
+- [x] Mapa, entrega 1: relevo e ruas da cidade de 3 × 2 km, minimapa, voo e mapa grande
+- [x] Mapa, entrega 2: casas, árvores e postes na cidade inteira
+- [x] Revisão das entregas 1 e 2: bairro completo perto da casa, ilha maior, becos, acabamento realista, jogo que salva sozinho e metade do peso no celular
+- [ ] Entrega 3a: casa, bodega, padaria e lojas dentro da Vila Nova
+- [ ] Entrega 3b: 27 veículos feitos do zero em código
+- [ ] Entregas 4 a 8: fachadas, trânsito, serviços e moradores, natureza e marcos (ver [PLANO-DO-MAPA.md](PLANO-DO-MAPA.md))

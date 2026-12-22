@@ -1,12 +1,12 @@
 {
  "km_tipo": {
   "rua_residencial": 9.99,
+  "beco": 7.84,
   "rua_arborizada": 6.73,
   "av_bairro": 6.33,
   "anel": 5.88,
   "via_industrial": 4.29,
   "ladeira": 3.87,
-  "beco": 3.52,
   "rua_conjunto": 3.15,
   "rua_popular": 2.81,
   "rua_centro": 2.66,
@@ -15,11 +15,12 @@
   "rua_calcamento": 1.7,
   "av_lagoa": 1.35,
   "estrada_terra": 1.32,
+  "trilha": 1.1,
   "estrada_serra": 0.98,
   "beiramar": 0.85,
-  "trilha": 0.82
+  "caminho": 0.08
  },
- "km_total": 60.6,
+ "km_total": 65.3,
  "componentes": 1,
  "pontas": 2,
  "nos": 1016,
@@ -60,18 +61,18 @@
    "fundo_m": 70.0
   },
   "vilanova": {
-   "n": 1404,
-   "fundo": 242,
-   "area": 110,
-   "frente": 6.9,
+   "n": 1379,
+   "fundo": 229,
+   "area": 108,
+   "frente": 6.8,
    "fundo_m": 18.0
   },
   "morro": {
-   "n": 1706,
-   "fundo": 329,
-   "area": 74,
-   "frente": 6.9,
-   "fundo_m": 14.1
+   "n": 1744,
+   "fundo": 367,
+   "area": 73,
+   "frente": 6.8,
+   "fundo_m": 14.0
   },
   "alto": {
    "n": 189,
@@ -116,9 +117,9 @@
    "fundo_m": 53.4
   }
  },
- "casas_de_fundo": 571,
+ "casas_de_fundo": 596,
  "miolos": {
-  "quintais": 91,
+  "quintais": 112,
   "patio": 31,
   "roca": 9,
   "bosque": 18,
@@ -132,7 +133,7 @@
  },
  "servicos_grupo": {
   "lazer": 13,
-  "comercio": 82,
+  "comercio": 83,
   "marco": 3,
   "publico": 26,
   "veiculo": 9,
@@ -145,7 +146,7 @@
   "lanhouse": 3,
   "salao": 7,
   "farmacia": 5,
-  "restaurante": 3,
+  "restaurante": 4,
   "locadora": 2,
   "bodega": 16,
   "campo": 2,
@@ -212,7 +213,7 @@
   ],
   "praca": [
    600,
-   90
+   89
   ],
   "onibus": [
    400,
@@ -257,7 +258,7 @@
  "predios": [
   [
    "popular",
-   2918
+   3011
   ],
   [
    "media",
@@ -284,10 +285,6 @@
    73
   ],
   [
-   "prototipo",
-   71
-  ],
-  [
    "publica",
    54
   ],
@@ -302,10 +299,6 @@
   [
    "rural",
    31
-  ],
-  [
-   "campo",
-   25
   ],
   [
    "shopping",
@@ -324,6 +317,10 @@
    16
   ],
   [
+   "prototipo",
+   15
+  ],
+  [
    "fabrica",
    14
   ],
@@ -332,12 +329,12 @@
    14
   ],
   [
-   "evangelica",
+   "supermercado",
    14
   ],
   [
-   "supermercado",
-   14
+   "evangelica",
+   12
   ],
   [
    "material",
@@ -360,6 +357,10 @@
    4
   ],
   [
+   "campo",
+   3
+  ],
+  [
    "deposito",
    2
   ],
@@ -380,23 +381,23 @@
    1
   ]
  ],
- "vizinhos": 3861,
- "fora_regra": 1,
- "kb_json": 2643,
+ "vizinhos": 3920,
+ "fora_regra": 2,
+ "kb_json": 2664,
  "kb_relevo": 236,
  "relevo": [
   4.0,
   119.5
  ],
  "blocos_com_algo": 62,
- "contornos": 6213,
+ "contornos": 6246,
  "contornos_com_defeito": 0,
- "populacao": 19700,
+ "populacao": 20100,
  "andares": {
-  "1": 2513,
-  "2": 2046,
-  "3": 511,
-  "4": 125,
+  "1": 2545,
+  "2": 2098,
+  "3": 519,
+  "4": 126,
   "13": 3,
   "12": 4,
   "8": 17,

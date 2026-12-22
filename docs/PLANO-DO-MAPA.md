@@ -1,12 +1,12 @@
 # Bairro Real: plano do mapa
 
 > Documento de planejamento do mapa novo, feito a partir da imagem de referência "Bairro 2000 – Mapa Completo – Versão 2.0".
-> Versão 1.0, dezembro de 2026. **Aguardando aprovação: nada mudou no jogo ainda.**
+> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1 e 2 prontas e revisadas; a próxima é a 3a, quando for pedida.**
 
 O plano tem duas partes:
 
-- **A página de aprovação**, com o mapa interativo, as fachadas e as fichas de cada região. O código dela está em [`docs/plano-mapa/`](plano-mapa/). Para abrir no computador, sirva a pasta por HTTP, por exemplo com `python3 -m http.server`, porque o mapa é carregado com `fetch`.
-- **O arquivo da cidade**, que o jogo vai ler. Está em [`docs/mapa/`](mapa/), e o programa que o gera está em [`ferramentas/mapa/`](../ferramentas/mapa/README.md).
+- **A página do plano**, com o mapa interativo, as fachadas e as fichas de cada região. O código dela está em [`docs/plano-mapa/`](plano-mapa/). Para abrir no computador, sirva a pasta por HTTP, por exemplo com `python3 -m http.server`, porque o mapa é carregado com `fetch`.
+- **O arquivo da cidade**, de onde sai o mapa do jogo. Está em [`docs/mapa/`](mapa/), e o programa que o gera está em [`ferramentas/mapa/`](../ferramentas/mapa/README.md).
 
 **Regra principal:** um mapa que pareça uma cidade brasileira de verdade, e não um conjunto de cenários repetidos.
 
@@ -21,6 +21,10 @@ O plano tem duas partes:
 | Nome do jogo | **Bairro Real** |
 | Lugares novos | Hospital (UPA), salão, fliperama, locadora, terminal de ônibus, lotérica, cemitério e igreja evangélica |
 | Escala | **1 unidade = 1 m**. Eixos: x para leste, z para sul, y para cima |
+| Visual | **O mais realista possível**, dentro do limite do celular |
+| Ilha da lagoa | **Sem passarela.** Chega-se de pedalinho, barquinho, lancha ou helicóptero, que entram junto com os veículos (3b) |
+| Veículos | **Feitos do zero em código** na 3b, com **nomes parecidos, mas inventados**. Os modelos 3D de hoje ficam só até lá |
+| Caminhões | Dois: um pequeno, tipo HR, e um grande |
 
 ---
 
@@ -83,8 +87,9 @@ A imagem é uma boa **planta de zoneamento**, mas não é um desenho em escala.
 | Rua popular estreita | 7,5 m | 20 km/h | 2,81 km |
 | Estrada da serra | 7,0 m | 30 km/h | 0,98 km |
 | Ladeira do morro | 5,3 m | 20 km/h | 3,87 km |
-| Beco ou escadaria | 2,5 m | a pé | 3,52 km |
-| Trilha | 1,8 m | a pé | 0,82 km |
+| Caminho calçado (ilha da lagoa) | 3,4 m | a pé | 0,08 km |
+| Beco ou escadaria | 2,5 m | a pé | 7,84 km |
+| Trilha | 1,8 m | a pé | 1,10 km |
 
 **Alturas e detalhes**
 
@@ -117,7 +122,7 @@ Cada região tem rua, casa, muro, poste, árvore e comércio próprios, e um mar
 | 10 | Área Pública | Serviços e instituições | Prédios brancos com faixas coloridas e letreiros oficiais | O campo de futebol |
 | 11 | Conjunto Esperança | Popular, conjunto habitacional | A mesma planta de casa, nunca igual | A praça central do conjunto |
 | 12 | Bairro das Palmeiras | Classe média, mais novo | Cores claras, telha aparente e palmeiras em fila | O riacho com a ponte |
-| 13 | Lagoa da Messejana | Lazer, pesca e eventos | Azul-esverdeado e madeira | A ilha no meio da lagoa |
+| 13 | Lagoa da Messejana | Lazer, pesca e eventos | Azul-esverdeado e madeira | A ilha com o restaurante no meio da lagoa |
 | 14 | Zona Rural | Chácaras e produção | Terra vermelha, verde e paredes caiadas | A caixa d'água |
 | 15 | Zona Industrial | Fábricas e galpões | Cinza e azul de letreiro de fábrica | A chaminé |
 
@@ -125,18 +130,18 @@ Cada região tem rua, casa, muro, poste, árvore e comércio próprios, e um mar
 
 | Item | Total |
 |---|---|
-| Ruas, becos e trilhas | **60,6 km**, dos quais 54,1 km são para carro |
+| Ruas, becos e trilhas | **65,3 km**, dos quais 54,1 km são para carro |
 | Quarteirões | 254 |
-| Lotes | 5.659, dos quais 571 são casas de fundo de quintal na Vila Nova e no Morro |
-| Rede de ruas | Uma só, com 1.016 cruzamentos e pontas. As únicas pontas soltas são as 2 trilhas que terminam nas cachoeiras, de propósito |
+| Lotes | 5.672, dos quais 596 ficam no miolo dos quarteirões da Vila Nova e do Morro, com a frente para um beco |
+| Rede de ruas | Uma só: dá para ir de qualquer rua, beco ou trilha a qualquer outra. As pontas sem saída são as 2 trilhas que terminam nas cachoeiras, o beco que acaba na praça e o cais. Só os caminhos da ilha ficam fora da rede, de propósito |
 | Cruzamentos | 13 rotatórias, 26 semáforos e 26 preferenciais |
-| Miolos de quarteirão | 158: 91 quintais, 31 pátios, 18 bosques, 9 estacionamentos e 9 roças |
+| Miolos de quarteirão | 179: 112 quintais, 31 pátios, 18 bosques, 9 estacionamentos e 9 roças |
 
 **Cada região tem um desenho de rua**
 
 | Região | Desenho |
 |---|---|
-| Vila Nova | Grade torta de quarteirões compridos, com ruas de areia, becos e casas de fundo no miolo |
+| Vila Nova | Grade torta de quarteirões compridos, com ruas de areia e, no miolo, becos de 2,5 m com casas dos dois lados |
 | Vila do Morro | Ruas que seguem as curvas de nível, ligadas por becos, escadarias e ladeiras |
 | Bairro Alto | Ruas em laço que saem e voltam para as avenidas, com um lago no meio de um dos laços |
 | Jardim das Flores | Anel em volta da praça das flores, com 6 ruas em raio |
@@ -147,12 +152,18 @@ Cada região tem rua, casa, muro, poste, árvore e comércio próprios, e um mar
 | Zona Rural | Três estradas de terra entre chácaras e roças |
 | Zona Industrial | Grade larga de vias para caminhão, com lotes de 70 × 85 m |
 
+**Toda casa tem por onde entrar e sair**
+
+- Nos bairros populares, o miolo largo do quarteirão ganha um ou mais becos que o atravessam de rua a rua. As casas de dentro ficam dos dois lados, com a porta para o beco.
+- Miolo estreito demais vira quintal murado.
+- O gerador confere tudo no fim. Hoje dá **zero casa sem saída para a rua ou beco** e **zero casa em cima de outra**; antes da revisão eram 476 e 45.
+
 **Lotes do tamanho de cada bairro**
 
 | Região | Lotes | Frente × fundo típicos | Área típica |
 |---|---|---|---|
-| Vila Nova | 1.404 (242 de fundo) | 6,9 × 18,0 m | 110 m² |
-| Vila do Morro | 1.706 (329 de fundo) | 6,9 × 14,1 m | 74 m² |
+| Vila Nova | 1.379 (229 no miolo) | 6,8 × 18,0 m | 108 m² |
+| Vila do Morro | 1.744 (367 no miolo) | 6,8 × 14,0 m | 73 m² |
 | Conjunto Esperança | 527 | 9,2 × 20,0 m | 182 m² |
 | Bairro Residencial | 584 | 10,8 × 27,0 m | 265 m² |
 | Bairro das Palmeiras | 472 | 11,7 × 21,9 m | 238 m² |
@@ -167,13 +178,13 @@ Cada região tem rua, casa, muro, poste, árvore e comércio próprios, e um mar
 
 ## Etapa 5: distribuição das construções
 
-**140 serviços e marcos**
+**141 serviços e marcos**
 
 | Grupo | Total | O que tem |
 |---|---|---|
-| Comércio | 82 | 16 bodegas e mercadinhos, 11 bares, 9 padarias, 7 salões, 5 farmácias, 3 lan houses, 3 restaurantes, 3 hotéis e pousadas, 2 supermercados, 2 lojas de roupa, 2 de calçados, 2 de variedades, 2 de eletrônicos, 2 lotéricas, 2 sorveterias, 2 açougues, 2 lojas de material de construção, 2 pizzarias, 2 depósitos, 1 shopping, 1 papelaria e 1 feira livre |
+| Comércio | 83 | 16 bodegas e mercadinhos, 11 bares, 9 padarias, 7 salões, 5 farmácias, 4 restaurantes (um na ilha da lagoa), 3 lan houses, 3 hotéis e pousadas, 2 supermercados, 2 lojas de roupa, 2 de calçados, 2 de variedades, 2 de eletrônicos, 2 lotéricas, 2 sorveterias, 2 açougues, 2 lojas de material de construção, 2 pizzarias, 2 depósitos, 1 shopping, 1 papelaria e 1 feira livre |
 | Serviços públicos e igrejas | 26 | 6 escolas, 6 igrejas evangélicas, 3 praças, 3 igrejas católicas, 3 postos de saúde, 1 terminal de ônibus, 1 hospital (UPA), 1 delegacia, 1 quartel de bombeiros e 1 cemitério |
-| Lazer | 13 | 2 locadoras, 2 campos de futebol, 2 quadras, 2 cachoeiras, 1 fliperama, 1 palco da lagoa, 1 mirante, 1 pedalinho e 1 píer |
+| Lazer | 13 | 2 locadoras, 2 campos de futebol, 2 quadras, 2 cachoeiras, 1 fliperama, 1 palco da lagoa, 1 mirante, 1 cais com pedalinhos e 1 píer na praia |
 | Carro e moto | 9 | 3 borracharias, 3 postos de combustível e 3 oficinas |
 | Trabalho pesado | 7 | 6 fábricas e 1 casa de farinha |
 | Marcos | 3 | A casa do protagonista, a caixa d'água e o cruzeiro do morro |
@@ -187,7 +198,7 @@ Cada região tem rua, casa, muro, poste, árvore e comércio próprios, e um mar
 | Farmácia | até 800 m | 98% |
 | Escola | até 800 m | 99% |
 | Posto de saúde | até 1.200 m | 100% |
-| Praça ou campo | até 600 m | 90% |
+| Praça ou campo | até 600 m | 89% |
 | Parada de ônibus | até 400 m | 98% |
 
 **Linhas de ônibus** (47 paradas no total)
@@ -214,6 +225,8 @@ Uma volta da 400 leva 36 minutos reais. Por isso o passageiro pode pular a viage
 
 O início do jogo é a porta da casa do protagonista, em (788,5; 873,4).
 
+**A ilha da lagoa.** Tem 136 × 110 m (uns 11.700 m²), com o restaurante por fora, os caminhos, coqueiros e um píer. Na margem norte fica o Cais da Lagoa, de onde vão sair os barcos. Sobram pelo menos 38 m de água até a margem.
+
 ## Etapa 6: detalhamento regional
 
 Nenhuma casa é desenhada uma a uma, e nenhuma é cópia de outra com outra cor. Cada prédio sai de um sorteio com as regras da sua região, e o programa confere a casa do lado.
@@ -226,7 +239,7 @@ Nenhuma casa é desenhada uma a uma, e nenhuma é cópia de outra com outra cor.
    - janelas, grade, varanda e escada de fora;
    - caixa d'água e antena;
    - muro, portão, cobogó e pintura de muro.
-2. **Regra do vizinho.** No máximo 2 das 4 escolhas principais podem ser iguais às da casa ao lado, e nunca a mesma cor. Em 3.861 pares de vizinhos, só 1 ficou fora.
+2. **Regra do vizinho.** No máximo 2 das 4 escolhas principais podem ser iguais às da casa ao lado, e nunca a mesma cor. Em 3.920 pares de vizinhos, só 2 ficaram fora.
 3. **Pesos de cada região.** A mesma peça aparece com frequência diferente em cada lugar. A laje está em 55% das casas da Vila Nova e em 65% do Morro.
 4. **Idade.** Casas velhas ganham sujeira de baixo para cima, reboco gasto e pichação; as novas saem limpas.
 5. **Marcos feitos à mão.** Estes não são sorteados:
@@ -254,54 +267,190 @@ Nenhuma casa é desenhada uma a uma, e nenhuma é cópia de outra com outra cor.
 | Zona Industrial | Galpões de 45 a 70 m e muro de placa | Metálico em arco; chaminé em 2 de cada 5 | Concreto de 16,4 m | Cinturão de árvores |
 | Serra do Mirante | Casa do vigia, barraca, mirante e antena | Telha de barro e fibrocimento | Asfalto velho com mureta e refletores; trilhas | Mata fechada e pedras |
 
-A ficha completa de cada região (muros, postes, objetos da rua, carros e luz à noite) e os 32 materiais estão em `ferramentas/mapa/detalhes.py` e na página de aprovação.
+A ficha completa de cada região (muros, postes, objetos da rua, carros e luz à noite) e os 32 materiais estão em `ferramentas/mapa/detalhes.py` e na página do plano.
 
 ## Etapa 7: preparação para o 3D
 
-A cidade vira um arquivo que o jogo lê, dividido em blocos de 250 m.
+A cidade vira um arquivo dividido em blocos de 250 m.
 
 | Arquivo | Tamanho | O que guarda |
 |---|---|---|
-| `docs/mapa/cidade.json` | 2,6 MB (382 KB compactado) | Ruas, cruzamentos, quarteirões, lotes com o prédio de cada um, serviços, ônibus, natureza, regiões, materiais, kits e índice dos blocos |
+| `docs/mapa/cidade.json` | 2,6 MB (383 KB compactado) | Ruas, cruzamentos, quarteirões, lotes com o prédio de cada um, serviços, ônibus, natureza, regiões, materiais, kits e índice dos blocos |
 | `docs/mapa/relevo.bin` | 236 KB | Alturas em grade de 10 m (301 × 201), de 4,0 m a 119,5 m |
+| `public/mapa/cidade.json` | 751 KB | O que o jogo carrega: chão, ruas, casas, muros, árvores, postes e fios de cada bloco, já compactados |
 
 Ao todo são 96 blocos de 250 × 250 m, e 62 deles têm construção. O formato de cada parte está descrito em [`ferramentas/mapa/README.md`](../ferramentas/mapa/README.md).
 
-O programa confere os 6.213 contornos de lotes, quarteirões, regiões e serviços: nenhum se cruza, então o chão sai sem buracos.
+O programa confere os 6.246 contornos de lotes, quarteirões, regiões e serviços: nenhum se cruza, então o chão sai sem buracos.
 
 **Como roda no celular**
 
 | Item | Como funciona |
 |---|---|
-| Blocos | O jogo carrega só os blocos a até 375 m do jogador (500 m no computador). O resto aparece como silhueta até a neblina |
-| Detalhe por distância | Até 120 m: casa completa. Até 300 m: caixa pintada com a textura da fachada. Mais longe: o bloco inteiro num objeto só |
-| Peças repetidas | Árvores, postes, carros parados, caixas d'água e antenas são desenhados de uma vez por tipo |
-| Colisão | Só a até 150 m do jogador; as casas viram caixas e o chão vira uma grade de altura |
-| Limite no celular | Até 150 chamadas de desenho e 300 mil triângulos na tela, 2 texturas de 2048 px, sombra só no personagem e nos carros por perto |
-| Meta | 30 quadros por segundo num celular intermediário e 60 no computador |
+| Blocos | O jogo carrega só os blocos a até 375 m do jogador (500 m no computador). O resto some na neblina. Voando alto, a neblina abre e a cidade carrega mais longe |
+| Detalhe por distância | Até 120 m (220 m no computador): janelas, portas, grades, muros, portões e postes. Fios até 110 m (160 m). Mais longe fica a casa com a cor, o telhado e a textura da parede |
+| Peças juntas | Casas, muros, árvores e troncos de um bloco são desenhados de uma vez. Gente, móveis e lojas do começo também |
+| Interiores | Só são desenhados quando dá para ver o cômodo |
+| Veículos | Quatro versões de cada um: o desenho inteiro só bem de perto e três mais leves conforme a câmera se afasta |
+| Colisão | Chão a até 150 m do jogador; casas, muros, árvores e postes a até 92 m |
+| Sombra | Do sol, a até 34 m no celular (48 m no computador) |
+| Luz da noite | Um mapa de luz da cidade inteira no lugar de lâmpadas de verdade |
+| Limite no celular | Até **150 peças desenhadas e 300 mil triângulos** na tela |
+| Meta | 30 quadros por segundo num celular intermediário e 60 no computador. O medidor do MENU mostra a velocidade real |
+
+**Peso medido no modo celular** (o pior de 4 direções)
+
+| Lugar | Antes da revisão | Agora |
+|---|---|---|
+| Rua da casa | 390 peças / 618 mil | 95 / 248 mil |
+| Calçada da casa | 408 / 643 mil | 118 / 271 mil |
+| Dentro da casa | 432 / 598 mil | 124 / 243 mil |
+| Frente da bodega | 451 / 629 mil | 118 / 269 mil |
+| Frente da padaria | 407 / 630 mil | 109 / 282 mil |
+| Dentro da padaria | 365 / 586 mil | 114 / 285 mil |
+| Praça | 365 / 637 mil | 99 / 262 mil |
+| Avenida | 374 / 571 mil | 86 / 269 mil |
+| Outra rua da Vila Nova | 145 / 333 mil | 74 / 277 mil |
+| Beira da lagoa | 78 / 211 mil | 56 / 151 mil |
+
+O teste `limite.cjs` mede mais 40 ruas espalhadas pela cidade, e nenhuma passa do limite.
 
 **Terreno, ruas e lotes no 3D**
 
 - Toda rua fica plana de um lado ao outro. A rampa máxima é de 6% nas avenidas e de 18% na ladeira do morro.
-- Cada lote vira um platô na altura da calçada, com muro de arrimo onde o terreno cai mais de 1 m.
+- Cada lote vira um platô na altura da calçada: o quintal é plano, e a base da casa e o muro descem até o terreno mais baixo.
+- Nas ladeiras e nos becos inclinados, a porta fica na altura do chão em frente a ela.
 - No morro, becos e escadarias vencem o desnível entre uma rua e outra.
-- Os 140 serviços e as casas do jogo atual têm porta e interior. As outras casas são de fachada.
+- Os 141 serviços e as casas do jogo atual vão ter porta e interior. As outras casas são de fachada.
 
-**Ordem da construção: 8 entregas, todas jogáveis**
+## Ordem da construção: 8 entregas, todas jogáveis
 
-1. **Terreno e ruas.** O relevo e todas as ruas da cidade, com os blocos de 250 m e um minimapa. Teste: atravessar a cidade de carro no celular. *Pronta: as 104 ruas de carro com mais de 120 m foram percorridas de ponta a ponta sem cair nem travar.* Para ver a cidade antes da entrega 2, o jogo ganhou o **voo** (tecla V ou botão VOAR: Espaço/SUBIR sobe, Shift/DESCER desce, V/POUSAR pousa; lá em cima a neblina abre e a cidade carrega mais longe) e o **mapa grande** (tecla M ou tocar no minimapa: arrastar, pinça ou rodinha, nomes das ruas e dos bairros, marcar um ponto e "Voar até aqui"). *Acabamento depois das fotos do teste: as 8 ruas que cruzavam riacho viraram **pontes de asfalto** (com mureta, calçada e cabeceiras; o riacho passa por baixo) e a Rua dos Açaís, colada num cruzamento, ganhou um **bueiro**; os **encontros de rua** são uma peça só, sem o mato e a areia que apareciam no asfalto; as 13 **rotatórias** têm ilha com coqueiros, ilhas de entrada, faixa de "dê a preferência" e ficam num patamar plano, com as ruas chegando nele em rampa suave.*
-2. **Lotes e casas simples.** Nenhum lote invade a rotatória (anel e calçada) nem a cabeceira de uma ponte. Todas as casas como caixas na altura e na cor certas, com árvores e postes. *Pronta: 4.954 casas e prédios (43 deles de serviços, como escola, posto, igreja e mercado), 5.386 árvores e 1.592 postes com fios. Cada casa fica num platô na altura da calçada e a base desce até o chão mais baixo embaixo dela, no lugar do muro de arrimo. Os andares, a cor, o telhado e a fachada vêm do lote e do kit da região. O gerador confere que nenhuma casa encosta em rua, calçada, rotatória, cabeceira de ponte ou água. Casas, árvores e postes têm colisão, criada aos poucos para não dar tranco. Janelas, portas e postes aparecem a até 120 m no celular (220 m no computador) e os fios a até 150 m (260 m). À noite os postes acendem com uma poça de luz no chão e parte das janelas acende. As 104 ruas de carro foram percorridas de novo, agora com as casas, sem travar. Antes desta entrega, a praia ficou só de areia da Av. Beira-Mar até o mar e 40 m mais larga.*
-3. **O jogo atual na Vila Nova.** Tudo o que já funciona (casa, bodega, padaria, lojas, carros e moto) na nova posição.
-4. **Fachadas.** Casas completas de perto, com janelas, portas, portões, muros e telhados; silhuetas de longe.
-5. **Trânsito e ônibus.** Rotatórias, semáforos de ciclo curto e as 4 linhas de ônibus, com a opção de pular a viagem.
-6. **Serviços e moradores.** Portas, horários e trabalhos dos 140 serviços; moradores com a rotina de cada região.
-7. **Natureza e noite.** Mar, lagoa com ilha, riachos, cachoeiras e a estrada da serra; a luz de cada região à noite.
-8. **Marcos e acabamento.** Os marcos feitos à mão e o polimento final.
+| Entrega | O que é | Situação |
+|---|---|---|
+| 1 | Terreno e ruas | Pronta e revisada |
+| 2 | Lotes, casas, árvores e postes | Pronta e revisada |
+| **3a** | **Casa, bodega, padaria e lojas dentro da Vila Nova** | **Próxima** |
+| 3b | 27 veículos feitos em código | Depois da 3a |
+| 4 | Varandas e letreiros | |
+| 5 | Trânsito e ônibus | |
+| 6 | Serviços e moradores | |
+| 7 | Natureza | |
+| 8 | Marcos e acabamento | |
+
+### 1. Terreno e ruas (pronta)
+
+- **O que tem:** o relevo e todas as ruas da cidade, em blocos de 250 m, com minimapa.
+- **Teste:** as 104 ruas de carro com mais de 120 m foram percorridas de ponta a ponta sem cair nem travar.
+- **Voo** (tecla V ou botão VOAR): Espaço ou SUBIR sobe, Shift ou DESCER desce, V ou POUSAR pousa.
+- **Mapa grande** (tecla M ou tocar no minimapa): arrastar, pinça ou rodinha, nomes das ruas e dos bairros, marcar um ponto e "Voar até aqui".
+- **Pontes:** as 8 ruas que cruzam riacho passam por **pontes de asfalto** com mureta e calçada, e o riacho corre por baixo. A Rua dos Açaís ganhou um **bueiro**.
+- **Encontros de rua:** são uma peça só, sem mato nem areia no asfalto.
+- **Rotatórias:** as 13 têm ilha com coqueiros, ilhas de entrada e faixa de "dê a preferência", num patamar plano.
+- **Praia:** só areia da Av. Beira-Mar até o mar, e 40 m mais larga.
+
+### 2. Lotes, casas, árvores e postes (pronta)
+
+- **O que tem:** 5.155 casas e prédios (43 deles de serviços, como escola, posto, igreja e mercado), 5.563 árvores, 1.619 postes com fios, 141 km de muro e 4.100 portões.
+- **De onde vem cada casa:** andares, cor, telhado e fachada saem do lote e do kit da região.
+- **O gerador confere** que nenhuma casa ou muro encosta em rua, calçada, rotatória, cabeceira de ponte ou água.
+- **Colisão:** casas, muros, árvores e postes são sólidos, e a colisão é criada aos poucos para não dar tranco.
+
+### Revisão das entregas 1 e 2 (pronta)
+
+**Os 3 prints**
+
+1. **Perto da casa.** Os terrenos vazios viraram bairro: casas, muros, árvores, postes e becos, com o campinho no meio e a Travessa do Campinho aberta. A casa, a bodega e a padaria não saíram do lugar.
+2. **Ilha da lagoa.** Passou de 99 × 87 m para 136 × 110 m (quase o dobro da área), com margem lisa, coqueiros, píer e o restaurante por fora. A margem norte ganhou o cais.
+3. **Casas sem acesso.** Os miolos ganharam becos, e toda casa tem saída.
+
+**As melhorias**
+
+| Melhoria | O que mudou |
+|---|---|
+| Peso perto da casa | Caiu para menos da metade (tabela da etapa 7) |
+| Casas | Reboco, tijolo, telha, laje, grade, portão, muro e sujeira; porta na altura da rua nas ladeiras |
+| Luz e céu | Nuvens, sombra menos preta e poste iluminando a parede |
+| Árvores | Copas com folhas; coqueiro, carnaúba e bananeira com palha de verdade. Somem quando tapam o personagem |
+| Salvar sozinho | Guarda dinheiro, emprego, aluguel, sacola, necessidades, veículos, lugar e hora, no aparelho e na internet |
+| Câmera | Não gruda mais em poste, árvore nem gente |
+| Fios | Finos, e somem de longe |
+| Água | Ondas e reflexo na lagoa, nos riachos e no mar |
+| Chão | Sem o degrau de 76 cm no Anel, quintais planos, ruas sem tombar de lado; o carro inclina com o chão |
+| Menu e medidor | Botão MENU (ou Esc) com pausa, salvar e medidor da velocidade do jogo |
+| Textos | Saíram "protótipo" e "Vila Verde" |
+
+### 3a. O jogo atual dentro da Vila Nova (próxima)
+
+Tudo o que já funciona passa a fazer parte da cidade, sem perder nada: a casa alugada com o aluguel, a bodega, a padaria com o trabalho e as lojas. O lugar de cada uma não muda.
+
+### 3b. Os 27 veículos
+
+A lista de 23 tinha 22 nomes. Com um caminhão a mais, os 3 barcos e o helicóptero, são 27.
+
+| # | Veículo | Nome no jogo (ideia) | O que faz | Como consegue |
+|---|---|---|---|---|
+| 1 | Bicicleta simples | Magrela | Passeio | Inicial |
+| 2 | Bicicleta padrão | Magrela 18 | Passeio, mais rápida | Melhoria |
+| 3 | Bicicleta motorizada 25cc | Magrela Motor | Passeio sem cansar | Melhoria |
+| 4 | Cinquentinha 50cc | Cinquentinha | Passeio | Compra |
+| 5 | Pop 100 | Popinha 100 | Passeio | Compra |
+| 6 | Moto 125cc | Titânia 125 | Passeio e entregas | Compra |
+| 7 | Moto 150cc | Titânia 150 | Passeio e entregas | Compra |
+| 8 | Moto 300cc, edição especial | Trovão 300 | Passeio | Compra rara |
+| 9 | Fusca | Fusquete 1300 | Passeio | Compra |
+| 10 | Uno | Unico 1.0 | Passeio | Compra |
+| 11 | Kombi | Kombosa | Leva carga e gente | Compra |
+| 12 | Opala 67 | Opalino 67 | Passeio | Compra |
+| 13 | Gol Bolinha | Golaço Bolinha | Passeio | Compra |
+| 14 | Carro da polícia | Viatura | Patrulha a cidade | Não se compra |
+| 15 | Caminhão dos bombeiros | Bombeiros | Apaga fogo com o jato de água | Trabalho |
+| 16 | Ambulância | Ambulância | Socorre | Trabalho |
+| 17 | Caminhão pequeno, tipo HR | HT 100 | Frete e mudança | Trabalho |
+| 18 | Caminhão grande | HT 1600 | Frete pesado | Trabalho |
+| 19 | Moto do gás | Moto do Gás | Entrega de botijão | Trabalho |
+| 20 | Moto da água | Moto da Água | Entrega de garrafão | Trabalho |
+| 21 | Ônibus escolar | Escolar | Leva os alunos | Trabalho |
+| 22 | Ônibus urbano | Circular | Linha com paradas | Trabalho ou passagem |
+| 23 | Carreta Furacão 2000 | Carreta Vendaval 2000 | Música e gente dançando | Evento especial |
+| 24 | Pedalinho | Pedalinho | Lagoa e ilha | Aluguel no cais |
+| 25 | Barquinho | Barquinho | Lagoa e ilha | Aluguel no cais |
+| 26 | Lancha | Lancha | Lagoa e ilha, mais rápida | Compra ou aluguel |
+| 27 | Helicóptero | Helicóptero | Voa pela cidade e pousa na ilha | No alto de um prédio |
+
+Os nomes, os preços e o jeito de conseguir são ideias: dá para mudar tudo antes de começar a 3b.
+
+**Como vai ser feito**
+
+- Todos são **desenhados do zero em código**, sem usar os modelos 3D enviados antes.
+- Primeiro saem o Fusca, a Cinquentinha e a bicicleta simples, para aprovar o estilo. Só depois vêm os outros.
+- Cada veículo é uma ficha: medidas, peças, cores, motor, lugares e uso. Um só código monta e dirige todos.
+- Cada um tem uma versão detalhada de perto, uma simples de longe e física leve. A Cinquentinha de hoje tem uns 50 mil triângulos; a meta é uns 10 mil.
+- Barcos só andam na água; o helicóptero usa os controles do voo.
+
+### 4. Varandas e letreiros
+
+Ficou menor, porque muros, portões, janelas e telhados já entraram. Faltam varandas e escadas de fora, e os **letreiros dos serviços**: reconhecer de longe o hospital, a delegacia, a escola e as lojas.
+
+### 5. Trânsito e ônibus
+
+Semáforos de ciclo mais curto, rotatórias, carros que não surgem do nada e as 4 linhas de ônibus, com a opção de pular a viagem.
+
+### 6. Serviços e moradores
+
+Portas, horários e trabalhos dos 141 serviços; moradores com a rotina de cada região; tutorial da padaria e um jeito simples de descartar pedido errado; comer no restaurante da ilha.
+
+### 7. Natureza
+
+Mar, cachoeiras e a estrada da serra; a luz de cada região à noite.
+
+### 8. Marcos e acabamento
+
+Os marcos feitos à mão (igreja do morro, shopping, ferro-velho, píer, antena) e o polimento final.
 
 ---
 
 ## Pedidos anteriores que entram junto
 
-- **Semáforos:** trocando mais rápido, sem precisar chegar perto. Entra na entrega de trânsito.
-- **Padaria:** um tutorial do trabalho e um jeito de descartar um pedido errado. Entra na entrega de serviços.
-- **Veículos:** os dois em que não deu para entrar (o Fusca e a moto). *Resolvido na entrega 1: só dava para entrar pela porta do motorista, e quem chega pela calçada fica do lado do carona. Agora entra pelos dois lados.*
+- **Semáforos:** trocando mais rápido, sem precisar chegar perto. Entra na entrega 5.
+- **Padaria:** um tutorial do trabalho e um jeito simples de descartar um pedido errado. Entra na entrega 6. Até lá, a lixeira do balcão já joga fora o que está na mão.
+- **Veículos em que não dava para entrar** (o Fusca e a moto). *Resolvido na entrega 1: só dava para entrar pela porta do motorista, e quem chega pela calçada fica do lado do carona. Agora entra pelos dois lados.*

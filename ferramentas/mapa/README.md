@@ -1,31 +1,45 @@
 # Gerador da cidade do Bairro Real
 
-Traça a cidade inteira (3,0 × 2,0 km) a partir da planta de referência e grava o arquivo que o jogo vai ler. O plano completo, etapa por etapa, está em [docs/PLANO-DO-MAPA.md](../../docs/PLANO-DO-MAPA.md).
+Traça a cidade inteira (3,0 × 2,0 km) a partir da planta de referência e grava o arquivo que o jogo carrega. O plano completo, etapa por etapa, está em [docs/PLANO-DO-MAPA.md](../../docs/PLANO-DO-MAPA.md).
 
 O resultado é sempre o mesmo: as sementes ficam em `base.py`, e com as mesmas versões das bibliotecas os arquivos saem iguais byte a byte.
 
 ## O que precisa
 
-- Python 3.10 ou mais novo, com shapely 2.x, numpy, contourpy e networkx:
-  `pip install shapely numpy contourpy networkx`
+- Python 3.10 ou mais novo, com shapely 2.x, numpy, scipy, contourpy e networkx:
+  `pip install shapely numpy scipy contourpy networkx`
 - Só para as fotos de conferência (`rast.cjs`, `shot_html.cjs`): Node com Playwright.
 
-Testado com shapely 2.2.0, numpy 2.5.3, contourpy 1.4.0 e networkx 3.7.
+Testado com shapely 2.2.0, numpy 2.5.3, scipy 1.18.1, contourpy 1.4.0 e networkx 3.7.
 
 ## Como rodar
 
-De dentro desta pasta (a rodada inteira leva uns 11 segundos):
+De dentro desta pasta (a rodada inteira leva uns 45 segundos):
 
 ```sh
-python3 etapa5.py        # ruas, quarteirões, lotes e serviços -> out/etapa5.pkl
-python3 etapa7.py        # prédio de cada lote e o arquivo do jogo -> docs/mapa/
+python3 etapa5.py        # ruas, quarteirões, becos, lotes e serviços -> out/etapa5.pkl (10 s)
+python3 etapa7.py        # prédio de cada lote e o arquivo completo da cidade -> docs/mapa/ (3 s)
+python3 jogo.py          # chão, ruas, casas, muros, árvores e postes por bloco -> public/mapa/cidade.json (30 s)
 python3 numeros.py       # números do plano -> docs/mapa/numeros.json
 python3 pagina.py        # camadas do mapa interativo e fachadas -> docs/plano-mapa/
-python3 monta_pagina.py  # página de aprovação -> docs/plano-mapa/index.html
-python3 jogo.py          # entregas 1 e 2: chão, ruas, casas, árvores e postes por bloco -> public/mapa/cidade.json
+python3 monta_pagina.py  # página do plano -> docs/plano-mapa/index.html
 ```
 
+O que rodar depois de mudar cada parte:
+
+- `casas.py`, `jogo.py`, `lagoa.py` ou os muros e passagens do `nucleo.py`: só o `jogo.py`.
+- `base.py`, `ruas.py`, `quadras.py`, `vilas.py`, `servicos.py` ou os lotes do `nucleo.py`: tudo, na ordem acima.
+
 A pasta `out/` guarda os arquivos intermediários e os desenhos de conferência; ela fica fora do Git.
+
+## O que ele confere sozinho
+
+No fim do `jogo.py` estas linhas precisam dizer "nenhum" ou "nenhuma":
+
+- **muros na pista**: nenhum muro passa por cima da rua;
+- **casas invadindo rua, calçada, rotatória, ponte ou água**;
+- **casas em cima de outra casa**;
+- **casas sem saída para a rua ou beco**: de cada porta sai um caminho livre de 1,2 m até uma rua ou um beco.
 
 ## Arquivos
 
@@ -35,14 +49,17 @@ A pasta `out/` guarda os arquivos intermediários e os desenhos de conferência;
 | `ruas.py` | Traçado das ruas de cada região: grade, laços, ruas que seguem as curvas de nível, becos e escadarias |
 | `rede.py` | Rede viária como grafo: acha pontas soltas e ilhas |
 | `gen.py` | Junta tudo numa planta e grava SVGs de conferência |
-| `quadras.py` | Quarteirões, lotes, casas de fundo e miolos de quarteirão |
-| `servicos.py` | Cruzamentos, os 140 serviços, as 4 linhas de ônibus, a cobertura e o começo do jogo |
+| `quadras.py` | Quarteirões, lotes e miolos de quarteirão |
+| `vilas.py` | Os becos de 2,5 m que atravessam os quarteirões da Vila Nova e do Morro, com casas dos dois lados e a porta para o beco |
+| `nucleo.py` | Os quarteirões em volta da casa do jogador: o que é do jogo (`ZONA_JOGO`), os lotes, os muros feitos à mão (`MUROS`) e as passagens sem muro (`PASSAGENS`) |
+| `lagoa.py` | A ilha do restaurante, o píer, o cais e os caminhos da ilha |
+| `servicos.py` | Cruzamentos, os 141 serviços, as 4 linhas de ônibus, a cobertura e o começo do jogo |
 | `kits.py` | Etapa 6: regras de prédio e de rua de cada região, regra do vizinho e desenho das fachadas em SVG |
 | `detalhes.py` | Etapa 6: ficha de cada região (materiais, árvores, identidade) e biblioteca de materiais |
 | `etapa5.py`, `etapa6.py`, `etapa7.py` | Rodam as etapas |
-| `jogo.py` | Entregas 1 e 2: o arquivo que o jogo carrega (`public/mapa/cidade.json`): relevo final com as ruas planas, tipo de chão e ruas, calçadas e água de cada bloco de 250 m, mais o que o `casas.py` monta |
-| `casas.py` | Entrega 2: a casa de cada lote (platô na altura da calçada, medidas, cores, telhado e fachada pela especificação), os prédios dos serviços, as árvores, os postes e os fios. No fim confere que nenhuma casa encosta em rua, calçada, rotatória, cabeceira de ponte ou água |
-| `numeros.py`, `pagina.py`, `monta_pagina.py` | Números e página de aprovação |
+| `jogo.py` | O arquivo que o jogo carrega (`public/mapa/cidade.json`): relevo final com as ruas e os quintais planos, tipo de chão, e ruas, calçadas, pontes e água de cada bloco de 250 m, mais o que o `casas.py` monta |
+| `casas.py` | A casa de cada lote (platô na altura da calçada, medidas, cores, telhado e fachada), os prédios dos serviços, os muros e portões, as árvores, os postes e os fios. No fim faz as conferências acima |
+| `numeros.py`, `pagina.py`, `monta_pagina.py` | Números e página do plano |
 | `render.py`, `desenha5.py`, `desenha_lotes.py`, `teste_lotes.py`, `ver.py` | Desenhos de conferência |
 | `entrada/etapas1a3.html` | A página das etapas 1 a 3; a página nova reaproveita essas seções |
 
@@ -50,19 +67,19 @@ A pasta `out/` guarda os arquivos intermediários e os desenhos de conferência;
 
 Unidade: metros. Eixos: x para leste, z para sul, y para cima. O canto noroeste é (0, 0) e o sudeste é (3000, 2000).
 
-O jogo de hoje entra sem mudar de forma: `x_jogo = X − 800` e `z_jogo = Z − 853,4`. O início é a porta da casa do protagonista, em (788,5; 873,4).
+No jogo, `x_jogo = X − 800`, `z_jogo = Z − 853,4` e `y_jogo = Y − 17,09`. O início é a porta da casa do protagonista, em (788,5; 873,4).
 
-**`cidade.json`** (2,6 MB; 382 KB compactado) tem estas partes:
+**`cidade.json`** (2,6 MB; 383 KB compactado) tem estas partes:
 
 | Parte | O que guarda |
 |---|---|
-| `tipos_via` | Os 18 tipos de rua, com largura, velocidade e nome |
-| `vias` | 244 trechos, com nome, tipo, largura, mãos, piso, região e pontos `[x, z, y]` |
+| `tipos_via` | Os 19 tipos de rua, com largura, velocidade e nome |
+| `vias` | 297 trechos, com nome, tipo, largura, mãos, piso, região e pontos `[x, z, y]` |
 | `cruzamentos` | 65 cruzamentos: rotatória (com raio), semáforo ou preferencial |
 | `regioes`, `quadras` | Contornos das 15 regiões e dos 254 quarteirões |
-| `lotes` | 5.659 lotes |
+| `lotes` | 5.672 lotes |
 | `miolos` | Miolos de quarteirão: quintais, pátios, bosques, estacionamentos e roças |
-| `servicos` | 140 serviços, com nome, tipo, grupo, posição, lotes e contorno; quem ocupa um quarteirão inteiro traz também o `quadra` |
+| `servicos` | 141 serviços, com nome, tipo, grupo, posição, lotes e contorno; quem ocupa um quarteirão inteiro traz também o `quadra` |
 | `onibus` | 4 linhas e 47 paradas |
 | `natureza` | Mar, praia, lagoa (com o nível da água), ilha, 2 riachos, 2 cachoeiras e verdes |
 | `materiais`, `kits_rua`, `kits_predio`, `paletas` | As regras da etapa 6, para o jogo montar o que falta |
@@ -75,25 +92,35 @@ Cada lote traz:
 - a largura, o fundo e a altura do chão;
 - o prédio já sorteado, com classe, andares, telhado, térreo, acabamento, cores, idade, extras e semente.
 
-Os prédios feitos à mão aparecem como `{"modelo": ...}`, e as casas do jogo atual como `{"modelo": "prototipo"}`.
+Os prédios feitos à mão aparecem como `{"modelo": ...}`, e as que o próprio jogo constrói como `{"modelo": "prototipo"}`.
 
-Todos os contornos ficam numa grade de 0,1 m. O `etapa7.py` confere cada um e mostra quantos têm defeito; hoje são 0 de 6.213. Um contorno que se cruza faria o 3D errar a triangulação do chão.
+Todos os contornos ficam numa grade de 0,1 m. O `etapa7.py` confere cada um e mostra quantos têm defeito; hoje são 0 de 6.246. Um contorno que se cruza faria o 3D errar a triangulação do chão.
 
 **`relevo.bin`**: alturas do terreno em float32 little-endian, numa grade de 10 m de 301 × 201 pontos. As linhas vão de z = 0 (norte) a z = 2000; em cada linha, x vai de 0 a 3000. As alturas vão de 4,0 m a 119,5 m.
 
 **`estatistica.json`, `numeros.json`**: contagens e medidas usadas no plano e na página.
 
-## O que sai em public/mapa/cidade.json (casas, árvores e postes)
+## O que sai em public/mapa/cidade.json
 
-Cada bloco de 250 m traz, além do chão e das ruas, listas de números inteiros. As posições x e z são em decímetros a partir do canto do bloco e os ângulos em milirradianos.
+Um arquivo de uns 750 KB com quatro campos: `formato` (`gzip+base64`), `versao`, `chao` e `mapa`. Os dois últimos são compactados com gzip e escritos em base64, para o arquivo viajar como texto em qualquer lugar. O jogo abre os dois em `src/world/city/CityData.ts`.
+
+- **`chao`**: a altura (cm) e o tipo de chão de cada ponto, numa grade de 5 m (601 × 401).
+- **`mapa`**: um JSON com as vias, rotatórias, pontes, galerias, água, verdes e regiões, e em `blocos` o que há em cada bloco de 250 m, com chave `"i,j"`.
+
+Se o mapa mudar, a assinatura dele muda junto. Quem já tinha jogo salvo volta para a porta de casa com os veículos no lugar do começo, e o resto do jogo continua igual.
+
+**Casas, muros, árvores e postes.** Cada bloco traz listas de números inteiros. As posições x e z são em decímetros a partir do canto do bloco e os ângulos em milirradianos.
 
 | Lista | Números por item |
 |---|---|
-| `casas` | 18: x, z, ângulo da frente, largura e fundo (dm), piso e base (cm, altura absoluta), altura das paredes (cm), telhado, altura do telhado (cm), cor, cor de cima, cor do telhado e cor das portas (índices em `casas_tab.cores`), fachada, andares, bits (1 caixa-d'água, 2 loja no térreo, 4 base de pedra, 8 janelas nos 4 lados, 16 laterais no tijolo) e semente |
+| `casas` | 18: x, z, ângulo da frente, largura e fundo (dm), piso e base (cm, altura absoluta), altura das paredes (cm), telhado, altura do telhado (cm), cor, cor de cima, cor do telhado e cor das portas (índices em `casas_tab.cores`), fachada, andares, bits e semente |
+| `muros` | 7: x e z das duas pontas, altura (dm), cor e tipo (reboco, tijolo, mureta com grade, portão, portão de garagem, cerca, concreto ou grade) |
 | `arvores` | 4: x, z, espécie e altura (dm) |
 | `postes` | 4: x, z, ângulo do braço (virado para a rua) e tipo |
 | `fios` | 5: x e z de um poste, x e z do seguinte, tipo de fiação |
-| `muros` | 6: x e z das duas pontas, altura (dm) e cor |
 
-`casas_tab` guarda os nomes dos telhados, fachadas, espécies, postes e fiações e a tabela de cores, na ordem dos índices.
+Os bits da casa: 1 caixa-d'água, 2 loja no térreo, 4 base de pedra, 8 janelas nos 4 lados, 16 laterais no tijolo, 32 porta do lado direito, 64 só a porta na frente (sem janela).
 
+`casas_tab` guarda os nomes dos telhados, fachadas, espécies, postes, fiações e muros e a tabela de cores, na ordem dos índices.
+
+**Hoje são** 5.155 casas e prédios (43 de serviços), 26.075 trechos de muro (141,5 km), 4.100 portões, 5.563 árvores, 1.619 postes e 1.259 vãos de fio.

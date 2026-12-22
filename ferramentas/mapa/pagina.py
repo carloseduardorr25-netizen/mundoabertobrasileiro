@@ -1,4 +1,4 @@
-"""Gera os dados da página de aprovação: plano-mapa/dados/mapa.json (camadas do mapa interativo, já em caminhos SVG)
+"""Gera os dados da página do plano: plano-mapa/dados/mapa.json (camadas do mapa interativo, já em caminhos SVG)
 e copia os desenhos de fachada para plano-mapa/fachadas/ (em docs/)."""
 import json
 import os

@@ -54,7 +54,7 @@ linhas_km = ''.join(
 km_carro = N['km_total'] - sum(N['km_tipo'].get(t, 0) for t in ('calcadao', 'beco', 'trilha', 'caminho'))
 
 PADROES = [
-    ('vilanova', 'Vila Nova', 'Grade torta de quarteirões compridos, com ruas de areia, becos e casas de fundo no miolo.', (560, 700, 520, 347)),
+    ('vilanova', 'Vila Nova', 'Grade torta de quarteirões compridos, com ruas de areia e, no miolo, becos com casas dos dois lados.', (560, 700, 520, 347)),
     ('morro', 'Vila do Morro', 'Ruas que seguem as curvas de nível, ligadas por becos, escadarias e ladeiras.', (820, 230, 700, 467)),
     ('alto', 'Bairro Alto', 'Ruas em laço que saem e voltam para as avenidas, com um lago no meio de um dos laços.', (1460, 230, 900, 600)),
     ('jardim', 'Jardim das Flores', 'Anel em volta da praça das flores, com 6 ruas em raio.', (1900, 560, 560, 373)),
@@ -207,22 +207,22 @@ PARTES = [
 ]
 partes = ''.join(f'<tr><td>{e(a)}</td><td>{e(b)}</td><td>{e(c)}</td></tr>' for a, b, c in PARTES)
 DESEMP = [
-    ('Blocos', 'O jogo carrega só os blocos a até 375 m do jogador (500 m no computador). O resto aparece como silhueta até a neblina.'),
-    ('Detalhe por distância', 'Perto (até 120 m): casa completa, com janelas, portões, muros e objetos. Médio (até 300 m): caixa pintada com a textura da fachada. Longe: o bloco inteiro num objeto só.'),
-    ('Peças repetidas', 'Árvores, postes, carros parados, caixas d\'água e antenas são desenhados de uma vez por tipo, mesmo que sejam centenas.'),
-    ('Colisão', 'Só a até 150 m do jogador: as casas viram caixas e o chão vira uma grade de altura.'),
-    ('Limite no celular', 'Até 150 chamadas de desenho e 300 mil triângulos na tela, 2 texturas de 2048 px e sombra só no personagem e nos carros por perto.'),
+    ('Blocos', 'O jogo carrega só os blocos a até 375 m do jogador (500 m no computador). O resto some na neblina, que abre quando você voa alto.'),
+    ('Detalhe por distância', 'Até 120 m (220 m no computador): janelas, portas, grades, muros, portões e postes. Mais longe fica a casa com a cor, o telhado e a textura da parede.'),
+    ('Peças juntas', 'Casas, muros, árvores e troncos de um bloco são desenhados de uma vez. Interiores, só quando dá para ver o cômodo.'),
+    ('Colisão', 'O chão a até 150 m do jogador; casas, muros, árvores e postes a até 92 m.'),
+    ('Limite no celular', 'Até 150 peças desenhadas e 300 mil triângulos na tela. Os 14 lugares do começo do jogo e 40 ruas da cidade foram medidos, e nenhum passa.'),
     ('Meta', '30 quadros por segundo num celular intermediário e 60 no computador.'),
 ]
 desemp = ''.join(f'<li><b>{e(a)}</b>{e(b)}</li>' for a, b in DESEMP)
 ENTREGAS = [
-    ('Terreno e ruas', 'O relevo e todas as ruas da cidade, com os blocos de 250 m e um minimapa. Teste: atravessar a cidade de carro no celular.'),
-    ('Lotes e casas simples', 'Todas as casas como caixas na altura e na cor certas, com árvores e postes.'),
-    ('O jogo atual na Vila Nova', 'Tudo o que já funciona (casa, bodega, padaria, lojas, carros e moto) na nova posição.'),
-    ('Fachadas', 'Casas completas de perto, com janelas, portas, portões, muros e telhados; silhuetas de longe.'),
-    ('Trânsito e ônibus', 'Rotatórias, semáforos de ciclo curto e as 4 linhas de ônibus, com a opção de pular a viagem.'),
-    ('Serviços e moradores', 'Portas, horários e trabalhos dos 140 serviços; moradores com rotina de cada região.'),
-    ('Natureza e noite', 'Mar, lagoa com ilha, riachos, cachoeiras e a estrada da serra; a luz de cada região à noite.'),
+    ('Terreno e ruas (pronta)', 'O relevo e todas as ruas da cidade, com pontes, rotatórias, minimapa, mapa grande e voo. As 104 ruas de carro foram percorridas de ponta a ponta.'),
+    ('Lotes, casas, árvores e postes (pronta)', 'As casas da cidade inteira, com muros, portões e quintais, e toda casa com saída para uma rua ou um beco.'),
+    ('O jogo atual na Vila Nova e os veículos', '3a, a próxima: casa com aluguel, bodega, padaria com trabalho e lojas dentro da Vila Nova. 3b: 27 veículos feitos do zero em código, com os barcos e o helicóptero que levam à ilha.'),
+    ('Fachadas', 'Varandas, escadas de fora e os letreiros dos serviços.'),
+    ('Trânsito e ônibus', 'Rotatórias, semáforos de ciclo curto, carros que não surgem do nada e as 4 linhas de ônibus, com a opção de pular a viagem.'),
+    ('Serviços e moradores', f'Portas, horários e trabalhos dos {len(C["servicos"])} serviços; moradores com rotina de cada região; tutorial da padaria.'),
+    ('Natureza', 'Mar, cachoeiras e a estrada da serra; a luz de cada região à noite.'),
     ('Marcos e acabamento', 'Os marcos feitos à mão (igreja do morro, shopping, ferro-velho, píer, antena) e o polimento final.'),
 ]
 entregas = ''.join(f'<li><b>{e(a)}</b>{e(b)}</li>' for a, b in ENTREGAS)
@@ -302,7 +302,7 @@ CSS_NOVO = r'''
 .ent{list-style:none;padding:0;margin:0;display:grid;gap:10px;counter-reset:e}
 .ent li{margin:0;display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 14px;padding:12px 0;border-bottom:1px solid var(--line)}
 .ent li::before{counter-increment:e;content:counter(e);grid-row:span 2;width:40px;height:40px;border-radius:50%;background:var(--mata);color:#fff;font:800 20px/40px 'Fira Sans Condensed',sans-serif;text-align:center}
-.ent li:first-child::before{background:var(--telha)}
+.ent li:nth-child(3)::before{background:var(--telha)}
 .ent b{font:600 19px 'Fira Sans Condensed',sans-serif}
 .ref{margin:0 calc(-1 * max(5vw,16px)) 34px;border-radius:0}
 .claro li{color:#dcebdf}
@@ -331,7 +331,7 @@ pagina = f'''<!DOCTYPE html>
 <header class="band top" id="mapa-topo">
 <div class="wrap">
 <h1>Plano do mapa do Bairro Real</h1>
-<p class="lead">As 7 etapas estão prontas no papel. A cidade inteira está traçada em escala real, num terreno de 3,0 × 2,0 km, e cada um dos {br(len(C["lotes"]))} lotes já tem a sua casa definida. Nada mudou no jogo ainda: falta a sua aprovação.</p>
+<p class="lead">As 7 etapas estão prontas no papel. A cidade inteira está traçada em escala real, num terreno de 3,0 × 2,0 km, e cada um dos {br(len(C["lotes"]))} lotes já tem a sua casa definida. As duas primeiras entregas estão prontas e revisadas: a cidade inteira já está no jogo.</p>
 <div class="hero2">
 <div class="mp" id="mp">
 <svg id="mapa" viewBox="0 0 3000 2000" role="img" aria-label="Mapa da cidade inteira em escala, com regiões, ruas na largura real, lotes, serviços, ônibus e relevo"></svg>
@@ -371,13 +371,13 @@ pagina = f'''<!DOCTYPE html>
 
 <section class="band dec" id="aprovar">
 <div class="wrap">
-<h2>O que preciso de você: aprovar o plano para começar a construir</h2>
-<p>Se estiver tudo certo, começo pela primeira entrega da etapa 7: o terreno e todas as ruas da cidade, para você já rodar o mapa inteiro de carro e testar no celular. Se quiser mudar alguma coisa, é só dizer o quê; o programa que traça a cidade refaz tudo em segundos.</p>
+<h2>Plano aprovado: a cidade já está no jogo</h2>
+<p>O terreno, as ruas, as casas, as árvores e os postes estão prontos e revisados. A próxima parte é a 3a: a casa, a bodega, a padaria e as lojas dentro da Vila Nova. Se quiser mudar alguma coisa, é só dizer o quê; o programa que traça a cidade refaz tudo em menos de um minuto.</p>
 <div class="cards">
-<article><h3>O traçado</h3><p>{br(N["km_total"], 1)} km de ruas, {cz.get("rotatoria", 0)} rotatórias e {cz.get("semaforo", 0)} semáforos. Todas as ruas se ligam; as únicas pontas são as duas trilhas que terminam nas cachoeiras.</p><a class="ir" href="#etapa4">Ver a etapa 4</a></article>
+<article><h3>O traçado</h3><p>{br(N["km_total"], 1)} km de ruas, {cz.get("rotatoria", 0)} rotatórias e {cz.get("semaforo", 0)} semáforos. Todas as ruas se ligam; as únicas pontas são as duas trilhas que terminam nas cachoeiras. Para a ilha da lagoa só se vai de barco ou de helicóptero.</p><a class="ir" href="#etapa4">Ver a etapa 4</a></article>
 <article><h3>O começo do jogo</h3><p>O trecho que já existe entra inteiro na Vila Nova, sem mudar de forma: a casa, a bodega, a padaria, as lojas da avenida e o campinho.</p><a class="ir" href="#prototipo">Ver onde entra</a></article>
-<article><h3>As fachadas</h3><p>Cada região com suas regras de casa, rua, poste e árvore. O programa conferiu {br(N["vizinhos"])} pares de vizinhos, e só {N["fora_regra"]} ficou fora da regra.</p><a class="ir" href="#etapa6">Ver a etapa 6</a></article>
-<article><h3>A ordem da construção</h3><p>8 entregas, todas jogáveis. A primeira é o terreno com todas as ruas, para testar o tamanho e o desempenho no celular.</p><a class="ir" href="#entregas">Ver as entregas</a></article>
+<article><h3>As fachadas</h3><p>Cada região com suas regras de casa, rua, poste e árvore. O programa conferiu {br(N["vizinhos"])} pares de vizinhos, e só {N["fora_regra"]} ficaram fora da regra.</p><a class="ir" href="#etapa6">Ver a etapa 6</a></article>
+<article><h3>A ordem da construção</h3><p>8 entregas, todas jogáveis. As duas primeiras estão prontas; a próxima é a 3a, o começo do jogo dentro da Vila Nova.</p><a class="ir" href="#entregas">Ver as entregas</a></article>
 </div>
 <ul class="feito">
 <li>Mapa compacto, de 3,0 × 2,0 km, como você escolheu.</li>
@@ -389,7 +389,7 @@ pagina = f'''<!DOCTYPE html>
 </section>
 
 <nav class="scroll" aria-label="Seções">
-<a href="#mapa-topo">Mapa</a><a href="#aprovar">Aprovar</a><a href="#etapa4">Ruas e lotes</a><a href="#etapa5">Serviços</a><a href="#etapa6">Fachadas</a><a href="#etapa7">3D</a><a href="#analise">Etapa 1</a><a href="#escala">Etapa 2</a><a href="#regioes">Etapa 3</a>
+<a href="#mapa-topo">Mapa</a><a href="#aprovar">Andamento</a><a href="#etapa4">Ruas e lotes</a><a href="#etapa5">Serviços</a><a href="#etapa6">Fachadas</a><a href="#etapa7">3D</a><a href="#analise">Etapa 1</a><a href="#escala">Etapa 2</a><a href="#regioes">Etapa 3</a>
 </nav>
 
 <section class="band" id="etapa4">
@@ -398,7 +398,7 @@ pagina = f'''<!DOCTYPE html>
 <div class="kf">
 <div><b>{br(km_carro, 1)} km</b><span>de rua para carro; o resto é calçadão, beco, escadaria e trilha</span></div>
 <div><b>{br(N["quadras"])}</b><span>quarteirões</span></div>
-<div><b>{br(N["casas_de_fundo"])}</b><span>casas de fundo de quintal na Vila Nova e no Morro</span></div>
+<div><b>{br(N["casas_de_fundo"])}</b><span>casas no miolo dos quarteirões da Vila Nova e do Morro, com a porta para um beco</span></div>
 <div><b>1 rede</b><span>{br(N["nos"])} cruzamentos e pontas, todos ligados</span></div>
 </div>
 <div class="cols">
@@ -501,20 +501,20 @@ pagina = f'''<!DOCTYPE html>
 <p>O relevo vem numa grade de 10 m, de {br(N["relevo"][0], 1)} m na praia a {br(N["relevo"][1], 1)} m no topo da serra. Na montagem:</p>
 <ul>
 <li>Toda rua fica plana de um lado ao outro, com rampa máxima por tipo: 6% nas avenidas e 18% na ladeira do morro.</li>
-<li>Cada lote vira um platô na altura da calçada, com muro de arrimo onde o terreno cai mais de 1 m.</li>
+<li>Cada lote vira um platô na altura da calçada: o quintal é plano, e a base da casa e o muro descem até o terreno mais baixo.</li>
 <li>O programa confere os {br(N["contornos"])} contornos de lotes, quarteirões, regiões e serviços: nenhum se cruza, então o chão sai sem buracos.</li>
 <li>No morro, becos e escadarias vencem o desnível entre uma rua e outra.</li>
-<li>Os {len(C["servicos"])} serviços e as casas do jogo atual têm porta e interior. As outras casas são de fachada, inclusive as que têm loja sorteada no térreo: dão vida à rua, mas não abrem.</li>
+<li>Os {len(C["servicos"])} serviços e as casas do jogo atual vão ter porta e interior. As outras casas são de fachada, inclusive as que têm loja sorteada no térreo: dão vida à rua, mas não abrem.</li>
 </ul>
 </div>
 </div>
-<h3 id="entregas">Ordem da construção: 8 entregas, e a primeira é a que você aprova agora</h3>
+<h3 id="entregas">Ordem da construção: 8 entregas, e as duas primeiras estão prontas</h3>
 <ol class="ent">{entregas}</ol>
 <h3>O que você pediu antes e entra junto</h3>
 <ul>
 <li>Semáforos trocando mais rápido, sem precisar chegar perto: na entrega de trânsito.</li>
 <li>Padaria: um tutorial do trabalho e um jeito de descartar um pedido errado: na entrega de serviços.</li>
-<li>Os dois veículos em que não deu para entrar: vou investigar na entrega de trânsito. Quando puder, me diga quais eram.</li>
+<li>Os dois veículos em que não deu para entrar: resolvido, agora se entra pelos dois lados.</li>
 </ul>
 </div>
 </section>
