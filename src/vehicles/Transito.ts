@@ -96,6 +96,8 @@ interface Desvio {
   fim: number;
   de: number;
   para: number;
+  /** Quantos metros a volta já foi adiada por ter alguém do lado. */
+  adia: number;
 }
 
 /** O caminho de um ônibus: quem escolhe a próxima rua e onde ele para. */
@@ -160,6 +162,10 @@ export class Carro {
   lotacao = 0;
   /** Estacionado que já não atrapalha (passou raspando porque não havia outro jeito). */
   ignora: object | null = null;
+  /** Até que metro do caminho ele finge que não vê (`ignora`). */
+  ignoraAte = 0;
+  /** O carro que está segurando este. */
+  atras: Carro | null = null;
   /** O que o segura agora, para testes. */
   motivo = '';
   hx = 0;
@@ -217,7 +223,7 @@ export class Carro {
   desvia(ini: number, fim: number, para: number): void {
     const de = this.fora(ini);
     this.desvios = this.desvios.filter((q) => q.ini < ini);
-    this.desvios.push({ ini, fim: Math.max(fim, ini + 1), de, para });
+    this.desvios.push({ ini, fim: Math.max(fim, ini + 1), de, para, adia: 0 });
     if (this.desvios.length > 6) this.desvios.shift();
   }
 
@@ -592,7 +598,7 @@ export class Transito {
 
   // ---------------------------------------------------------------- quem está na rua
 
-  private juntaCorpos(): void {
+  juntaCorpos(): void {
     const l = (this.corpos = [] as Corpo[]);
     for (const c of this.cars) {
       const comp = c.frente + c.tras;
@@ -856,7 +862,11 @@ export class Transito {
     const anda = Math.min(c.v * dt, livre < Infinity && vf < 0.3 ? Math.max(0, livre) : Infinity);
     c.d += anda;
     c.espera = c.v < 0.3 && c.motivo !== 'vermelho' && c.motivo !== 'ponto' && !c.noPonto ? c.espera + dt : 0;
+    if (c.ignora && c.d > c.ignoraAte) c.ignora = null;
     this.desviar(c, o);
+    this.voltaParaAFaixa(c);
+    c.atras = o.b?.dono instanceof Carro ? o.b.dono : null;
+    if (c.espera > 4 && c.atras) this.destrava(c);
 
     // buzina para quem atrapalha
     c.buzinou = Math.max(0, c.buzinou - dt);
@@ -901,6 +911,7 @@ export class Transito {
       for (const alvo of [esq - c.meia - 0.4, dir + c.meia + 0.4]) {
         if (Math.abs(alvo) > 5 || !this.contorno(c, alvo, fim + c.tras, dono)) continue;
         c.ignora = dono;
+        c.ignoraAte = fim + c.tras + 4;
         c.desvia(c.d, c.d + 3.5, alvo);
         c.desvia(fim + c.tras + 2, fim + c.tras + 10, 0);
         c.espera = 0;
@@ -921,12 +932,65 @@ export class Transito {
       if (contramao && o.gap > 12) continue;
       if (!this.podePassar(c, lugar, contramao ? 55 : 6)) continue;
       const ida = Math.min(Math.max(3.5, Math.abs(alvo - c.fora(c.d)) * 2.4, c.v * 1.7), Math.max(3.5, o.gap - 1));
-      if (empacado) c.ignora = dono;
+      if (empacado) {
+        c.ignora = dono;
+        c.ignoraAte = fim + c.tras + 4;
+      }
       c.desvia(c.d, c.d + ida, alvo);
       c.desvia(Math.max(volta, c.d + ida + 0.5), volta + 9, 0);
       c.espera = 0;
       return;
     }
+  }
+
+  /** Antes de voltar para a faixa, espera quem está do lado passar (até uns 25 m). */
+  private voltaParaAFaixa(c: Carro): void {
+    const q = c.desvios[c.desvios.length - 1];
+    if (!q || q.para !== 0 || Math.abs(q.de) < 0.3 || c.d < q.ini - 1.5 || c.d > q.ini + 0.3 || q.adia > 25) return;
+    const p = c.peca(c.d);
+    if (p.curva || q.fim + 1 > p.ini + p.comp || this.podePassar(c, this.rede.lado(p.q, p.k, c.d - p.ini), 4)) return;
+    const mais = Math.max(0.1, c.d + 1.5 - q.ini);
+    q.ini += mais;
+    q.fim += mais;
+    q.adia += mais;
+  }
+
+  /** Dois (ou mais) parados, um esperando o outro: sai primeiro quem encosta menos no da frente. */
+  private destrava(c: Carro): void {
+    const roda = [c];
+    let k = c.atras;
+    while (k && k !== c && k.v < 0.1 && roda.length < 8) {
+      roda.push(k);
+      k = k.atras;
+    }
+    if (k !== c) return;
+    const minha = this.raspa(c);
+    if (roda.some((o) => o !== c && this.raspa(o).livre > minha.livre)) return;
+    c.ignora = c.atras;
+    c.ignoraAte = c.d + c.frente + c.tras + 8;
+    c.espera = 0;
+    // chega um pouco para o lado, se houver rua
+    const lado = c.fora(c.d) - Math.sign(minha.lado) * entre((1.05 - minha.livre) * 2.2, 0, 1.1);
+    c.em(c.d + 4, Q);
+    const f = lado - c.fora(c.d + 4);
+    const v = this.city.data.viaAt(Q.x - Q.hz * f, Q.z + Q.hx * f);
+    if (!v || v.d > v.via.pista / 2 - c.meia * 0.6) return;
+    c.desvia(c.d, c.d + 4, lado);
+    c.desvia(c.ignoraAte, c.ignoraAte + 8, 0);
+  }
+  /** Quanto o caminho de `c` passa livre de quem está na frente (1 = sem encostar) e de que lado ele está. */
+  private raspa(c: Carro): { livre: number; lado: number } {
+    let [livre, lado] = [9, 1];
+    for (let s = 0; s < 9; s += 1) {
+      c.em(c.d + c.frente + s, Q);
+      for (const b of this.corpos) {
+        if (b.dono !== c.atras) continue;
+        const [dx, dz] = [b.x - Q.x, b.z - Q.z];
+        const l = Math.hypot(dx, dz) / (c.meia + b.r);
+        if (l < livre) [livre, lado] = [l, dz * Q.hx - dx * Q.hz || 1];
+      }
+    }
+    return { livre, lado };
   }
 
   /** Dá para seguir pelo próprio caminho, `alvo` metros para o lado, até a posição `ate`? */

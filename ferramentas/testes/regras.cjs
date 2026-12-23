@@ -38,16 +38,20 @@ const REGRAS = [
     return ok;
   }, nome, { timeout: 40000 }).then(() => true, () => false);
   const falta = [];
-  for (const nome of ['fusca', 'cinquentinha', 'bicicleta', 'carro_popular']) {
-    // o carro popular só existe no trânsito: chega perto de um
-    if (nome === 'carro_popular') await page.evaluate(() => {
-      const g = window.__game, c = g.traffic.cars[0].group.position;
-      g.player.flyTo(c.x + 6, c.z, c.y + 6);
-    });
+  for (const nome of ['fusca', 'cinquentinha', 'bicicleta']) {
     const ok = await chegou(nome);
     console.log(`${nome}: ${ok ? 'modelo inteiro' : 'NÃO CHEGOU'}`);
     if (!ok) falta.push(nome);
   }
+  // o trânsito é uma malha só para todos os carros: tem de ter carros na rua e a pintura pronta
+  const frota = await page.waitForFunction(() => {
+    const t = window.__game.traffic;
+    let pintura = 0;
+    window.__game.scene.traverse((o) => { if (o.isBatchedMesh && o.material.map?.image?.width > 0) pintura++; });
+    return t.cars.length > 3 && pintura > 0;
+  }, null, { timeout: 40000 }).then(() => true, () => false);
+  console.log(`trânsito: ${frota ? 'carros na rua e pintura pronta' : 'NÃO CHEGOU'}`);
+  if (!frota) falta.push('trânsito');
   // (por último, porque esta busca de prova também vira erro)
   const n = erros.length;
   const valendo = await page.evaluate(() => fetch('data:text/plain,oi').then(() => false, () => true));

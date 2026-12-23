@@ -668,6 +668,13 @@ export class BigMap {
       g.strokeStyle = '#ffffff';
       g.lineWidth = 2;
       g.beginPath();
+      // de longe é só uma bolinha
+      if (s < 0.6) {
+        g.arc(x, y, 5, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        continue;
+      }
       g.rect(x - 13, y - 8, 26, 16);
       g.fill();
       g.stroke();

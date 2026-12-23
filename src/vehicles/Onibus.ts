@@ -108,18 +108,24 @@ class Circular implements Guia {
     public d: number,
   ) {}
 
+  /** Trecho da rota onde ele está. No meio de um cruzamento, passa para o começo da rua seguinte. */
+  naRua(): number {
+    const { ini, linha, t } = this.rota;
+    let i = ini.length - 1;
+    while (i > 0 && ini[i] > this.d) i--;
+    if (this.d - ini[i] > t.rede.trechos[linha.rota[i] >> 1].comp - 1) {
+      i = (i + 1) % ini.length;
+      this.d = ini[i];
+    }
+    return i;
+  }
+
   /** Põe na rua o circular de verdade. `parado` = já no ponto, de porta aberta. */
   aparece(parado: Parada | null = null): boolean {
     const { rota } = this;
     const { t, linha } = rota;
     if (parado) this.d = parado.d - PORTA;
-    let i = rota.ini.length - 1;
-    while (i > 0 && rota.ini[i] > this.d) i--;
-    // (no meio de um cruzamento: aparece no começo da rua seguinte)
-    if (this.d - rota.ini[i] > t.rede.trechos[linha.rota[i] >> 1].comp - 1) {
-      i = (i + 1) % rota.ini.length;
-      this.d = rota.ini[i];
-    }
+    const i = this.naRua();
     const d = this.d - rota.ini[i];
     if (!parado) {
       t.rede.em(linha.rota[i], d, 2, L);
@@ -147,6 +153,7 @@ class Circular implements Guia {
       this.mostraPortas();
       c.noPonto = true;
     } else c.v = Math.min(c.v, Math.sqrt(3 * Math.max(0, c.parada - d)));
+    t.juntaCorpos();
     return true;
   }
 
@@ -342,9 +349,10 @@ export class Onibus {
           poe();
           const cv = rede.curva(q, rede.lado(q, 0, c), p, rede.lado(p, 0, 0));
           // (na rotatória e nas esquinas o caminho já vem pela direita)
+          const [f0, f1] = [rede.lado(q, 0, c), rede.lado(p, 0, 0)];
           for (let d = 4; d < cv.comp - 3; d += 4) {
             cv.em(d, L);
-            const fora = rede.faixa(rede.trechos[q >> 1], 0);
+            const fora = f0 + ((f1 - f0) * d) / cv.comp;
             L.x += L.hz * fora;
             L.z -= L.hx * fora;
             poe();
@@ -507,6 +515,7 @@ export class Onibus {
       // chega uns 70 m antes do ponto (se a rua ali estiver cheia, um pouco mais perto ou mais longe)
       for (const k of [70, 60, 80, 50, 95, 40]) {
         b.d = (parada.d - PORTA - k + b.rota.total * 2) % b.rota.total;
+        b.naRua();
         const [x, z] = this.ponto(b);
         this.abreEspaco(x, z, 14);
         if (b.aparece()) break;
@@ -645,7 +654,11 @@ export class Onibus {
     const b = this.carona;
     if (!b || this.cena || performance.now() < this.ocupado) return;
     const aqui = b.onde + PORTA;
-    const l = b.rota.adiante(aqui + (b.fase === 'anda' ? 0 : 5)).slice(0, -1);
+    // (o mesmo nome aparece na ida e na volta: fica só a primeira vez)
+    const l = b.rota
+      .adiante(aqui + (b.fase === 'anda' ? 0 : 5))
+      .slice(0, -1)
+      .filter((q, i, v) => v.findIndex((o) => o.ponto.nome === q.ponto.nome) === i);
     this.escolha.open(
       `${b.rota.linha.codigo} · ${b.rota.linha.nome}`,
       'Descer em qual parada?',
@@ -671,7 +684,9 @@ export class Onibus {
       const { espera } = lugaresDoPonto(q.ponto);
       const onde = b.carro ? this.palco(b.carro).piso(-2.1, PORTA_DE_TRAS) : new THREE.Vector3(espera[0], groundHeight(espera[0], espera[2]), espera[2]);
       const pe = player.fits(onde) ? onde : new THREE.Vector3(espera[0], groundHeight(espera[0], espera[2]) + 0.1, espera[2]);
-      player.facing = Math.atan2(-Math.cos(q.ponto.ang), -Math.sin(q.ponto.ang));
+      // olha ao longo da calçada, para o ônibus não ficar na frente da câmera
+      this.t.rede.em(q.ponto.sentido, q.ponto.d, 0, L);
+      player.facing = Math.atan2(L.hx, L.hz);
       player.teleport(pe.setY(pe.y + 0.95));
       player.syncVisual(1);
       this.onChegou?.(player.facing);

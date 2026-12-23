@@ -1,0 +1,137 @@
+// Ônibus: segue um carro de cada linha por alguns minutos (para nos pontos certos? trava?) e depois faz a viagem
+// de quem joga: esperar no ponto, subir pagando, puxar a cordinha, descer na calçada e pular a viagem.
+// uso: node onibus.cjs [celular] [segundos por linha=150]
+const { chromium } = require('playwright');
+(async () => {
+  const args = process.argv.slice(2);
+  const cel = args[0] === 'celular';
+  if (cel) args.shift();
+  const seg = Number(args[0] || 150);
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const page = await (await browser.newContext({ viewport: { width: 640, height: 360 }, isMobile: cel, hasTouch: cel })).newPage();
+  const erros = [];
+  page.on('pageerror', (e) => erros.push(e.message.slice(0, 200)));
+  await page.goto(process.env.URL_JOGO || 'http://localhost:4173/');
+  await page.waitForFunction(() => window.__game, null, { timeout: 90000 });
+  await page.click('#hud-overlay');
+  await page.waitForTimeout(500);
+  // o jogo passa a andar só quando o teste manda, sem desenhar
+  await page.evaluate(async () => {
+    const g = window.__game;
+    let quadro, dono;
+    window.requestAnimationFrame = (q) => {
+      const k = q.toString().length;
+      if (!dono && k > 200) dono = k;
+      if (k === dono) quadro = q;
+      else setTimeout(() => q(performance.now()), 0);
+      return 0;
+    };
+    await new Promise((r) => setTimeout(r, 500));
+    g.renderer.render = () => {};
+    g.needs.update = () => {};
+    let t = performance.now();
+    window.anda = async (s, ate) => {
+      for (let i = 0; i < s * 30; i++) {
+        quadro((t += 33.3));
+        if (i % 30 === 0) await new Promise((r) => setTimeout(r, 0));
+        if (ate?.()) return true;
+      }
+      return !ate;
+    };
+  });
+  let ruim = 0;
+  const diz = (nome, ok, x) => { console.log(nome, ok ? 'ok' : 'FALHOU', JSON.stringify(x)); if (!ok) ruim++; };
+  for (let k = 0; k < 5; k++) {
+    const r = await page.evaluate(async ([k, seg]) => {
+      const g = window.__game, o = g.onibus, t = g.traffic, cam = t.camera;
+      const rota = o.rotas[k];
+      const bus = o.frota.find((b) => b.rota === rota);
+      const poe = () => {
+        const p = bus.carro?.group.position;
+        const [x, z] = p ? [p.x, p.z] : o.ponto(bus);
+        cam.position.set(x, g.cityData.heightAt(x, z) + 5, z);
+        cam.updateMatrixWorld();
+      };
+      g.player.teleport(g.player.position.clone().set(0, 400, 0));
+      bus.some();
+      bus.d = rota.total * Math.random();
+      poe();
+      t.povoa();
+      { bus.naRua(); const [x, z] = o.ponto(bus); o.abreEspaco(x, z, 16); bus.aparece(); }
+      const R = { linha: rota.linha.codigo, metros: 0, paradas: 0, longe: 0, travou: 0, sumiu: 0 };
+      let [ant, fase, parado] = [null, 'anda', 0];
+      for (let i = 0; i < seg * 30; i++) {
+        poe();
+        t.update(1 / 30);
+        const c = bus.carro;
+        if (!c) { R.sumiu++; ant = null; continue; }
+        const q = c.group.position;
+        if (ant) R.metros += Math.hypot(q.x - ant[0], q.z - ant[1]);
+        ant = [q.x, q.z];
+        if (bus.fase !== fase && (fase = bus.fase) === 'abre') {
+          R.paradas++;
+          const porta = c.group.localToWorld(q.clone().set(-1.25, 0, 4.25));
+          const p = bus.proxima.ponto;
+          R.longe = Math.max(R.longe, +Math.hypot(porta.x - p.x, porta.z - p.z).toFixed(2));
+        }
+        parado = c.v < 0.2 && bus.fase === 'anda' ? parado + 1 / 30 : 0;
+        R.travou = Math.max(R.travou, Math.round(parado));
+      }
+      R.metros = Math.round(R.metros);
+      return R;
+    }, [k, seg]);
+    diz('linha', r.paradas > 0 && r.longe < 2.5 && r.travou < 60 && r.metros > seg * 2 && r.sumiu < 60, r);
+  }
+  // a viagem de quem joga
+  const v = await page.evaluate(async () => {
+    const g = window.__game, o = g.onibus, R = {};
+    const p = g.traffic.rede.pontos.find((q) => q.nome === 'Bodega do Seu Zé' && q.linhas.includes('101'));
+    const y = (x, z) => g.cityData.heightAt(x, z);
+    g.city.prime(p.x, p.z);
+    g.physics.step();
+    const lugar = g.ix.list.find((i) => i.name === `Ponto · ${p.nome}` && Math.hypot(i.pos.x - p.x, i.pos.z - p.z) < 3).pos;
+    g.player.teleport(g.player.position.clone().set(lugar.x, y(lugar.x, lugar.z) + 1.2, lugar.z));
+    await anda(1);
+    R.ponto = [g.ix.current?.name, g.ix.current?.actions().map((a) => a.label)];
+    const bolso = g.wallet.cents;
+    g.ix.current?.actions()[0].run();
+    R.painel = g.escolha.isOpen;
+    document.querySelector('.escolha .row button').click();
+    await new Promise((r) => setTimeout(r, 2200));
+    R.vem = [!!o.frota.find((b) => b.carro && b.carro.dist < 110), g.escolha.isOpen, document.getElementById('hud-toast')?.innerText];
+    R.chegou = await anda(60, () => /Subir/.test(g.ix.current?.actions()[0]?.label ?? ''));
+    g.ix.trigger(0);
+    R.subiu = !!o.carona;
+    R.pagou = bolso - g.wallet.cents;
+    R.sentou = await anda(14, () => !g.player.emCena && o.carona);
+    R.saiu = await anda(20, () => o.carona?.fase === 'anda' && o.kmh > 3);
+    g.ix.trigger(0);
+    R.desceu = await anda(240, () => !o.carona);
+    await anda(1);
+    const f = g.player.feet();
+    const via = g.cityData.viaAt(f.x, f.z, 12);
+    R.naCalcada = !!via && via.d > via.via.pista / 2 - 0.2;
+    R.altura = +(f.y - y(f.x, f.z)).toFixed(2);
+    R.livre = !g.player.anchor && !g.ix.locked;
+    // sobe de novo no mesmo ônibus e pula para a quarta parada da lista
+    const b = o.noPonto;
+    if (b) o.sobe(b);
+    await anda(14, () => !g.player.emCena);
+    const h = g.clock.minutes;
+    g.ix.current?.actions()[1]?.run();
+    const alvo = document.querySelectorAll('.escolha .row .name')[3]?.firstChild.nextSibling.textContent;
+    document.querySelectorAll('.escolha .row button')[3]?.click();
+    await new Promise((r) => setTimeout(r, 2200));
+    await anda(1);
+    const q = g.player.feet();
+    const perto = g.traffic.rede.pontos.filter((s) => s.nome === alvo).map((s) => Math.hypot(s.x - q.x, s.z - q.z));
+    R.pulou = [alvo, Math.round(Math.min(...perto)), Math.round(g.clock.minutes - h), o.noPonto?.fase];
+    R.livre2 = !g.player.anchor && !g.ix.locked;
+    return R;
+  });
+  diz('viagem', v.painel && v.chegou && v.subiu && v.pagou === 150 && v.sentou && v.saiu && v.desceu && v.naCalcada && Math.abs(v.altura) < 0.5 && v.livre && v.pulou[1] < 16 && v.livre2, v);
+  console.log('erros', erros);
+  console.log(ruim || erros.length ? 'FALHOU' : 'tudo certo');
+  await browser.close();
+  process.exit(ruim || erros.length ? 1 : 0);
+})().catch((e) => { console.log('FALHOU', e.message.slice(0, 900)); process.exit(1); });

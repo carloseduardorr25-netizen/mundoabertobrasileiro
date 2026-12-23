@@ -306,6 +306,9 @@ async function start(): Promise<void> {
   onibus.onChegou = (olha) => {
     cam.yaw = olha + Math.PI;
     cam.snap();
+    // a rua em volta se povoa a partir da câmera: ela já vai junto
+    camera.position.copy(player.position).add(new THREE.Vector3(-Math.sin(olha) * 4, 1.5, -Math.cos(olha) * 4));
+    camera.updateMatrixWorld();
   };
   const places = new Places([bodega, padaria.store, ...comercio]);
   const showMoney = () => {

@@ -114,7 +114,7 @@ export class Hud {
     if (key === this.lastPrompt) return;
     this.lastPrompt = key;
     const { prompt } = this.el;
-    if (!name || this.touch) {
+    if (!name || !labels.length || this.touch) {
       prompt.classList.remove('show');
       return;
     }
