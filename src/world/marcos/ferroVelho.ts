@@ -122,6 +122,13 @@ function monte(m: Obra, u: number, v: number, R: number, H: number, y: number, r
     if (i % 3) m.cano(d, [eu, ev, ey - 0.3], [eu + (r() - 0.5) * 2, ev + (r() - 0.5) * 2, ey + 0.5 + r() * 0.9], 0.03 + r() * 0.05, c, 4);
     else m.em(eu, ev, r() * 3).caixa(d, 'liso', -0.5 - r() * 0.4, 0.4, -0.35, 0.35, ey, ey + 0.2 + r() * 0.5, c);
   }
+  // a tralha miúda que escorreu para a beira
+  for (let i = 0; i < 30; i++) {
+    const t = r() * Math.PI * 2;
+    const k = R * (0.86 + r() * 0.42);
+    const l = 0.08 + r() * 0.2;
+    m.em(u + Math.cos(t) * k, v + Math.sin(t) * k, r() * 3).caixa(d, 'liso', -l, l, -l * 0.6, l * 0.6, y, y + 0.05 + r() * 0.22, cores[Math.floor(r() * cores.length)]);
+  }
   m.solido(u - R * 0.62, u + R * 0.62, v - R * 0.62, v + R * 0.62, y, y + H * 0.45);
   m.em(u, v, Math.PI / 4).solido(-R * 0.62, R * 0.62, -R * 0.62, R * 0.62, y, y + H * 0.45);
   m.solido(u - R * 0.3, u + R * 0.3, v - R * 0.3, v + R * 0.3, y, y + H * 0.85);

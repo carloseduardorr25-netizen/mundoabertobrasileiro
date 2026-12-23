@@ -431,5 +431,5 @@ Cada etapa termina com algo **jogável e testável no navegador**.
 - [x] Entrega 4: letreiros dos serviços e das lojas, varandas, alpendres e escadas de fora
 - [x] Entrega 5: semáforos mais rápidos, trânsito na cidade inteira e as 4 linhas de ônibus
 - [x] Entrega 6: interiores, horários e bicos nos serviços, feira, racha, moradores, táxi, restaurante da ilha e aluguel de barco
-- [ ] Entrega 7: ondas na praia, jangadas, duas cachoeiras, mata, estrada da serra com mirante, cidade vista de longe e a luz de cada região à noite (pronta, esperando aprovação)
-- [ ] Entrega 8: marcos e acabamento (ver [PLANO-DO-MAPA.md](PLANO-DO-MAPA.md))
+- [x] Entrega 7: ondas na praia, jangadas, duas cachoeiras, mata, estrada da serra com mirante, cidade vista de longe e a luz de cada região à noite
+- [ ] Entrega 8: igreja do morro com a escadaria pintada, shopping em obra, ferro-velho, píer e trânsito do Centro sem fila travada (pronta, esperando aprovação)

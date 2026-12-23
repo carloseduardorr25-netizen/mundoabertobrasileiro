@@ -125,6 +125,8 @@ export class Marcos {
     const Y = piso(m.data, IGREJA);
     const em = (u: number, v: number, y: number) => V3(x + Math.cos(ang) * u - Math.sin(ang) * v, Y + y, z + Math.sin(ang) * u + Math.cos(ang) * v);
     this.placas('placas da escadaria', mat, arcosDoEscadao(m.data).flatMap((a) => [0, Math.PI].map((g) => [T.escada, V3(a.x + Math.cos(a.ang + g) * 0.06, a.y, a.z + Math.sin(a.ang + g) * 0.06), a.ang + g, a.larg + 0.2, 0.7] as [number, THREE.Vector3, number, number, number])));
+    // os bancos de alvenaria do adro, de costas para o guarda-corpo
+    for (const s of [-1, 1]) for (const u of [-2, -0.4]) seat(ctx, 'Banco da igreja', em(u, s * 5.95, 0.45), Math.atan2(Math.sin(ang) * s, -Math.cos(ang) * s), () => []);
     this.ponto('Corda do sino', em(NAVE.frente + 0.5, 2.35, 1.3), 1.5, () => [{
       label: 'Puxar a corda do sino',
       run: () => {

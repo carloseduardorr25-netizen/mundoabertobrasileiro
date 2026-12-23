@@ -30,13 +30,16 @@ export const PATIO = { u0: FRENTE + 5.5, u1: FRENTE + 28.4, v: MEIA - 0.5 };
 /** Onde a ala pronta, a entrada e a obra começam (v). */
 const ENTRADA = 12;
 
+/** Onde a grua fica, a altura dela e para onde aponta (Longe.ts desenha a silhueta dela quando a cidade está longe). */
+export const GRUA_EM = { u: -6, v: MEIA - 9, alto: 34, giro: -2.2 };
+
 /** Postes altos do estacionamento. */
 const POSTES: [number, number][] = [[FRENTE + 16, -24], [FRENTE + 16, 0], [FRENTE + 16, 24]];
 
 export function luzesDoShopping(y: number): Lampada[] {
   const [c, s] = [Math.cos(SHOPPING.ang), Math.sin(SHOPPING.ang)];
   const em = (u: number, v: number) => ({ x: SHOPPING.x + c * u - s * v, z: SHOPPING.z + s * u + c * v });
-  return [...POSTES.map(([u, v]) => ({ ...em(u, v), y: y + 8, r: 17, k: 1 })), ...[-7, 0, 7].map((v) => ({ ...em(FRENTE + 4, v), y: y + 4.5, r: 10, k: 0.9 }))];
+  return [...POSTES.map(([u, v]) => ({ ...em(u, v), y: y + 5, r: 24, k: 1.3 })), ...[-7, 0, 7].map((v) => ({ ...em(FRENTE + 4, v), y: y + 4.5, r: 10, k: 0.9 }))];
 }
 
 export function shopping(o: Onde, chao: HeightFn, Y: number): void {
@@ -44,7 +47,7 @@ export function shopping(o: Onde, chao: HeightFn, Y: number): void {
   alaPronta(m, Y);
   entrada(m, Y, chao);
   alaEmObra(m, Y, chao);
-  grua(m.em(-6, MEIA - 9), Y);
+  grua(m.em(GRUA_EM.u, GRUA_EM.v), Y);
   patio(m, Y, chao);
 }
 
@@ -239,7 +242,7 @@ function alaEmObra(m: Obra, Y: number, chao: HeightFn): void {
 /** A grua: torre treliçada, lança, contrapeso, cabine e o gancho. */
 function grua(m: Obra, Y: number): void {
   const { b } = m.o;
-  const H = 34;
+  const H = GRUA_EM.alto;
   const q = 0.75;
   const passo = 2;
   m.caixa(b, 'concreto', -2, 2, -2, 2, Y - 0.2, Y + 0.7, COL.concreto, { solida: true, sombra: false });
@@ -254,7 +257,7 @@ function grua(m: Obra, Y: number): void {
   }
   m.solido(-q, q, -q, q, Y, Y + H);
   // a parte que gira, apontada para o meio da obra
-  const g = m.em(0, 0, -2.2);
+  const g = m.em(0, 0, GRUA_EM.giro);
   const y = Y + H;
   g.torno(b, 0, 0, y, [[1.0, 0], [1.0, 0.5]], COL.ferro, 8);
   g.caixa(b, 'liso', 0.7, 2.1, 0.75, 2.0, y - 1.3, y + 0.8, BRANCO, { baixo: true });

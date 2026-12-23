@@ -6,7 +6,7 @@ import { ferroVelho, luzesDoFerroVelho } from './ferroVelho';
 import { MEIA_TORRE, igreja, luzesDaIgreja } from './igreja';
 import type { Onde } from './pecas';
 import { luzesDoPier, pier } from './pier';
-import { luzesDoShopping, shopping } from './shopping';
+import { GRUA_EM, luzesDoShopping, shopping } from './shopping';
 
 /** Altura do piso da casa de um marco (y do jogo). */
 export function piso(data: CityData, m: { bloco: string; casa: number }): number {
@@ -56,11 +56,20 @@ export interface TorreAoLonge {
   telha: string;
 }
 
+const naObra = (u: number, v: number) => ({ x: SHOPPING.x + Math.cos(SHOPPING.ang) * u - Math.sin(SHOPPING.ang) * v, z: SHOPPING.z + Math.sin(SHOPPING.ang) * u + Math.cos(SHOPPING.ang) * v });
+/** O giro da lança e o meio dela. */
+const LANCA = SHOPPING.ang + GRUA_EM.giro;
+const PE_DA_GRUA = naObra(GRUA_EM.u, GRUA_EM.v);
+
 const LONGE: Record<string, TorreAoLonge[]> = {
   [IGREJA.bloco]: [{
     x: IGREJA.x + Math.cos(IGREJA.ang) * (NAVE.torre - MEIA_TORRE), z: IGREJA.z + Math.sin(IGREJA.ang) * (NAVE.torre - MEIA_TORRE), y: 37, ang: IGREJA.ang,
     d: 3.2, w: 3.2, h: 23.6, sobe: 4.7, cor: '#f6f3ea', telha: '#2f64a8',
   }],
+  [SHOPPING.bloco]: [
+    { ...PE_DA_GRUA, y: -9, ang: SHOPPING.ang, d: 1.3, w: 1.3, h: GRUA_EM.alto + 6, sobe: 0, cor: '#c9a021', telha: '#c9a021' },
+    { x: PE_DA_GRUA.x + Math.cos(LANCA) * 11, z: PE_DA_GRUA.z + Math.sin(LANCA) * 11, y: GRUA_EM.alto - 8, ang: LANCA, d: 43, w: 0.9, h: 0.9, sobe: 0, cor: '#c9a021', telha: '#c9a021' },
+  ],
 };
 
 export const torresAoLonge = (key: string): TorreAoLonge[] => LONGE[key] ?? [];

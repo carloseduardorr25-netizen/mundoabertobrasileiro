@@ -337,8 +337,8 @@ O teste `limite.cjs` mede mais 40 ruas espalhadas pela cidade, e nenhuma passa d
 | 4 | Varandas, letreiros e escadas de fora | Pronta e aprovada |
 | 5 | Trânsito e ônibus | Pronta e aprovada |
 | 6 | Serviços e moradores | Pronta e aprovada |
-| 7 | Natureza | Pronta, esperando aprovação |
-| 8 | Marcos e acabamento | |
+| 7 | Natureza | Pronta e aprovada |
+| 8 | Marcos e acabamento | Pronta, esperando aprovação |
 
 ### 1. Terreno e ruas (pronta)
 
@@ -659,7 +659,7 @@ As portas, os horários e os trabalhos dos serviços entram na entrega 6. As pla
 - Dá para **conversar** e **pedir informação**: a pessoa diz onde comer, comprar, se tratar ou dormir, e marca no mapa.
 - De madrugada a rua fica quase vazia. São até 14 pessoas por perto no celular e 28 no computador.
 
-### 7. Natureza (pronta, esperando aprovação)
+### 7. Natureza (pronta e aprovada)
 
 **Mar e praia**
 
@@ -690,11 +690,37 @@ As portas, os horários e os trabalhos dos serviços entram na entrega 6. As pla
 - Cada bairro tem a cor e a força da própria luz: laranja forte nos bairros populares, branca no Centro e na praia, amarela e fraca no sítio. Na mata não há poste aceso.
 - As janelas mudam de casa para casa: lâmpada amarela, luz branca ou o azul da TV piscando. As portas têm lâmpada, e as barracas de palha, um varal de luzes coloridas.
 
-### 8. Marcos e acabamento
+### 8. Marcos e acabamento (pronta, esperando aprovação)
 
-Os marcos feitos à mão (igreja do morro, shopping, ferro-velho, píer) e o polimento final. A antena ficou pronta na entrega 7.
+Quatro lugares feitos à mão, em código, com gente e coisas para fazer. A antena ficou pronta na entrega 7. O nome do lugar aparece na tela, e a torre da igreja e a grua do shopping se veem de longe.
 
-No polimento entra também um ponto achado nos testes da entrega 7, que já existia antes dela: **trânsito** perto do Centro, onde de vez em quando uma fila trava por mais de meio minuto.
+**Igreja do morro e a escadaria**
+
+- A Igreja do Cruzeiro fica no **alto da Vila do Morro**, num adro de pedra com escada, bancos, cruzeiro, lanternas e bandeirinhas. Tem torre com sino, relógio (parado há anos) e vitral. Dá para entrar, assistir à missa, rezar no cruzeiro, olhar a vista e **puxar a corda do sino**, que também toca sozinho às 6h, ao meio-dia e às 18h.
+- Da avenida até lá em cima, os três becos viraram uma **escadaria pintada** de 128 degraus, com arco no pé de cada um.
+- O prédio antigo da igreja, no pé do morro, virou o salão comunitário.
+
+**Shopping "Em breve", no Centro**
+
+- Entrada de vidro com cobertura em arco, uma ala pronta e a outra **em obra**: concreto, tijolo, andaime, tapume pintado e a **grua** de 40 m.
+- Na frente, o estacionamento com vagas, postes altos e a guarita do Seu Nivaldo. Por enquanto só dá para ler o cartaz e conversar.
+
+**Ferro-Velho do Biu, no Distrito Industrial**
+
+- Portão de chapa, escritório, balança de caminhão, carcaças empilhadas, montes de sucata, pneus, um ônibus velho e o **guindaste de garra** com um carro pendurado.
+- De segunda a sábado, das 7h às 18h, dá para **separar sucata**: uma hora de trabalho, até três vezes por dia, por R$ 3 a R$ 9.
+
+**Píer da Praia do Sol**
+
+- 78 m de tablado de madeira sobre o mar, com lampiões, bancos, boias e um quiosque na ponta. Dá para sentar, olhar o mar, conversar com o Seu Tião e **pescar** (até três vezes por dia). Ele compra o peixe até as 20h.
+
+**Trânsito**
+
+- Resolvido o ponto achado na entrega 7: perto do Centro uma fila travava por mais de meio minuto. Quem perdia o verde perdia também a vez; agora ele passa primeiro no verde seguinte, e o cruzamento largo não espera mais quem já está saindo dele.
+
+**Como funciona por dentro**
+
+- O arquivo da cidade (`public/mapa/cidade.json`) não mudou, porque o jogo salvo depende dele. Os marcos são postos por cima, na hora de carregar, por `src/world/marcos/dados.ts`. Eles são desenhados junto com as casas do bloco, então não pesam mais no celular.
 
 ---
 
