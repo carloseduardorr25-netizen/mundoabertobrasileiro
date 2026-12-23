@@ -170,10 +170,10 @@ export class AudioManager {
   }
 
   /** Som curto. */
-  oneShot(kind: 'click' | 'flush' | 'door' | 'ignite' | 'drink' | 'horn' | 'horn2' | 'horn3' | 'bell' | 'bump', pos: THREE.Vector3): void {
+  oneShot(kind: 'click' | 'flush' | 'door' | 'ignite' | 'drink' | 'horn' | 'horn2' | 'horn3' | 'bell' | 'bump' | 'sino', pos: THREE.Vector3): void {
     if (!this.ctx) return;
     const ctx = this.ctx;
-    const att = this.attenuation(pos, kind.startsWith('horn') ? 45 : 14);
+    const att = this.attenuation(pos, kind === 'sino' ? 170 : kind.startsWith('horn') ? 45 : 14);
     if (att <= 0) return;
     const t = ctx.currentTime;
     const g = ctx.createGain();
@@ -198,6 +198,21 @@ export class AudioManager {
       g.gain.exponentialRampToValueAtTime(0.22 * att, t + 0.02);
       g.gain.setValueAtTime(0.22 * att, t + 0.4);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
+      return;
+    }
+    if (kind === 'sino') {
+      // sino de igreja: a batida e as notas que ficam soando
+      for (const [f, v, d] of [[262, 0.2, 4.2], [524, 0.16, 3.2], [628, 0.12, 2.4], [786, 0.1, 1.8], [1056, 0.08, 1.2], [1570, 0.05, 0.5]]) {
+        const o = ctx.createOscillator();
+        const gg = ctx.createGain();
+        o.frequency.value = f;
+        gg.gain.setValueAtTime(0.0001, t);
+        gg.gain.linearRampToValueAtTime(v * att, t + 0.006);
+        gg.gain.exponentialRampToValueAtTime(0.0005, t + d);
+        o.connect(gg).connect(this.master);
+        o.start(t);
+        o.stop(t + d + 0.05);
+      }
       return;
     }
     if (kind === 'bell') {

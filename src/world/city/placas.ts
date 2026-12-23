@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import dados from './letreiros.json';
 import type { DaCena } from './Buildings';
 import { comLuz } from './luz';
+import { placaSai } from '../marcos/dados';
 import { COL, Frame, LE_COR, Lista, PB, cor, type HeightFn, type PropColliders, type V3 } from './malha';
 
 /**
@@ -70,6 +71,7 @@ export function fachadasDoBloco(key: string): Map<number, NaFachada> {
     if (!q) m.set(a[i], (q = { placas: [], vira: false, bandeira: null, toldo: 0, varanda: null, alpendre: null, escada: null, sacadas: null, pintura: 0 }));
     const [t, x, y, z, w] = [a[i + 1], a[i + 2], a[i + 3], a[i + 4], a[i + 5]];
     if (t === PLACA) {
+      if (placaSai(key, a[i])) continue;
       q.placas[y] = x;
       q.vira = !!w;
     } else if (t === BANDEIRA) q.bandeira = { arte: x, lado: y };

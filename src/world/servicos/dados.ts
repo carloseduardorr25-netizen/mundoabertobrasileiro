@@ -3,6 +3,7 @@ import { hoursText, isOpenNow, nextOpening, type PlaceHours } from '../../econom
 import type { CityData } from '../city/CityData';
 import { fachadasDoBloco, grande } from '../city/placas';
 import { sorteio } from '../dentro/texturas';
+import { SAI_DA_ENTRADA, servicoNoMarco } from '../marcos/dados';
 import casas from '../city/servicos.json';
 import textos from '../../data/servicos.json';
 
@@ -129,7 +130,10 @@ export const ILHA = 140;
 
 /** Os 141 serviços da cidade, com a porta de cada um. */
 export function servicosDaCidade(data: CityData): Servico[] {
-  return (casas as [number, string, string, string, number, number, string?, number?][]).map(([id, tipo, nome, regiao, X, Z, bloco, indice]) => {
+  return (casas as [number, string, string, string, number, number, string?, number?][]).map(([id, tipo, nome, regiao, X0, Z0, bloco0, indice0]) => {
+    // (a igreja do morro subiu para o alto: ver marcos/dados.ts)
+    const marco = servicoNoMarco(id, data.ox, data.oz);
+    const [X, Z, bloco, indice] = marco ? [marco.x, marco.z, marco.bloco, marco.casa] : [X0, Z0, bloco0, indice0];
     const r = sorteio(id * 7919 + 13);
     const portas: PortaDaRua[] = [];
     let predio: Servico['predio'] = null;
@@ -143,7 +147,9 @@ export function servicosDaCidade(data: CityData): Servico[] {
       predio = { largura: w, fundo: d, andares: Math.max(1, cs[k + 15]) };
       const [c, s] = [Math.cos(ang), Math.sin(ang)];
       for (const [v, largura, altura, vao] of vaos(cs, k, na?.placas ?? [], !!na?.vira)) {
-        portas.push({ x: x + (c * d) / 2 - s * v, y: cs[k + 5] / 100 - data.y0, z: z + (s * d) / 2 + c * v, ang, largura, altura, vao });
+        // (a entrada de vidro do shopping sai para a frente do prédio)
+        const f = d / 2 + (tipo === 'shopping' ? SAI_DA_ENTRADA : 0);
+        portas.push({ x: x + c * f - s * v, y: cs[k + 5] / 100 - data.y0, z: z + s * f + c * v, ang, largura, altura, vao });
       }
     }
     const ilha = id === ILHA ? data.lagoa?.restaurante : null;

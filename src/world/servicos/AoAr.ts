@@ -709,7 +709,7 @@ export class AoAr {
   private shopping(s: Servico): void {
     const p = s.portas[0];
     if (!p) return;
-    this.ponto(s.nome, new THREE.Vector3(p.x + Math.cos(p.ang) * 0.4, p.y + 1.2, p.z + Math.sin(p.ang) * 0.4), 2.6, () => [
+    this.ponto(s.nome, new THREE.Vector3(p.x + Math.cos(p.ang) * 0.6, p.y + 1.2, p.z + Math.sin(p.ang) * 0.6), 2.6, () => [
       { label: 'Ler o cartaz', run: () => this.ctx.hud.toast(sorteia(['"EM BREVE: grande inauguração! 80 lojas, cinema e praça de alimentação."', '"Estamos contratando! Deixe seu currículo na portaria." ...a portaria tá fechada.', 'Pelo vidro dá pra ver a escada rolante ainda no plástico.']), 5) },
     ]);
   }

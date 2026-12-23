@@ -27,6 +27,7 @@ export function casasComPorta(data: CityData, x0: number, z0: number, x1: number
     const [ox, oz] = data.blockOrigin(bx, bz);
     if (ox > x1 || oz > z1 || ox + data.blockSize < x0 || oz + data.blockSize < z0) continue;
     for (let k = 0; k + REC <= cs.length; k += REC) {
+      if (!cs[k + 3]) continue;
       const x = ox + cs[k] / 10;
       const z = oz + cs[k + 1] / 10;
       if (x < x0 || x > x1 || z < z0 || z > z1) continue;

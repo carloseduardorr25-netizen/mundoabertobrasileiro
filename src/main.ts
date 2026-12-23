@@ -55,6 +55,8 @@ import { carregaPlacas } from './world/city/placas';
 import { Heliponto } from './world/city/Heliponto';
 import { Lagoa } from './world/city/Lagoa';
 import { Cachoeiras } from './world/natureza/Cachoeiras';
+import { luzesDosMarcos, marcoEm } from './world/marcos';
+import { Marcos } from './world/marcos/Uso';
 import { Serra } from './world/natureza/Serra';
 import { Luzinhas } from './world/natureza/Luzinhas';
 import { Longe } from './world/natureza/Longe';
@@ -179,7 +181,7 @@ async function start(): Promise<void> {
   const lagoa = new Lagoa(builder, city);
   const heliponto = new Heliponto(builder, city);
   const serra = new Serra(builder, city);
-  const outrasLuzes = [...lagoa.lampadas, ...heliponto.lampadas, ...serra.lampadas];
+  const outrasLuzes = [...lagoa.lampadas, ...heliponto.lampadas, ...serra.lampadas, ...luzesDosMarcos(cityData)];
   city.iluminar(outrasLuzes);
   const luzinhas = new Luzinhas(scene, cityData, outrasLuzes, serra.vermelhas);
   const longe = new Longe(scene, cityData);
@@ -388,7 +390,8 @@ async function start(): Promise<void> {
       openMap();
     },
   });
-  bigMap.servicos = noMapaGrande(servicos.lista, clock);
+  const marcos = new Marcos(ctx, { data: cityData, scene, ficha: servicos.ficha });
+  bigMap.servicos = [...noMapaGrande(servicos.lista, clock), ...marcos.noMapa];
   const moradores = new Moradores(ctx, {
     campos: aoAr.campos,
     city, garage, transito: traffic, camera, celular: touch, servicos: servicos.lista,
@@ -918,6 +921,7 @@ async function start(): Promise<void> {
     cachoeiras.update(camera, renderer.domElement.height);
     serra.update(camera.position);
     mar?.update(camera.position, (scene.fog as THREE.Fog).far + 20);
+    marcos.update(dt);
     praia?.update(camera.position, (scene.fog as THREE.Fog).far);
     minimap.update(real, p.x, p.z, cam.yaw, drv ? drv.heading : player.facing, drv ? Math.abs(drv.speed) : bus ? bus.v : player.flying ? player.speed : 0, alt);
 
@@ -956,6 +960,8 @@ async function start(): Promise<void> {
   function lugarDe(x: number, z: number): string {
     const zone = info.zones.find((q) => x >= q.minX && x <= q.maxX && z >= q.minZ && z <= q.maxZ);
     if (zone) return zone.name;
+    const marco = marcoEm(x, z);
+    if (marco) return marco;
     const hit = cityData.viaAt(x, z, 1.5);
     const reg = cityData.regionAt(x, z);
     const rua = hit ? nomeDaVia(hit.via) : '';

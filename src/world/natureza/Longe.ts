@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { torresAoLonge } from '../marcos';
 import type { CityData } from '../city/CityData';
 import { comLuz } from '../city/luz';
 import { cor } from '../city/malha';
@@ -249,6 +250,7 @@ export class Longe {
     const [ox, oz] = data.blockOrigin(bx, bz);
     const out: number[] = [];
     for (let k = 0; k + REC <= r.length; k += REC) {
+      if (!r[k + 3]) continue;
       const [x, z] = [ox + r[k] / 10, oz + r[k + 1] / 10];
       const tel = r[k + 8];
       const piso = r[k + 5] / 100 - data.y0;
@@ -267,6 +269,8 @@ export class Longe {
       const hip = tel === T_QUATRO || tel === T_PALHA ? Math.min(0.5, d / w / 2) : 0;
       out.push(x, base, z, ang, d, h, w, sobe / h, p.getHex(), t.getHex(), hip, h / Math.max(1, r[k + 15]) > 5 ? 0 : 1, n.janelas, n.branca);
     }
+    // as torres dos marcos também se veem de longe
+    for (const t of torresAoLonge(`${bx},${bz}`)) out.push(t.x, t.y, t.z, t.ang, t.d, t.h, t.w, t.sobe / t.h, cor(t.cor).getHex(), cor(t.telha).getHex(), t.sobe ? Math.min(0.5, t.d / t.w / 2) : 0, 0, 0, 0);
     return new Float32Array(out);
   }
 

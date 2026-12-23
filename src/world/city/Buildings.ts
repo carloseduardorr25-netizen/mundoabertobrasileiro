@@ -8,6 +8,8 @@ import type { CityData } from './CityData';
 import { EIXO_ESCALA, COL, Frame, LE_COR, cor, LF, PB, UV_ESCALA, UV_FOLHA, rng, xz, type HeightFn, type LivreFn, type PropColliders, type V3 } from './malha';
 import { MURO_REC, muro, pontasDosMuros, type MurosDoBloco } from './muros';
 import { LARGA, LT, fachadasDoBloco, grande, placasEmPe, poeBandeira, poePintura, poePlaca, murosAbertos, type NaFachada } from './placas';
+import { marcoDaCasa } from '../marcos/dados';
+import type { Onde } from '../marcos/pecas';
 import { MURETA, alpendre, escada, sacada, varanda, type Obra } from './varandas';
 
 /**
@@ -198,6 +200,7 @@ export function casasComLuz(data: CityData): Lampada[] {
     const [bx, bz] = key.split(',').map(Number);
     const [ox, oz] = data.blockOrigin(bx, bz);
     for (let k = 0; k + REC <= r.length; k += REC) {
+      if (!r[k + 3]) continue;
       const [x, z] = [ox + r[k] / 10, oz + r[k + 1] / 10];
       const n = noiteEm(data, x, z);
       const a = r[k + 2] / 1000;
@@ -904,7 +907,7 @@ const PAUSA_MUROS = 80;
 const PAUSA_ARVORES = 12;
 
 /** O que mais entra na malha do bloco (semáforos, pontos de ônibus): recebe quem escolhe o pedaço pela posição. */
-export type ExtrasDoBloco = (onde: (x: number, z: number) => { b: PB; d: PB; coll: PropColliders; sombra: Sombra }) => void;
+export type ExtrasDoBloco = (onde: (x: number, z: number) => Onde) => void;
 
 export function* montaBloco(src: PropSource, tab: PropTable, cols: THREE.Color[], ox: number, oz: number, size: number, y0: number, heightAt: HeightFn, livre: LivreFn, key: string, noite: (x: number, z: number) => Noite, extra?: ExtrasDoBloco): Generator<void, BlockProps> {
   const b = new PB();
@@ -918,10 +921,12 @@ export function* montaBloco(src: PropSource, tab: PropTable, cols: THREE.Color[]
   const cs = src.casas ?? [];
   const centros: number[] = [];
   for (let k = 0; k + REC <= cs.length; k += REC) {
+    if (!cs[k + 3]) continue;
     const x = ox + cs[k] / 10;
     const z = oz + cs[k + 1] / 10;
     centros.push(x, z);
-    casa(ped(x, z), cs, k, ox, oz, y0, cols, heightAt, livre, naFachada.get(k / REC), noite(x, z));
+    // (os marcos são desenhados à mão, no lugar da casa)
+    if (!marcoDaCasa(key, k / REC)) casa(ped(x, z), cs, k, ox, oz, y0, cols, heightAt, livre, naFachada.get(k / REC), noite(x, z));
     if ((k / REC) % PAUSA_CASAS === PAUSA_CASAS - 1) yield;
   }
   placasEmPe(key, ox, oz, lt, heightAt, ped);

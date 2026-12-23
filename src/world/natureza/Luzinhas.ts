@@ -119,6 +119,7 @@ export class Luzinhas {
       const [bx, bz] = key.split(',').map(Number);
       const [ox, oz] = data.blockOrigin(bx, bz);
       for (let k = 0; k + REC <= r.length; k += REC) {
+        if (!r[k + 3]) continue;
         const [x, z] = [ox + r[k] / 10, oz + r[k + 1] / 10];
         const n = noiteEm(data, x, z);
         const andares = Math.max(1, r[k + 15]);

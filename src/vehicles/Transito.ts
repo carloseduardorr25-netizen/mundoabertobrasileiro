@@ -146,8 +146,10 @@ export class Carro {
   readonly raio: number;
   /** Jeito de dirigir: 0,85 (devagar) a 1,1 (apressado). */
   jeito = 0.86 + Math.random() * 0.24;
-  /** Há quanto tempo está parado (s), e parado por causa de quem joga. */
+  /** Há quanto tempo está parado (s) sem ser pelo sinal fechado, e parado por causa de quem joga. */
   espera = 0;
+  /** Parado no sinal fechado, ou atrás de quem está. */
+  naFila = false;
   preso = 0;
   buzinou = 0;
   freia = false;
@@ -703,16 +705,19 @@ export class Transito {
     for (const o of dentro) {
       if (o === c) continue;
       const op = o.pecas.find((q) => q.curva?.no === no && q.livre && q.ini + q.comp > o.d - o.tras);
-      if (op && this.rede.cruzam(cv, op.curva!) && !(paciencia && o.v < 0.1 && o.espera > 8) && this.aindaCruza(cv, o, op)) return 'cruzamento ocupado';
+      if (op && this.rede.cruzam(cv, op.curva!) && !(paciencia && o.v < 0.1 && o.espera > 8) && this.aindaCruza(c, falta, cv, o, op)) return 'cruzamento ocupado';
     }
     // quem vem na rua maior (ou de frente, na conversão à esquerda) passa antes
     if (!paciencia) {
       const minha = this.rede.trechos[cv.de >> 1].classe;
       const meu = (falta + cv.comp + c.tras) / Math.max(3.5, c.v * 0.8);
       for (const o of this.cars) {
-        if (o === c || o.v < 1) continue;
+        // (e quem já esperou demais, com o sinal aberto para ele)
+        const cansou = o.espera > 14 && o.v < 0.3 && (o.motivo === 'cruzamento ocupado' || o.motivo === 'dá a vez');
+        if (o === c || (o.v < 1 && !cansou)) continue;
         const op = o.pecas.find((q) => q.curva?.no === no && q.ini + 1 > o.d);
         if (!op?.curva || op.livre || !this.rede.cruzam(cv, op.curva)) continue;
+        if (cansou) return 'dá a vez';
         const chega = (op.ini - o.d) / Math.max(o.v, 3);
         if (chega > meu + 0.6 || chega > 6) continue;
         if (b) {
@@ -733,10 +738,18 @@ export class Transito {
   }
 
   /** O que falta para `o` atravessar ainda passa pelo caminho `cv`? */
-  private aindaCruza(cv: Curva, o: Carro, op: Peca): boolean {
+  private aindaCruza(c: Carro, falta: number, cv: Curva, o: Carro, op: Peca): boolean {
+    // quem vai andando livre já terá saído de lá quando este chegar? (os cruzamentos do Centro são largos)
+    const livre = o.v > 2.5 && (!o.motivo || (o.motivo === 'da frente' && !!o.atras && o.atras.v > 2)) && o.d + o.frente > op.ini;
     for (let s = Math.max(0, o.d - o.tras - op.ini); s <= op.comp; s += 1.5) {
       op.curva!.em(s, Q);
-      for (let i = 0; i < cv.x.length; i++) if ((cv.x[i] - Q.x) ** 2 + (cv.z[i] - Q.z) ** 2 < 2.5 ** 2) return true;
+      const sai = livre ? (op.ini + s + o.tras + 1.5 - o.d) / (o.v * 0.9) + 0.7 : Infinity;
+      for (let i = 0; i < cv.x.length; i++) {
+        if ((cv.x[i] - Q.x) ** 2 + (cv.z[i] - Q.z) ** 2 >= 2.5 ** 2) continue;
+        // o mais cedo que o nariz deste pode chegar ali
+        const ate = Math.max(0, falta + cv.l[i] - 1.5);
+        if ((Math.sqrt(c.v * c.v + 2 * c.acel * ate) - c.v) / c.acel < sai) return true;
+      }
     }
     return false;
   }
@@ -865,7 +878,10 @@ export class Transito {
     if (c.v < 0.05 && a <= 0) c.v = 0;
     const anda = Math.min(c.v * dt, livre < Infinity && vf < 0.3 ? Math.max(0, livre) : Infinity);
     c.d += anda;
-    c.espera = c.v < 0.3 && c.motivo !== 'vermelho' && c.motivo !== 'ponto' && !c.noPonto ? c.espera + dt : 0;
+    // (no sinal fechado a conta para, mas não volta a zero: quem perdeu o verde passa primeiro no próximo)
+    const daFrente = o.b?.dono;
+    c.naFila = c.v < 0.3 && (c.motivo === 'vermelho' || (c.motivo === 'da frente' && daFrente instanceof Carro && (daFrente.naFila || daFrente.noPonto)));
+    c.espera = c.v >= 0.3 || c.motivo === 'ponto' || c.noPonto ? 0 : c.naFila ? c.espera : c.espera + dt;
     if (c.ignora && c.d > c.ignoraAte) c.ignora = null;
     this.desviar(c, o);
     this.voltaParaAFaixa(c);
