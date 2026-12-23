@@ -296,7 +296,11 @@ export class Lagoa {
       k.caixa('liso', [0.24, 0.14, 0.44], [l[0], y + 3.0, l[2]], COL.lampada, { ang, colide: false, baixo: true, glow: 1 });
       this.lampadas.push({ x: l[0], z: l[2], r: 13, k: 1 });
     }
-    if (p.id === 'cais') this.barraca(b, k, P, h, city, ang);
+    if (p.id === 'cais') {
+      // (o cais já tem a placa grande da cidade na entrada)
+      this.barraca(b, k, P, h, city, ang);
+      return;
+    }
     // placa na entrada, virada para quem chega por terra
     const [ex, , ez] = P(-0.4, h + 0.9, 0);
     const chao = city.data.heightAt(ex, ez);

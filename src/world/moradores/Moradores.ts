@@ -172,9 +172,11 @@ export class Moradores {
     const { clock } = this.ctx;
     const w = pesos(this.aqui(x, z), clock.hour, clock.weekday);
     const usados = new Set(this.gente.map((p) => p.visual));
+    // (dois iguais lado a lado, nunca)
+    const perto = new Set(this.gente.filter((p) => Math.hypot(p.x - x, p.z - z) < 16).map((p) => p.visual));
     // cada peso se divide entre os visuais daquele jeito; quem já está na rua quase não se repete
     const l = VISUAIS.map((q) => (filtro && !filtro(q.quem) ? 0 : w[q.quem] / VISUAIS.filter((o) => o.quem === q.quem).length));
-    const f = l.map((q, i) => q * (usados.has(i) ? 0.12 : 1));
+    const f = l.map((q, i) => q * (perto.has(i) ? 1e-6 : usados.has(i) ? 0.12 : 1));
     let r = Math.random() * f.reduce((a, b) => a + b, 0);
     for (let i = 0; i < f.length; i++) if ((r -= f[i]) <= 0) return i;
     return 0;
@@ -318,10 +320,9 @@ export class Moradores {
       const largo = n.via.calcada && (n.via.largura - n.via.pista) / 2 > 1.6;
       if (quem !== 'corrida' && largo && Math.random() < 0.16 && this.gente.length + 2 <= this.max) {
         // dupla de papo, um de frente para o outro
-        const b = this.sorteiaVisual(Q.x, Q.z, (q) => q !== 'corrida');
         const u = { x: Q.dx * 0.42, z: Q.dz * 0.42 };
         this.poe({ via: n.via, s: n.s, x: Q.x - u.x, z: Q.z - u.z, rumo: Math.atan2(u.x, u.z), modo: 'conversa', fora, foraAlvo: fora }, visual);
-        this.poe({ via: n.via, s: n.s, x: Q.x + u.x, z: Q.z + u.z, rumo: Math.atan2(-u.x, -u.z), modo: 'conversa', fora, foraAlvo: fora }, b);
+        this.poe({ via: n.via, s: n.s, x: Q.x + u.x, z: Q.z + u.z, rumo: Math.atan2(-u.x, -u.z), modo: 'conversa', fora, foraAlvo: fora }, this.sorteiaVisual(Q.x, Q.z, (q) => q !== 'corrida'));
         return true;
       }
       const v = quem === 'corrida' ? 2.6 + Math.random() * 0.6 : (quem === 'idoso' ? 0.8 : 1.15) + Math.random() * 0.35;

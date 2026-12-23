@@ -772,9 +772,9 @@ const acougue: Tipo = {
     p.movel(2.1, -3.9, 0, [1.4, 1.0, 0.7], () => { balcao(m, 1.4, 0.7, 0.98, ['azulejo', '#ffffff'], ['inox', INOX]); m.em(0, 0.98, 0, 0, () => balanca(m, '#d9dde0')); });
     const quem = dono(p, 0.9, -4.75, AVENTAL('#a3271b'));
     fala(p, 0.7, -3.4, () => (quem.aqui ? [{ label: 'Comprar', run: abre }] : []));
-    p.poe(-0.4, -D + 0.5, 0, () => ganchos(m, 4.2, 2.55));
+    p.poe(-0.4, -D + 0.5, 0, () => ganchos(m, 4.2, 2.38));
     p.movel(-1.6, -D + 0.5, 0, [1.3, 0.9, 0.7], () => { m.mat('madeira'); m.cilindro(0.42, 0.42, 0.85, [0, 0, 0], '#b98a55', { lados: 16, corTampa: '#d9b27a' }); m.mat('liso', 0, { brilho: 0.6 }); m.bloco([0.3, 0.02, 0.1], [0.05, 0.86, 0.05], '#d9dde0', { tapa: false }); });
-    p.placa(['PICANHA • ACÉM • COSTELA', 'LINGUIÇA CASEIRA • FRANGO'], 2.8, 0.6, 0.6, 2.75, -D + 0.02, 0, '#a3271b', '#ffffff');
+    p.placa(['PICANHA • ACÉM • COSTELA', 'LINGUIÇA CASEIRA • FRANGO'], 2.6, 0.55, 0.6, 2.86, -D + 0.02, 0, '#a3271b', '#ffffff');
     p.placa(['HOJE TEM', 'CARNE DE SOL', 'COSTELA PRO FEIJÃO'], 1.1, 0.62, W / 2 - 0.02, 1.8, -2.0, -PI / 2, '#ffffff', '#a3271b');
     quadros(p, [[QUADRO.santo, -W / 2 + 0.01, 1.8, -1.8, PI / 2, 0.4, 0.5]]);
     p.fregues(-1.2, -2.9, PI, 'olha');
