@@ -326,8 +326,29 @@ def main():
         usados.setdefault(a, []).append((h['x'], h['z']))
         h['serv'] = tipo
 
+    # (entrega 6) comércio que não achou prédio no lote dele fica com uma das lojas mais perto (a placa é trocada lá embaixo)
+    adota = {}
+    for s in [q for q in sem_predio if q['tipo'] in SUB and q['tipo'] not in EM_PE and q['tipo'] not in OFICIAL]:
+        x, z = s['pos']
+        perto = [n for n, h in enumerate(casas) if n not in feito and n not in adota and h['fach'] in ('comercio', 'vitrine') and h['w'] < 13
+                 and math.hypot(h['x'] - x, h['z'] - z) < 160]
+        if perto:
+            n = min(perto, key=lambda n: math.hypot(casas[n]['x'] - x, casas[n]['z'] - z))
+            adota[n] = s
+            sem_predio.remove(s)
+            continue
+        # (sem loja por perto: uma casa térrea vira comércio)
+        perto = [n for n, h in enumerate(casas) if n not in feito and h['fach'] in ('casa', 'garagem') and h['w'] >= 4.5 and h['andares'] == 1 and h['alt'] < 3.8
+                 and math.hypot(h['x'] - x, h['z'] - z) < 160]
+        if perto:
+            n = min(perto, key=lambda n: math.hypot(casas[n]['x'] - x, casas[n]['z'] - z))
+            feito[n] = (s, arte(s['nome'], SUB[s['tipo']], DESENHO[s['tipo']], estilo_de(s['regiao'], s['tipo'])))
+            casas[n]['serv'] = s['tipo']
+            sem_predio.remove(s)
+            print('vira comércio', s['nome'], casas[n]['fach'], round(casas[n]['w'], 1), 'a', round(math.hypot(casas[n]['x'] - x, casas[n]['z'] - z)), 'm')
+
     # onde funciona cada serviço (entrega 6): o prédio dele (bloco e número da casa), ou só o lugar
-    onde = {s['id']: (casas[n]['k'], casas[n]['i'], n) for n, (s, _) in feito.items()}
+    onde = {s['id']: (casas[n]['k'], casas[n]['i'], n) for n, s in [(n, s) for n, (s, _) in feito.items()] + list(adota.items())}
     lista = []
     for s in c['servicos']:
         k = onde.get(s['id'])
@@ -337,7 +358,7 @@ def main():
     if '--servicos' in sys.argv:
         for s in c['servicos']:
             h = casas[onde[s['id']][2]] if s['id'] in onde else None
-            print(s['id'], s['tipo'], s['nome'], '|', (h['fach'], h['tel'], h['andares'], 'bits', h['bits'], round(h['w'], 1), round(h['d'], 1), 'alt', h['alt'], 'piso', h['piso']) if h else 'sem prédio')
+            print(s['id'], s['tipo'], s['nome'], h and h['reg'], '|', (h['fach'], h['tel'], h['andares'], 'bits', h['bits'], round(h['w'], 1), round(h['d'], 1), 'alt', h['alt'], 'piso', h['piso']) if h else 'sem prédio')
         return
 
     # ---------------------------------------------------------------- as outras lojas
@@ -515,9 +536,12 @@ def main():
 
     for n, h in enumerate(casas):
         # o muro (ou a grade) abre na largura da loja: a porta dela dá direto na calçada
-        if h['lojas'] and (h['fach'] in ('comercio', 'vitrine') or (h['fach'] == 'predio' and h['bits'] & 2)):
-            hv = h['w'] / 2
-            livre = planta(h, h['d'] / 2 + 0.15, h['d'] / 2 + 14, -hv - 0.1, hv + 0.1)
+        # (entrega 6) os serviços em galpão, prédio ou casa também abrem, só na frente da porta
+        loja = h['lojas'] and (h['fach'] in ('comercio', 'vitrine') or (h['fach'] == 'predio' and h['bits'] & 2))
+        servico = n in feito and feito[n][0]['tipo'] not in OFICIAL
+        if loja or servico:
+            hv = h['w'] / 2 if loja else min(h['w'] / 2, 4.5)
+            livre = planta(h, h['d'] / 2 + 0.15, h['d'] / 2 + (14 if loja else 45), -hv - 0.1, hv + 0.1)
             lote = h['lote'] and pol[lotes.index(h['lote'])].buffer(0.6)
             vx, vz = -math.sin(h['ang']), math.cos(h['ang'])
             for j in arv_segs.query(livre, 'intersects'):
@@ -532,6 +556,14 @@ def main():
         if 'livre' in h:
             for j in arv_segs.query(h['livre'], 'intersects'):
                 total['muros abertos na escada'] += abre(int(j), h['livre'])
+
+    for n, s in adota.items():
+        h = casas[n]
+        a = arte(s['nome'], SUB[s['tipo']], DESENHO[s['tipo']], estilo_de(s['regiao'], s['tipo']), s['tipo'] in GRANDE)
+        for q in itens[h['k']]:
+            if q[0] == h['i'] and q[1] == L_PLACA:
+                print('troca a placa', artes[q[2]]['nome'], '->', s['nome'], h['fach'], round(h['w'], 1), 'a', round(math.hypot(h['x'] - s['pos'][0], h['z'] - s['pos'][1])), 'm')
+                q[2] = a
 
     # ---------------------------------------------------------------- placas em pé
     vias = [LineString(p) for p in _linhas(m)]

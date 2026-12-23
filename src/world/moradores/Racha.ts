@@ -180,6 +180,14 @@ export class Racha {
         j.x = THREE.MathUtils.clamp(j.x + j.vx * dt, -hx, hx);
         j.z = THREE.MathUtils.clamp(j.z + j.vz * dt, -hz, hz);
         j.chutou -= dt;
+        // o goleiro segura a bola e repõe no meio
+        if (goleiro && b.y < 1.9 && longeBola(j) < 0.75 && j.chutou < 0 && Math.random() < 0.8) {
+          j.chutou = 1.2;
+          b.vx = t * -(5 + Math.random() * 3);
+          b.vz = (Math.random() - 0.5) * 6;
+          b.vy = 2.5 + Math.random() * 2;
+          continue;
+        }
         if (naBola && this.espera < 0 && j.chutou < 0 && longeBola(j) < 0.6 && b.y < 0.6) {
           j.chutou = 0.7;
           // perto do gol chuta; senão toca para alguém do time que está na frente
@@ -187,7 +195,7 @@ export class Racha {
           const falta = Math.abs(alvoX - b.x);
           const outro = time.filter((o) => o !== j)[Math.floor(Math.random() * (time.length - 1))];
           const chuta = falta < c.comprido * 0.38 || !outro || Math.random() < 0.15;
-          const [tx, tz] = chuta ? [alvoX, (Math.random() - 0.5) * c.gol * 1.7] : [outro.x + (alvoX > 0 ? 2 : -2), outro.z];
+          const [tx, tz] = chuta ? [alvoX, (Math.random() - 0.5) * c.gol * 2.6] : [outro.x + (alvoX > 0 ? 2 : -2), outro.z];
           const [fx, fz] = [tx - b.x, tz - b.z];
           const f = Math.hypot(fx, fz) || 1;
           const forca = chuta ? 11 : Math.min(9, 3.2 + f * 0.8);

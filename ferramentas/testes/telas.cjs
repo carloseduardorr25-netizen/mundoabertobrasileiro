@@ -1,12 +1,15 @@
 // Passa por todas as telas do jogo num tamanho de celular, tira um print de cada uma e confere se
 // algum botão, cartão ou texto cobre outro, sai da tela ou não cabe.
-// uso: node telas.cjs [largura altura] [escala]
+// uso: node telas.cjs [largura altura] [escala] [servicos]
 //      sem nada: 809 317, a área que sobra para o jogo dentro do aplicativo num celular deitado
+//      com "servicos" no fim: só as telas dos serviços da cidade (interior, bico, barco, informação, mapa)
 const { chromium } = require('playwright');
 const SAIDA = process.env.SAIDA || require('os').tmpdir(); // onde ficam os prints
-const [w = '809', h = '317', escala = '1'] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const servicos = args.at(-1) === 'servicos' && !!args.pop();
+const [w = '809', h = '317', escala = '1'] = args;
 const NO_JOGO = ['.minimap', '.hud-top-left', '.hud-top-right', '.tbtn', '.hud-needs', '.hud-vehicle', '.hud-work', '.hud-toast.show', '.medidor', '.hud-ponto'];
-const NO_MAPA = ['.bm-title', '.bm-hint', '.bm-close', '.bm-tools button', '.bm-info.show'];
+const NO_MAPA = ['.bm-title', '.bm-hint', '.so-serv', '.bm-close', '.bm-tools button', '.bm-info.show'];
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = await browser.newContext({ viewport: { width: +w, height: +h }, deviceScaleFactor: +escala, isMobile: true, hasTouch: true });
@@ -78,6 +81,72 @@ const NO_MAPA = ['.bm-title', '.bm-hint', '.bm-close', '.bm-tools button', '.bm-
     }, [seletor, botoes]));
   };
 
+  const fim = async () => {
+    console.log('erros', erros);
+    console.log(ruins || erros.length ? `FALHOU (${ruins} telas)` : 'tudo certo');
+    await browser.close();
+    process.exit(ruins || erros.length ? 1 : 0);
+  };
+  const vai = (x, z) => E(([a, b]) => { const g = window.__game, V = g.player.position.constructor; g.player.teleport(new V(a, g.cityData.pisoEm(a, b) + 1.2, b)); g.cam.yaw = 0; g.cam.snap(); }, [x, z]);
+  const fecha = () => E(() => [...document.querySelectorAll('.panel .leave, .panel .panel-close')].find((b) => b.getClientRects().length)?.click());
+
+  if (servicos) {
+    await page.tap('#hud-overlay');
+    await espera(1200);
+    await E(() => { const g = window.__game; g.needs.update = () => {}; g.clock.minutes = (2 * 24 + 12) * 60; g.hud.fade = (texto, depois) => depois(); });
+    /** Faz a ação de rótulo que casa com `re`, entre o que dá para usar agora. */
+    const usa = (re) => E((re) => {
+      const ix = window.__game.ix;
+      for (const i of ix.cena?.itens ?? ix.list) for (const a of i.actions()) if (new RegExp(re).test(a.label)) { a.run(); return true; }
+      return false;
+    }, re);
+    for (const [id, nome] of [[23, 'loja'], [33, 'hospital'], [140, 'ilha'], [16, 'hotel']]) {
+      await E((id) => { const g = window.__game, s = g.servicos.lista.find((q) => q.id === id), p = s.portas[0]; g.servicos.interiores.larga(); g.player.teleport(g.player.position.clone().set(p.x, p.y + 1.2, p.z)); g.servicos.interiores.entra(s, p); }, id);
+      await espera(1500);
+      if (!(await E(() => !!window.__game.servicos.interiores.dentro))) diz(`${nome}-dentro`, ['não entrou']);
+      await confere(`${nome}-dentro`, NO_JOGO);
+      if (id !== 33 && (await usa(id === 140 ? 'cardápio|^Pedir' : id === 16 ? '^Pedir um quarto' : '^Comprar'))) {
+        await espera(500);
+        await cabe(`${nome}-painel`, '.panel-box', []);
+        await fecha();
+        await espera(300);
+      } else if (id !== 33) diz(`${nome}-painel`, ['não achou a ação']);
+      if (await usa('bicos$')) {
+        await espera(400);
+        await cabe(`${nome}-bicos`, '.panel-box', []);
+        if (id === 23) {
+          await E(() => [...document.querySelectorAll('.escolha button')].find((b) => b.textContent === 'Topar')?.click());
+          await espera(900);
+          if (!(await E(() => document.querySelector('.hud-work').classList.contains('show')))) diz('cartão do bico', ['não apareceu']);
+          await confere('bico', NO_JOGO);
+        } else await fecha();
+        await espera(300);
+      } else diz(`${nome}-bicos`, ['não achou o bico']);
+    }
+    await E(() => { const g = window.__game; g.servicos.interiores.sai(); });
+    await espera(600);
+    await E(() => { const g = window.__game, i = g.ix.list.find((q) => q.name === 'Seu Zequinha'); g.player.teleport(g.player.position.clone().set(i.pos.x + 1, i.pos.y + 1, i.pos.z)); });
+    await espera(3000);
+    if (await usa('^Alugar um barco')) { await espera(400); await cabe('barcos', '.panel-box', []); await fecha(); await espera(300); } else diz('barcos', ['não achou o barqueiro']);
+    await vai(884, 33);
+    await espera(4000);
+    await E(() => { const M = window.__game.moradores, p = M.lista.find((q) => q.modo !== 'sentado'); M.informa(p); });
+    await espera(400);
+    await cabe('informacao', '.panel-box', []);
+    await fecha();
+    await espera(300);
+    await E(() => window.__game.input.press('KeyM'));
+    await espera(1000);
+    await E(() => document.querySelector('.bm-serv').click());
+    await espera(500);
+    await confere('mapa-servicos', NO_MAPA);
+    const [mx, my] = await E(() => { const c = document.querySelector('.bigmap canvas').getBoundingClientRect(); return [c.width / 2 + 60, c.height / 2 + 10]; });
+    await page.touchscreen.tap(mx, my);
+    await espera(500);
+    await confere('mapa-servicos-marca', NO_MAPA);
+    await fim();
+  }
+
   await espera(600);
   await cabe('inicio', '.overlay-box', ['.ov-ir']);
   await page.tap('#hud-overlay');
@@ -119,14 +188,12 @@ const NO_MAPA = ['.bm-title', '.bm-hint', '.bm-close', '.bm-tools button', '.bm-
   await confere('carro', NO_JOGO);
   await E(() => window.__game.car.leave());
   await espera(400);
-  const vai = (x, z) => E(([a, b]) => { const g = window.__game, V = g.player.position.constructor; g.player.teleport(new V(a, 1.35, b)); g.cam.yaw = 0; g.cam.snap(); }, [x, z]);
   await vai(30.5, -13);
   await espera(1800);
   await confere('bodega', NO_JOGO);
   await E(() => { for (const it of window.__game.ix.list) { const a = it.name === 'Seu Zé' && it.actions().find((q) => /^Comprar/.test(q.label)); if (a) { a.run(); return; } } });
   await espera(400);
   await cabe('compras', '.panel-box', ['.panel-close', '.leave']);
-  const fecha = () => E(() => [...document.querySelectorAll('.panel .leave')].find((b) => b.getClientRects().length)?.click());
   await fecha();
   await espera(300);
   // (a sacola cheia: a lista rola)
@@ -161,8 +228,5 @@ const NO_MAPA = ['.bm-title', '.bm-hint', '.bm-close', '.bm-tools button', '.bm-
   await page.touchscreen.tap(...(await E(() => window.__meio)));
   await espera(500);
   await confere('mapa-marca', NO_MAPA);
-  console.log('erros', erros);
-  console.log(ruins || erros.length ? `FALHOU (${ruins} telas)` : 'tudo certo');
-  await browser.close();
-  process.exit(ruins || erros.length ? 1 : 0);
+  await fim();
 })();
