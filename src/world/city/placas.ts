@@ -241,6 +241,16 @@ export function placasEmPe(key: string, ox: number, oz: number, lt: LT, heightAt
   }
 }
 
+let pintada: HTMLImageElement | null = null;
+
+/** Busca a imagem das placas junto com o mapa, para nenhuma aparecer em branco. */
+export async function carregaPlacas(): Promise<void> {
+  const img = new Image();
+  img.src = `${import.meta.env.BASE_URL}mapa/letreiros.webp`;
+  await img.decode();
+  pintada = img;
+}
+
 /** A imagem das placas: no celular, em 16 bits (metade da memória). */
 function imagem(leve: boolean): THREE.Texture {
   const t = new THREE.Texture();
@@ -252,12 +262,9 @@ function imagem(leve: boolean): THREE.Texture {
     t.type = 'UNSIGNED_SHORT_5_6_5' as unknown as THREE.TextureDataType;
     t.internalFormat = 'RGB565';
   }
-  const img = new Image();
-  img.onload = () => {
-    t.image = img;
-    t.needsUpdate = true;
-  };
-  img.src = `${import.meta.env.BASE_URL}mapa/letreiros.webp`;
+  // (se a imagem não chegou, as placas ficam lisas, da cor de placa velha)
+  t.image = pintada ?? new ImageData(new Uint8ClampedArray([222, 214, 196, 255]), 1, 1);
+  t.needsUpdate = true;
   return t;
 }
 

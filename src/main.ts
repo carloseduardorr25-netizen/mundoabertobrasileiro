@@ -50,6 +50,7 @@ import { reflexoDoCeu } from './vehicles/oficina/pintura';
 import { groundHeight, terrainAt, setCity } from './world/Terrain';
 import { CityData } from './world/city/CityData';
 import { City } from './world/city/City';
+import { carregaPlacas } from './world/city/placas';
 import { Heliponto } from './world/city/Heliponto';
 import { Lagoa } from './world/city/Lagoa';
 import { LUZ, acendeAsDePerto, fechaOsDePerto, lugarFechado, luzNosObjetos } from './world/city/luz';
@@ -118,6 +119,7 @@ async function start(): Promise<void> {
       loading.textContent = `Carregando a cidade... ${Math.round(f * 100)}%`;
     }),
     carregaLeves().catch((err) => console.warn('versões leves dos veículos não carregaram:', err)),
+    carregaPlacas().catch((err) => console.warn('as placas não carregaram:', err)),
   ]);
   setCity(cityData);
   await fabrica(touch, (f) => {
@@ -653,6 +655,7 @@ async function start(): Promise<void> {
   loading.textContent = 'Preparando os desenhos...';
   await nextFrame();
   await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 6000))]);
+  renderer.initTexture(city.signMat.map!);
   menu.abre(resumo(), opcoes());
 
   window.addEventListener('resize', () => {

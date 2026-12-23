@@ -2,7 +2,7 @@
 
 Jogo de mundo aberto num bairro fictício de periferia de Fortaleza em 2004. Roda no navegador, no computador e no celular.
 
-**Fase atual:** a cidade inteira (3 × 2 km) está pronta por fora, e a casa, a bodega, a padaria e as sete lojas da avenida têm interior (entrega 3a). A 3b tem os 29 veículos feitos em código: três bicicletas, sete motos, sete carros, sete grandes, três barcos, um jet ski e um helicóptero, todos com animação de entrar e sair.
+**Fase atual:** a cidade inteira (3 × 2 km) está pronta por fora, e a casa, a bodega, a padaria e as sete lojas da avenida têm interior (entrega 3a). A 3b tem os 29 veículos feitos em código: três bicicletas, sete motos, sete carros, sete grandes, três barcos, um jet ski e um helicóptero, todos com animação de entrar e sair. A entrega 4 pôs os letreiros em todos os serviços e lojas, e varandas, alpendres e escadas de fora nas casas.
 
 - [Plano do mapa e das próximas entregas](docs/PLANO-DO-MAPA.md)
 - [Pesquisa e plano do jogo](docs/PLANO-DO-JOGO.md)

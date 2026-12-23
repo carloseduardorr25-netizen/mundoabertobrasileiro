@@ -1,7 +1,7 @@
 # Bairro Real: plano do mapa
 
 > Documento de planejamento do mapa novo, feito a partir da imagem de referência "Bairro 2000 – Mapa Completo – Versão 2.0".
-> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1, 2 e 3a prontas. Da 3b estão aprovados os 3 primeiros veículos, a tela mais limpa com a mira, o grupo 1 (8 de duas rodas), o grupo 2 (6 carros) e o grupo 3 (7 grandes); o grupo 4 (água e ar, 5 veículos) está pronto e espera aprovação.**
+> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1, 2 e 3a prontas. A 3b (29 veículos, animações e a tela mais limpa com a mira) está pronta e aprovada. A entrega 4 (letreiros, varandas e escadas de fora) está pronta e espera aprovação.**
 
 O plano tem duas partes:
 
@@ -333,8 +333,8 @@ O teste `limite.cjs` mede mais 40 ruas espalhadas pela cidade, e nenhuma passa d
 | 1 | Terreno e ruas | Pronta e revisada |
 | 2 | Lotes, casas, árvores e postes | Pronta e revisada |
 | 3a | Casa, bodega, padaria e lojas dentro da Vila Nova | Pronta |
-| **3b** | **29 veículos feitos em código** | **Os 29 prontos, 24 deles aprovados; o grupo 4 (água e ar) espera aprovação** |
-| 4 | Varandas e letreiros | |
+| 3b | 29 veículos feitos em código | Pronta e aprovada |
+| 4 | Varandas, letreiros e escadas de fora | Pronta, esperando aprovação |
 | 5 | Trânsito e ônibus | |
 | 6 | Serviços e moradores | |
 | 7 | Natureza | |
@@ -451,7 +451,7 @@ Os nomes, os preços e o jeito de conseguir são ideias: dá para mudar tudo ant
 | 1. Duas rodas | Magrela 18, Magrela Motor, Popinha 100, Titânia 125, Titânia 150, Trovão 300, Moto do Gás, Moto da Água | Aprovadas |
 | 2. Carros | Unico, Kombosa, Opalino 67, Golaço Bolinha, Táxi Santino, Viatura | Aprovados |
 | 3. Grandes | Ambulância, Bombeiros, HT 100, HT 1600, Escolar, Circular, Carreta Vendaval | Aprovados |
-| 4. Água e ar | Pedalinho, Barquinho, Lancha, Jet ski, Helicóptero | Prontos, esperando aprovação |
+| 4. Água e ar | Pedalinho, Barquinho, Lancha, Jet ski, Helicóptero | Prontos e aprovados |
 
 Nesta etapa eles ficam prontos para dirigir e abrir. Os trabalhos (táxi, entregas, bombeiros) vêm depois, agora que os 29 estão prontos.
 
@@ -541,7 +541,7 @@ Nesta etapa eles ficam prontos para dirigir e abrir. Os trabalhos (táxi, entreg
 - Barcos só andam na água; o helicóptero usa os controles do voo.
 - O táxi é um sedã quadrado amarelo com faixa branca, luminoso "TÁXI" no teto, taxímetro no painel e placa vermelha de aluguel, como nas cidades brasileiras dos anos 2000. O nome é inventado.
 
-**Tela mais limpa e mira (prontas, esperando aprovação)**
+**Tela mais limpa e mira (aprovadas)**
 
 | O quê | Antes | Agora |
 |---|---|---|
@@ -557,9 +557,34 @@ Nesta etapa eles ficam prontos para dirigir e abrir. Os trabalhos (táxi, entreg
 - Com a mira ligada, a câmera chega mais perto, a cabeça acompanha o ponto e o corpo vira junto.
 - O jogo guarda se a mira está ligada.
 
-### 4. Varandas e letreiros
+### 4. Varandas e letreiros (pronta, esperando aprovação)
 
-Ficou menor, porque muros, portões, janelas e telhados já entraram. Faltam varandas e escadas de fora, e os **letreiros dos serviços**: reconhecer de longe o hospital, a delegacia, a escola e as lojas.
+**Letreiros**
+
+- São **250 placas diferentes**, em mais de 1.400 fachadas: os 112 serviços com prédio e quase todas as lojas da cidade. Os nomes são inventados e mudam conforme o bairro; nenhum se repete perto do outro.
+- Cada tipo de lugar tem um jeito: loja popular pintada, loja do Centro iluminada, fábrica de chapa, serviço público com placa oficial, madeira e corda na praia.
+- **De longe dá para reconhecer:** hospital (cruz vermelha, faixa verde), delegacia (escudo, faixa azul-escura), escolas (faixa azul), postos de saúde, bombeiros (galpão vermelho com três portões), hotéis com letreiro em pé, terminal, shopping, igrejas e postos com a tabela de preços de 2004.
+- Os prédios públicos ganharam porta de vidro com marquise, janelas no térreo e a faixa da cor do serviço em volta.
+- Nas ruas: 17 placas em pé (praças, campos, cemitério, feira, píer), placas de lado, 167 toldos e 174 pinturas de muro ("Não jogue lixo", candidatos inventados).
+- De noite as placas acendem.
+- Os muros que tapavam a porta de uma loja saíram.
+
+**Varandas e escadas de fora**
+
+| O quê | Quantas | Onde |
+|---|---|---|
+| Varanda no 2º piso | 662 | Todos os bairros: grade, mureta, cobogó ou vidro, conforme a casa |
+| Alpendre com telhadinho | 189 | Palmeiras, Residencial e sítios da Zona Rural |
+| Escada de fora | 146 | Vila Nova e Morro; **dá para subir em todas** |
+| Prédio com sacadas | 85 | Centro e praia |
+
+- O gerador só põe uma varanda ou escada onde ela cabe: não passa por cima da rua, de outra casa, de árvore nem de poste. O muro abre onde a escada passa.
+
+**Peso no celular**
+
+- O jogo agora só desenha o pedaço de cada bloco que a câmera vê (`src/world/city/quartos.ts`). A imagem é a mesma, ponto a ponto, e o lugar mais pesado a pé caiu de 288 para 244 mil triângulos, já com as placas e varandas. Voando baixo em cima do Morro, caiu de 357 para 274 mil. O limite é 300 mil.
+
+As portas, os horários e os trabalhos dos serviços entram na entrega 6. As placas das cachoeiras entram com elas, na entrega 7.
 
 ### 5. Trânsito e ônibus
 

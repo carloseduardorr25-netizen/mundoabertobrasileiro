@@ -8,7 +8,7 @@ O resultado é sempre o mesmo: as sementes ficam em `base.py`, e com as mesmas v
 
 - Python 3.10 ou mais novo, com shapely 2.x, numpy, scipy, contourpy e networkx:
   `pip install shapely numpy scipy contourpy networkx`
-- Só para as fotos de conferência (`rast.cjs`, `shot_html.cjs`): Node com Playwright.
+- Para pintar as placas (`letreiros.cjs`) e para as fotos de conferência (`rast.cjs`, `shot_html.cjs`): Node com Playwright.
 
 Testado com shapely 2.2.0, numpy 2.5.3, scipy 1.18.1, contourpy 1.4.0 e networkx 3.7.
 
@@ -23,11 +23,16 @@ python3 jogo.py          # chão, ruas, casas, muros, árvores e postes por bloc
 python3 numeros.py       # números do plano -> docs/mapa/numeros.json
 python3 pagina.py        # camadas do mapa interativo e fachadas -> docs/plano-mapa/
 python3 monta_pagina.py  # página do plano -> docs/plano-mapa/index.html
+python3 letreiros.py     # placas, varandas, alpendres e escadas de cada casa -> src/world/city/letreiros.json (10 s)
+NODE_PATH=$(npm root -g) node letreiros.cjs   # pinta as placas -> public/mapa/letreiros.webp (10 s)
 ```
+
+Os letreiros ficam fora do `cidade.json` de propósito: o jogo salvo vale enquanto o arquivo do mapa for o mesmo. O `letreiros.cjs` sempre roda depois do `letreiros.py`, porque é ele que escreve no `letreiros.json` onde cada placa ficou na imagem.
 
 O que rodar depois de mudar cada parte:
 
-- `casas.py`, `jogo.py`, `lagoa.py` ou os muros e passagens do `nucleo.py`: só o `jogo.py`.
+- `letreiros.py` ou `letreiros.cjs` (nomes, jeito das placas, varandas, escadas): só os dois.
+- `casas.py`, `jogo.py`, `lagoa.py` ou os muros e passagens do `nucleo.py`: o `jogo.py` e depois os dois dos letreiros.
 - `base.py`, `ruas.py`, `quadras.py`, `vilas.py`, `servicos.py` ou os lotes do `nucleo.py`: tudo, na ordem acima.
 
 O portão do terreno dos veículos grandes não vem do gerador: o jogo abre o muro ao carregar (`PORTOES` em `src/world/city/CityData.ts`), para o arquivo do mapa não mudar e o jogo salvo continuar valendo.
@@ -63,6 +68,8 @@ No fim do `jogo.py` estas linhas precisam dizer "nenhum" ou "nenhuma":
 | `etapa5.py`, `etapa6.py`, `etapa7.py` | Rodam as etapas |
 | `jogo.py` | O arquivo que o jogo carrega (`public/mapa/cidade.json`): relevo final com as ruas e os quintais planos, tipo de chão, e ruas, calçadas, pontes e água de cada bloco de 250 m, mais o que o `casas.py` monta |
 | `casas.py` | A casa de cada lote (platô na altura da calçada, medidas, cores, telhado e fachada), os prédios dos serviços, os muros e portões, as árvores, os postes e os fios. No fim faz as conferências acima |
+| `letreiros.py` | Entrega 4: nome e lugar de cada placa, toldos, pinturas de muro, varandas, alpendres, sacadas e escadas de fora, só onde cabem, e os muros que abrem para a porta da loja e para a escada |
+| `letreiros.cjs` | Pinta as placas numa imagem só, com as letras de `fontes/` (todas livres; ver `fontes/LICENCAS.txt`) |
 | `numeros.py`, `pagina.py`, `monta_pagina.py` | Números e página do plano |
 | `render.py`, `desenha5.py`, `desenha_lotes.py`, `teste_lotes.py`, `ver.py` | Desenhos de conferência |
 | `entrada/etapas1a3.html` | A página das etapas 1 a 3; a página nova reaproveita essas seções |

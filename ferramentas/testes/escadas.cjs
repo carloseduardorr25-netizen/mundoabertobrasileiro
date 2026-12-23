@@ -1,5 +1,5 @@
 // Escadas de fora das casas (entrega 4): anda do pé até o patamar de cima e confere que chegou.
-// uso: node escadas.cjs [quantas de cada tipo, 8]
+// uso: node escadas.cjs [quantas de cada tipo, 8] [parte/partes, 1/1]
 const { chromium } = require('playwright');
 const fs = require('fs');
 const zlib = require('zlib');
@@ -8,6 +8,7 @@ const R = path.join(__dirname, '../..');
 const m = JSON.parse(zlib.gunzipSync(Buffer.from(JSON.parse(fs.readFileSync(`${R}/public/mapa/cidade.json`)).mapa, 'base64')));
 const D = JSON.parse(fs.readFileSync(`${R}/src/world/city/letreiros.json`));
 const cada = Number(process.argv[2] ?? 8);
+const [parte, partes] = (process.argv[3] ?? '1/1').split('/').map(Number);
 const por = { 1: [], 2: [], 3: [] };
 for (const [k, l] of Object.entries(D.blocos)) {
   const [bx, bz] = k.split(',').map(Number);
@@ -19,6 +20,10 @@ for (const [k, l] of Object.entries(D.blocos)) {
   }
 }
 const lista = Object.values(por).flatMap((q) => Array.from({ length: Math.min(cada, q.length) }, (_, i) => q[Math.floor(((i + 0.5) * q.length) / Math.min(cada, q.length))]));
+// (vizinhas uma depois da outra: montar um bloco da cidade é o que mais demora)
+const bloco = (e) => [Math.floor(e.x / 125), Math.floor(e.z / 125)];
+lista.sort((a, b) => bloco(a)[0] - bloco(b)[0] || bloco(a)[1] - bloco(b)[1]);
+const minhas = lista.slice(Math.floor(((parte - 1) * lista.length) / partes), Math.floor((parte * lista.length) / partes));
 (async () => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await (await b.newContext({ viewport: { width: 320, height: 180 } })).newPage();
@@ -83,7 +88,7 @@ const lista = Object.values(por).flatMap((q) => Array.from({ length: Math.min(ca
       if (out.length % 4 === 0) await new Promise((r) => setTimeout(r, 0));
     }
     return out;
-  }, lista);
+  }, minhas);
   for (const r of res) console.log(r.join(' '));
   console.log(`${res.filter((r) => r[3] === 'subiu').length} de ${res.length} escadas sobem`, 'erros', erros);
   await b.close();

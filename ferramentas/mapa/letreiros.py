@@ -460,8 +460,7 @@ def main():
             poe(h, L_PINTURA, arte(t, '', '', 'muro'))
             total['pintura na parede'] += 1
 
-    # ---------------------------------------------------------------- lojas sem muro na frente
-    # o muro (ou a grade) que passaria na frente de uma loja sai: a porta dela dá direto na calçada
+    # ---------------------------------------------------------------- muros que abrem
     segs = []
     for k, b in m['blocos'].items():
         bx, bz = (int(q) for q in k.split(','))
@@ -470,39 +469,44 @@ def main():
             segs.append((k, a[i:i + 4], LineString([(bx * B + a[i] / 10, bz * B + a[i + 1] / 10), (bx * B + a[i + 2] / 10, bz * B + a[i + 3] / 10)])))
     arv_segs = STRtree([q[2] for q in segs])
     corta = collections.defaultdict(dict)  # bloco -> trecho do muro -> pedaços que ficam
+
+    def abre(j, livre):
+        """Tira do trecho de muro o que passa dentro de `livre`; diz se mudou alguma coisa."""
+        k, r, _ = segs[j]
+        nome = ','.join(str(q) for q in r)
+        fica = corta[k].get(nome, [r])
+        bx, bz = (int(q) for q in k.split(','))
+        novo = []
+        for q in fica:
+            resto = LineString([(bx * B + q[0] / 10, bz * B + q[1] / 10), (bx * B + q[2] / 10, bz * B + q[3] / 10)]).difference(livre)
+            for g in getattr(resto, 'geoms', [resto]):
+                if g.length >= 0.5:
+                    (x0, z0), (x1, z1) = g.coords[0], g.coords[-1]
+                    novo.append([round((x0 - bx * B) * 10), round((z0 - bz * B) * 10), round((x1 - bx * B) * 10), round((z1 - bz * B) * 10)])
+        if novo != fica:
+            corta[k][nome] = novo
+            return True
+        return False
+
     for n, h in enumerate(casas):
-        if not h['lojas'] or not (h['fach'] in ('comercio', 'vitrine') or (h['fach'] == 'predio' and h['bits'] & 2)):
-            continue
-        frente = planta(h, h['d'] / 2 + 0.15, h['d'] / 2 + 14, -h['w'] / 2 + 0.3, h['w'] / 2 - 0.3)
-        lote = pol[lotes.index(h['lote'])].buffer(0.6) if h['lote'] else frente
-        vx, vz = -math.sin(h['ang']), math.cos(h['ang'])
-        for j in arv_segs.query(frente, 'intersects'):
-            k, r, L = segs[int(j)]
-            (x0, z0), (x1, z1) = L.coords
-            if L.length < 0.05 or abs((x1 - x0) * vx + (z1 - z0) * vz) < 0.75 * L.length:
-                continue
-            if L.intersection(lote).length < 0.6 * L.length:
-                continue
-            corta[k][','.join(str(q) for q in r)] = []
-    total['muros tirados na frente das lojas'] = sum(len(v) for v in corta.values())
-    # a escada de fora abre o muro só onde ela passa
-    for h in casas:
-        if 'livre' not in h:
-            continue
-        for j in arv_segs.query(h['livre'], 'intersects'):
-            k, r, L = segs[int(j)]
-            fica = corta[k].get(','.join(str(q) for q in r))
-            fica = [r] if fica is None else fica
-            bx, bz = (int(q) for q in k.split(','))
-            novo = []
-            for q in fica:
-                resto = LineString([(bx * B + q[0] / 10, bz * B + q[1] / 10), (bx * B + q[2] / 10, bz * B + q[3] / 10)]).difference(h['livre'])
-                for g in getattr(resto, 'geoms', [resto]):
-                    if g.length >= 0.5:
-                        (x0, z0), (x1, z1) = g.coords[0], g.coords[-1]
-                        novo.append([round((x0 - bx * B) * 10), round((z0 - bz * B) * 10), round((x1 - bx * B) * 10), round((z1 - bz * B) * 10)])
-            corta[k][','.join(str(q) for q in r)] = novo
-            total['muros abertos na escada'] += 1
+        # o muro (ou a grade) abre na largura da loja: a porta dela dá direto na calçada
+        if h['lojas'] and (h['fach'] in ('comercio', 'vitrine') or (h['fach'] == 'predio' and h['bits'] & 2)):
+            hv = h['w'] / 2
+            livre = planta(h, h['d'] / 2 + 0.15, h['d'] / 2 + 14, -hv - 0.1, hv + 0.1)
+            lote = h['lote'] and pol[lotes.index(h['lote'])].buffer(0.6)
+            vx, vz = -math.sin(h['ang']), math.cos(h['ang'])
+            for j in arv_segs.query(livre, 'intersects'):
+                L = segs[int(j)][2]
+                (x0, z0), (x1, z1) = L.coords
+                if L.length < 0.05 or abs((x1 - x0) * vx + (z1 - z0) * vz) < 0.75 * L.length:
+                    continue
+                if lote and L.intersection(lote).length < 0.6 * L.length:
+                    continue
+                total['muros abertos na frente da loja'] += abre(int(j), livre)
+        # e abre só onde a escada de fora passa
+        if 'livre' in h:
+            for j in arv_segs.query(h['livre'], 'intersects'):
+                total['muros abertos na escada'] += abre(int(j), h['livre'])
 
     # ---------------------------------------------------------------- placas em pé
     vias = [LineString(p) for p in _linhas(m)]
