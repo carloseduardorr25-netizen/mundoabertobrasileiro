@@ -21,6 +21,8 @@ export class Physics {
   static readonly STEP = 1 / 60;
   world!: RAPIER.World;
   R!: Rapier;
+  /** Quando não é nulo, os colisores parados criados agora entram aqui (para tirar tudo de uma vez depois). */
+  coleta: RAPIER.Collider[] | null = null;
 
   async init(): Promise<void> {
     await RAPIER.init();
@@ -44,14 +46,18 @@ export class Physics {
       desc.setRotation({ x: 0, y: Math.sin(rotY / 2), z: 0, w: Math.cos(rotY / 2) });
     }
     if (size[0] <= 2 * MEIO_FINO && size[2] <= 2 * MEIO_FINO) desc.setCollisionGroups(GRUPO_FINO);
-    return this.world.createCollider(desc);
+    const c = this.world.createCollider(desc);
+    this.coleta?.push(c);
+    return c;
   }
 
   /** Colisor estático de poste, tronco ou coluna. `pos` é o centro. */
   addStaticCylinder(raio: number, altura: number, pos: [number, number, number]): RAPIER.Collider {
     const desc = this.R.ColliderDesc.cylinder(altura / 2, raio).setTranslation(pos[0], pos[1], pos[2]);
     if (raio <= RAIO_FINO) desc.setCollisionGroups(GRUPO_FINO);
-    return this.world.createCollider(desc);
+    const c = this.world.createCollider(desc);
+    this.coleta?.push(c);
+    return c;
   }
 
   step(): void {

@@ -387,6 +387,246 @@
         "higiene": 20,
         "calor": -4
       }
+    },
+    "salgado": {
+      "nome": "Coxinha",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Coxinha com bastante recheio. Raridade!",
+      "efeito": {
+        "fome": 18,
+        "diversao": 2
+      }
+    },
+    "pastel": {
+      "nome": "Pastel de feira",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Pastel de vento... mas crocante!",
+      "efeito": {
+        "fome": 20,
+        "diversao": 4
+      }
+    },
+    "pizza": {
+      "nome": "Fatia de pizza",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Pizza até fria é boa.",
+      "efeito": {
+        "fome": 28,
+        "diversao": 5
+      }
+    },
+    "sorvete": {
+      "nome": "Sorvete de duas bolas",
+      "tipo": "comida",
+      "usar": "Tomar",
+      "fala": "Cajá com castanha: refrescou até a alma!",
+      "efeito": {
+        "calor": -32,
+        "fome": 8,
+        "sede": 4,
+        "diversao": 8
+      }
+    },
+    "acai": {
+      "nome": "Açaí na tigela",
+      "tipo": "comida",
+      "usar": "Tomar",
+      "fala": "Açaí com banana e granola. Energia pura!",
+      "efeito": {
+        "energia": 16,
+        "fome": 18,
+        "calor": -15,
+        "diversao": 5
+      }
+    },
+    "coco": {
+      "nome": "Coco gelado",
+      "tipo": "bebida",
+      "usar": "Beber",
+      "fala": "Água de coco geladinha, direto do pé!",
+      "efeito": {
+        "sede": 38,
+        "calor": -14,
+        "energia": 4
+      }
+    },
+    "caldo_cana": {
+      "nome": "Caldo de cana",
+      "tipo": "bebida",
+      "usar": "Beber",
+      "fala": "Garapa gelada com limão!",
+      "efeito": {
+        "sede": 26,
+        "energia": 12,
+        "calor": -8
+      }
+    },
+    "caju": {
+      "nome": "Caju (3 unid.)",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Docinho, mas amarrou a boca!",
+      "efeito": {
+        "fome": 10,
+        "sede": 12,
+        "diversao": 2
+      }
+    },
+    "manga": {
+      "nome": "Manga (3 unid.)",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Lambuzou até o cotovelo.",
+      "efeito": {
+        "fome": 16,
+        "sede": 10,
+        "higiene": -4
+      }
+    },
+    "banana": {
+      "nome": "Banana (meia dúzia)",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Banana prata, bem madurinha.",
+      "efeito": {
+        "fome": 22,
+        "energia": 6
+      }
+    },
+    "melancia": {
+      "nome": "Fatia grande de melancia",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Melancia gelada nesse calor... que beleza!",
+      "efeito": {
+        "sede": 30,
+        "fome": 10,
+        "calor": -10
+      }
+    },
+    "castanha": {
+      "nome": "Castanha de caju",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Torradinha, no ponto.",
+      "efeito": {
+        "fome": 18,
+        "energia": 6,
+        "diversao": 2
+      }
+    },
+    "queijo": {
+      "nome": "Queijo coalho",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Queijo coalho assado na brasa é outra história.",
+      "efeito": {
+        "fome": 26
+      }
+    },
+    "farinha": {
+      "nome": "Farinha de mandioca",
+      "tipo": "ingrediente",
+      "dica": "Com carne vira paçoca no fogão de casa."
+    },
+    "beiju": {
+      "nome": "Beiju",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Beiju quentinho, com coco.",
+      "efeito": {
+        "fome": 20
+      }
+    },
+    "carne": {
+      "nome": "Carne (meio quilo)",
+      "tipo": "ingrediente",
+      "dica": "No fogão de casa: com arroz ou com farinha."
+    },
+    "linguica": {
+      "nome": "Linguiça caseira",
+      "tipo": "ingrediente",
+      "dica": "Faz com arroz no fogão de casa."
+    },
+    "carne_arroz": {
+      "nome": "Carne assada com arroz",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Almoço de domingo em plena semana!",
+      "efeito": {
+        "fome": 75,
+        "diversao": 4
+      }
+    },
+    "pacoca": {
+      "nome": "Paçoca de carne de sol",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Paçoca pisada no pilão, igual à do interior.",
+      "efeito": {
+        "fome": 70,
+        "energia": 8
+      }
+    },
+    "linguica_arroz": {
+      "nome": "Linguiça com arroz",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Linguiça frita com arroz: simples e bom.",
+      "efeito": {
+        "fome": 62,
+        "diversao": 2
+      }
+    },
+    "bola": {
+      "nome": "Bola de futebol",
+      "tipo": "outro",
+      "dica": "Leve para uma quadra ou um campo do bairro."
+    },
+    "pipa": {
+      "nome": "Pipa (com linha)",
+      "tipo": "outro",
+      "usar": "Empinar",
+      "fala": "A pipa subiu, dançou no vento e enganchou no fio. Foi bonito enquanto durou.",
+      "efeito": {
+        "diversao": 18,
+        "calor": 6
+      }
+    },
+    "gibi": {
+      "nome": "Gibi",
+      "tipo": "outro",
+      "usar": "Ler",
+      "fala": "Leu o gibi inteiro de uma vez.",
+      "efeito": {
+        "diversao": 16
+      }
+    },
+    "cruzadinha": {
+      "nome": "Palavras cruzadas",
+      "tipo": "outro",
+      "usar": "Fazer",
+      "fala": "Faltou só a 14 vertical.",
+      "efeito": {
+        "diversao": 13
+      }
+    },
+    "livro": {
+      "nome": "Romance do sertão",
+      "tipo": "outro",
+      "usar": "Ler",
+      "fala": "Que história! Você leu sem ver o tempo passar.",
+      "efeito": {
+        "diversao": 45
+      }
+    },
+    "radinho": {
+      "nome": "Radinho de pilha",
+      "tipo": "outro",
+      "dica": "Com ele, a diversão cai mais devagar enquanto você anda por aí."
     }
   },
   "receitas": [
@@ -420,6 +660,30 @@
         "acucar"
       ],
       "minutos": 10
+    },
+    {
+      "id": "carne_arroz",
+      "usa": [
+        "carne",
+        "arroz"
+      ],
+      "minutos": 35
+    },
+    {
+      "id": "pacoca",
+      "usa": [
+        "carne",
+        "farinha"
+      ],
+      "minutos": 30
+    },
+    {
+      "id": "linguica_arroz",
+      "usa": [
+        "linguica",
+        "arroz"
+      ],
+      "minutos": 25
     }
   ]
 }

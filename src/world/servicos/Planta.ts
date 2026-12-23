@@ -1,0 +1,243 @@
+import * as THREE from 'three';
+import type RAPIER from '@dimforge/rapier3d-compat';
+import { Cena, type Action, type Interactable, type Interactions } from '../../interaction/Interaction';
+import { seat } from '../../interaction/props';
+import type { Escolha } from '../../ui/Escolha';
+import type { LoopKind } from '../../core/Audio';
+import type { Look } from '../../player/CharacterModel';
+import type { LojaCtx } from '../comercio/util';
+import { Pessoa, freguesLook, type Jeito } from '../comercio/gente';
+import type { Builder } from '../Builder';
+import { novoComodo } from '../comodos';
+import type { Cor, Molde } from '../dentro/molde';
+import { hasteDeVentilador, pasDeVentilador, tubo } from '../dentro/moveis';
+import { Sala } from '../dentro/sala';
+import { sorteio, type Material } from '../dentro/texturas';
+import { plaqueTexture } from '../textures';
+import type { Servico } from './dados';
+
+export interface CtxServico extends LojaCtx {
+  escolha: Escolha;
+}
+
+type Faixas = { ate?: number; mat: Material; cor: Cor }[];
+
+export interface MedidaDaPlanta {
+  /** Largura, fundo e pé-direito (m). */
+  W: number;
+  D: number;
+  H: number;
+  /** Vão da porta da rua: largura e altura; o meio fica em x = 0. */
+  porta: [number, number];
+  piso: [Material, Cor];
+  paredes: Faixas;
+  teto: [Material, Cor];
+  rodape?: Cor;
+  lampada?: string;
+  forca?: number;
+  /** Lâmpadas do teto: [x, z]. */
+  luzes: [number, number][];
+  /** Som de fundo (rádio, TV, ventilador). */
+  som?: [tipo: LoopKind, volume: number, x: number, z: number];
+  /** Tem ventilador ou ar: refresca. */
+  fresco?: boolean;
+}
+
+/** Espessura das paredes de fora (m). */
+const E = 0.3;
+
+/**
+ * O interior de um serviço: a sala, os móveis, quem está lá dentro e o que dá para fazer. As
+ * medidas são da planta: x = 0 no meio da porta da rua, z = 0 na parede da frente (o fundo fica em
+ * z = -D) e a altura contada do piso. A frente dos móveis (+z) olha para a rua.
+ */
+/** Para que lado a planta deste serviço fica (1 normal, −1 espelhada). */
+export const ladoDaPlanta = (s: Servico): 1 | -1 => (sorteio(s.semente)() < 0.5 ? 1 : -1);
+
+export class Planta {
+  readonly raiz = new THREE.Group();
+  readonly cena = new Cena();
+  readonly colisores: RAPIER.Collider[] = [];
+  readonly sala: Sala;
+  readonly ctx: CtxServico;
+  readonly m: Molde;
+  readonly vidro: Molde;
+  readonly r: () => number;
+  /** Espelha a planta (lojas iguais ficam diferentes). */
+  readonly e: 1 | -1;
+  /** As pessoas só aparecem com o lugar em uso. */
+  open = true;
+  readonly pessoas: Pessoa[] = [];
+  /** Lugares por onde dá para andar, para os bicos: pegar e entregar. */
+  readonly pega: THREE.Vector3[] = [];
+  readonly entrega: THREE.Vector3[] = [];
+
+  constructor(
+    base: CtxServico,
+    readonly s: Servico,
+    readonly o: MedidaDaPlanta,
+    /** Meio da parede da frente, no piso (coordenadas do jogo). */
+    readonly origem: THREE.Vector3,
+  ) {
+    const { W, D, H } = o;
+    this.r = sorteio(s.semente);
+    this.r();
+    this.e = ladoDaPlanta(s);
+    const { x, y, z } = origem;
+    const [pl, pa] = o.porta;
+    const comodo = novoComodo({ nome: s.nome, x0: x - W / 2, z0: z - D, x1: x + W / 2, z1: z, topo: y + H, ve: () => true, luz: () => 1 });
+    const vao = { eixo: 'z' as const, p: z, a0: x - pl / 2, a1: x + pl / 2, y0: y, y1: y + pa };
+    this.sala = new Sala(comodo, { x0: x - W / 2, z0: z - D, x1: x + W / 2, z1: z, y0: y, y1: y + H, vaos: [vao], corDaLampada: o.lampada, forca: o.forca });
+    this.m = this.sala.m;
+    this.vidro = this.sala.vidro;
+    this.raiz.userData.sempre = true;
+    this.raiz.name = 'interior';
+
+    // o que os móveis e as pessoas criam vai para a cena daqui, e não para a da rua
+    const { cena, raiz, sala } = this;
+    const ix = {
+      add: <T extends Interactable>(i: T): T => (cena.itens.push(i), i),
+      onUpdate: (fn: (dt: number) => void) => void cena.cada.push(fn),
+      get locked() {
+        return base.ix.locked;
+      },
+      set locked(i: Interactable | null) {
+        base.ix.locked = i;
+      },
+    } as unknown as Interactions;
+    const b = Object.create(base.b, { scene: { value: raiz }, salaEm: { value: () => sala } }) as Builder;
+    this.ctx = Object.create(base, { ix: { value: ix }, b: { value: b } }) as CtxServico;
+
+    // casca
+    const { sala: q } = this;
+    q.piso(...o.piso);
+    q.teto(...o.teto);
+    const rod = o.rodape ?? null;
+    for (const l of ['norte', 'oeste', 'leste'] as const) q.parede(l, o.paredes, [], rod);
+    q.parede('sul', o.paredes, [[vao.a0, vao.a1, vao.y0, vao.y1]], rod);
+    const fisica = base.b.physics;
+    const caixa = (w: number, h: number, d: number, cx: number, cy: number, cz: number) => fisica.addStaticBox([w, h, d], [x + cx, y + cy, z + cz]);
+    caixa(W + 2 * E, E, D + 3, 0, -E / 2, -D / 2 + 1);
+    caixa(W + 2 * E, E, D + 2 * E, 0, H + E / 2, -D / 2);
+    caixa(W + 2 * E, H, E, 0, H / 2, -D - E / 2);
+    for (const l of [-1, 1]) caixa(E, H, D, l * (W / 2 + E / 2), H / 2, -D / 2);
+    const lado = W / 2 - pl / 2;
+    for (const l of [-1, 1]) if (lado > 0.02) caixa(lado, H, E, l * (pl / 2 + lado / 2), H / 2, E / 2);
+    caixa(pl, H - pa, E, 0, pa + (H - pa) / 2, E / 2);
+    // (do lado de fora da porta: ninguém passa daqui, e a câmera também não)
+    caixa(pl + 2, H, E, 0, H / 2, 1.5);
+    for (const l of [-1, 1]) caixa(E, H, 1.3, l * (pl / 2 + E / 2), H / 2, E + 0.6);
+    // batente e soleira
+    this.m.mat('liso', 0, { brilho: 0.25 });
+    for (const l of [-1, 1]) this.poe(l * (pl / 2 - 0.03), 0.13, 0, () => this.m.bloco([0.07, pa, 0.28], [0, 0, 0], '#d8d2c4', { faces: 'ftde', tapa: false }));
+    this.poe(0, 0.13, 0, () => this.m.bloco([pl, 0.07, 0.28], [0, pa - 0.035, 0], '#d8d2c4', { faces: 'ftb', tapa: false }));
+    this.m.mat('granito', 0, { gira: true });
+    this.poe(0, 0.5, 0, () => this.m.bloco([pl, 0.02, 1.0], [0, -0.015, 0], '#b9b2a4', { faces: 'c', tapa: false }));
+
+    for (const [lx, lz] of o.luzes) {
+      const p = this.em(lx, H - 0.06, lz);
+      q.lampada([p.x, p.y, p.z]);
+      this.m.em(p.x, p.y, p.z, 0, () => tubo(this.m));
+    }
+    q.luz.acesa.value = 1;
+  }
+
+  /** Um ponto da planta nas medidas do jogo (já espelhado). */
+  em(x: number, y: number, z: number): THREE.Vector3 {
+    return new THREE.Vector3(this.origem.x + this.e * x, this.origem.y + y, this.origem.z + z);
+  }
+
+  /** Põe um móvel no lugar. `ry` 0 olha para a rua; PI/2 olha para +x. */
+  poe(x: number, z: number, ry: number, fn: () => void, y = 0): void {
+    const p = this.em(x, y, z);
+    this.m.em(p.x, p.y, p.z, this.e * ry, fn);
+  }
+
+  /** O mesmo, para móvel com vidro: `fn` desenha nos dois moldes. */
+  poeV(x: number, z: number, ry: number, fn: () => void, y = 0): void {
+    const p = this.em(x, y, z);
+    this.m.em(p.x, p.y, p.z, this.e * ry, () => this.vidro.em(p.x, p.y, p.z, this.e * ry, fn));
+  }
+
+  solido(w: number, h: number, d: number, x: number, z: number, ry = 0, y = 0): void {
+    const p = this.em(x, y + h / 2, z);
+    const deitado = Math.abs(Math.sin(ry)) > 0.9;
+    const reto = deitado || Math.abs(Math.sin(ry)) < 0.1;
+    this.ctx.b.physics.addStaticBox(deitado ? [d, h, w] : [w, h, d], [p.x, p.y, p.z], reto ? 0 : this.e * ry);
+  }
+
+  /** Móvel que ocupa lugar: desenha e já deixa sólido (`tam` = largura, altura e fundo dele). */
+  movel(x: number, z: number, ry: number, tam: [number, number, number], fn: () => void, vidro = false): void {
+    if (vidro) this.poeV(x, z, ry, fn);
+    else this.poe(x, z, ry, fn);
+    this.solido(tam[0], tam[1], tam[2], x, z, ry);
+  }
+
+  /** Ventilador de teto girando. */
+  ventilador(x: number, z: number): void {
+    const { m, sala, o } = this;
+    const p = this.em(x, o.H - 0.42, z);
+    m.em(p.x, p.y, p.z, 0, () => hasteDeVentilador(m, 0.42));
+    const pas = sala.movel([p.x, p.y, p.z], (t) => pasDeVentilador(t, '#a87b4e'));
+    this.raiz.add(pas);
+    this.cena.cada.push((dt) => void (pas.rotation.y += 9 * dt));
+  }
+
+  coluna(r: number, h: number, x: number, z: number): void {
+    const p = this.em(x, h / 2, z);
+    this.ctx.b.physics.addStaticCylinder(r, h, [p.x, p.y, p.z]);
+  }
+
+  /** Lugar de sentar: `h` é a altura do assento; levanta para o lado `sai` (negativo = para trás). */
+  assento(nome: string, x: number, h: number, z: number, ry: number, acoes: () => Action[] = () => [], verbo = 'Sentar', sai = 0.68): THREE.Vector3 {
+    const p = this.em(x, h, z);
+    seat(this.ctx, nome, p, this.e * ry, acoes, verbo, sai);
+    return p;
+  }
+
+  pessoa(look: () => Look, x: number, z: number, ry: number, jeito: Jeito, y = 0, quando?: () => boolean): Pessoa {
+    const p = new Pessoa(this.ctx, this, { look, pos: this.em(x, y, z), yaw: this.e * ry, jeito, quando });
+    this.pessoas.push(p);
+    return p;
+  }
+
+  /** Um freguês qualquer (sempre o mesmo neste lugar). */
+  fregues(x: number, z: number, ry: number, jeito: Jeito, y = 0, quando?: () => boolean): Pessoa {
+    const j = (['senhor', 'senhora', 'moça', 'rapaz'] as const)[Math.floor(this.r() * 4)];
+    const nome = `freguês ${Math.floor(this.r() * 9999)}`;
+    return this.pessoa(() => freguesLook({ nome, jeito: j }), x, z, ry, jeito, y, quando);
+  }
+
+  ponto(name: string, x: number, y: number, z: number, radius: number, actions: () => Action[]): Interactable {
+    const i = { name, pos: this.em(x, y, z), radius, actions };
+    this.cena.itens.push(i);
+    return i;
+  }
+
+  /** Placa pintada na parede (ou onde for), virada para `ry`. */
+  placa(linhas: string[], w: number, h: number, x: number, y: number, z: number, ry: number, fundo?: string, letra?: string): void {
+    const p = this.em(x, y, z);
+    const malha = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: plaqueTexture(linhas, fundo, letra) }));
+    malha.position.copy(p);
+    malha.rotation.y = this.e * ry;
+    this.raiz.add(malha);
+  }
+
+  /** Acabou de montar: calcula a luz e entrega as malhas. */
+  fecha(): void {
+    for (const malha of this.sala.fecha()) {
+      malha.visible = true;
+      this.raiz.add(malha);
+      malha.updateMatrixWorld(true);
+    }
+  }
+
+  /** Joga fora o que só este lugar usa. */
+  descarta(): void {
+    for (const c of this.colisores) this.ctx.b.physics.world.removeCollider(c, false);
+    for (const malha of this.sala.malhas) malha.geometry.dispose();
+    this.sala.material.dispose();
+    for (const p of this.pessoas) p.modelo?.descarta();
+    this.raiz.removeFromParent();
+  }
+}

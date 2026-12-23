@@ -45,8 +45,10 @@ const quartos: THREE.Vector4[] = [];
 const EM_TODO_LUGAR = new THREE.Vector4(-1e6, -1e6, 1e6, 1e6);
 const luzes: LuzDeDentro[] = [];
 
-export function quartoComLuz(x0: number, z0: number, x1: number, z1: number): void {
-  quartos.push(new THREE.Vector4(x0, z0, x1, z1));
+export function quartoComLuz(x0: number, z0: number, x1: number, z1: number): THREE.Vector4 {
+  const q = new THREE.Vector4(x0, z0, x1, z1);
+  quartos.push(q);
+  return q;
 }
 
 /**
@@ -290,9 +292,11 @@ const fechados: { q: THREE.Vector4; teto: number }[] = [];
  * paredes e altura do teto. O limite fica no meio da parede (portas e fachada são rua) e um dedo
  * acima do teto (que é de dentro).
  */
-export function lugarFechado(x0: number, z0: number, x1: number, z1: number, teto: number): void {
+export function lugarFechado(x0: number, z0: number, x1: number, z1: number, teto: number): { q: THREE.Vector4; teto: number } {
   const p = 0.12;
-  fechados.push({ q: new THREE.Vector4(x0 + p, z0 + p, x1 - p, z1 - p), teto: teto + 0.03 });
+  const f = { q: new THREE.Vector4(x0 + p, z0 + p, x1 - p, z1 - p), teto: teto + 0.03 };
+  fechados.push(f);
+  return f;
 }
 
 /** Põe em uso os lugares fechados mais perto da câmera. */

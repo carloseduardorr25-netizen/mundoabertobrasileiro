@@ -371,7 +371,7 @@ export function plaqueTexture(lines: string[], bg = '#f7f1d0', fg = '#1f2a1a'): 
     ctx.textBaseline = 'middle';
     lines.forEach((l, i) => {
       ctx.font = i === 0 ? 'bold 40px Arial Black, Arial' : 'bold 30px Arial';
-      ctx.fillText(l, 256, 40 + i * 44, 480);
+      ctx.fillText(l, 256, c.height / 2 + 2 + (i - (lines.length - 1) / 2) * 44, 480);
     });
     return toTexture(c);
   });

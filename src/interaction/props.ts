@@ -1034,9 +1034,10 @@ export function clayFilter(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void 
 
 /**
  * Guarda-roupa de duas portas. Abre, mostra as roupas penduradas e deixa
- * trocar de roupa. Frente voltada para `yaw`.
+ * trocar de roupa. Frente voltada para `yaw`. `tem` diz quais já são do jogador (as da loja, só depois
+ * de compradas).
  */
-export function wardrobe(ctx: PropCtx, pos: THREE.Vector3, yaw: number, outfits: Outfit[]): void {
+export function wardrobe(ctx: PropCtx, pos: THREE.Vector3, yaw: number, outfits: Outfit[], tem: (o: Outfit) => boolean = () => true): void {
   const f = { x: pos.x, z: pos.z, rotY: yaw };
   const W = 1.4;
   const H = 2.0;
@@ -1047,8 +1048,9 @@ export function wardrobe(ctx: PropCtx, pos: THREE.Vector3, yaw: number, outfits:
   ctx.b.physics.addStaticBox([W, H, D], [pos.x, pos.y + H / 2, pos.z], yaw);
   sala.m.em(pos.x, pos.y, pos.z, yaw, () => {
     guardaRoupa(sala.m, W, H, D, cor);
-    outfits.forEach((o, i) => {
-      const x = -W / 2 + 0.2 + i * ((W - 0.4) / Math.max(1, outfits.length - 1));
+    const penduradas = outfits.filter(tem);
+    penduradas.forEach((o, i) => {
+      const x = -W / 2 + 0.2 + i * ((W - 0.4) / Math.max(1, penduradas.length - 1));
       roupaNoCabide(sala.m, x, H - 0.3, o.shirtless ? '#e8e2d0' : o.shirt, null);
       roupaNoCabide(sala.m, x + 0.08, H - 0.3, o.shorts === '#2f4f86' ? '#ffffff' : o.shorts, o.shorts === '#2f4f86' ? PANO.jeans : null);
     });
@@ -1088,7 +1090,10 @@ export function wardrobe(ctx: PropCtx, pos: THREE.Vector3, yaw: number, outfits:
         },
       ];
       if (open) {
-        const next = outfits[(vestida() + 1) % outfits.length];
+        let k = vestida();
+        do k = (k + 1) % outfits.length;
+        while (!tem(outfits[k]));
+        const next = outfits[k];
         list.push({
           label: `Vestir: ${next.name}`,
           run: () => {

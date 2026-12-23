@@ -34,6 +34,8 @@ export interface Forma {
   barriga: boolean;
   /** Saia ou vestido no lugar da bermuda. */
   saia: boolean;
+  /** Calça comprida e sapato fechado. */
+  calca?: boolean;
   /** Camisa com manga curta (sem ela aparece o ombro). */
   manga: boolean;
   /** Cabeça: cabelo curto, boné com aba, touca, cabelo preso ou solto. */
@@ -234,7 +236,7 @@ export function corpo(f: Forma): THREE.BufferGeometry {
   return g;
 }
 
-function monta({ mulher, barriga, saia, manga, cabeca }: Forma): THREE.BufferGeometry {
+function monta({ mulher, barriga, saia, calca, manga, cabeca }: Forma): THREE.BufferGeometry {
   const m = new Malha();
   const J = JUNTA;
   const O = OSSO;
@@ -435,10 +437,19 @@ function monta({ mulher, barriga, saia, manga, cabeca }: Forma): THREE.BufferGeo
           { y: 0.85, rx: 0.077, rz: 0.105, x: s * (J.pernaX - 0.002), o: cx, o2: O.quadril, p2: 0.3 },
           { y: 0.78, rx: 0.084, rz: 0.107, x: s * J.pernaX, o: cx },
           { y: 0.66, rx: 0.085, rz: 0.1, x: s * (J.pernaX + 0.002), o: cx },
-          { y: 0.53, rx: 0.089, rz: 0.099, x: s * (J.pernaX + 0.004), o: cx },
+          ...(calca ? [] : [{ y: 0.53, rx: 0.089, rz: 0.099, x: s * (J.pernaX + 0.004), o: cx }]),
         ],
         9, 'baixo', { faixa: FAIXA.baixo },
       );
+      if (calca) {
+        const ca = s < 0 ? O.canelaL : O.canelaR;
+        // [altura, raio x, raio z, centro z, quanto é da canela, claridade]
+        const C: [number, number, number, number, number, number][] = [
+          [0.662, 0.0852, 0.1, 0, 0, 1], [0.56, 0.077, 0.088, 0.002, 0, 1], [0.5, 0.071, 0.08, 0.004, 0.3, 0.94], [0.45, 0.069, 0.077, 0.002, 0.7, 0.97],
+          [0.36, 0.068, 0.076, -0.006, 1, 1], [0.2, 0.066, 0.074, -0.006, 1, 1], [0.07, 0.068, 0.078, -0.002, 1, 0.9], [0.055, 0.05, 0.058, -0.002, 1, 0.5],
+        ];
+        m.tubo(C.map(([y, rx, rz, z, p, k]) => ({ y, rx, rz, x: s * (J.pernaX + 0.002), z, k, o: cx, o2: ca, p2: p, v: 0.5 + y * 0.1 })), 9, 'baixo');
+      }
     }
   }
   for (const s of [-1, 1]) {
@@ -458,7 +469,7 @@ function monta({ mulher, barriga, saia, manga, cabeca }: Forma): THREE.BufferGeo
       [0.05, 0.03, 0.036, -0.006, 1, 0.9],
     ];
     const px = s * (J.pernaX - 0.002);
-    m.tubo(L.map(([y, rx, rz, z, p, k]) => ({ y, rx: rx * (1 - 0.06 * f), rz: rz * (1 - 0.06 * f), x: px, z, k, o: y < 0.08 ? ca : cx, o2: y < 0.08 ? pe : ca, p2: y < 0.08 ? 0.6 : p })), 8, 'pele');
+    if (!calca) m.tubo(L.map(([y, rx, rz, z, p, k]) => ({ y, rx: rx * (1 - 0.06 * f), rz: rz * (1 - 0.06 * f), x: px, z, k, o: y < 0.08 ? ca : cx, o2: y < 0.08 ? pe : ca, p2: y < 0.08 ? 0.6 : p })), 8, 'pele');
     // pé: tubo deitado, do calcanhar aos dedos
     const deita = (p: THREE.Vector3) => new THREE.Vector3(px + p.x + s * Math.max(0, p.y) * 0.1, p.z, p.y);
     const comprido: [number, number, number, number][] = [
@@ -470,7 +481,8 @@ function monta({ mulher, barriga, saia, manga, cabeca }: Forma): THREE.BufferGeo
       [0.155, 0.038, 0.01, 0.026],
       [0.178, 0.02, 0.006, 0.023],
     ];
-    m.tubo(comprido.map(([t, rx, ry, cy]) => ({ y: t, rx, rz: ry, z: cy, o: pe, k: 0.97 })), 7, 'pele', { gira: deita, tampas: true });
+    const sapato = calca ? 1.14 : 1;
+    m.tubo(comprido.map(([t, rx, ry, cy]) => ({ y: t, rx: rx * sapato, rz: ry * sapato, z: cy + (calca ? 0.004 : 0), o: pe, k: 0.97 })), calca ? 9 : 7, calca ? 'tira' : 'pele', { gira: deita, tampas: true });
     // sandália: sola e a tira em V
     m.tubo(
       [
@@ -479,7 +491,7 @@ function monta({ mulher, barriga, saia, manga, cabeca }: Forma): THREE.BufferGeo
       ],
       10, 'sola', { e: 2.6, tampas: true },
     );
-    for (const d of [-1, 1]) {
+    if (!calca) for (const d of [-1, 1]) {
       const a: [number, number, number] = [px + s * 0.008, 0.044, 0.122];
       const c: [number, number, number] = [px + d * 0.041, 0.022, 0.02];
       const q: [number, number, number][] = [a, [px + d * 0.024, 0.056, 0.078], [px + d * 0.034, 0.058, 0.05], c, [px + d * 0.043, 0.024, 0.044], [px + s * 0.008 + d * 0.004, 0.038, 0.13]];

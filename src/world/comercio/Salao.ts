@@ -16,6 +16,27 @@ const TINTA: Record<string, string> = { preto: '#0d0a09', castanho: '#4a2a17', r
 const NATURAL = '#1f140c';
 const CORES = [NATURAL, ...Object.values(TINTA)];
 
+/** O serviço do salão escolhido no painel: o tempo passa e o jeito novo aparece. */
+export function fazCabelo(ctx: LojaCtx, dono: string, id: string, nome: string): void {
+  const { look } = ctx.player;
+  const antes = look.aparencia;
+  const [texto, minutos]: [string, number] = id === 'lavar' ? ['Lavando o cabelo...', 15] : id === 'bigode' || id === 'barba' ? ['Navalha na régua...', 15] : TINTA[id] || id === 'luzes' ? ['Pintando o cabelo...', 80] : ['Cortando o cabelo...', 30];
+  passaTempo(ctx, texto, minutos, id === 'lavar' ? 3 : 10, () => {
+    if (id === 'lavar') {
+      ctx.needs?.add('higiene', 25);
+      return `${dono}: "Cheiroso e fresquinho!"`;
+    }
+    if (id === 'bigode') look.mudaAparencia({ mustache: true });
+    else if (id === 'barba') look.mudaAparencia({ mustache: false });
+    else if (id === 'raspado') look.mudaAparencia({ corte: 'raspado', semBone: true });
+    else if (id === 'social') look.mudaAparencia({ corte: undefined, semBone: true });
+    else if (id === 'luzes') look.mudaAparencia({ corte: 'luzes', semBone: true });
+    else look.mudaAparencia({ hair: TINTA[id] ?? antes.hair, corte: antes.corte === 'luzes' ? undefined : antes.corte, semBone: true });
+    ctx.needs?.add('higiene', 6);
+    return `${dono}: "Prontinho! ${nome}: ficou um arraso, viu?"`;
+  });
+}
+
 /** Salão da Netinha: corte, tintura, bigode e barba. O jeito novo fica salvo. */
 export function buildSalao(ctx: LojaCtx, cx: number): Storefront {
   const s = new Storefront(ctx, {
@@ -171,25 +192,7 @@ export function buildSalao(ctx: LojaCtx, cx: number): Storefront {
     yaw: 0.9,
     jeito: 'atende',
   });
-  const faz = (id: string, nome: string) => {
-    const { look } = ctx.player;
-    const antes = look.aparencia;
-    const [texto, minutos]: [string, number] = id === 'lavar' ? ['Lavando o cabelo...', 15] : id === 'bigode' || id === 'barba' ? ['Navalha na régua...', 15] : TINTA[id] || id === 'luzes' ? ['Pintando o cabelo...', 80] : ['Cortando o cabelo...', 30];
-    passaTempo(ctx, texto, minutos, id === 'lavar' ? 3 : 10, () => {
-      if (id === 'lavar') {
-        ctx.needs?.add('higiene', 25);
-        return `${D.dono}: "Cheiroso e fresquinho!"`;
-      }
-      if (id === 'bigode') look.mudaAparencia({ mustache: true });
-      else if (id === 'barba') look.mudaAparencia({ mustache: false });
-      else if (id === 'raspado') look.mudaAparencia({ corte: 'raspado', semBone: true });
-      else if (id === 'social') look.mudaAparencia({ corte: undefined, semBone: true });
-      else if (id === 'luzes') look.mudaAparencia({ corte: 'luzes', semBone: true });
-      else look.mudaAparencia({ hair: TINTA[id] ?? antes.hair, corte: antes.corte === 'luzes' ? undefined : antes.corte, semBone: true });
-      ctx.needs?.add('higiene', 6);
-      return `${D.dono}: "Prontinho! ${nome}: ficou um arraso, viu?"`;
-    });
-  };
+  const faz = (id: string, nome: string) => fazCabelo(ctx, D.dono, id, nome);
   const abre = () =>
     ctx.panel.open({
       title: 'SALÃO DA NETINHA',

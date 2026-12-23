@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import type { PropCtx } from '../../interaction/props';
 import { CharacterModel, SENTADO, type Look, type Outfit } from '../../player/CharacterModel';
-import type { Storefront } from '../Storefront';
 
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
@@ -61,7 +60,7 @@ export class Pessoa {
 
   constructor(
     private ctx: PropCtx,
-    private loja: Storefront,
+    private loja: { readonly open: boolean },
     readonly o: OpcoesPessoa,
   ) {
     ctx.ix.onUpdate((dt) => this.update(dt));

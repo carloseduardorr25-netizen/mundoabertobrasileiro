@@ -1,0 +1,193 @@
+{
+  "_comentario": "Serviços da cidade (os 141 do mapa). horarios: como em estabelecimentos.json. 'mudam' troca o horário, o dono ou o texto de um serviço pelo número dele. Preços em centavos, valores de 2004.",
+  "tipos": {
+    "bodega": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5, 6], "faixas": [[6, 20.5]] }, { "dias": [0], "faixas": [[7, 12]] }],
+      "falas": ["Pode olhar à vontade, viu?", "O pão chega cedinho. Depois das oito já era!", "Aqui o fiado é só pra quem eu conheço a mãe.", "Leva um picolé, que hoje o sol tá de rachar.", "Tão dizendo que vão asfaltar a rua. Só acredito vendo."],
+      "produtos": [["pao", 75], ["arroz", 195], ["feijao", 235], ["flocao", 85], ["ovos", 95], ["cafe", 245], ["acucar", 115], ["bolacha", 90], ["rapadura", 50], ["picole", 50], ["agua", 100], ["refri", 199]]
+    },
+    "supermercado": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5, 6], "faixas": [[7, 21]] }, { "dias": [0], "faixas": [[7, 14]] }],
+      "falas": ["CPF na nota? Brincadeira, isso ainda nem existe!", "Hoje tem promoção de arroz.", "Leva sacola? Leva duas, que essa rasga.", "Sábado isso aqui vira um formigueiro."],
+      "produtos": [["arroz", 175], ["feijao", 210], ["flocao", 75], ["ovos", 85], ["cafe", 220], ["acucar", 100], ["carne", 520], ["manteiga", 190], ["leite", 110], ["biscoito", 135], ["bolacha", 80], ["achocolatado", 105], ["agua", 80], ["refri", 180], ["sabonete", 60]]
+    },
+    "padaria": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5, 6], "faixas": [[5.5, 19.5]] }, { "dias": [0], "faixas": [[6, 12]] }],
+      "falas": ["Tá saindo do forno agorinha!", "Um cafezinho pra acompanhar?", "De manhã cedo aqui faz fila na calçada.", "O segredo do pão é acordar às três da manhã."],
+      "produtos": [["pao", 75], ["paodoce", 50], ["bolo", 100], ["bolo_choc", 140], ["salgado", 80], ["tapioca", 150], ["cafe_leite", 60], ["leite", 120], ["suco", 90]]
+    },
+    "bar": {
+      "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[10, 24]] }],
+      "falas": ["Senta aí, macho, que a cerveja tá trincando!", "Hoje tem jogo do Verdão. Vai encher!", "Fiado só amanhã.", "Domingo aqui tem forró até umas horas."],
+      "produtos": [["salgado", 80], ["espetinho", 150], ["tiragosto", 250], ["caldo", 150], ["refri_lata", 130], ["agua", 100], ["suco", 90], ["cerveja", 250]]
+    },
+    "salao": {
+      "horarios": [{ "dias": [2, 3, 4, 5, 6], "faixas": [[8, 19]] }],
+      "falas": ["Senta que eu dou um trato nesse cabelo!", "Sexta-feira não tem hora vaga, viu? Vem na quarta.", "Cabelo cresce, meu bem. Arrisca!", "Já soube quem se separou? Eu não disse nada..."]
+    },
+    "farmacia": {
+      "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[7, 22]] }],
+      "falas": ["Bebe bastante água nesse calor.", "Tá dando muita virose no bairro.", "Tem genérico, que é mais em conta."],
+      "produtos": [["soro", 90], ["vitamina", 350], ["dor", 120], ["antiacido", 80], ["repelente", 480], ["protetor", 950], ["lenco", 250], ["agua", 110]]
+    },
+    "restaurante": {
+      "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[11, 15.5], [18, 23]] }],
+      "falas": ["Pode sentar que já levo o cardápio.", "O peixe chegou hoje cedo do Mucuripe.", "A panelada acaba antes do meio-dia!"],
+      "pratos": [["pf", "Prato feito (arroz, feijão, carne)", 380, 60, 0, 3], ["baiao_carne", "Baião com carne de sol", 420, 66, 0, 6], ["peixe", "Peixe frito com baião", 520, 68, 0, 8], ["galinha", "Galinha caipira", 480, 66, 0, 6], ["camarao", "Camarão ao alho e óleo", 980, 60, 0, 14]],
+      "produtos": [["suco", 100], ["refri_lata", 140], ["agua", 100], ["coco", 120]]
+    },
+    "pizzaria": {
+      "horarios": [{ "dias": [0, 2, 3, 4, 5, 6], "faixas": [[17, 24]] }],
+      "falas": ["Massa fininha, borda crocante. É no forno a lenha!", "Sexta à noite o telefone não para.", "Meu entregador sumiu. Tu tem moto?"],
+      "pratos": [["mussarela", "Pizza de mussarela", 450, 60, -4, 10], ["calabresa", "Pizza de calabresa", 500, 64, -6, 11], ["portuguesa", "Pizza portuguesa", 550, 66, -5, 11], ["carnesol", "Pizza de carne de sol", 600, 68, -6, 13]],
+      "produtos": [["pizza", 180], ["refri_lata", 140], ["refri", 250], ["suco", 100]]
+    },
+    "lanhouse": {
+      "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[9, 24]] }],
+      "falas": ["Uma hora, um real e meio. Pacote sai mais barato.", "Hoje a internet tá uma bala!", "Não fecha a janela dos outros, viu?"]
+    },
+    "hotel": {
+      "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[0, 24]] }],
+      "falas": ["Seja bem-vindo! Café da manhã incluso.", "Na alta estação isso aqui lota de turista.", "O quarto com vista é um pouquinho mais caro."],
+      "quartos": [["simples", "Quarto com ventilador", 2500], ["ar", "Quarto com ar-condicionado", 4500]]
+    },
+    "roupas": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5], "faixas": [[8, 18]] }, { "dias": [6], "faixas": [[8, 16]] }],
+      "falas": ["Entrou coleção nova essa semana!", "Pode provar, o provador é ali no fundo.", "Essa cor te valoriza, viu?"],
+      "looks": [0, 1, 2, 3]
+    },
+    "calcados": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5], "faixas": [[8, 18]] }, { "dias": [6], "faixas": [[8, 16]] }],
+      "falas": ["Que número tu calça?", "Esse não solta as tiras de jeito nenhum!", "Tênis bom é investimento, macho."],
+      "looks": [4, 5, 6]
+    },
+    "variedades": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5], "faixas": [[8, 18]] }, { "dias": [6], "faixas": [[8, 16]] }],
+      "falas": ["Tudo baratinho, pode levar!", "Tem de tudo: do prendedor à piscina de plástico.", "Quebrou, a gente não troca. Mas não quebra não!"],
+      "produtos": [["bola", 199], ["lenco", 199], ["sabonete", 50], ["bolacha", 80], ["pipa", 100], ["repelente", 399], ["cartao", 350]]
+    },
+    "papelaria": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5], "faixas": [[8, 18]] }, { "dias": [6], "faixas": [[8, 13]] }],
+      "falas": ["Volta às aulas é loucura. Março já acalmou.", "Tira xerox, encaderna e plastifica.", "Tem livro usado ali embaixo, bem baratinho."],
+      "produtos": [["gibi", 250], ["cruzadinha", 180], ["livro", 990], ["cartao", 350]]
+    },
+    "eletronicos": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5], "faixas": [[8, 18]] }, { "dias": [6], "faixas": [[8, 13]] }],
+      "falas": ["Conserto TV, som, videocassete e controle de portão.", "Esse aparelho aqui toca DVD, CD e MP3!", "Celular com câmera? Isso é coisa de rico."],
+      "produtos": [["radinho", 1490], ["cartao", 350]]
+    },
+    "loterica": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5], "faixas": [[8, 18]] }, { "dias": [6], "faixas": [[8, 13]] }],
+      "falas": ["Próximo!", "Dia dez isso aqui dobra a esquina.", "Traz a conta de luz que a gente recebe aqui."]
+    },
+    "sorveteria": {
+      "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[10, 22]] }],
+      "falas": ["O de cajá é o que mais sai!", "Quer provar um sabor?", "Duas bolas por um e cinquenta."],
+      "produtos": [["sorvete", 150], ["picole", 60], ["acai", 300], ["agua", 100], ["suco", 100]]
+    },
+    "acougue": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5, 6], "faixas": [[6, 18]] }, { "dias": [0], "faixas": [[6, 11]] }],
+      "falas": ["Carne fresca, chegou de madrugada!", "Quer que tire a gordura?", "Pro churrasco leva a picanha. Pro bolso, a acém."],
+      "produtos": [["carne", 480], ["linguica", 380], ["ovos", 90]]
+    },
+    "material": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5], "faixas": [[7, 17.5]] }, { "dias": [6], "faixas": [[7, 12]] }],
+      "falas": ["Todo mundo levantando laje nesse bairro.", "Cimento subiu de novo. Compra logo!", "Entrega só amanhã, que o caminhão tá na rua."],
+      "produtos": [["agua", 100], ["refri_lata", 130]]
+    },
+    "locadora": {
+      "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[9, 22]] }],
+      "falas": ["Aqui também aluga videogame por hora!", "O jogo de futebol é o mais disputado.", "Quem quebra o controle, paga o controle."]
+    },
+    "shows": {
+      "horarios": [{ "dias": [5, 6], "faixas": [[20, 27]] }, { "dias": [0], "faixas": [[17, 24]] }],
+      "falas": ["Hoje a banda é de primeira!", "Mulher bonita não paga... mas tu paga, macho.", "Respeita o salão que é forró de família."],
+      "produtos": [["cerveja", 300], ["refri_lata", 180], ["agua", 150], ["espetinho", 200]]
+    },
+    "hospital": {
+      "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[0, 24]] }],
+      "falas": ["Pega a senha e aguarda, por favor.", "Hoje tá até tranquilo.", "Emergência é pela porta do lado."]
+    },
+    "ubs": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5], "faixas": [[7, 17]] }],
+      "falas": ["A vacina é de graça, viu?", "Trouxe o cartão do SUS?", "Não deixa água parada em casa, pelo amor de Deus."]
+    },
+    "delegacia": {
+      "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[0, 24]] }],
+      "falas": ["Se for só pra conversar, a fila é ali.", "Anda sempre com o documento.", "De noite evita ficar moscando na rua.", "O escrivão volta já. Ou não."]
+    },
+    "bombeiros": {
+      "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[0, 24]] }],
+      "falas": ["Emergência é um-nove-três!", "Tirei três gatos de cima de árvore essa semana.", "Botijão velho é um perigo. Olha a mangueira!"]
+    },
+    "escola": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5], "faixas": [[7, 11.5], [13, 17], [18.5, 22]] }],
+      "falas": ["O supletivo é de graça. Nunca é tarde!", "Silêncio no corredor, por favor.", "Quem estuda arruma serviço melhor, viu?"]
+    },
+    "igreja": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5, 6], "faixas": [[6, 11], [16, 20]] }, { "dias": [0], "faixas": [[6, 12], [17, 21]] }],
+      "falas": ["Deus te abençoe, meu filho.", "Domingo tem missa às sete e às dezenove.", "A quermesse vai ser em junho. Vem ajudar!"]
+    },
+    "evangelica": {
+      "horarios": [{ "dias": [2, 4, 6], "faixas": [[18, 21.5]] }, { "dias": [0], "faixas": [[8, 12], [17, 21.5]] }],
+      "falas": ["A paz do Senhor, irmão!", "O coral ensaia no sábado.", "A porta tá sempre aberta pra você."]
+    },
+    "borracharia": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5, 6], "faixas": [[7, 18]] }],
+      "falas": ["Prego é o que não falta nessa rua.", "Calibragem é de graça.", "Pneu careca na chuva é caixão, macho."]
+    },
+    "oficina": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5], "faixas": [[7.5, 18]] }, { "dias": [6], "faixas": [[7.5, 12]] }],
+      "falas": ["Esse barulho aí é a correia.", "Fusquete eu desmonto de olho fechado.", "Fica pronto amanhã. Amanhã mesmo!"]
+    },
+    "posto": {
+      "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[5, 24]] }],
+      "falas": ["Completa? É só brincadeira, aqui ninguém completa.", "A gasolina tá pela hora da morte!", "Quer que olhe a água e o óleo?"],
+      "produtos": [["agua", 120], ["refri_lata", 150], ["salgadinho", 100], ["bolacha", 100], ["cafe_leite", 80], ["cartao", 380]]
+    },
+    "deposito": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5, 6], "faixas": [[7, 18.5]] }],
+      "falas": ["Botijão cheio, trinta conto. Subiu de novo!", "Entrega de moto é na mesma hora.", "Água é vinte litros. Cuidado com a coluna!"],
+      "produtos": [["agua", 70], ["refri", 170], ["cerveja", 200]]
+    },
+    "fabrica": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5], "faixas": [[7, 17]] }, { "dias": [6], "faixas": [[7, 11]] }],
+      "falas": ["Usa o protetor de ouvido!", "O apito toca às sete em ponto.", "Serviço de diarista tem todo dia. Quem quer, trabalha."]
+    },
+    "casa_farinha": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5, 6], "faixas": [[6, 16]] }],
+      "falas": ["A mandioca é do meu roçado.", "Farinha boa é a que estala no dente.", "Prova o beiju, que saiu agora!"],
+      "produtos": [["farinha", 150], ["beiju", 60], ["tapioca", 120], ["rapadura", 45], ["castanha", 300]]
+    },
+    "feira": {
+      "horarios": [{ "dias": [6], "faixas": [[5, 13]] }],
+      "falas": ["Olha a fruta, freguês! Doce que nem mel!", "Três é um real, três é um real!", "Leva o coentro que eu dou o cheiro-verde.", "No fim da feira fica mais barato."],
+      "produtos": [["caju", 100], ["manga", 100], ["banana", 100], ["melancia", 250], ["caldo_cana", 80], ["pastel", 100], ["castanha", 280], ["farinha", 130], ["rapadura", 45], ["queijo", 450]]
+    }
+  },
+  "mudam": {
+    "81": { "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[0, 24]] }], "dono": "Seu Jorge" },
+    "90": { "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[5, 23]] }] },
+    "73": { "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[8, 22]] }], "dono": "Chico da Barraca" },
+    "77": { "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[8, 22]] }] },
+    "128": { "horarios": [{ "dias": [1, 2, 3, 4, 5, 6], "faixas": [[6, 21]] }] },
+    "131": { "horarios": [{ "dias": [1, 2, 3, 4, 5, 6], "faixas": [[6, 21]] }] },
+    "140": { "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[11, 22]] }], "dono": "Seu Messias" },
+    "46": { "dono": "Neném" },
+    "94": { "dono": "Seu Raimundo" },
+    "105": { "dono": "Dona Raimunda" },
+    "108": { "dono": "Zezinho" },
+    "115": { "dono": "Cícero" },
+    "126": { "dono": "Gordo" },
+    "133": { "dono": "Zé Pequeno" },
+    "134": { "dono": "Careca" },
+    "136": { "dono": "Rose", "jeito": "moça" },
+    "27": { "dono": "Marluce", "jeito": "moça" }
+  },
+  "donos": {
+    "senhor": ["Seu Antônio", "Seu Geraldo", "Seu Edmilson", "Seu Assis", "Seu Osmar", "Seu Nonato", "Seu Aluísio", "Seu Damião"],
+    "senhora": ["Dona Zefinha", "Dona Lourdes", "Dona Iracema", "Dona Toinha", "Dona Carminha", "Dona Eunice", "Dona Salete"],
+    "moça": ["Aline", "Rosângela", "Jaqueline", "Gleice", "Vanessa", "Tatiane", "Luciana", "Edna"],
+    "moço": ["Wellington", "Júnior", "Marcílio", "Anderson", "Robério", "Cleiton", "Jefferson", "Evandro"]
+  }
+}

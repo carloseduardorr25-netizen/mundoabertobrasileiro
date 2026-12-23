@@ -203,13 +203,13 @@ export class Hud {
     if (el.innerHTML !== html) el.innerHTML = html;
   }
 
-  /** Escurece a tela, mostra um texto e volta. */
-  fade(text: string, after: () => void): void {
+  /** Escurece a tela, mostra um texto e volta. `espera`: quanto tempo até trocar de cena (ms). */
+  fade(text: string, after: () => void, espera = 1800): void {
     this.el.fade.textContent = text;
     this.el.fade.classList.add('show');
     window.setTimeout(() => {
       after();
       this.el.fade.classList.remove('show');
-    }, 1800);
+    }, espera);
   }
 }

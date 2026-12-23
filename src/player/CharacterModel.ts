@@ -20,6 +20,8 @@ export interface Outfit {
   touca?: boolean;
   /** Saia ou vestido no lugar da bermuda. */
   saia?: boolean;
+  /** Calça comprida e sapato fechado no lugar da bermuda e do chinelo. */
+  calca?: boolean;
 }
 
 export interface Look {
@@ -39,6 +41,8 @@ export interface Look {
   corte?: 'raspado' | 'luzes';
   /** Tirou o boné (para mostrar o corte novo), mesmo com roupa de boné. */
   semBone?: boolean;
+  /** Cor do calçado comprado na sapataria (vale com qualquer roupa). */
+  calcado?: string;
 }
 
 export const OUTFITS: Outfit[] = [
@@ -49,8 +53,22 @@ export const OUTFITS: Outfit[] = [
   { name: 'Sem camisa (calor!)', shirt: '#b07a52', stripe: '#b07a52', shorts: '#2f4f86', cap: null, shirtless: true },
 ];
 
+/** Roupas à venda nas lojas do Centro: depois de compradas, ficam no guarda-roupa de casa. */
+export const ROUPAS_DA_LOJA: (Outfit & { preco: number })[] = [
+  { name: 'Camisa social azul', shirt: '#9cc3e6', stripe: '#ffffff', shorts: '#2b2f3a', cap: null, estampa: 'botoes', sandal: '#2a1a10', calca: true, preco: 3990 },
+  { name: 'Camisa florida', shirt: '#e85a3a', stripe: '#ffd21f', shorts: '#f2ead8', cap: null, estampa: 'flores', sandal: '#3b2616', preco: 2990 },
+  { name: 'Camiseta preta', shirt: '#1d1d1f', stripe: '#c62828', shorts: '#3d5478', cap: '#1d1d1f', estampa: 'faixa', sandal: '#1d1d1d', calca: true, preco: 1990 },
+  { name: 'Camisa polo listrada', shirt: '#f2f2ee', stripe: '#1f6b4a', shorts: '#8a7a5a', cap: null, estampa: 'listras', sandal: '#5a3a22', preco: 3490 },
+];
+/** Calçados à venda (o nome e a cor). */
+export const CALCADOS: { nome: string; cor: string; preco: number }[] = [
+  { nome: 'Chinelo das tiras azuis', cor: '#2c63b8', preco: 790 },
+  { nome: 'Sandália de couro', cor: '#5a3218', preco: 2490 },
+  { nome: 'Chinelo preto', cor: '#1d1d1d', preco: 890 },
+];
+
 /** Uniforme de quem trabalha na padaria (camisa branca, avental e touca). */
-export const UNIFORME_PADARIA: Outfit = { name: 'Uniforme da padaria', shirt: '#f7f7f2', stripe: '#c62828', shorts: '#2f2f2f', cap: '#ffffff', sandal: '#1d1d1d', estampa: 'avental', touca: true };
+export const UNIFORME_PADARIA: Outfit = { name: 'Uniforme da padaria', shirt: '#f7f7f2', stripe: '#c62828', shorts: '#2f2f2f', cap: '#ffffff', sandal: '#1d1d1d', estampa: 'avental', touca: true, calca: true };
 
 type Ponto = [number, number, number];
 /**
@@ -186,6 +204,7 @@ export class CharacterModel {
       mulher,
       barriga: !!look.belly,
       saia: !!o.saia,
+      calca: !!o.calca && !o.saia,
       manga,
       cabeca: o.cap && (o.touca || !look.semBone) ? (o.touca ? 'touca' : 'bone') : mulher ? (look.solto ? 'solto' : 'coque') : 'curto',
     });
@@ -205,20 +224,28 @@ export class CharacterModel {
       numero: o.numero ?? '',
       manga,
       saia: !!o.saia,
+      calca: !!o.calca && !o.saia,
       bone: o.cap,
-      chinelo: o.sandal ?? '#f2d21b',
+      chinelo: o.touca ? (o.sandal ?? '#1d1d1d') : (look.calcado ?? o.sandal ?? '#f2d21b'),
     });
     this.mesh.material.map!.needsUpdate = true;
   }
 
   /** O que o salão mexe: cor do cabelo, corte, bigode e boné. */
-  get aparencia(): Pick<Look, 'hair' | 'corte' | 'mustache' | 'semBone'> {
-    const { hair, corte, mustache, semBone } = this.look;
-    return { hair, corte, mustache, semBone };
+  get aparencia(): Pick<Look, 'hair' | 'corte' | 'mustache' | 'semBone' | 'calcado'> {
+    const { hair, corte, mustache, semBone, calcado } = this.look;
+    return { hair, corte, mustache, semBone, calcado };
   }
-  mudaAparencia(p: Partial<Pick<Look, 'hair' | 'corte' | 'mustache' | 'semBone'>>): void {
+  mudaAparencia(p: Partial<Pick<Look, 'hair' | 'corte' | 'mustache' | 'semBone' | 'calcado'>>): void {
     Object.assign(this.look, p);
     this.setOutfit(this.outfit);
+  }
+
+  /** Não vai mais aparecer: devolve a memória da imagem do rosto e da roupa. */
+  descarta(): void {
+    this.mesh.material.map?.dispose();
+    this.mesh.material.dispose();
+    this.mesh.skeleton.dispose();
   }
 
   /** Troca a pele, o cabelo e o jeito (fregueses são sempre outros). */

@@ -479,6 +479,12 @@ export class Player {
     return !hit;
   }
 
+  /** Dentro de um serviço (que fica embaixo da rua): o chão da cidade não conta. */
+  noInterior = false;
+  private chao(x: number, z: number): number {
+    return this.noInterior ? -Infinity : groundHeight(x, z);
+  }
+
   /**
    * Onde levantar: a saída prevista se couber; senão o ponto livre mais
    * perto em volta do assento (evita nascer dentro da parede).
@@ -486,7 +492,7 @@ export class Player {
   private safeExit(a: PoseAnchor): THREE.Vector3 {
     const ok = (p: THREE.Vector3) => this.fits(p) && this.clearPath(a.pos, p);
     // (no morro, o chão do lado pode ser mais alto que o do veículo)
-    a.exit.y = Math.max(a.exit.y, groundHeight(a.exit.x, a.exit.z));
+    a.exit.y = Math.max(a.exit.y, this.chao(a.exit.x, a.exit.z));
     if (ok(a.exit)) return a.exit;
     const base = new THREE.Vector3(a.exit.x - a.pos.x, 0, a.exit.z - a.pos.z);
     const ang0 = base.lengthSq() > 1e-4 ? Math.atan2(base.x, base.z) : a.yaw;
@@ -497,7 +503,7 @@ export class Player {
         const ang = ang0 + (step * Math.PI) / 8;
         const px = a.pos.x + Math.sin(ang) * r;
         const pz = a.pos.z + Math.cos(ang) * r;
-        const p = new THREE.Vector3(px, Math.max(a.exit.y, groundHeight(px, pz)), pz);
+        const p = new THREE.Vector3(px, Math.max(a.exit.y, this.chao(px, pz)), pz);
         if (ok(p)) return p;
       }
     }

@@ -18,6 +18,7 @@ import json
 import math
 import os
 import random
+import sys
 
 from shapely import STRtree, affinity
 from shapely.geometry import LineString, Point, Polygon, box
@@ -314,6 +315,20 @@ def main():
         feito[cand[0]] = (s, a)
         usados.setdefault(a, []).append((h['x'], h['z']))
         h['serv'] = tipo
+
+    # onde funciona cada serviço (entrega 6): o prédio dele (bloco e número da casa), ou só o lugar
+    onde = {s['id']: (casas[n]['k'], casas[n]['i'], n) for n, (s, _) in feito.items()}
+    lista = []
+    for s in c['servicos']:
+        k = onde.get(s['id'])
+        lista.append([s['id'], s['tipo'], s['nome'], s['regiao'], round(s['pos'][0], 1), round(s['pos'][1], 1)] + ([k[0], k[1]] if k else []))
+    with open(os.path.join(RAIZ, 'src/world/city/servicos.json'), 'w') as f:
+        f.write('[\n' + ',\n'.join(json.dumps(q, ensure_ascii=False) for q in lista) + '\n]\n')
+    if '--servicos' in sys.argv:
+        for s in c['servicos']:
+            h = casas[onde[s['id']][2]] if s['id'] in onde else None
+            print(s['id'], s['tipo'], s['nome'], '|', (h['fach'], h['tel'], h['andares'], 'bits', h['bits'], round(h['w'], 1), round(h['d'], 1), 'alt', h['alt'], 'piso', h['piso']) if h else 'sem prédio')
+        return
 
     # ---------------------------------------------------------------- as outras lojas
     rng = random.Random(2004)

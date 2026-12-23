@@ -1,0 +1,168 @@
+import type { GameClock } from '../../core/GameClock';
+import { hoursText, isOpenNow, nextOpening, type PlaceHours } from '../../economy/Schedule';
+import type { CityData } from '../city/CityData';
+import { fachadasDoBloco, grande } from '../city/placas';
+import { sorteio } from '../dentro/texturas';
+import casas from '../city/servicos.json';
+import textos from '../../data/servicos.json';
+
+/** Jeito de quem atende (ver `freguesLook`). */
+export type JeitoDeGente = 'senhor' | 'senhora' | 'moça' | 'moço';
+
+/** Uma porta por onde se entra: o vão pintado na fachada e onde se fica na frente dele. */
+export interface PortaDaRua {
+  /** Meio do vão, rente à parede, na altura do piso. */
+  x: number;
+  y: number;
+  z: number;
+  /** Para onde a porta olha (rad, no plano: `cos`, `sin`). */
+  ang: number;
+  largura: number;
+  altura: number;
+  /** Tipo do vão pintado: porta de enrolar (aberta mostra a loja), vidro ou folha de madeira. */
+  vao: 'enrolar' | 'vidro' | 'folha';
+}
+
+type Faixa = { dias: number[]; faixas: number[][] };
+export type ProdutoCurto = [id: string, preco: number];
+export type PratoCurto = [id: string, nome: string, preco: number, fome: number, sede: number, diversao: number];
+export interface DadosDoTipo {
+  horarios: Faixa[];
+  falas: string[];
+  produtos?: ProdutoCurto[];
+  pratos?: PratoCurto[];
+  quartos?: [id: string, nome: string, preco: number][];
+  looks?: number[];
+}
+
+export interface Servico {
+  id: number;
+  tipo: string;
+  nome: string;
+  regiao: string;
+  /** Lugar no mapa (o do sinal, para quem não tem prédio). */
+  x: number;
+  z: number;
+  portas: PortaDaRua[];
+  /** Medidas do prédio (largura da frente e fundo), quando há. */
+  predio: { largura: number; fundo: number; andares: number } | null;
+  /** Nulo: lugar aberto, sem hora (praça, mirante). */
+  horario: PlaceHours | null;
+  dados: DadosDoTipo | null;
+  dono: string;
+  jeito: JeitoDeGente;
+  semente: number;
+}
+
+const T = textos as unknown as {
+  tipos: Record<string, DadosDoTipo>;
+  mudam: Record<string, { horarios?: Faixa[]; dono?: string; jeito?: JeitoDeGente }>;
+  donos: Record<JeitoDeGente, string[]>;
+};
+
+/** Quem costuma atender em cada tipo de lugar. */
+const JEITO: Record<string, JeitoDeGente[]> = {
+  bodega: ['senhor', 'senhora'], supermercado: ['moça'], padaria: ['senhora', 'moça'], bar: ['senhor', 'moço'], salao: ['moça', 'moço'], farmacia: ['moça', 'senhora'],
+  restaurante: ['senhora'], pizzaria: ['moço'], lanhouse: ['moço'], hotel: ['moça'], roupas: ['moça'], calcados: ['moça', 'moço'], variedades: ['moça'], papelaria: ['senhora'],
+  eletronicos: ['moço'], loterica: ['moça'], sorveteria: ['moça'], acougue: ['senhor', 'moço'], material: ['senhor'], locadora: ['moço'], shows: ['moço'], hospital: ['moça'], ubs: ['moça', 'senhora'],
+  delegacia: ['senhor'], bombeiros: ['moço'], escola: ['senhora'], igreja: ['senhor'], evangelica: ['senhor'], borracharia: ['senhor', 'moço'], oficina: ['senhor'], posto: ['moço'],
+  deposito: ['moço'], fabrica: ['senhor'], casa_farinha: ['senhor'], feira: ['senhora'],
+};
+/** Nome de quem atende onde o costume é chamar pelo cargo. */
+const CARGO: Record<string, string> = {
+  hospital: 'Recepcionista', ubs: 'Enfermeira', delegacia: 'Plantonista', bombeiros: 'Sargento Lima', escola: 'Professora Graça', igreja: 'Padre Alberto', evangelica: 'Pastor Elias', shows: 'Porteiro', fabrica: 'Encarregado', posto: 'Frentista',
+};
+
+const REC = 18;
+// (os mesmos números de Buildings.ts)
+const F_CASA = 0;
+const F_GARAGEM = 1;
+const F_COMERCIO = 2;
+const F_GALPAO = 4;
+const F_PREDIO = 5;
+const F_CEGA = 6;
+const F_VITRINE = 7;
+const F_IGREJA = 8;
+const F_POSTO = 9;
+const T_DUAS = 1;
+const T_MEIA = 4;
+
+/** Os vãos da fachada de uma casa por onde se entra no serviço: [lado do meio, largura, altura, tipo] (a conta de Buildings.ts). */
+function vaos(r: number[], k: number, placas: number[], vira: boolean): [number, number, number, PortaDaRua['vao']][] {
+  const w = r[k + 3] / 10;
+  const alt = r[k + 7] / 100;
+  const telhado = r[k + 8];
+  const rh = r[k + 9] / 100;
+  const fach = vira ? F_COMERCIO : r[k + 14];
+  const andares = Math.max(1, r[k + 15]);
+  const bits = r[k + 16];
+  const lado = bits & 32 ? 1 : -1;
+  const n = placas.length;
+  // (com várias lojas na mesma fachada, a do serviço é a do meio)
+  const minha = (-0.5 + ((n >> 1) + 0.5) / Math.max(1, n)) * w;
+  if (fach === F_COMERCIO) {
+    const h = n && andares === 1 && alt < 3.6 && !grande(placas[0]) && (telhado === T_DUAS || (telhado === T_MEIA && rh < 0.5)) ? 2.15 : 2.7;
+    if (n > 1) return [[minha, Math.min(3.6, w / n - 0.9), h, 'enrolar']];
+    if (w >= 8) return [lado, -lado].map((s) => [(s * w) / 4, Math.min(3.2, w / 2 - 0.6), h, 'enrolar'] as [number, number, number, 'enrolar']);
+    return [[0, Math.min(3.6, w - 1), h, 'enrolar']];
+  }
+  if (fach === F_VITRINE) return [[n > 1 ? minha : 0, 1.9, 2.4, 'vidro']];
+  if (fach === F_PREDIO) {
+    if (bits & 2) {
+      const q = Math.max(1, Math.floor(w / 4));
+      const quais = Array.from({ length: q }, (_, i) => -w / 2 + (i + 0.5) * (w / q)).sort((a, b) => Math.abs(a - minha) - Math.abs(b - minha));
+      return quais.slice(0, n > 1 ? 1 : 2).map((v) => [v, Math.min(3.2, w / q - 0.6), 2.7, 'enrolar'] as [number, number, number, 'enrolar']);
+    }
+    const meia = w > 30 ? 2.2 : w > 12 ? 1.2 : 0.7;
+    return [[0, Math.min(2.2, meia * 2), 2.3, 'vidro']];
+  }
+  if (fach === F_GALPAO) return [[0, Math.min(w * 0.45, 5.5), Math.min(alt - 1.2, 5), 'enrolar']];
+  if (fach === F_CEGA) return [[0, Math.min(1.4, w * 0.4), 2.2, 'folha']];
+  if (fach === F_IGREJA) return [[0, 1.6, 3, 'folha']];
+  if (fach === F_CASA) return [[w >= 4.2 ? lado * w * 0.25 : 0, 0.9, 2.1, 'folha']];
+  if (fach === F_GARAGEM) return w >= 5.5 ? [[-lado * (w / 2 - 1.3), 0.9, 2.1, 'folha']] : [[lado * (w / 2 - 0.4 - Math.min(2.8, w - 1.6) / 2), Math.min(2.8, w - 1.6), 2.2, 'enrolar']];
+  return [];
+}
+
+/** Os 141 serviços da cidade, com a porta de cada um. */
+export function servicosDaCidade(data: CityData): Servico[] {
+  return (casas as [number, string, string, string, number, number, string?, number?][]).map(([id, tipo, nome, regiao, X, Z, bloco, indice]) => {
+    const r = sorteio(id * 7919 + 13);
+    const portas: PortaDaRua[] = [];
+    let predio: Servico['predio'] = null;
+    const cs = bloco !== undefined ? data.blocks.get(bloco)?.props?.casas : undefined;
+    if (bloco !== undefined && indice !== undefined && cs && cs[indice * REC + 14] !== F_POSTO) {
+      const k = indice * REC;
+      const [ox, oz] = data.blockOrigin(...(bloco.split(',').map(Number) as [number, number]));
+      const [x, z, ang] = [ox + cs[k] / 10, oz + cs[k + 1] / 10, cs[k + 2] / 1000];
+      const [w, d] = [cs[k + 3] / 10, cs[k + 4] / 10];
+      const na = fachadasDoBloco(bloco).get(indice);
+      predio = { largura: w, fundo: d, andares: Math.max(1, cs[k + 15]) };
+      const [c, s] = [Math.cos(ang), Math.sin(ang)];
+      for (const [v, largura, altura, vao] of vaos(cs, k, na?.placas ?? [], !!na?.vira)) {
+        portas.push({ x: x + (c * d) / 2 - s * v, y: cs[k + 5] / 100 - data.y0, z: z + (s * d) / 2 + c * v, ang, largura, altura, vao });
+      }
+    }
+    const dados = T.tipos[tipo] ?? null;
+    const muda = T.mudam[id] ?? {};
+    const jeitos = JEITO[tipo] ?? ['senhor'];
+    const jeito = muda.jeito ?? (muda.dono ? (/^Dona/.test(muda.dono) ? 'senhora' : /^Seu/.test(muda.dono) ? 'senhor' : 'moço') : jeitos[Math.floor(r() * jeitos.length)]);
+    return {
+      id, tipo, nome, regiao,
+      x: X - data.ox,
+      z: Z - data.oz,
+      portas,
+      predio,
+      horario: dados ? { nome, horarios: muda.horarios ?? dados.horarios } : null,
+      dados,
+      dono: muda.dono ?? CARGO[tipo] ?? T.donos[jeito][Math.floor(r() * T.donos[jeito].length)],
+      jeito,
+      semente: id * 104729 + 71,
+    };
+  });
+}
+
+/** Funcionando agora? (praça e mirante, sempre) */
+export const atende = (s: Servico, clock: GameClock): boolean => !s.horario || isOpenNow(s.horario, clock);
+
+export const quandoAbre = (s: Servico, clock: GameClock): string => (s.horario ? `Fechado. ${nextOpening(s.horario, clock)}. (${hoursText(s.horario)})` : '');

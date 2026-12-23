@@ -24,6 +24,7 @@ export interface Pintura {
   numero: string;
   manga: boolean;
   saia: boolean;
+  calca?: boolean;
   bone: string | null;
   chinelo: string;
 }
@@ -525,8 +526,10 @@ function bermuda(c: C2, p: Pintura): void {
         });
       }
       c.fillStyle = 'rgba(0,0,0,0.22)';
-      c.fillRect(0, alt(0.552), w, 1);
-      c.fillRect(0, alt(0.532), w, 2);
+      if (!p.calca) {
+        c.fillRect(0, alt(0.552), w, 1);
+        c.fillRect(0, alt(0.532), w, 2);
+      }
       dobras(c, w, h, 31, 0.16);
     }
     if (p.estampa === 'avental') {

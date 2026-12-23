@@ -35,9 +35,17 @@ const BRACO = 0.35;
 const P = new THREE.Vector3();
 const Q = new THREE.Vector3();
 
+/** O que dá para usar num lugar à parte (o interior de um serviço): lá dentro só isto vale. */
+export class Cena {
+  readonly itens: Interactable[] = [];
+  readonly cada: ((dt: number) => void)[] = [];
+}
+
 export class Interactions {
   private list: Interactable[] = [];
   private updaters: ((dt: number) => void)[] = [];
+  /** Dentro de um serviço: vale o que há lá, e não o que está na rua. */
+  cena: Cena | null = null;
   current: Interactable | null = null;
   /** Quando o jogador está sentado/deitado, só o objeto em uso responde. */
   locked: Interactable | null = null;
@@ -61,6 +69,7 @@ export class Interactions {
 
   update(dt: number, feet: THREE.Vector3, facing: number, mira: Mira | null = null): void {
     for (const u of this.updaters) u(dt);
+    if (this.cena) for (const u of this.cena.cada) u(dt);
     if (this.locked) {
       this.current = this.locked;
       return;
@@ -74,7 +83,7 @@ export class Interactions {
     const fz = Math.cos(facing);
     let best: Interactable | null = null;
     let bestScore = Infinity;
-    for (const it of this.list) {
+    for (const it of this.cena?.itens ?? this.list) {
       const dx = it.pos.x - feet.x;
       const dz = it.pos.z - feet.z;
       const dy = it.pos.y - feet.y;
@@ -103,7 +112,7 @@ export class Interactions {
     const ponto = bate ? inicio.clone().addScaledVector(dir, bate.timeOfImpact) : null;
     let best: Interactable | null = null;
     let bestScore = 1;
-    for (const it of this.list) {
+    for (const it of this.cena?.itens ?? this.list) {
       const raio = it.radius ?? 1.3;
       const dy = it.pos.y - feet.y;
       if (Math.hypot(it.pos.x - feet.x, it.pos.z - feet.z) > raio + BRACO || dy < -0.6 || dy > 2.4) continue;

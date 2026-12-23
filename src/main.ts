@@ -54,6 +54,7 @@ import { City } from './world/city/City';
 import { carregaPlacas } from './world/city/placas';
 import { Heliponto } from './world/city/Heliponto';
 import { Lagoa } from './world/city/Lagoa';
+import { Servicos } from './world/servicos/Servicos';
 import { LUZ, acendeAsDePerto, fechaOsDePerto, lugarFechado, luzNosObjetos } from './world/city/luz';
 import { Minimap } from './ui/Minimap';
 import { BigMap, type MapPoi } from './ui/BigMap';
@@ -214,6 +215,7 @@ async function start(): Promise<void> {
     audio,
     hud,
     clock,
+    escolha,
     get player() {
       return player;
     },
@@ -322,6 +324,10 @@ async function start(): Promise<void> {
   cam.yaw = 0;
   cam.pitch = -0.3;
 
+  // os serviços da cidade: portas, interiores e o que se faz lá dentro
+  const servicos = new Servicos(ctx, household, { scene, renderer, camera, city, dayNight, cam, player });
+  const { interiores } = servicos;
+
   // peças de cenário do começo do jogo: junta por material (menos chamadas de desenho no celular)
   const baked = builder.bake(city.nearMat, renderer);
   // gente e carros longe da câmera somem (voltam ao chegar perto), e também os interiores vistos de fora
@@ -402,6 +408,10 @@ async function start(): Promise<void> {
     ? 'Voando! As setas da direita sobem e descem; o botão com a borda amarela pousa. O minimapa abre o mapa.'
     : 'Voando! Espaço sobe, Shift desce, V pousa. M abre o mapa.';
   const toggleFly = (): void => {
+    if (interiores.dentro) {
+      hud.toast('Aqui dentro não dá pra voar.', 3);
+      return;
+    }
     if (garage.driving) {
       hud.toast('Saia do veículo para voar.', 3);
       return;
@@ -463,10 +473,11 @@ async function start(): Promise<void> {
     {
       guarda: () => {
         const drv = garage.driving;
-        const p = onibus.calcada() ?? (drv ? drv.position : player.flying || (player.grounded && !player.anchor) ? player.position : safeFoot);
+        const p = onibus.calcada() ?? servicos.calcada() ?? (drv ? drv.position : player.flying || (player.grounded && !player.anchor) ? player.position : safeFoot);
         return { x: p.x, y: p.y, z: p.z, olha: drv ? drv.heading : player.facing, camera: [cam.yaw, cam.pitch], voando: player.flying, veiculo: drv?.id ?? null };
       },
       volta: (d) => {
+        interiores.larga();
         if (player.flying) player.endFlight();
         player.standUp();
         const salvoEm = new THREE.Vector3(num(d.x, NaN), num(d.y, NaN), num(d.z, NaN));
@@ -729,11 +740,12 @@ async function start(): Promise<void> {
     rescue(dt);
 
     garage.syncVisual(dt);
-    traffic.update(anyPanel() ? 0 : dt);
+    traffic.update(anyPanel() || interiores.dentro ? 0 : dt);
     player.syncVisual(Math.min(1, dt * 20));
     // dirigindo: câmera atrás do veículo, mais longe no carro
     const drv = garage.driving;
     const alt = drv ? drv.altura : player.flying ? player.altitude() : 0;
+    const { porta } = interiores;
     const bus = onibus.carona?.carro ?? null;
     cam.follow = drv?.puxaCamera ? drv.heading + Math.PI : bus && !player.emCena ? bus.rumo + Math.PI : null;
     // (durante a cena de entrar ela fica perto, para dar para ver)
@@ -780,7 +792,7 @@ async function start(): Promise<void> {
     // perto do chão: calçadas e meio-fio do bloco embaixo já sólidos para o pouso
     if (alt > 0 && alt < 40) city.solidify(p.x, p.z);
     // a sombra fica no chão embaixo de quem voa alto
-    const focus = alt > 15 ? new THREE.Vector3(p.x, p.y - alt + 15, p.z) : p;
+    const focus = porta ? new THREE.Vector3(porta.x, porta.y, porta.z) : alt > 15 ? new THREE.Vector3(p.x, p.y - alt + 15, p.z) : p;
     dayNight.update(real, clock, focus, camera.position);
     LUZ.tempo.value = (LUZ.tempo.value + dt) % 600;
     acendeAsDePerto(camera.position);
@@ -794,14 +806,15 @@ async function start(): Promise<void> {
       feet: player.feet(),
       lying: player.anchor?.kind === 'lie',
       sitting: player.anchor?.kind === 'sit',
-      indoors: !!zoneNow && INDOORS.has(zoneNow.name),
+      indoors: !!interiores.dentro || (!!zoneNow && INDOORS.has(zoneNow.name)),
       sombra: naSombra,
       sun: Math.max(0, Math.sin((Math.PI * (clock.hour - 5.5)) / 12)),
       working: job.onDuty,
     });
     meter.update(hours);
     household.update(clock);
-    player.speedMul = needs.speedFactor() * terrainAt(p.x, p.z).walk;
+    player.speedMul = needs.speedFactor() * (interiores.dentro ? 1 : terrainAt(p.x, p.z).walk);
+    servicos.update(dt, hours);
     // pedalar cansa e dá sede; dar uma volta de carro distrai
     if (drv && Math.abs(drv.speed) > 1) {
       if (drv.pedala) {
@@ -829,7 +842,7 @@ async function start(): Promise<void> {
       zoneT = 0.3;
       // a sombra das árvores refresca
       naSombra = !player.flying && city.naSombra(p.x, p.z);
-      zoneName = lugarDe(p.x, p.z);
+      zoneName = interiores.dentro?.s.nome ?? lugarDe(p.x, p.z);
     }
     hud.setZone(zoneName);
     // chegou no ponto marcado: tira a marca
@@ -838,7 +851,7 @@ async function start(): Promise<void> {
       bigMap.clearMark();
       hud.toast('Você chegou no ponto marcado.', 3);
     }
-    city.update(p.x, p.z, p.y);
+    city.update(p.x, p.z, porta ? porta.y : p.y);
     city.agua.update(real);
     lagoa.update(camera.position);
     heliponto.update(camera.position);
@@ -864,7 +877,7 @@ async function start(): Promise<void> {
       bigMap.update(dt, input);
     } else {
       detail.update(real, camera.position, player.cameraTarget());
-      renderer.render(scene, camera);
+      if (!interiores.desenha()) renderer.render(scene, camera);
       medidor.quadro(passou, () => ({ lugar: zoneName, x: p.x, y: p.y, z: p.z, hora: clock.timeText() }));
     }
     if (!parado && (salvaT -= real) <= 0) {
@@ -887,7 +900,7 @@ async function start(): Promise<void> {
 
   /** Água funda ou buraco no mapa: volta para o último lugar seguro. */
   function rescue(dt: number): void {
-    if (player.flying) return;
+    if (player.flying || interiores.dentro) return;
     const drv = garage.driving;
     const here = drv ? drv.position : player.position;
     const ground = cityData.heightAt(here.x, here.z);
@@ -920,7 +933,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, poeMira: ligaMira };
+  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, poeMira: ligaMira };
 }
 
 start().catch((err) => {
