@@ -285,7 +285,7 @@ body.touch .need .ic { width: 18px; height: 18px; }
 }
 /* (tela baixa: os botões descem para não encostar no ✕) */
 @media (max-height: 400px) {
-  .bm-tools { top: auto; bottom: max(12px, env(safe-area-inset-bottom)); transform: none; gap: 7px; }
+  .bm-tools { top: auto; bottom: max(12px, env(safe-area-inset-bottom)); transform: none; display: grid; grid-template-columns: 50px 50px; gap: 7px; }
   .bm-tools button { height: 46px; }
 }
 

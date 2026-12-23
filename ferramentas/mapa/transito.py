@@ -390,7 +390,7 @@ def nomeia(c, x, z, usados, vias, via):
     return via
 
 
-def paradas(c, m, vias, nos, trechos, linhas, arv, casas, chao):
+def paradas(c, m, vias, nos, trechos, linhas, arv, casas, chao, becos):
     """Pontos dos dois lados da rua, nos lugares marcados no mapa."""
     P = c['onibus']['paradas']
     nome = {}
@@ -428,7 +428,7 @@ def paradas(c, m, vias, nos, trechos, linhas, arv, casas, chao):
                         cp = L.interpolate(q)
                         d = math.hypot(cp.x - x, cp.y - z)
                         if d < 110 and (best is None or d < best[0]):
-                            g = lugar(L, q, frente, v, arv, casas, pista, chao, [(p['s'][0] / 10 - 8, p['s'][-1] / 10 + 8) for p in m['pontes'] if p['v'] == t['e']['i']])
+                            g = lugar(L, q, frente, v, arv, casas, pista, chao, [(p['s'][0] / 10 - 8, p['s'][-1] / 10 + 8) for p in m['pontes'] if p['v'] == t['e']['i']], becos)
                             if g is not None and d + g[0] < (best[0] if best else 1e9):
                                 best = (d + g[0], i, k, q, frente, v, g)
                         q += 1.0
@@ -453,7 +453,7 @@ def paradas(c, m, vias, nos, trechos, linhas, arv, casas, chao):
     return pontos
 
 
-def lugar(L, s, frente, v, arv, casas, pista, chao, pontes):
+def lugar(L, s, frente, v, arv, casas, pista, chao, pontes, becos):
     """Cabe um ponto aqui? Devolve (custo, x, z, ângulo para a rua, tipo de abrigo) do poste do ponto."""
     a, b = L.interpolate(max(0, s - 1)), L.interpolate(min(L.length, s + 1))
     c = L.interpolate(s)
@@ -488,6 +488,11 @@ def lugar(L, s, frente, v, arv, casas, pista, chao, pontes):
         return None
     if len(casas.query(livre, 'intersects')) or any(g.intersects(livre) and e['L'] is not L for g, e in pista):
         return None
+    # nada na boca de beco, escadaria ou calçadão
+    if len(becos.query(livre, 'intersects')):
+        return None
+    if len(becos.query(abr if cal else caixa(-5.3, 1.6, -0.2, 2.4), 'intersects')):
+        largo = False
     if len(casas.query(abr, 'intersects')) or any(g.intersects(abr) and e['L'] is not L for g, e in pista):
         largo = False
     if any(arv.geometries[int(j)].distance(abr) < 0.1 for j in arv.query(abr.buffer(1))):
@@ -513,6 +518,20 @@ def casas_de(m):
     return o
 
 
+def becos_de(m):
+    """Becos, escadarias e trilhas, com a boca: por aqui se passa a pé, nenhum ponto pode tapar."""
+    o = []
+    for v in m['vias']:
+        if v['tipo'] in PEDESTRE and v['tipo'] != 'calcadao':
+            q = list(eixo(v).coords)
+            pontas = []
+            for (x0, z0), (x1, z1) in ((q[0], q[1]), (q[-1], q[-2])):
+                l = math.hypot(x0 - x1, z0 - z1) or 1
+                pontas.append((x0 + (x0 - x1) / l * 4, z0 + (z0 - z1) / l * 4))
+            o.append(LineString([pontas[0], *q, pontas[1]]).buffer(v['largura'] / 2 + 0.5, cap_style='flat'))
+    return o
+
+
 def main():
     c, m, ch = le()
     vias, nos, trechos = rede(c, m)
@@ -520,7 +539,7 @@ def main():
     casas = STRtree(casas_de(m))
     sem = semaforos(nos, trechos, arv, m)
     linhas = rotas(c, trechos, nos)
-    pontos = paradas(c, m, vias, nos, trechos, linhas, arv, casas, Chao(m, ch))
+    pontos = paradas(c, m, vias, nos, trechos, linhas, arv, casas, Chao(m, ch), STRtree(becos_de(m)))
     print(len(vias), 'ruas;', len(nos), 'cruzamentos;', len(trechos), 'trechos;', round(sum(t['s1'] - t['s0'] for t in trechos)), 'm')
     print(len(sem), 'semáforos com', sum(len(s['bracos']) for s in sem), 'postes')
     for l in linhas:
