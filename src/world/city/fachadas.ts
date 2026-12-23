@@ -4,13 +4,13 @@ import * as THREE from 'three';
 export const FAC = {
   liso: 0, reboco: 1, reboco_velho: 2, tijolo: 3, telha: 4, fibro: 5, laje: 6, enrolar: 7,
   janela_grade: 8, janela_alum: 9, porta: 10, portao: 11, tronco: 12, vitrine: 13, muro: 14, concreto: 15,
-  tabua: 16,
+  tabua: 16, cobogo: 17,
 } as const;
 export type FacName = keyof typeof FAC;
 /** Metros por ladrilho (0 = desenho inteiro na peça). */
 export const FTILE: Record<FacName, number> = {
   liso: 1, reboco: 5, reboco_velho: 5, tijolo: 2, telha: 2, fibro: 2.2, laje: 5, enrolar: 0,
-  janela_grade: 0, janela_alum: 0, porta: 0, portao: 0, tronco: 1.2, vitrine: 0, muro: 4, concreto: 3, tabua: 2,
+  janela_grade: 0, janela_alum: 0, porta: 0, portao: 0, tronco: 1.2, vitrine: 0, muro: 4, concreto: 3, tabua: 2, cobogo: 1,
 };
 const S = 256;
 function rng(seed: number): () => number {
@@ -219,6 +219,19 @@ const PAINT: Record<FacName, (g: G) => void> = {
       g.fillStyle = 'rgba(40,34,30,0.8)'; for (const d of [-5, 6]) for (const v of [5, h - 7]) g.fillRect(e + d, y + v, 2, 2);
     }
     mancha(g, 8, '50,40,30', 0.2, 14, 40, 102);
+  },
+  cobogo: (g) => {
+    // blocos vazados de 25 cm: moldura, sombra dentro do furo e a cruz do meio
+    g.fillStyle = '#efece4'; g.fillRect(0, 0, S, S);
+    const h = S / 4;
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+      g.fillStyle = 'rgba(60,50,40,0.4)'; g.fillRect(x * h, y * h, h, 1.5); g.fillRect(x * h, y * h, 1.5, h);
+      for (const [a, b] of [[8, 8], [36, 8], [8, 36], [36, 36]]) {
+        g.fillStyle = '#2b2620'; g.beginPath(); g.roundRect(x * h + a, y * h + b, 20, 20, a === b ? [12, 2, 12, 2] : [2, 12, 2, 12]); g.fill();
+        g.fillStyle = 'rgba(200,188,168,0.55)'; g.fillRect(x * h + a + 3, y * h + b + 16, 15, 3);
+      }
+    }
+    mancha(g, 8, '90,75,55', 0.16, 20, 60, 111);
   },
 };
 /** Parte que acende à noite (vidro) de cada camada, em frações do desenho. */

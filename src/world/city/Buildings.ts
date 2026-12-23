@@ -4,6 +4,8 @@ import { facTexture, folhaTexture, type FacName } from './fachadas';
 import { comLuz } from './luz';
 import { EIXO_ESCALA, COL, Frame, LE_COR, LF, PB, UV_ESCALA, UV_FOLHA, rng, xz, type HeightFn, type LivreFn, type PropColliders, type V3 } from './malha';
 import { MURO_REC, muro, pontasDosMuros, type MurosDoBloco } from './muros';
+import { LARGA, LT, fachadasDoBloco, grande, placasEmPe, poeBandeira, poePintura, poePlaca, murosAbertos, type NaFachada } from './placas';
+import { MURETA, alpendre, escada, sacada, varanda, type Obra } from './varandas';
 
 /**
  * Casas, árvores, postes, fios e muros de um bloco da cidade (entrega 2).
@@ -58,6 +60,8 @@ export interface BlockProps {
   pedacos: Pedaco[];
   wires: THREE.BufferGeometry | null;
   leaves: THREE.BufferGeometry | null;
+  /** Letreiros, toldos e placas em pé. */
+  placas: THREE.BufferGeometry | null;
   /** Quantas casas, árvores, postes e muros (depuração). */
   counts: { casas: number; arvores: number; postes: number; muros: number };
 }
@@ -169,11 +173,13 @@ interface Alvo {
   d: PB;
   coll: PropColliders;
   sombra: Sombra;
+  /** Grades recortadas e placas do bloco. */
+  lf: LF;
+  lt: LT;
 }
 
-
-function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: number, cols: THREE.Color[], heightAt: HeightFn, livre: LivreFn): void {
-  const { b, d: bd, coll, sombra } = alvo;
+function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: number, cols: THREE.Color[], heightAt: HeightFn, livre: LivreFn, tem: NaFachada | undefined): void {
+  const { b, d: bd, coll, sombra, lf, lt } = alvo;
   const x = ox + r[k] / 10;
   const z = oz + r[k + 1] / 10;
   const ang = r[k + 2] / 1000;
@@ -188,7 +194,8 @@ function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: nu
   const c2 = cols[r[k + 11]] ?? c1;
   const cr = cols[r[k + 12]] ?? COL.concreto;
   const cd = cols[r[k + 13]] ?? COL.madeira;
-  const fach = r[k + 14];
+  // (a casa onde o serviço funciona ganha porta de loja)
+  const fach = tem?.vira ? F_COMERCIO : r[k + 14];
   const floors = Math.max(1, r[k + 15]);
   const bits = r[k + 16];
   const rnd = rng(r[k + 17] * 7919 + r[k] * 13 + r[k + 1]);
@@ -219,11 +226,18 @@ function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: nu
       for (const sv of [-0.25, 0.25]) f.box(b, -0.6, 0.6, sv * w - 0.3, sv * w + 0.3, piso - 0.2, piso + 1.6, COL.bomba, COL.concreto);
     }
     sombra.caixas.push(x, top - 0.55, top - 0.05, z, hu, hv, ang);
+    if (tem?.placas.length) {
+      // letreiro na testeira da cobertura, na frente e atrás
+      const alto = w > 40 ? 2 : 1.15;
+      poePlaca(lt, f, hu + 0.12, -hv, hv, top - 0.65, top - 0.65 + alto, tem.placas[0], { solta: true });
+      poePlaca(lt, new Frame(x, z, ang + Math.PI), hu + 0.12, -hv, hv, top - 0.65, top - 0.65 + alto, tem.placas[0], { solta: true });
+    }
     return;
   }
 
   const rt = rng(r[k + 17] * 104729 + r[k] * 7 + r[k + 1]);
-  const gasta = rt();
+  const oficial = !!tem?.placas.length && grande(tem.placas[0]) && fach === F_PREDIO && !(bits & B_LOJA);
+  const gasta = Math.max(rt(), oficial ? 0.5 : 0);
   const TJ = COL.tijolo.getHex();
   const pintura: FacName = gasta < 0.3 ? 'reboco_velho' : 'reboco';
   const tomTijolo = [new THREE.Color(1, 1, 1), new THREE.Color(0.92, 0.9, 0.88), new THREE.Color(1.05, 0.97, 0.92)][Math.floor(rt() * 3)];
@@ -390,8 +404,9 @@ function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: nu
     const q = P(hu + 0.35, v, 0);
     return heightAt(q[0], q[2]);
   };
+  let hd = hu;
   const degraus = (vc: number, larg: number) => {
-    const g = chaoEm(vc);
+    const g = hd > hu ? heightAt(...xz(P(hd + 0.35, vc, 0))) : chaoEm(vc);
     const dif = piso - g;
     if (dif < SEM_DEGRAU || dif > 4) return;
     const a = vc - larg / 2;
@@ -399,23 +414,23 @@ function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: nu
     // os degraus param antes da pista: primeiro a pisada encurta, depois sobra só a soleira
     let n = Math.max(1, Math.min(8, Math.ceil(dif / ESPELHO) - 1));
     let folga = 0;
-    while (folga < n * PISADA && [a, vc, c].every((v) => livre(...xz(P(hu + folga + 0.1, v, 0))))) folga += 0.1;
+    while (folga < n * PISADA && [a, vc, c].every((v) => livre(...xz(P(hd + folga + 0.1, v, 0))))) folga += 0.1;
     n = Math.min(n, Math.floor(folga / PISADA_MIN + 1e-6));
     if (!n) return;
     const pisada = Math.min(PISADA, folga / n);
     const h = dif / (n + 1);
     bd.mat('concreto');
     for (let i = 1; i <= n; i++) {
-      const u0 = hu + (i - 1) * pisada;
-      const u1 = hu + i * pisada;
+      const u0 = hd + (i - 1) * pisada;
+      const u1 = hd + i * pisada;
       const y = piso - i * h;
       const pe = i === n ? g - 0.2 : y - h;
       bd.quad(P(u1, c, y), P(u1, a, y), P(u0, a, y), P(u0, c, y), COL.concreto, 0, up);
       bd.quad(P(u1, c, pe), P(u1, a, pe), P(u1, a, y), P(u1, c, y), COL.concreto, 0, f.D(1, 0, 0), 0.85);
       bd.quad(P(u0, a, g - 0.2), P(u1, a, g - 0.2), P(u1, a, y), P(u0, a, y), COL.concreto, 0, f.D(0, -1, 0), 0.8);
       bd.quad(P(u0, c, g - 0.2), P(u1, c, g - 0.2), P(u1, c, y), P(u0, c, y), COL.concreto, 0, f.D(0, 1, 0), 0.8);
-      const [cx, , cz] = P((hu + u1) / 2, vc, 0);
-      coll.boxes.push(cx, (g - 0.2 + y) / 2, cz, (u1 - hu) / 2, (y - g + 0.2) / 2, larg / 2, ang);
+      const [cx, , cz] = P((hd + u1) / 2, vc, 0);
+      coll.boxes.push(cx, (g - 0.2 + y) / 2, cz, (u1 - hd) / 2, (y - g + 0.2) / 2, larg / 2, ang);
     }
     bd.mat('liso');
   };
@@ -451,29 +466,130 @@ function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: nu
     bd.mat('liso');
     rampa(va, vb);
   };
-  const loja = (vc: number, ww: number) => {
+  const loja = (vc: number, ww: number, hh = 2.7) => {
     bd.mat('enrolar');
-    fq(vc - ww / 2, vc + ww / 2, piso, piso + 2.7, W1);
+    fq(vc - ww / 2, vc + ww / 2, piso, piso + hh, W1);
     bd.mat('liso');
     degraus(vc, ww + 0.2);
   };
   const lado = bits & B_PORTA_DIREITA ? 1 : -1;
   rnd();
-  const placa = () => fq(-hv + 0.2, hv - 0.2, piso + 2.9, piso + 3.5, cd);
+  // varanda, alpendre e escada de fora (antes das janelas: a porta deles toma o lugar delas)
+  const obra: Obra = { d: bd, lf, coll, sombra, f, ang, hu, hv, piso, hA, tinta: tintaParede(floors > 1 ? c2 : c1), telha: cr, chao: heightAt };
+  /** Até onde vai o vão do lado da porta, na casa com garagem. */
+  const gw0 = Math.min(2.8, w - 1.6);
+  const vaoPorta = (): [number, number] => {
+    const g = fach === F_GARAGEM && gw0 > 1.5 ? hv - 0.4 - gw0 - 0.15 : hv - 0.12;
+    return lado > 0 ? [-hv + 0.12, g] : [-g, hv - 0.12];
+  };
+  const naFrente = tem?.escada && escada(obra, tem.escada.lugar, tem.escada.comp, lado) ? tem.escada.lugar === 3 : false;
+  let balcao: [number, number] | null = null;
+  if (tem?.varanda && floors > 1) {
+    const v = tem.varanda;
+    let q = v.colunas ? vaoPorta() : ([-hv + 0.12, hv - 0.12] as [number, number]);
+    if (q[1] - q[0] < 2.4) q = [-hv + 0.12, hv - 0.12];
+    if (v.colunas && q[1] - q[0] > 6) {
+      // na casa larga, só o pedaço em cima da porta
+      const m = Math.max(q[0] + 3, Math.min(q[1] - 3, -lado * (hv - 2.6)));
+      q = [m - 3, m + 3];
+    }
+    if (!v.colunas && w > 8 && rt() < 0.5) q = lado > 0 ? [q[0], q[0] + w * 0.55] : [q[1] - w * 0.55, q[1]];
+    if (tem.placas.length) q = [-hv + 0.12, hv - 0.12];
+    varanda(obra, q[0], q[1], v.prof, tem.placas.length ? MURETA : v.tipo, v.colunas);
+    balcao = q;
+  }
+  const portaBalcao = (vc: number, y: number) => {
+    bd.mat('janela_alum');
+    fq(vc - 0.75, vc + 0.75, y + 0.02, y + 2.1, W1, lit());
+    bd.mat('liso');
+  };
   const andaresDeCima = () => {
     for (let a = 1; a < floors; a++) {
-      const yb = piso + a * hA + 0.95;
-      if (w >= 7) {
-        janela(-w / 4, yb);
-        janela(w / 4, yb);
-      } else janela(0, yb);
+      const y = piso + a * hA;
+      const vs = w >= 7 ? [-w / 4, w / 4] : [0];
+      const meio = balcao && a === 1 ? (balcao[0] + balcao[1]) / 2 : null;
+      const dela = meio === null ? null : vs.reduce((p, q) => (Math.abs(q - meio) < Math.abs(p - meio) ? q : p));
+      for (const v of vs) {
+        // (no canto da escada da frente já tem a porta de cima)
+        if (naFrente && a === 1 && (vs.length === 1 || v * lado < 0)) continue;
+        if (v === dela) portaBalcao(v, y);
+        else janela(v, y + 0.95);
+      }
     }
+  };
+  /** A porta com alpendre: piso, telhadinho e colunas na frente dela. */
+  const comAlpendre = (vc: number) => {
+    const a = tem?.alpendre;
+    if (!a) return;
+    const [x0, x1] = a.inteiro ? [-hv + 0.1, hv - 0.1] : vaoPorta();
+    if (x1 - x0 < 2.3) return;
+    hd = alpendre(obra, x0, x1, a.prof, a.tipo, vc);
+  };
+  // letreiros: um por loja, no vão livre em cima da porta
+  const nomes = tem?.placas ?? [];
+  const beiral = roof === T_QUATRO ? 0.4 : roof === T_PALHA ? 0.7 : roof === T_DUAS_LADO || roof === T_MEIA ? 0.3 : 0;
+  const PAREDE = hu + EPS + 0.03;
+  /** Altura da porta de enrolar: na casa baixa ela desce para o letreiro caber. */
+  let hPorta = 2.7;
+  const letreiros = (sobre: number) => {
+    if (!nomes.length) return;
+    const n = nomes.length;
+    const cadaUm = (u: number, ya: number, yb: number, vaz: number, op: { faixa?: boolean; solta?: boolean; alto?: boolean }) => {
+      for (let q = 0; q < n; q++) {
+        const uw = w / n;
+        const m = -hv + (q + 0.5) * uw;
+        poePlaca(lt, f, u, m - uw / 2 + vaz, m + uw / 2 - vaz, piso + ya, piso + yb, nomes[q], op);
+      }
+    };
+    if (grande(nomes[0])) {
+      // serviço: letreiro grande no alto da fachada; se não houver vão, por cima do telhado
+      const ultima = floors > 1 && fach !== F_GALPAO ? (floors - 1) * hA + 2.3 : sobre + 0.15;
+      const livreAte = alt + (beiral ? -0.12 : roof === T_ARCO || roof === T_DUAS ? rh * 0.45 : 1.15);
+      let ya = Math.max(ultima, sobre + 0.15);
+      // (prédio muito comprido pede letreiro maior, que passa do telhado)
+      const largo = w > 40 && !beiral && fach !== F_GALPAO ? 1.6 : 0;
+      let yb = Math.min(livreAte + largo, ya + (w > 30 ? 3.4 : 2.6) + largo);
+      if (yb - ya < 0.8 && beiral) [ya, yb] = [alt - 0.25, alt + 1.4];
+      const pe = Math.min(yb - ya, w * 0.86 / LARGA, Math.max(1.3, alt * 0.42));
+      const u = beiral && yb > alt ? hu + beiral + 0.1 : PAREDE;
+      const sobra = ya + pe > alt - 0.05;
+      poePlaca(lt, f, u, -hv + 0.1, hv - 0.1, piso + (sobra ? yb - pe : (ya + yb) / 2 - pe / 2), piso + (sobra ? yb : (ya + yb) / 2 + pe / 2), nomes[0], { solta: sobra });
+      return;
+    }
+    if (balcao && tem?.varanda) {
+      // na mureta da varanda
+      cadaUm(hu + tem.varanda.prof + 0.03, hA - 0.12, hA + 0.94, 0.14, { faixa: true });
+      return;
+    }
+    if (floors === 1 && alt < 3.6) {
+      if (roof === T_LAJE || roof === T_PLATIBANDA) cadaUm(hu + 0.13, alt - 0.14, alt + 0.72, 0.1, { solta: true, faixa: true });
+      else if (roof === T_MEIA && rh >= 0.5) cadaUm(PAREDE, sobre + 0.05, Math.min(alt + rh - 0.08, sobre + 1), 0.15, { faixa: true, alto: true });
+      else if (roof === T_DUAS) cadaUm(PAREDE, sobre + 0.06, sobre + 0.76, n > 1 ? 0.2 : w * 0.1, { alto: true });
+      else cadaUm(hu + beiral + 0.09, alt - 0.32, alt + 0.42, 0.25, { solta: true });
+      return;
+    }
+    if (roof === T_QUATRO && floors > 1) {
+      // pousada: tábua na beira do telhado
+      cadaUm(hu + beiral + 0.09, alt - 0.3, alt + 0.75, 0.6, { solta: true });
+      return;
+    }
+    const ya = sobre + 0.1;
+    cadaUm(PAREDE, ya, Math.min(ya + 1, floors > 1 ? hA + 0.88 : alt - 0.08), 0.12, { faixa: loja0, alto: true });
+  };
+  const loja0 = fach === F_COMERCIO || fach === F_VITRINE || (fach === F_PREDIO && !!(bits & B_LOJA));
+  if (nomes.length && fach === F_COMERCIO && floors === 1 && alt < 3.6 && !grande(nomes[0]) && (roof === T_DUAS || (roof === T_MEIA && rh < 0.5))) hPorta = 2.15;
+  /** Toldo listrado em cima da porta da loja. */
+  const toldo = (vc: number, ww: number) => {
+    if (tem?.toldo && hPorta > 2.5 && !(balcao && hA < 2.9)) lt.lona(f, hu + 0.05, hu + 1.0, vc - ww / 2 - 0.25, vc + ww / 2 + 0.25, piso + 2.72, piso + 2.34, tem.toldo - 1);
   };
   if (fach === F_CASA) {
     if (w >= 4.2) {
+      comAlpendre(lado * w * 0.25);
       porta(lado * w * 0.25);
-      if (!(bits & B_SEM_JANELA)) janela(-lado * w * 0.25, piso + 1.0);
+      if (!(bits & B_SEM_JANELA) && !naFrente) janela(-lado * w * 0.25, piso + 1.0);
+      if (tem?.pintura) poePintura(lt, f, hu + EPS, -lado * w * 0.25, piso + 0.32, Math.min(w * 0.5 - 0.3, 3.1), tem.pintura - 1);
     } else porta(0);
+    letreiros(2.15);
     andaresDeCima();
   } else if (fach === F_GARAGEM) {
     const gw = Math.min(2.8, w - 1.6);
@@ -481,15 +597,28 @@ function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: nu
       if (lado > 0) portaoCarro(hv - 0.4 - gw, hv - 0.4, piso + 2.2);
       else portaoCarro(-hv + 0.4, -hv + 0.4 + gw, piso + 2.2);
     }
-    if (w >= 5.5) porta(-lado * (hv - 1.3), COL.madeira);
+    if (w >= 5.5) {
+      comAlpendre(-lado * (hv - 1.3));
+      porta(-lado * (hv - 1.3), COL.madeira);
+    }
     if (w >= 7.5) janela(-lado * 0.3, piso + 1.0);
     andaresDeCima();
   } else if (fach === F_COMERCIO) {
-    if (w >= 8) {
-      loja(-w / 4, Math.min(3.2, w / 2 - 0.6));
-      loja(w / 4, Math.min(3.2, w / 2 - 0.6));
-    } else loja(0, Math.min(3.6, w - 1.0));
-    if (alt > 3.4) placa();
+    const n = nomes.length;
+    if (n > 1) {
+      for (let i = 0; i < n; i++) {
+        const ww = Math.min(3.6, w / n - 0.9);
+        loja(-hv + (i + 0.5) * (w / n), ww, hPorta);
+        toldo(-hv + (i + 0.5) * (w / n), Math.min(w / n - 1, ww + 1));
+      }
+    } else if (w >= 8) {
+      for (const s of [-1, 1]) loja((s * w) / 4, Math.min(3.2, w / 2 - 0.6), hPorta);
+      toldo(0, w - 1.2);
+    } else {
+      loja(0, Math.min(3.6, w - 1.0), hPorta);
+      toldo(0, w - 0.9);
+    }
+    letreiros(hPorta);
     andaresDeCima();
   } else if (fach === F_PORTAO) {
     const gw = Math.min(2.6, w * 0.45);
@@ -499,24 +628,79 @@ function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: nu
     andaresDeCima();
   } else if (fach === F_CEGA) {
     porta(0, cd, Math.min(1.4, w * 0.4), 2.2);
+    letreiros(2.3);
   } else if (fach === F_GALPAO) {
     const gw = Math.min(w * 0.45, 5.5);
     bd.mat('enrolar');
-    fq(-gw / 2, gw / 2, piso, piso + Math.min(alt - 1.2, 5), W1);
+    // (o galpão largo tem três portões)
+    const vaos = w >= 30 ? [-gw * 1.45, 0, gw * 1.45] : [0];
+    for (const v of vaos) fq(v - gw / 2, v + gw / 2, piso, piso + Math.min(alt - 1.2, 5), W1);
     bd.mat('liso');
-    rampa(-gw / 2, gw / 2);
+    for (const v of vaos) rampa(v - gw / 2, v + gw / 2);
+    letreiros(Math.min(alt - 1.2, 5));
   } else if (fach === F_PREDIO || fach === F_VITRINE) {
+    /** Prédio público ou hotel: porta de vidro com marquise, janelas no térreo e a faixa pintada. */
+    const entrada = () => {
+      const meia = w > 30 ? 2.2 : w > 12 ? 1.2 : 0.7;
+      bd.mat(meia > 1 ? 'vitrine' : 'porta');
+      fq(-meia, meia, piso, piso + 2.3, meia > 1 ? W1 : COL.vidroLoja, meia > 1 ? 2 : 0);
+      bd.mat('liso');
+      degraus(0, meia * 2 + 0.6);
+      if (w <= 12) return;
+      const ym = piso + Math.min(2.75, hA - 0.25);
+      const av = livre(...xz(P(hu + 2.6, meia, 0))) && livre(...xz(P(hu + 2.6, -meia, 0))) ? 2.2 : 1;
+      bd.mat('concreto');
+      f.box(bd, hu, hu + av, -meia - 0.7, meia + 0.7, ym - 0.22, ym, cd, COL.concreto);
+      bd.quad(P(hu, -meia - 0.7, ym - 0.22), P(hu + av, -meia - 0.7, ym - 0.22), P(hu + av, meia + 0.7, ym - 0.22), P(hu, meia + 0.7, ym - 0.22), COL.concreto, 0, [0, -1, 0]);
+      if (av > 2)
+        for (const s of [-1, 1]) {
+          const [px, , pz] = P(hu + av - 0.2, s * (meia + 0.5), 0);
+          const g = heightAt(px, pz) - 0.2;
+          f.box(bd, hu + av - 0.28, hu + av - 0.12, s * (meia + 0.5) - 0.08, s * (meia + 0.5) + 0.08, g, ym - 0.2, COL.branco, COL.branco);
+          coll.cyl.push(px, (g + ym) / 2, pz, 0.1, (ym - g) / 2);
+        }
+      // janelas do térreo dos dois lados da porta, de 6 em 6 metros
+      const vao = hv - meia - 1.6;
+      const nj = Math.min(12, Math.floor(vao / 5.5));
+      bd.mat('janela_grade');
+      for (let i = 0; i < nj; i++)
+        for (const s of [-1, 1]) {
+          const vc = s * (meia + 1.2 + (i + 0.5) * (vao / nj));
+          fq(vc - 1.3, vc + 1.3, piso + 1, piso + 2.2, W1, lit());
+        }
+      bd.mat('liso');
+      if (!oficial) return;
+      // a faixa da cor do serviço em volta do prédio, que se vê de longe, e o rodapé
+      b.mat('reboco');
+      const faixas: [number, number][] = [[piso, piso + 0.85]];
+      if (floors > 1) faixas.push([piso + hA + 0.05, piso + hA + 0.65]);
+      b.soPerto(() => {
+        for (const [ua, va, ub, vb, out] of sides) {
+          for (const [ya, yb] of faixas) {
+            const e = 0.035;
+            const [dx, dz] = [out[0] * e, out[2] * e];
+            const q = [P(ua, va, ya), P(ub, vb, ya), P(ub, vb, yb), P(ua, va, yb)].map((c): V3 => [c[0] + dx, c[1], c[2] + dz]);
+            b.quad(q[0], q[1], q[2], q[3], cd, 0, out);
+          }
+        }
+      });
+    };
     const shop = bits & B_LOJA || fach === F_VITRINE;
     if (fach === F_VITRINE) {
       bd.mat('vitrine');
       fq(-hv + 0.6, hv - 0.6, piso + 0.2, piso + 2.9, W1, 2);
       bd.mat('liso');
-      fq(-hv + 0.2, hv - 0.2, piso + 3.1, piso + 3.9, cd);
+      if (!nomes.length) fq(-hv + 0.2, hv - 0.2, piso + 3.1, piso + 3.9, cd);
+      letreiros(2.95);
       degraus(0, 3);
     } else if (shop) {
       const n = Math.max(1, Math.floor(w / 4));
       for (let i = 0; i < n; i++) loja(-hv + (i + 0.5) * (w / n), Math.min(3.2, w / n - 0.6));
-    } else porta(0, COL.vidroLoja, 1.4, 2.3);
+      letreiros(2.7);
+    } else {
+      entrada();
+      letreiros(2.35);
+    }
     // faixas de janelas nos andares de cima (nos quatro lados se o prédio é solto)
     const faces: [number, number, number, V3][] = [[1, 0, w, f.D(1, 0, 0)]];
     if (bits & B_LADOS) {
@@ -535,6 +719,11 @@ function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: nu
           const s0 = -len / 2 + 0.6 + i * step + (i > 0 ? 0.2 : 0);
           const s1 = -len / 2 + 0.6 + (i + 1) * step - (i < n - 1 ? 0.2 : 0);
           const g = lit();
+          if (su > 0 && tem?.sacadas && a >= (nomes.length && roof !== T_QUATRO ? 2 : 1)) {
+            const meia = Math.min((s1 - s0) / 2, 1.7);
+            sacada(obra, (s0 + s1) / 2 - meia, (s0 + s1) / 2 + meia, piso + a * hA, tem.sacadas.prof, tem.sacadas.tipo);
+            bd.mat('janela_alum');
+          }
           if (su !== 0) {
             const uu = su * (hu + EPS);
             const va = su > 0 ? s0 : -s0;
@@ -551,6 +740,7 @@ function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: nu
   } else if (fach === F_IGREJA) {
     porta(0, COL.madeira, 1.6, 3.0);
     fq(-0.6, 0.6, piso + 4.2, piso + 5.4, COL.vidro, lit());
+    letreiros(3.05);
     // torre do sino na frente, de um lado
     const tv = -hv + 1.5;
     const th = alt + rh + 5;
@@ -569,6 +759,12 @@ function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: nu
     const [cx, , cz] = P(hu - 0.95, tv, 0);
     coll.cyl.push(cx, (base + piso + th) / 2, cz, 1.4, (piso + th - base) / 2);
     sombra.caixas.push(cx, base, piso + th, cz, 1.4, 1.35, ang);
+  }
+
+  if (tem?.bandeira && !balcao) {
+    const { arte, lado: s } = tem.bandeira;
+    if (arte >= 100) poeBandeira(lt, f, hu, s * (hv - 0.4), piso + hA * 1.4, arte, Math.min(alt - hA * 1.6, 8.5));
+    else poeBandeira(lt, f, hu, s * (hv - 0.35), piso + Math.max(2.75, Math.min(alt - 1, 2.95)), arte, 0);
   }
 
   coll.boxes.push(x, (base + top) / 2, z, hu, (top - base) / 2, hv, ang);
@@ -636,12 +832,14 @@ const PAUSA_CASAS = 16;
 const PAUSA_MUROS = 80;
 const PAUSA_ARVORES = 12;
 
-export function* montaBloco(src: PropSource, tab: PropTable, cols: THREE.Color[], ox: number, oz: number, size: number, y0: number, heightAt: HeightFn, livre: LivreFn): Generator<void, BlockProps> {
+export function* montaBloco(src: PropSource, tab: PropTable, cols: THREE.Color[], ox: number, oz: number, size: number, y0: number, heightAt: HeightFn, livre: LivreFn, key: string): Generator<void, BlockProps> {
   const b = new PB();
   const lf = new LF();
+  const lt = new LT();
+  const naFachada = fachadasDoBloco(key);
   // detalhes, física e sombra em 4 pedaços (2 × 2) pela posição de cada peça
   const half = size / 2;
-  const peds = [0, 1, 2, 3].map(() => ({ b, d: new PB(), lf, coll: { boxes: [], cyl: [] } as PropColliders, sombra: { caixas: [], copas: [] } as Sombra }));
+  const peds = [0, 1, 2, 3].map(() => ({ b, d: new PB(), lf, lt, coll: { boxes: [], cyl: [] } as PropColliders, sombra: { caixas: [], copas: [] } as Sombra }));
   const ped = (x: number, z: number) => peds[(x - ox >= half ? 1 : 0) + (z - oz >= half ? 2 : 0)];
   const cs = src.casas ?? [];
   const centros: number[] = [];
@@ -649,9 +847,10 @@ export function* montaBloco(src: PropSource, tab: PropTable, cols: THREE.Color[]
     const x = ox + cs[k] / 10;
     const z = oz + cs[k + 1] / 10;
     centros.push(x, z);
-    casa(ped(x, z), cs, k, ox, oz, y0, cols, heightAt, livre);
+    casa(ped(x, z), cs, k, ox, oz, y0, cols, heightAt, livre, naFachada.get(k / REC));
     if ((k / REC) % PAUSA_CASAS === PAUSA_CASAS - 1) yield;
   }
+  placasEmPe(key, ox, oz, lt, heightAt, ped);
   b.mat('tronco');
   const ts = src.arvores ?? [];
   for (let k = 0; k + 4 <= ts.length; k += 4) {
@@ -670,7 +869,7 @@ export function* montaBloco(src: PropSource, tab: PropTable, cols: THREE.Color[]
     poste(p.d, x, heightAt(x, z), z, ps[k + 2] / 1000, tab.postes[ps[k + 3]] ?? 'concreto', rng(ps[k] * 7 + ps[k + 1] * 131), p.coll, p.sombra);
   }
   yield;
-  const ms = src.muros ?? [];
+  const ms = murosAbertos(key, src.muros ?? [], MURO_REC);
   const m: MurosDoBloco = { src: ms, tipos: tab.muros ?? [], cols, ox, oz, heightAt, casas: centros };
   const pontas = pontasDosMuros(m);
   for (let k = 0; k + MURO_REC <= ms.length; k += MURO_REC) {
@@ -699,6 +898,7 @@ export function* montaBloco(src: PropSource, tab: PropTable, cols: THREE.Color[]
     mesh: b.geometry(),
     pedacos,
     leaves: lf.geometry(),
+    placas: lt.geometry(),
     wires: fiosDoBloco(src.fios ?? [], tab, ox, oz, heightAt),
     counts: { casas: Math.floor(cs.length / REC), arvores: Math.floor(ts.length / 4), postes: Math.floor(ps.length / 4), muros: Math.floor(ms.length / MURO_REC) },
   };

@@ -8,6 +8,8 @@ import { Geo, Mason, Solid, type P3 } from './geo';
 import { Agua } from './agua';
 import type { CoresDoCeu } from '../Ceu';
 import { LUZ, lampadasDaCidade, mapaDeLuz, type Lampada } from './luz';
+import { materialDasPlacas } from './placas';
+import { deLonge, porQuartos } from './quartos';
 import { materialDasCasas, materialDasFolhas, montaBloco, type DaCena, type Pedaco } from './Buildings';
 import { Sombras } from './sombras';
 
@@ -84,6 +86,10 @@ export interface CityOptions {
   detailRadius?: number;
   /** Até quantos metros aparecem os fios dos postes. */
   wireRadius?: number;
+  /** Até quantos metros aparecem os letreiros (o bloco inteiro de uma vez). */
+  signRadius?: number;
+  /** Letreiros em 16 bits (celular). */
+  placasLeves?: boolean;
   /** Tempo por quadro para montar os blocos que faltam (ms). */
   buildBudget?: number;
 }
@@ -109,6 +115,8 @@ interface Block {
   props: THREE.Mesh | null;
   leaves: THREE.Mesh | null;
   wires: THREE.LineSegments | null;
+  /** Letreiros, toldos e placas em pé (uma malha). */
+  placas: THREE.Mesh | null;
   /** Janelas, portas, muros, postes, sombra e física em pedaços de 1/4 de bloco, ligados só de perto. */
   pedacos: PedacoVivo[];
   colliding: boolean;
@@ -514,6 +522,7 @@ export class City {
   readonly propMat = materialDasCasas(this.propUniforms);
   readonly nearMat = materialDasCasas(this.propUniforms, true);
   readonly leafMat = materialDasFolhas(this.propUniforms);
+  readonly signMat: THREE.MeshLambertMaterial;
   private wireMat = (() => {
     const m = new THREE.LineBasicMaterial({ color: '#26282b', transparent: true, depthWrite: false });
     m.onBeforeCompile = (sh) => {
@@ -537,6 +546,7 @@ export class City {
     ceu: CoresDoCeu,
   ) {
     this.data = data;
+    this.signMat = materialDasPlacas(this.propUniforms, !!opts.placasLeves);
     this.propCols = (data.propTable?.cores ?? []).map((c) => new THREE.Color(c));
     let bx0 = Infinity;
     let bz0 = Infinity;
@@ -720,13 +730,12 @@ export class City {
       for (const t of b.pedacos) if (t.mesh) t.mesh.visible = Math.hypot(distRet(t, x, z), up) <= dr;
       const d = Math.hypot(this.distBloco(b, x, z), up);
       if (b.wires) b.wires.visible = d <= wr;
+      if (b.placas) b.placas.visible = d <= (this.opts.signRadius ?? Infinity);
       // de longe, as ruas perdem a lateral do meio-fio (menos de um ponto da tela)
-      if (b.surface) b.surface.geometry.setDrawRange(0, d > LONGE ? b.surface.geometry.userData.longe : Infinity);
-      const chao = b.terrain.geometry;
-      if (d > LONGE) chao.setDrawRange(0, chao.userData.longe);
-      else chao.setDrawRange(chao.userData.longe, Infinity);
+      if (b.surface) deLonge(b.surface, d > LONGE);
+      deLonge(b.terrain, d > LONGE);
       b.terrain.matrix.elements[13] = d > LONGE ? -DESCE_LONGE : 0;
-      if (b.props) b.props.geometry.setDrawRange(0, d > 2 * LONGE ? b.props.geometry.userData.longe : Infinity);
+      if (b.props) deLonge(b.props, d > 2 * LONGE);
     }
   }
 
@@ -801,7 +810,7 @@ export class City {
   }
 
   private dispose(b: Block): void {
-    for (const m of [b.terrain, b.surface, b.props, b.leaves, b.wires, ...b.pedacos.map((t) => t.mesh)]) {
+    for (const m of [b.terrain, b.surface, b.props, b.leaves, b.wires, b.placas, ...b.pedacos.map((t) => t.mesh)]) {
       if (!m) continue;
       this.scene.remove(m);
       m.geometry.dispose();
@@ -896,7 +905,7 @@ export class City {
     const geo = g.geometry();
     yield;
     // casas, árvores, muros, postes e fios
-    const r = bd?.props && d.propTable ? yield* montaBloco(bd.props, d.propTable, this.propCols, x0, z0, B, d.y0, (x, z) => d.heightAt(x, z), (x, z) => d.livreParaDegrau(x, z)) : null;
+    const r = bd?.props && d.propTable ? yield* montaBloco(bd.props, d.propTable, this.propCols, x0, z0, B, d.y0, (x, z) => d.heightAt(x, z), (x, z) => d.livreParaDegrau(x, z), key) : null;
 
     let tris = 0;
     const malha = <T extends THREE.BufferGeometry | null>(q: T, mat: THREE.Material, nome: string, sombra = true): THREE.Mesh | null => {
@@ -906,7 +915,10 @@ export class City {
       m.matrixAutoUpdate = false;
       m.name = `${nome} ${key}`;
       this.scene.add(m);
-      tris += q.index!.count / 3;
+      const [longe, tudo] = [q.userData.longe as number | undefined, q.index!.count];
+      tris += tudo / 3;
+      // (o chão tem duas malhas, a de longe e a de perto; nas outras, a de perto é a de longe e mais um pouco)
+      if (!nome.startsWith('detalhes')) porQuartos(m, x0 + B / 2, z0 + B / 2, nome === 'chao' ? [[0, longe!], [longe!, tudo]] : longe! < tudo ? [[0, longe!], [0, tudo]] : [[0, tudo]]);
       return m;
     };
     const terrain = malha(terra, this.terrainMat, 'chao')!;
@@ -914,6 +926,7 @@ export class City {
     const antes = tris;
     const props = malha(r?.mesh ?? null, this.propMat, 'casas');
     const leaves = malha(r?.leaves ?? null, this.leafMat, 'folhas', false);
+    const placas = malha(r?.placas ?? null, this.signMat, 'placas', false);
     const pedacos: PedacoVivo[] = (r?.pedacos ?? []).map(({ geo: q, ...resto }, i) => {
       const mesh = malha(q, this.nearMat, `detalhes ${i}`);
       if (mesh) mesh.visible = false;
@@ -938,6 +951,7 @@ export class City {
       props,
       leaves,
       wires,
+      placas,
       pedacos,
       colliding: false,
       tris,
@@ -955,7 +969,7 @@ export class City {
       const [x, z] = this.data.blockOrigin(b.bx, b.bz);
       // (telhado e copa passam um pouco da beira do bloco)
       const ve = !r || r.veCaixa(x - 6, -40, z - 6, x + B + 6, 120, z + B + 6);
-      for (const o of [b.terrain, b.surface, b.props, b.leaves, b.wires]) poe(o, ve);
+      for (const o of [b.terrain, b.surface, b.props, b.leaves, b.wires, b.placas]) poe(o, ve);
       for (const p of b.pedacos) poe(p.mesh, ve && (!r || r.veCaixa(p.x0 - 3, -40, p.z0 - 3, p.x1 + 3, 60, p.z1 + 3)));
     }
   }
@@ -1058,7 +1072,6 @@ export class City {
     }
     const geo = g.geometry()!;
     geo.userData.longe = longe;
-    geo.setDrawRange(longe, Infinity);
     return geo;
   }
 

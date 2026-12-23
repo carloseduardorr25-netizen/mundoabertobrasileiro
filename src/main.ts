@@ -167,6 +167,8 @@ async function start(): Promise<void> {
       shadowRadius: alcanceSombra * 1.4,
       detailRadius: touch ? 120 : 220,
       wireRadius: touch ? 110 : 160,
+      signRadius: touch ? 190 : 330,
+      placasLeves: touch,
     },
     ceu.cores,
   );
