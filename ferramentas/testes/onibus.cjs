@@ -54,7 +54,9 @@ const { chromium } = require('playwright');
       };
       g.player.teleport(g.player.position.clone().set(0, 400, 0));
       bus.some();
-      bus.d = rota.total * Math.random();
+      // começa um pouco antes de um ponto qualquer (no fim da linha há mais de 1 km sem ponto)
+      const inicio = rota.paradas[Math.floor(Math.random() * rota.paradas.length)];
+      bus.d = (inicio.d - 60 + rota.total) % rota.total;
       poe();
       t.povoa();
       { bus.naRua(); const [x, z] = o.ponto(bus); o.abreEspaco(x, z, 16); bus.aparece(); }
@@ -82,6 +84,36 @@ const { chromium } = require('playwright');
     }, [k, seg]);
     diz('linha', r.paradas > 0 && r.longe < 2.5 && r.travou < 60 && r.metros > seg * 2 && r.sumiu < 60, r);
   }
+  // carro estacionado na frente e outro parado colado atrás: o ônibus tem de trocar de faixa e passar
+  const f = await page.evaluate(async () => {
+    const g = window.__game, o = g.onibus, t = g.traffic, cam = t.camera;
+    const bus = o.frota.find((b) => b.rota === o.rotas[0]);
+    for (const b of o.frota) b.some();
+    for (const c of [...t.cars]) t.tira(c);
+    const p = bus.rota.paradas.find((q) => q.ponto.nome === 'Bodega do Seu Zé' && q.ponto.z > 0);
+    cam.position.set(p.ponto.x, 5, p.ponto.z);
+    cam.updateMatrixWorld();
+    t.juntaCorpos();
+    // (o ponto fica em x = 24 e o estacionado, em x = 67)
+    bus.d = p.d + 3;
+    bus.naRua();
+    bus.aparece();
+    const c = bus.carro;
+    if (!c) return {};
+    c.v = 0;
+    const q = c.peca(c.d).q;
+    const atras = t.cria('unico', '#ffffff', q, c.d - c.tras - 2.6, null);
+    if (atras) atras.v = 0;
+    const de = c.group.position.clone();
+    let s = 0;
+    for (; s < 60 && c.group.position.x - de.x < 55; s += 1 / 30) {
+      // devagar, com o de trás colado, como numa fila
+      c.v = Math.min(c.v, 4);
+      t.update(1 / 30);
+    }
+    return { atras: !!atras, andou: Math.round(c.group.position.x - de.x), segundos: Math.round(s) };
+  });
+  diz('estacionado', f.atras && f.andou > 50, f);
   // a viagem de quem joga
   const v = await page.evaluate(async () => {
     const g = window.__game, o = g.onibus, R = {};

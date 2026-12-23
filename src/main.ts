@@ -231,7 +231,7 @@ async function start(): Promise<void> {
     buildRestaurante(ctx, lojas.restaurante),
     buildLocadora(ctx, lojas.locadora),
   ];
-  payphone(ctx, new THREE.Vector3(22, 1.45, 7.95));
+  payphone(ctx, new THREE.Vector3(30.5, 1.45, 7.95));
   job.onEvent((msg) => hud.toast(msg, 6));
   buildSocorro(ctx, household, info.vizinha);
   household.onEvent((msg) => hud.toast(msg, 7));

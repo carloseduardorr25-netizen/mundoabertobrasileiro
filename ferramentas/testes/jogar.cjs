@@ -203,7 +203,7 @@ async function lojas(browser) {
   await page.evaluate(() => T.fecha());
   confere('fecha a sacola', !(await page.evaluate(() => __game.bag.isOpen)));
   // orelhão na praça
-  await poe(page, 22, 0.2, 8.9);
+  await poe(page, 30.5, 0.2, 8.9);
   await page.evaluate(() => { __game.salvo.partes.get('cartao').parte.volta({ unidades: 5 }); });
   confere('liga do orelhão', (r = await usa(page, 'Orelhão', 'Ligar')).ok, texto(r));
   // aluguel com a Dona Socorro

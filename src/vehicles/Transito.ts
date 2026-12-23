@@ -867,6 +867,12 @@ export class Transito {
     this.voltaParaAFaixa(c);
     c.atras = o.b?.dono instanceof Carro ? o.b.dono : null;
     if (c.espera > 4 && c.atras) this.destrava(c);
+    // garantia: ninguém fica preso para sempre atrás do mesmo obstáculo
+    if (c.espera > 40 && o.b && !o.b.jogador) {
+      c.ignora = o.b.dono;
+      c.ignoraAte = c.d + o.gap + c.frente + c.tras + 10;
+      c.espera = 0;
+    }
 
     // buzina para quem atrapalha
     c.buzinou = Math.max(0, c.buzinou - dt);
@@ -1016,6 +1022,8 @@ export class Transito {
       const s = dx * F.hx + dz * F.hz;
       const l = dz * F.hx - dx * F.hz;
       if (Math.abs(l) > c.meia + b.r + 0.25 || s > vista) continue;
+      // logo atrás, parado ou seguindo este: não atrapalha
+      if (s + b.r < -c.tras + 0.2 && (b.v < 0.5 || (b.dono instanceof Carro && b.dono.atras === c))) continue;
       const contra = b.v * (b.hx * F.hx + b.hz * F.hz);
       // de frente: conta longe; de trás na mesma faixa: precisa de espaço para ele frear
       if (contra < -0.5 && s > -2) return false;
