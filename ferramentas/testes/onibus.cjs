@@ -1,12 +1,13 @@
 // Ônibus: segue um carro de cada linha por alguns minutos (para nos pontos certos? trava?) e depois faz a viagem
 // de quem joga: esperar no ponto, subir pagando, puxar a cordinha, descer na calçada e pular a viagem.
-// uso: node onibus.cjs [celular] [segundos por linha=150]
+// uso: node onibus.cjs [celular] [segundos por linha=150] [linhas|viagem]   (sem a parte: as duas)
 const { chromium } = require('playwright');
 (async () => {
   const args = process.argv.slice(2);
   const cel = args[0] === 'celular';
   if (cel) args.shift();
   const seg = Number(args[0] || 150);
+  const parte = args[1] ?? 'tudo';
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await (await browser.newContext({ viewport: { width: 640, height: 360 }, isMobile: cel, hasTouch: cel })).newPage();
   const erros = [];
@@ -41,7 +42,7 @@ const { chromium } = require('playwright');
   });
   let ruim = 0;
   const diz = (nome, ok, x) => { console.log(nome, ok ? 'ok' : 'FALHOU', JSON.stringify(x)); if (!ok) ruim++; };
-  for (let k = 0; k < 5; k++) {
+  for (let k = 0; k < (parte === 'viagem' ? 0 : 5); k++) {
     const r = await page.evaluate(async ([k, seg]) => {
       const g = window.__game, o = g.onibus, t = g.traffic, cam = t.camera;
       const rota = o.rotas[k];
@@ -85,7 +86,7 @@ const { chromium } = require('playwright');
     diz('linha', r.paradas > 0 && r.longe < 2.5 && r.travou < 60 && r.metros > seg * 2 && r.sumiu < 60, r);
   }
   // carro estacionado na frente e outro parado colado atrás: o ônibus tem de trocar de faixa e passar
-  const f = await page.evaluate(async () => {
+  const f = parte === 'viagem' ? null : await page.evaluate(async () => {
     const g = window.__game, o = g.onibus, t = g.traffic, cam = t.camera;
     const bus = o.frota.find((b) => b.rota === o.rotas[0]);
     for (const b of o.frota) b.some();
@@ -113,9 +114,9 @@ const { chromium } = require('playwright');
     }
     return { atras: !!atras, andou: Math.round(c.group.position.x - de.x), segundos: Math.round(s) };
   });
-  diz('estacionado', f.atras && f.andou > 50, f);
+  if (f) diz('estacionado', f.atras && f.andou > 50, f);
   // a viagem de quem joga
-  const v = await page.evaluate(async () => {
+  const v = parte === 'linhas' ? null : await page.evaluate(async () => {
     const g = window.__game, o = g.onibus, R = {};
     const p = g.traffic.rede.pontos.find((q) => q.nome === 'Bodega do Seu Zé' && q.linhas.includes('101'));
     const y = (x, z) => g.cityData.heightAt(x, z);
@@ -161,7 +162,7 @@ const { chromium } = require('playwright');
     R.livre2 = !g.player.anchor && !g.ix.locked;
     return R;
   });
-  diz('viagem', v.painel && v.chegou && v.subiu && v.pagou === 150 && v.sentou && v.saiu && v.desceu && v.naCalcada && Math.abs(v.altura) < 0.5 && v.livre && v.pulou[1] < 16 && v.livre2, v);
+  if (v) diz('viagem', v.painel && v.chegou && v.subiu && v.pagou === 150 && v.sentou && v.saiu && v.desceu && v.naCalcada && Math.abs(v.altura) < 0.5 && v.livre && v.pulou[1] < 16 && v.livre2, v);
   console.log('erros', erros);
   console.log(ruim || erros.length ? 'FALHOU' : 'tudo certo');
   await browser.close();
