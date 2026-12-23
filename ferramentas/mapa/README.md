@@ -24,10 +24,15 @@ python3 numeros.py       # números do plano -> docs/mapa/numeros.json
 python3 pagina.py        # camadas do mapa interativo e fachadas -> docs/plano-mapa/
 python3 monta_pagina.py  # página do plano -> docs/plano-mapa/index.html
 python3 letreiros.py     # placas, varandas, alpendres e escadas de cada casa -> src/world/city/letreiros.json (10 s)
+python3 letreiros.py --servicos   # só a lista dos 141 serviços e onde ficam -> src/world/city/servicos.json
 NODE_PATH=$(npm root -g) node letreiros.cjs   # pinta as placas -> public/mapa/letreiros.webp (10 s)
 ```
 
 Os letreiros ficam fora do `cidade.json` de propósito: o jogo salvo vale enquanto o arquivo do mapa for o mesmo. O `letreiros.cjs` sempre roda depois do `letreiros.py`, porque é ele que escreve no `letreiros.json` onde cada placa ficou na imagem.
+
+As placas de pé que não podem ficar no meio do campo ou da quadra têm lugar marcado à mão em `PLACA_FIXA`, no `letreiros.py`.
+
+As fotos dos interiores vistos pela porta aberta (`public/mapa/portas.webp`) saem do próprio jogo: [`ferramentas/portas/fotografa.cjs`](../portas/fotografa.cjs), com o jogo compilado e servido. Rode de novo quando mudar uma planta em `src/world/servicos/plantas.ts`.
 
 O que rodar depois de mudar cada parte:
 

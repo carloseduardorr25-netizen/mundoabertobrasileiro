@@ -7,6 +7,7 @@ import { RAY_DOWN, RAY_DOWN_Y } from '../../vehicles/Vehicle';
 import type { City } from '../city/City';
 import type { Via } from '../city/CityData';
 import { casasComPorta, frenteDaCasa } from '../city/portas';
+import { terrainAt } from '../Terrain';
 import { ocupado, sorteia } from '../comercio/util';
 import type { CtxServico } from '../servicos/Planta';
 import { atende, type Servico } from '../servicos/dados';
@@ -22,7 +23,10 @@ const SENTA = 0.45 - 0.8;
 interface Pessoa {
   vaga: number;
   visual: number;
-  modo: 'anda' | 'conversa' | 'sentado';
+  modo: 'anda' | 'solto' | 'conversa' | 'sentado';
+  /** Passeando na areia ou na praça: para onde vai agora. */
+  tx: number;
+  tz: number;
   /** Por onde anda: via, metro ao longo dela, para que lado, e quanto fica do eixo. */
   via: Via;
   s: number;
@@ -105,6 +109,7 @@ export class Moradores {
   private perto: Pessoa | null = null;
   private item: Interactable;
   private gritou = 0;
+  private pracas: { x: number; z: number; r: number }[];
   private readonly max: number;
   private readonly longe: number;
 
@@ -114,6 +119,7 @@ export class Moradores {
   ) {
     this.max = m.celular ? 14 : 28;
     this.longe = m.celular ? 72 : 105;
+    this.pracas = m.servicos.filter((s) => s.tipo === 'praca').map((s) => ({ x: s.x, z: s.z, r: s.id === 12 ? 32 : 14 }));
     // (seis vagas a mais para o racha)
     this.multidao = new Multidao(ctx.b.scene, VISUAIS, this.max + 6);
     this.racha = new Racha(ctx.b.scene, this.multidao, m.campos, (x, z) => m.city.data.heightAt(x, z) + PISO);
@@ -210,6 +216,52 @@ export class Moradores {
     sai.z = v.z[a] + (v.z[a + 1] - v.z[a]) * t + sai.dx * fora;
   }
 
+  /** Lugar aberto onde se passeia fora da rua: a areia da praia e as praças. */
+  private aberto(x: number, z: number): boolean {
+    const { data } = this.m.city;
+    if (data.outside(x, z, 4) || data.viaAt(x, z, 1)) return false;
+    const agua = data.waterLevelAt(x, z);
+    if (agua !== null && agua > data.heightAt(x, z) - 0.12) return false;
+    if (this.pracas.some((p) => Math.hypot(p.x - x, p.z - z) < p.r)) return true;
+    if (data.regionAt(x, z)?.id !== 'praia' || terrainAt(x, z).id !== 'areia') return false;
+    // (nada de nascer dentro de quiosque ou de casa)
+    const F = this.ctx.b.physics;
+    const gy = data.heightAt(x, z);
+    const hit = F.world.castRay(new F.R.Ray({ x, y: gy + 14, z }, RAY_DOWN), 13.4, true, F.R.QueryFilterFlags.EXCLUDE_SENSORS);
+    return !hit;
+  }
+
+  private passeia(p: Pessoa, dt: number): Movimento {
+    if (p.espera > 0) {
+      p.espera -= dt;
+      return 'parado';
+    }
+    p.atento -= dt;
+    let [dx, dz] = [p.tx - p.x, p.tz - p.z];
+    let d = Math.hypot(dx, dz);
+    if (d < 0.5 || (p.atento <= 0 && p.longe < 38 && this.bloqueado(p, dx / d, dz / d))) {
+      // chegou (ou tem alguma coisa na frente): olha em volta e escolhe outro rumo
+      if (d < 0.5) p.espera = Math.random() < 0.5 ? 2 + Math.random() * 7 : 0;
+      for (let k = 0; k < 8; k++) {
+        const a = p.rumo + (Math.random() - 0.5) * (k < 4 ? 2.4 : 6.2);
+        const r = 5 + Math.random() * 14;
+        const [x, z] = [p.x + Math.sin(a) * r, p.z + Math.cos(a) * r];
+        if (!this.aberto(x, z)) continue;
+        [p.tx, p.tz] = [x, z];
+        break;
+      }
+      p.atento = 0.3;
+      return 'parado';
+    }
+    if (p.atento <= 0) p.atento = 0.3;
+    [dx, dz, d] = [dx / d, dz / d, 1];
+    this.vira(p, Math.atan2(dx, dz), dt * 4);
+    p.x += Math.sin(p.rumo) * p.v * dt;
+    p.z += Math.cos(p.rumo) * p.v * dt;
+    p.fase += (p.v * dt) / (PASSADA.anda * VISUAIS[p.visual].tamanho);
+    return 'anda';
+  }
+
   private naPonte(v: Via, s: number): boolean {
     return v.bridges.some((b) => s > b.s0 - 1.5 && s < b.s1 + 1.5);
   }
@@ -219,7 +271,7 @@ export class Moradores {
     if (vaga === null) return null;
     const y = this.m.city.data.pisoEm(p.x, p.z);
     const q: Pessoa = {
-      vaga, visual, dir: 1, fora: 0, foraAlvo: 0, v: 1.2, y, fase: Math.random(), espera: 0, travado: 0, paciencia: 0, atento: Math.random(), naPista: false, chaoEm: 0, chao: y, conversou: 0, cadeira: null, longe: 1e9, ...p,
+      vaga, visual, dir: 1, fora: 0, foraAlvo: 0, v: 1.2, y, fase: Math.random(), espera: 0, travado: 0, paciencia: 0, atento: Math.random(), naPista: false, chaoEm: 0, chao: y, conversou: 0, cadeira: null, longe: 1e9, tx: p.x, tz: p.z, ...p,
     };
     this.gente.push(q);
     return q;
@@ -243,7 +295,13 @@ export class Moradores {
     for (let k = 0; k < 24; k++) {
       const a = Math.random() * Math.PI * 2;
       const d = (cheio ? 8 : 16) + Math.random() * (this.longe * 0.92 - 16);
-      const n = data.viaAt(c.x + Math.sin(a) * d, c.z + Math.cos(a) * d);
+      const [ax, az] = [c.x + Math.sin(a) * d, c.z + Math.cos(a) * d];
+      const n = data.viaAt(ax, az);
+      if (!n && this.aberto(ax, az) && (cheio ? d > 7 : this.escondido(ax, az)) && !this.gente.some((p) => Math.hypot(p.x - ax, p.z - az) < 4)) {
+        const visual = this.sorteiaVisual(ax, az, (q) => q !== 'corrida');
+        this.poe({ via: data.vias[0], s: 0, x: ax, z: az, rumo: Math.random() * 6.28, modo: 'solto', v: 0.8 + Math.random() * 0.5 }, visual);
+        return true;
+      }
       if (!n || n.via.tipo === 'estrada_serra' || n.via.tipo === 'anel' || this.naPonte(n.via, n.s)) continue;
       const [f0, f1] = this.faixa(n.via);
       const lado = Math.random() < 0.5 ? 1 : -1;
@@ -560,8 +618,8 @@ export class Moradores {
       let mov: Movimento = 'parado';
       const visual = VISUAIS[p.visual];
       const de = Math.hypot(p.x - eu.x, p.z - eu.z);
-      if (p.modo === 'anda') {
-        mov = this.anda(p, dt);
+      if (p.modo === 'anda' || p.modo === 'solto') {
+        mov = p.modo === 'anda' ? this.anda(p, dt) : this.passeia(p, dt);
         if (mov === 'parado') p.fase += dt / 5;
         // quem está falando olha para quem joga
         if (p.espera > 0 && de < 3) this.vira(p, Math.atan2(eu.x - p.x, eu.z - p.z), dt * 5);

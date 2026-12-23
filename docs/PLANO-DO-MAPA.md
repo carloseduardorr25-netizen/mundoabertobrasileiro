@@ -1,7 +1,7 @@
 # Bairro Real: plano do mapa
 
 > Documento de planejamento do mapa novo, feito a partir da imagem de referência "Bairro 2000 – Mapa Completo – Versão 2.0".
-> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1, 2 e 3a prontas. A 3b (29 veículos, animações e a tela mais limpa com a mira) está pronta e aprovada. A entrega 4 (letreiros, varandas e escadas de fora) está pronta e espera aprovação.**
+> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1 a 5 prontas e aprovadas. A entrega 6 (serviços e moradores) está pronta e espera aprovação.**
 
 O plano tem duas partes:
 
@@ -335,8 +335,8 @@ O teste `limite.cjs` mede mais 40 ruas espalhadas pela cidade, e nenhuma passa d
 | 3a | Casa, bodega, padaria e lojas dentro da Vila Nova | Pronta |
 | 3b | 29 veículos feitos em código | Pronta e aprovada |
 | 4 | Varandas, letreiros e escadas de fora | Pronta e aprovada |
-| 5 | Trânsito e ônibus | Pronta, esperando aprovação |
-| 6 | Serviços e moradores | |
+| 5 | Trânsito e ônibus | Pronta e aprovada |
+| 6 | Serviços e moradores | Pronta, esperando aprovação |
 | 7 | Natureza | |
 | 8 | Marcos e acabamento | |
 
@@ -496,7 +496,7 @@ Nesta etapa eles ficam prontos para dirigir e abrir. Os trabalhos (táxi, entreg
 - O helicóptero para antes de encostar a hélice numa parede, sobe até 160 m e, de noite, ilumina o chão embaixo dele.
 - O jogo salva dentro do barco e no ar, e volta do mesmo jeito.
 - No celular, o pior ponto medido no cais dá 116 desenhos e 256 mil triângulos; voando sobre o bairro mais cheio, 83 desenhos e 288 mil.
-- O `agua-ar.cjs` testa os cinco. O aluguel e a compra dos barcos vêm com os serviços (Entrega 6).
+- O `agua-ar.cjs` testa os cinco. O aluguel e a compra dos barcos entraram na entrega 6.
 
 **Teste de estilo (aprovado): Magrela, Cinquentinha e Fusquete**
 
@@ -586,7 +586,7 @@ Nesta etapa eles ficam prontos para dirigir e abrir. Os trabalhos (táxi, entreg
 
 As portas, os horários e os trabalhos dos serviços entram na entrega 6. As placas das cachoeiras entram com elas, na entrega 7.
 
-### 5. Trânsito e ônibus (pronta, esperando aprovação)
+### 5. Trânsito e ônibus (pronta e aprovada)
 
 **Semáforos**
 
@@ -617,9 +617,47 @@ As portas, os horários e os trabalhos dos serviços entram na entrega 6. As pla
 - **Viajar:** dá para ir olhando a cidade, puxar a cordinha para descer no próximo ponto ou **pular a viagem** escolhendo a parada. O relógio anda o tempo do trajeto.
 - **Mapa grande:** o botão ÔNIBUS mostra as 4 linhas, os pontos com nome e onde está cada ônibus.
 
-### 6. Serviços e moradores
+### 6. Serviços e moradores (pronta, esperando aprovação)
 
-Portas, horários e trabalhos dos 141 serviços; moradores com a rotina de cada região; tutorial da padaria e um jeito simples de descartar pedido errado; comer no restaurante da ilha.
+**Portas e interiores**
+
+- Os serviços com prédio na rua agora **abrem**: são 110 interiores novos, além das nove lojas do começo do jogo. Pela porta aberta já se vê a loja por dentro; *Entrar* escurece a tela por um instante.
+- São 33 tipos, cada um com a sua planta: mercadinho, supermercado, padaria, bar, salão, farmácia, restaurante, pizzaria, lan house, hotel, roupas, calçados, 1,99, papelaria, eletrônica, sorveteria, açougue, material de construção, locadora, lotérica, casa de shows, hospital, posto de saúde, escola, igreja, igreja evangélica, delegacia, bombeiros, oficina, borracharia, depósito e gás, fábrica e casa de farinha. O tamanho, as cores e a arrumação mudam de uma para outra.
+- Cada um tem **horário** de semana e de domingo. Fechado, a porta desce e a tela diz quando abre. Quem está dentro é avisado e, na hora de fechar, sai para a calçada.
+- Dá para comprar, comer sentado, dormir no hotel, cortar o cabelo, se tratar, jogar na lotérica e conversar com quem atende. Jogar nas máquinas e nos computadores dessas lojas fica para depois; as da Vila Nova continuam funcionando.
+
+**Ao ar livre**
+
+- **Feira** aos sábados, das 5h às 13h, na Praça da Matriz: oito barracas (frutas, verduras, queijo e castanha, pastel com caldo de cana, redes, panelas), com feirantes e freguesia. Nos outros dias a praça fica livre.
+- **Quadras e campos** com gols, cestas e linhas pintadas: tem racha de seis pessoas nas horas em que o povo joga, e o jogador também chuta a bola.
+- **Postos** com bombas e frentista, **terminal** com plataformas e bancos, praças com bancos, mirante, cemitério.
+- O botão **SERVIÇOS** do mapa grande mostra tudo, colorido por tipo e cinza quando está fechado. Tocar num ponto diz o nome, se está aberto e a distância.
+
+**Trabalhos e bicos**
+
+- Em quase todo serviço dá para pedir um **bico** no balcão: carregar caixas, servir o salão, repor prateleira. Paga de R$ 4 a R$ 14, um por dia em cada lugar.
+- **Entregas** de pão, remédio, pizza, marmita, compras, gás, água e frete. O gás e a água vão na moto certa; o frete, no caminhão. A distância e a rapidez aumentam o pagamento.
+- **Táxi:** dirigindo o Santino, tem gente dando com a mão na calçada. Paga a corrida e, sem batida, a gorjeta.
+- **Padaria Pão Quente:** Dona Fátima explica o trabalho passo a passo no primeiro dia, e dá para pedir de novo. O que está na mão volta para o lugar com um toque.
+
+**Ilha e barcos**
+
+- O **restaurante da ilha** serve peixe, camarão e baião, no salão ou nas mesas da varanda.
+- Seu Zequinha **aluga e vende** os quatro barcos no cais, das 6h às 22h. O aluguel vale por três horas do jogo.
+
+| Barco | Aluguel | Compra |
+|---|---|---|
+| Pedalinho | R$ 3 | R$ 180 |
+| Barquinho | R$ 4 | R$ 260 |
+| Jet ski | R$ 12 | R$ 1.800 |
+| Lancha | R$ 15 | R$ 3.200 |
+
+**Moradores**
+
+- Tem gente na cidade inteira, com a rotina de cada região: estudante de farda, quem trabalha na fábrica, banhista na praia, agricultor no sítio, quem faz caminhada na lagoa.
+- Andam pela calçada, esperam o carro passar para atravessar, param para conversar e desviam de quem vem. À noitinha as famílias põem a cadeira na calçada, nos bairros populares e residenciais.
+- Dá para **conversar** e **pedir informação**: a pessoa diz onde comer, comprar, se tratar ou dormir, e marca no mapa.
+- De madrugada a rua fica quase vazia. São até 14 pessoas por perto no celular e 28 no computador.
 
 ### 7. Natureza
 
@@ -634,5 +672,5 @@ Os marcos feitos à mão (igreja do morro, shopping, ferro-velho, píer, antena)
 ## Pedidos anteriores que entram junto
 
 - **Semáforos:** trocando mais rápido, sem precisar chegar perto. *Resolvido na entrega 5.*
-- **Padaria:** um tutorial do trabalho e um jeito simples de descartar um pedido errado. Entra na entrega 6. Até lá, a lixeira do balcão já joga fora o que está na mão.
+- **Padaria:** um tutorial do trabalho e um jeito simples de descartar um pedido errado. *Resolvido na entrega 6.*
 - **Veículos em que não dava para entrar** (o Fusca e a moto). *Resolvido na entrega 1: só dava para entrar pela porta do motorista, e quem chega pela calçada fica do lado do carona. Agora entra pelos dois lados.*

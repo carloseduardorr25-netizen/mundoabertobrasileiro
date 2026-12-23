@@ -119,7 +119,6 @@ export class Multidao {
   private tela = document.createElement('canvas');
   private livres: number[] = [];
   private visual: number[];
-  private subiu = false;
 
   constructor(
     scene: THREE.Scene,
@@ -242,8 +241,7 @@ export class Multidao {
     const alvo = this.roupas.image.data as Uint8Array;
     for (let y = 0; y < IMAGEM; y++) alvo.set(data.subarray(y * L, (y + 1) * L), (k * IMAGEM + IMAGEM - 1 - y) * L);
     this.pintada[k] = true;
-    if (this.subiu) this.roupas.addLayerUpdate(k);
-    this.subiu = true;
+    this.roupas.addLayerUpdate(k);
     this.roupas.needsUpdate = true;
   }
 
