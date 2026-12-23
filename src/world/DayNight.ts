@@ -5,6 +5,10 @@ import type { AudioManager, LoopSound } from '../core/Audio';
 import { LUZ } from './city/luz';
 import { CAMADA_SOMBRA } from './city/sombras';
 
+// A neblina conta a distância de verdade, e não a profundidade na tela: girando a câmera, o que está
+// longe nos cantos não aparece nem some, e o que ela cobre não precisa ser desenhado (city/quartos.ts).
+THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n\tvFogDepth = length( mvPosition.xyz );\n#endif';
+
 /**
  * Ciclo de dia e noite de Fortaleza: perto do Equador o dia tem ~12 horas o
  * ano todo. O sol nasce por volta das 5h30, passa quase a pino perto do

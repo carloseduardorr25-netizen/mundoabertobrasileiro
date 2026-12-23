@@ -681,6 +681,7 @@ As portas, os horários e os trabalhos dos serviços entram na entrega 6. As pla
 **A cidade de longe**
 
 - Do mirante, do alto do morro ou voando se vê a **cidade inteira**, com casas, prédios, ruas, lagoa e mar. No chão, a neblina continua como era.
+- A neblina agora conta a distância igual para todos os lados: girando a câmera, nada aparece nem some nos cantos da tela.
 - À noite ela vira um **mar de luzes**: cada poste, janela e lâmpada da antena aparece no lugar certo.
 
 **A luz de cada região**
@@ -690,7 +691,12 @@ As portas, os horários e os trabalhos dos serviços entram na entrega 6. As pla
 
 ### 8. Marcos e acabamento
 
-Os marcos feitos à mão (igreja do morro, shopping, ferro-velho, píer, antena) e o polimento final.
+Os marcos feitos à mão (igreja do morro, shopping, ferro-velho, píer) e o polimento final. A antena ficou pronta na entrega 7.
+
+No polimento entram também dois pontos achados nos testes da entrega 7, que já existiam antes dela:
+
+- **Física:** as paredes paradas da cidade gastam processador a cada instante; dá para aliviar.
+- **Trânsito:** perto do Centro, de vez em quando, uma fila trava por mais de meio minuto.
 
 ---
 

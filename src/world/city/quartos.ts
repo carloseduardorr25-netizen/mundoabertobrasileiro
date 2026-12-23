@@ -14,6 +14,7 @@ interface Quartos {
 
 const proj = new THREE.Matrix4();
 const vista = new THREE.Frustum();
+const olho = new THREE.Vector3();
 /** As folhas balançam no vento: um pouco de folga na caixa de cada quarto. */
 const FOLGA = 1;
 
@@ -81,10 +82,13 @@ export function deLonge(mesh: THREE.Mesh, longe: boolean): void {
 function escolhe(g: THREE.BufferGeometry, d: Quartos, dy: number, camera: THREE.Camera): void {
   proj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   vista.setFromProjectionMatrix(proj);
+  olho.setFromMatrixPosition(camera.matrixWorld);
+  // depois do fim da vista a neblina já cobriu tudo, para qualquer lado
+  const fim = (camera as THREE.PerspectiveCamera).far;
   const ve = d.caixas.map((c) => {
     if (c.isEmpty()) return false;
     c.min.y += dy;
-    const r = vista.intersectsBox(c);
+    const r = vista.intersectsBox(c) && c.distanceToPoint(olho) < fim;
     c.min.y -= dy;
     return r;
   });
