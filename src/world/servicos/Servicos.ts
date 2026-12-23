@@ -1,10 +1,16 @@
 import type { Vector3 } from 'three';
 import type { Household } from '../../economy/Household';
 import type { Salvo } from '../../core/Salvo';
+import { CALCADOS } from '../../player/CharacterModel';
 import type { CtxServico } from './Planta';
 import { Interiores, pontoDaPorta, type Cenario } from './Interiores';
 import { Ficha, PLANTAS, type Jogo } from './plantas';
 import { FOTO, FOTOS, PortasAbertas } from './PortasAbertas';
+import { Bicos, Guia } from './Bicos';
+import { Taxi } from './Taxi';
+import type { Garage } from '../../vehicles/Vehicle';
+import type { BigMap } from '../../ui/BigMap';
+import type { Minimap } from '../../ui/Minimap';
 import { armario } from '../../economy/Armario';
 import { servicosDaCidade, type Servico } from './dados';
 
@@ -17,11 +23,30 @@ export class Servicos {
   readonly fotos = FOTOS;
   readonly foto = FOTO;
   private abertas: PortasAbertas;
+  readonly guia: Guia;
+  readonly bicos: Bicos;
+  readonly taxi: Taxi;
 
-  constructor(ctx: CtxServico & { salvo: Salvo }, household: Household, private c: Cenario) {
+  constructor(ctx: CtxServico & { salvo: Salvo }, household: Household, private c: Cenario, m: { garage: Garage; minimap: Minimap; bigMap: BigMap; trabalhando: () => boolean }) {
     this.lista = servicosDaCidade(c.city.data);
     ctx.salvo.parte('servicos', this.ficha, { importante: true });
-    ctx.salvo.parte('armario', armario, { importante: true });
+    // as roupas compradas e o calçado que está usando
+    ctx.salvo.parte(
+      'armario',
+      {
+        guarda: () => ({ ...armario.guarda(), calcado: ctx.player.look.aparencia.calcado ?? null }),
+        volta: (d) => {
+          armario.volta(d);
+          ctx.player.look.mudaAparencia({ calcado: CALCADOS.find((q) => q.cor === d.calcado)?.cor });
+        },
+      },
+      { importante: true },
+    );
+    const { data } = c.city;
+    this.guia = new Guia(c.scene, m);
+    this.bicos = ctx.bicos = new Bicos(ctx, { data, garage: m.garage, guia: this.guia, ficha: this.ficha, lista: this.lista });
+    this.taxi = new Taxi(ctx, { data, garage: m.garage, guia: this.guia, lista: this.lista, livre: () => !this.bicos.atual && !m.trabalhando() });
+    ctx.salvo.parte('taxi', this.taxi);
     const jogo: Jogo = { ficha: this.ficha, household };
     this.interiores = new Interiores(ctx, jogo, c);
     for (const s of this.lista) {
@@ -42,6 +67,9 @@ export class Servicos {
 
   update(dt: number, horas: number): void {
     this.interiores.update(dt, horas);
+    this.bicos.update(this.interiores.dentro);
+    this.taxi.update(dt);
+    this.guia.update(this.c.camera.position);
     if (!this.interiores.dentro) this.abertas.update(dt, this.c.camera.position, this.c.dayNight.daylight);
   }
 }

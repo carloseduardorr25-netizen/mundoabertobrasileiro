@@ -426,6 +426,9 @@ async function trabalho(browser) {
   await page.waitForTimeout(500);
   await poe(page, -31, 0.2, -15.6);
   confere('bate o ponto e veste o uniforme', (r = await usa(page, 'Relógio de ponto', 'entrada')).ok && (await page.evaluate(() => __game.job.onDuty)), texto(r));
+  // no primeiro turno a Dona Fátima explica o serviço e uma seta mostra cada passo
+  const explicou = await page.evaluate(() => { const b = [...document.querySelectorAll('.opcao')].find((e) => /Me mostra/.test(e.textContent)); b?.querySelector('button').click(); return !!b; });
+  confere('no primeiro turno vem a explicação do serviço', explicou && !(await page.evaluate(() => __game.escolha.isOpen)));
   const onde = { pao: [-28.8, -17.1], paodoce: [-27.3, -17.1], bolo: [-25.8, -17.1], cafe: [-24.2, -17.1], leite: [-24.3, -16.2] };
   const nomes = { pao: 'Cesto de pão francês', paodoce: 'Pão doce', bolo: 'Bolo de milho', cafe: 'Máquina de café', leite: 'Geladeira de leite' };
   const acoes = { pao: 'Pegar 1', paodoce: 'Pegar', bolo: 'Cortar', cafe: 'Tirar café', leite: 'Pegar saco' };
@@ -450,6 +453,15 @@ async function trabalho(browser) {
         if (!r.ok) pegou.push(`${id}: ${texto(r)}`);
         if (id === 'cafe') await page.waitForTimeout(2600);
       }
+    }
+    if (k === 1) {
+      // pegou o que não era: devolve no próprio balcão, sem ir à lixeira
+      await page.evaluate((id) => __game.padaria.hand.set(id, (__game.padaria.hand.get(id) ?? 0) + 3), pedido.itens[0][0]);
+      const guia = await page.evaluate(async () => { await T.dorme(200); return document.querySelector('.hud-work')?.textContent ?? ''; });
+      await poe(page, -26.5, 0.2, -14.4);
+      r = await usa(page, 'Freguês', 'Devolver 3');
+      const certo = await page.evaluate((itens) => itens.every(([i, n]) => __game.padaria.hand.get(i) === n), pedido.itens);
+      confere('devolve no balcão o que pegou a mais', r.ok && certo && /não é do pedido/.test(guia), `${texto(r)} · guia: ${guia.split('➜')[1] ?? 'nenhum'}`);
     }
     const mao = await page.evaluate(() => [...__game.padaria.hand].map(([i, n]) => `${n}× ${i}`).join(', '));
     await poe(page, -26.5, 0.2, -14.4);

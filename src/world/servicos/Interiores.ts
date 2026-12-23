@@ -186,6 +186,7 @@ void main() {
     if (!p) return;
     this.toca(false);
     p.raiz.removeFromParent();
+    this.ctx.bicos?.update(null);
     for (const c of p.colisores) c.setEnabled(false);
     this.ctx.ix.cena = null;
     this.ctx.ix.locked = null;

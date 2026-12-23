@@ -54,7 +54,7 @@ void main() {
   vec2 n = vec2(cos(aPorta.w), sin(aPorta.w));
   vec2 v = vec2(-n.y, n.x);
   float a = position.x * aVao.x;
-  vec3 p = aPorta.xyz + vec3(n.x * 0.045 + v.x * a, position.y * aVao.y, n.y * 0.045 + v.y * a);
+  vec3 p = aPorta.xyz + vec3(n.x * 0.1 + v.x * a, position.y * aVao.y, n.y * 0.1 + v.y * a);
   // no lugar da porta: direita de quem olha para dentro, altura e fundura
   vec3 o = cameraPosition - aPorta.xyz;
   vOlho = vec3(-dot(o.xz, v), o.y, -dot(o.xz, n));
@@ -109,6 +109,9 @@ void main() {
   gl_FragColor = vec4(cor, 1.0);
 }`,
       side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
       toneMapped: false,
       fog: false,
     });

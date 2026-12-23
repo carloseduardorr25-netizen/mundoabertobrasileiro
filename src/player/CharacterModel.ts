@@ -380,6 +380,14 @@ export class CharacterModel {
     this.hips.position.y = QUADRIL_Y - J.quadril - baixo;
   }
 
+  /** Com um volume nos braços (por cima da pose de andar ou de parado). */
+  carrega(): void {
+    this.armL.rotation.set(-0.42, 0, 0.1);
+    this.armR.rotation.set(-0.42, 0, -0.1);
+    this.elbowL.rotation.x = this.elbowR.rotation.x = -0.98;
+    this.spine.rotation.x -= 0.06;
+  }
+
   /** No ar (pulo). */
   pula(): void {
     this.solta();

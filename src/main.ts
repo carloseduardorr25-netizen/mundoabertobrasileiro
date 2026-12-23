@@ -324,10 +324,6 @@ async function start(): Promise<void> {
   cam.yaw = 0;
   cam.pitch = -0.3;
 
-  // os serviços da cidade: portas, interiores e o que se faz lá dentro
-  const servicos = new Servicos(ctx, household, { scene, renderer, camera, city, dayNight, cam, player });
-  const { interiores } = servicos;
-
   // peças de cenário do começo do jogo: junta por material (menos chamadas de desenho no celular)
   const baked = builder.bake(city.nearMat, renderer);
   // gente e carros longe da câmera somem (voltam ao chegar perto), e também os interiores vistos de fora
@@ -355,6 +351,10 @@ async function start(): Promise<void> {
   ring.rotation.x = -Math.PI / 2;
   ring.visible = false;
   scene.add(ring);
+  // os serviços da cidade: portas, interiores e o que se faz lá dentro
+  const servicos = new Servicos(ctx, household, { scene, renderer, camera, city, dayNight, cam, player }, { garage, minimap, bigMap, trabalhando: () => job.onDuty });
+  const { interiores } = servicos;
+
   bigMap.onibus = onibus.noMapa();
   bigMap.onMark = (m) => {
     minimap.mark = m;

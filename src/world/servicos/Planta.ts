@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Cena, type Action, type Interactable, type Interactions } from '../../interaction/Interaction';
 import { seat } from '../../interaction/props';
+import type { Bicos } from './Bicos';
 import type { Escolha } from '../../ui/Escolha';
 import type { LoopKind } from '../../core/Audio';
 import type { Look } from '../../player/CharacterModel';
@@ -18,6 +19,8 @@ import type { Servico } from './dados';
 
 export interface CtxServico extends LojaCtx {
   escolha: Escolha;
+  /** Os bicos que os donos oferecem na conversa. */
+  bicos?: Bicos;
 }
 
 type Faixas = { ate?: number; mat: Material; cor: Cor }[];

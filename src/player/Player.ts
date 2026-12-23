@@ -133,7 +133,7 @@ export class Player {
     const fwd = mv.y;
     const side = mv.x;
     const amount = Math.min(1, Math.hypot(fwd, side));
-    this.running = mv.run;
+    this.running = mv.run && !this.carregando;
     const target = (this.running ? RUN_SPEED : WALK_SPEED) * this.speedMul * (amount < 0.95 ? Math.max(0.35, amount) : 1);
 
     // direção relativa à câmera
@@ -204,6 +204,7 @@ export class Player {
     const alto = this.olhar === null ? 0 : THREE.MathUtils.clamp(-this.olhar * 0.75, -0.4, 0.6);
     this.cabeca.x += (alto - this.cabeca.x) * Math.min(1, dt * 10);
     this.cabeca.y += (lado - this.cabeca.y) * Math.min(1, dt * 10);
+    if (this.carregando) this.look.carrega();
     this.look.olhaPara(this.cabeca.x, this.cabeca.y);
   }
 
@@ -479,6 +480,8 @@ export class Player {
     return !hit;
   }
 
+  /** Com uma caixa nos braços: anda, mas não corre. */
+  carregando = false;
   /** Dentro de um serviço (que fica embaixo da rua): o chão da cidade não conta. */
   noInterior = false;
   private chao(x: number, z: number): number {

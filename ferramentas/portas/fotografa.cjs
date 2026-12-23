@@ -37,7 +37,7 @@ const tira = (p, tipo) =>
     const cam = olho.clone();
     const real = g.renderer.render.bind(g.renderer);
     const s = g.servicos.lista.find((q) => q.tipo === tipo && q.portas.length);
-    I.poe(s, { ...g.servicos.lista.find((q) => q.tipo === 'acougue').portas[0], largura: s.portas[0].largura, altura: s.portas[0].altura });
+    I.poe(s, { ...g.servicos.lista.find((q) => q.tipo === 'acougue').portas[0], largura: 99, altura: 99 }); // (vão largo: o batente não entra na foto)
     const P = I.dentro;
     for (let k = 0; k < 20; k++) for (const f of P.cena.cada) f(0.05);
     const a = P.origem;
@@ -57,32 +57,43 @@ const tira = (p, tipo) =>
     ctx.drawImage(f, 0, 0, f.width, f.height, 0, 0, L, L);
     return tela.toDataURL('image/png');
   }, tipo);
+// só alguns tipos: node fotografa.cjs bodega bar (o resto continua como está na imagem)
+const so = process.argv.slice(2);
 (async () => {
   // dois navegadores, metade dos lugares cada um
   const v = await Promise.all([abre(), abre()]);
   const { fotos, foto } = v[0].info;
   const pngs = [];
+  const saida = path.join(__dirname, '../../public/mapa/portas.webp');
+  const quais = fotos.map((_, i) => i).filter((i) => !so.length || so.includes(fotos[i]));
   await Promise.all(v.map(async ({ p }, k) => {
-    for (let i = k; i < fotos.length; i += 2) {
+    for (const i of quais.filter((_, q) => q % 2 === k)) {
       const t = Date.now();
       pngs[i] = await tira(p, fotos[i]);
       console.log(fotos[i], (Date.now() - t) / 1000 + 's');
     }
   }));
-  const url = await v[0].p.evaluate(async ([pngs, foto]) => {
+  const folha = await v[0].b.newPage();
+  const url = await folha.evaluate(async ([pngs, foto, antes, n]) => {
     const tela = document.createElement('canvas');
     tela.width = foto.lado * foto.colunas;
-    tela.height = foto.lado * Math.ceil(pngs.length / foto.colunas);
+    tela.height = foto.lado * Math.ceil(n / foto.colunas);
     const ctx = tela.getContext('2d');
+    if (antes) {
+      const im = new Image();
+      im.src = antes;
+      await im.decode();
+      ctx.drawImage(im, 0, 0);
+    }
     for (const [i, u] of pngs.entries()) {
+      if (!u) continue;
       const im = new Image();
       im.src = u;
       await im.decode();
       ctx.drawImage(im, (i % foto.colunas) * foto.lado, Math.floor(i / foto.colunas) * foto.lado);
     }
     return tela.toDataURL('image/webp', 0.8);
-  }, [pngs, foto]);
-  const saida = path.join(__dirname, '../../public/mapa/portas.webp');
+  }, [pngs, foto, so.length ? `data:image/webp;base64,${fs.readFileSync(saida, 'base64')}` : null, fotos.length]);
   fs.writeFileSync(saida, Buffer.from(url.split(',')[1], 'base64'));
   console.log('portas.webp', Math.round(fs.statSync(saida).size / 1024), 'KB');
   await Promise.all(v.map(({ b }) => b.close()));

@@ -7,7 +7,7 @@ import { COMIDA } from '../dentro/figuras';
 import { prato } from '../dentro/moveis';
 import type { Look, Outfit } from '../../player/CharacterModel';
 import { freguesLook, type Pessoa } from '../comercio/gente';
-import { conversa, ocupado, paga, passaTempo } from '../comercio/util';
+import { conversa, ocupado, paga, passaTempo, sorteia } from '../comercio/util';
 import type { Planta } from './Planta';
 import type { PratoCurto } from './dados';
 
@@ -45,7 +45,12 @@ export function vende(p: Planta, onde: THREE.Vector3): () => void {
 /** O ponto de falar com quem atende: a ação principal e a conversa. */
 export function fala(p: Planta, x: number, z: number, principal: () => Action[], raio = 1.9): void {
   const papo = conversa(p.ctx, p.s.dono, p.s.dados?.falas ?? ['Opa!']);
-  p.ponto(p.s.dono, x, 1.3, z, raio, () => (ocupado() ? [] : [...principal(), { label: 'Conversar', run: papo }].slice(0, 2)));
+  const converso = () => {
+    const bicos = p.ctx.bicos?.opcoes(p.s, p) ?? [];
+    if (!bicos.length) return papo();
+    p.ctx.escolha.open(p.s.nome, `${p.s.dono}: "${sorteia(p.s.dados?.falas ?? ['Opa!'])}"`, [...bicos, { nome: 'Jogar conversa fora', detalhe: 'Uns minutos de prosa', cor: '#8a5a8a', botao: 'Prosear', faz: papo }]);
+  };
+  p.ponto(p.s.dono, x, 1.3, z, raio, () => (ocupado() ? [] : [...principal(), { label: p.ctx.bicos?.tem(p.s) ? 'Conversar / bicos' : 'Conversar', run: converso }].slice(0, 2)));
 }
 
 /** Comer sentado: pede-se no balcão e senta-se em qualquer mesa. */

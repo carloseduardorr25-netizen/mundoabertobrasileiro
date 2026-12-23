@@ -139,8 +139,11 @@ export class Hud {
   }
 
   private workKey = '';
-  /** Cartão do trabalho (pedido do freguês, o que está na mão). null esconde. */
-  setWork(lines: string[] | null, patience: number | null): void {
+  private workDono = '';
+  /** Cartão do trabalho. `dono`: quem está falando (o turno da padaria, um bico, o táxi). */
+  setWork(lines: string[] | null, patience: number | null, dono = 'padaria'): void {
+    if (!lines && this.workDono !== dono) return;
+    this.workDono = lines ? dono : '';
     const el = this.el.work;
     const key = lines ? lines.join('|') + (patience === null ? '' : Math.round(patience * 50)) : '';
     if (key === this.workKey) return;

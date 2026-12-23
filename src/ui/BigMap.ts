@@ -121,6 +121,8 @@ function labelPoint(rings: Rings): { x: number; z: number; area: number } {
 export class BigMap {
   isOpen = false;
   mark: MapMark | null = null;
+  /** Ponto amarelo do trabalho de agora. */
+  guia: MapMark | null = null;
   /** "Voar até aqui". */
   onFlyTo: ((x: number, z: number) => void) | null = null;
   /** A marca mudou (o minimapa e o farol no mundo acompanham). */
@@ -533,6 +535,7 @@ export class BigMap {
       this.drawStreetNames(vis, X, Y);
       this.drawAreaNames(X, Y);
     }
+    if (this.guia) this.drawPin(X(this.guia.x), Y(this.guia.z), '#ffc72e');
     if (this.mark) this.drawPin(X(this.mark.x), Y(this.mark.z));
     this.drawPlayer(mx, my);
     this.drawScale();
@@ -824,7 +827,7 @@ export class BigMap {
     }
   }
 
-  private drawPin(x: number, y: number): void {
+  private drawPin(x: number, y: number, cor = '#e53935'): void {
     const g = this.g;
     g.beginPath();
     g.moveTo(x, y);
@@ -832,7 +835,7 @@ export class BigMap {
     g.arc(x, y - 22, 11, Math.PI, 0);
     g.bezierCurveTo(x + 11, y - 14, x + 4, y - 9, x, y);
     g.closePath();
-    g.fillStyle = '#e53935';
+    g.fillStyle = cor;
     g.fill();
     g.lineWidth = 2;
     g.strokeStyle = '#ffffff';

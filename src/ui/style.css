@@ -215,6 +215,7 @@ body.touch .aviso { font-size: 13px; }
 .work-bar div.low { background: var(--ruim); }
 body.touch .hud-work { font-size: 14px; top: 8px; padding: 6px 12px; }
 body.working .hud-toast { top: 32%; }
+body.working .zone { opacity: 0; }
 
 /* velocidade (ou altura, voando) */
 .hud-vehicle { right: 18px; bottom: 16px; display: none; align-items: baseline; gap: 5px; line-height: 1; }

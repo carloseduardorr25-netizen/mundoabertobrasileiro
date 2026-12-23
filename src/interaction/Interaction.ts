@@ -63,6 +63,13 @@ export class Interactions {
     return i;
   }
 
+  /** O objeto deixou de existir (a entrega foi feita). */
+  tira(i: Interactable): void {
+    const k = this.list.indexOf(i);
+    if (k >= 0) this.list.splice(k, 1);
+    if (this.current === i) this.current = null;
+  }
+
   onUpdate(fn: (dt: number) => void): void {
     this.updaters.push(fn);
   }

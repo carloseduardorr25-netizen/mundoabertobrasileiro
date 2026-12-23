@@ -40,6 +40,8 @@ export class Minimap {
   readonly ground: HTMLCanvasElement;
   /** Ponto marcado no mapa grande (aparece aqui também; na borda, se estiver longe). */
   mark: { x: number; z: number } | null = null;
+  /** Ponto amarelo do trabalho de agora. */
+  guia: { x: number; z: number } | null = null;
   /** Tocar ou clicar no minimapa abre o mapa grande. */
   onOpen: (() => void) | null = null;
   private size = 0;
@@ -225,9 +227,10 @@ export class Minimap {
 
     // ponto marcado: alfinete vermelho (na borda, apontando, se estiver fora do círculo)
     const s = this.dpr;
-    if (this.mark) {
-      const u = ((this.mark.x - x) * half) / this.radius;
-      const v = ((this.mark.z - z) * half) / this.radius;
+    for (const [marca, cor] of [[this.mark, '#e53935'], [this.guia, '#ffc72e']] as const) {
+      if (!marca) continue;
+      const u = ((marca.x - x) * half) / this.radius;
+      const v = ((marca.z - z) * half) / this.radius;
       let px = u * Math.cos(yaw) - v * Math.sin(yaw);
       let py = u * Math.sin(yaw) + v * Math.cos(yaw);
       const lim = half - 10 * s;
@@ -239,7 +242,7 @@ export class Minimap {
       }
       g.beginPath();
       g.arc(half + px, half + py, (edge ? 4.5 : 6) * s, 0, Math.PI * 2);
-      g.fillStyle = '#e53935';
+      g.fillStyle = cor;
       g.fill();
       g.lineWidth = 2 * s;
       g.strokeStyle = '#ffffff';

@@ -1,3 +1,4 @@
+import type { Escolha } from '../ui/Escolha';
 import * as THREE from 'three';
 import { plaqueTexture } from './textures';
 import type { Action } from '../interaction/Interaction';
@@ -18,6 +19,8 @@ import { inteiro, num } from '../core/Salvo';
 
 export interface PadariaCtx extends ShopCtx {
   job: Job;
+  /** Painel de opções (a explicação do serviço no primeiro turno). */
+  escolha?: Escolha;
 }
 
 type Order = Map<string, number>;
@@ -468,6 +471,56 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
   };
   const front = () => customers.find((c) => !c.leaving && c.slot === 0 && c.path.length === 0) ?? null;
 
+  // ---------- aprender o serviço ----------
+  /** Quantos fregueses a Dona Fátima ainda acompanha, dizendo cada passo. */
+  let aula = 0;
+  const seta = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.24, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: '#ffc72e', depthTest: false, transparent: true }));
+  seta.renderOrder = 5;
+  seta.visible = false;
+  b.scene.add(seta);
+  const NOME: Record<string, string> = { pao: 'pão', paodoce: 'pão doce', bolo: 'fatia de bolo', cafe: 'café com leite', leite: 'saco de leite' };
+  const ONDE: Record<string, string> = { pao: 'no cesto', paodoce: 'na bandeja', bolo: 'no prato do bolo', cafe: 'na máquina vermelha', leite: 'na geladeira' };
+  const lugarDe = (id: string) => (id === 'leite' ? fridgePos.clone().add(v(-0.6, 1.1, 0)) : st[id as 'pao']);
+  /** O que está na mão e não é do pedido (ou passou da conta). */
+  const sobra = (c: Customer | null): [string, number][] =>
+    [...hand].map(([id, n]) => [id, n - (c?.order.get(id) ?? 0)] as [string, number]).filter(([, n]) => n > 0);
+  const devolve = (itens: [string, number][]) => {
+    for (const [id, n] of itens) {
+      const fica = (hand.get(id) ?? 0) - n;
+      if (fica > 0) hand.set(id, fica);
+      else hand.delete(id);
+      if (id === 'pao') breadStock += n;
+    }
+    showBread();
+    ctx.audio.oneShot('click', ctx.player.feet());
+    ctx.hud.toast(`Devolveu ${orderText(new Map(itens))}. Na mão: ${handCount() ? orderText(hand) : 'nada'}.`, 2.5);
+  };
+  /** O próximo passo de quem está aprendendo: o que fazer e onde. */
+  const passo = (): [string, THREE.Vector3 | null] => {
+    const c = front();
+    if (!c) return ['Espere o freguês chegar ao balcão', null];
+    const balcaoDele = v(cx + 0.7, F + 1.3, counterZ);
+    const demais = sobra(c);
+    if (demais.length) return [`Isso não é do pedido: ${orderText(new Map(demais))}. Volte ao balcão e devolva`, balcaoDele];
+    for (const [id, n] of c.order) {
+      const falta = n - (hand.get(id) ?? 0);
+      if (falta <= 0) continue;
+      if (id === 'pao' && breadStock < falta) return [baking > 0 ? 'O pão está assando: espere a fornada' : baking === 0 ? 'Tire a fornada do forno' : 'Acabou o pão: ponha uma fornada no forno', ovenPos];
+      return [`Pegue ${falta} ${NOME[id]}${falta > 1 && id === 'pao' ? ' (de 1 em 1 ou de 5 em 5)' : ''} ${ONDE[id]}`, lugarDe(id)];
+    }
+    return ['Está tudo na mão: entregue no balcão', balcaoDele];
+  };
+  function explica(): void {
+    ctx.escolha?.open(
+      'COMO É O SERVIÇO',
+      'Dona Fátima: "É fácil. 1: o freguês pede no balcão. 2: tu pega cada coisa no lugar dela. 3: volta e entrega. Pegou errado? No balcão mesmo tu devolve. Acabou o pão, bota uma fornada no forno."',
+      [
+        { nome: 'Me mostra', detalhe: 'Uma seta aponta cada passo nos 3 primeiros fregueses', cor: '#ffc72e', botao: 'Quero', faz: () => void (aula = 3) },
+        { nome: 'Já sei como é', detalhe: 'Dá pra pedir ajuda à Dona Fátima quando quiser', cor: '#8a3b12', botao: 'Bora', faz: () => void (aula = 0) },
+      ],
+    );
+  }
+
   const startShift = () => {
     const late = job.start(ctx.clock);
     prevOutfit = ctx.player.look.outfit;
@@ -479,6 +532,10 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
     lastMin = ctx.clock.minutes;
     outside = 0;
     ctx.audio.oneShot('click', pontoPos);
+    if (job.shifts === 0) {
+      aula = 3;
+      explica();
+    }
     ctx.hud.toast(
       `Ponto batido às ${ctx.clock.timeText()}. ${late > job.def.toleranciaMin ? `Atrasado ${late} min!` : 'Na hora certa!'} Vestiu o uniforme. Atenda a fila no balcão.`,
       5,
@@ -514,8 +571,16 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
       if (job.onDuty) {
         return [
           {
-            label: 'Pedir uma dica',
-            run: () => ctx.hud.toast('Dona Fátima: "Pão no cesto, pão doce na bandeja, bolo do lado, café na máquina vermelha e leite na geladeira. Errou? Joga na lixeira e começa de novo."', 6),
+            label: 'O que eu faço agora?',
+            run: () => ctx.hud.toast(`Dona Fátima: "${passo()[0]}, meu filho."`, 5),
+          },
+          {
+            label: aula ? 'Já aprendi' : 'Me ensina de novo',
+            run: () => {
+              if (!aula) return explica();
+              aula = 0;
+              ctx.hud.toast('Dona Fátima: "Pois agora é contigo!"');
+            },
           },
         ];
       }
@@ -596,6 +661,8 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
   const station = (name: string, pos: THREE.Vector3, acts: () => Action[]) =>
     ctx.ix.add({ name, pos, radius: 1.1, actions: () => (job.onDuty ? acts() : []) });
 
+  /** Pegou a mais? No próprio lugar dá para devolver. */
+  const larga = (id: string): Action[] => (hand.get(id) ? [{ label: `Devolver 1 ${NOME[id]}`, run: () => devolve([[id, 1]]) }] : []);
   const takeBread = (n: number) => {
     if (breadStock < n) {
       ctx.hud.toast(breadStock ? `Só tem ${breadStock} no cesto.` : 'O cesto tá vazio! Bota uma fornada no forno.');
@@ -638,8 +705,8 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
       },
     ];
   });
-  station('Pão doce', st.paodoce, () => [{ label: 'Pegar pão doce', run: () => take('paodoce', 1, '1 pão doce') }]);
-  station('Bolo de milho', st.bolo, () => [{ label: 'Cortar uma fatia', run: () => take('bolo', 1, '1 fatia de bolo') }]);
+  station('Pão doce', st.paodoce, () => [{ label: 'Pegar pão doce', run: () => take('paodoce', 1, '1 pão doce') }, ...larga('paodoce')]);
+  station('Bolo de milho', st.bolo, () => [{ label: 'Cortar uma fatia', run: () => take('bolo', 1, '1 fatia de bolo') }, ...larga('bolo')]);
   station('Máquina de café', st.cafe, () =>
     brewing > 0
       ? [{ label: 'Enchendo o copo...', run: () => {} }]
@@ -653,6 +720,7 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
               ctx.audio.oneShot('drink', st.cafe);
             },
           },
+          ...larga('cafe'),
         ],
   );
   station('Geladeira de leite', fridgePos.clone().add(v(-0.6, 1.1, 0)), () => [
@@ -663,6 +731,7 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
         take('leite', 1, '1 saco de leite');
       },
     },
+    ...larga('leite'),
   ]);
   station('Lixeira', binPos.clone().add(v(0, 0.7, 0)), () =>
     handCount() ? [{ label: 'Jogar fora o que tá na mão', run: () => (hand.clear(), ctx.hud.toast('Jogou fora. Mão vazia.', 2)) }] : [],
@@ -683,6 +752,7 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
           run: () => {
             if (sameOrder(hand, c.order)) {
               job.served++;
+              if (aula && !--aula) ctx.hud.toast('Dona Fátima: "Pegou o jeito! Agora é contigo."', 4);
               hand.clear();
               ctx.audio.oneShot('click', c.model.group.position);
               leave(c, `${pick(padaria.falas.feliz)} (pagou ${brl(orderPrice(c.order))} no caixa)`);
@@ -693,7 +763,8 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
             }
           },
         },
-        repeat,
+        // o que passou da conta volta para o lugar daqui mesmo
+        sobra(c).length ? { label: `Devolver ${orderText(new Map(sobra(c)))}`, run: () => devolve(sobra(c)) } : repeat,
       ];
     },
   });
@@ -796,7 +867,7 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
       if (c.leaving) continue;
       g.rotation.y += (Math.PI - g.rotation.y) * Math.min(1, dt * 5); // de frente para o balcão
       c.model.pose('parado', dt, () => c.model.idle(c.t));
-      c.patience -= dm;
+      if (!aula) c.patience -= dm;
       if (c.patience <= 0) {
         job.lost++;
         leave(c, pick(padaria.falas.bravo));
@@ -811,8 +882,18 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
         c ? `${c.name}: ${orderText(c.order)}` : customers.some((x) => !x.leaving) ? 'Freguês chegando ao balcão...' : 'Sem fregueses agora.',
         `Na mão: ${handCount() ? orderText(hand) : 'nada'}`,
       ];
+      const [faz, onde] = aula ? passo() : ['', null];
+      if (faz) lines.push(`➜ ${faz}`);
+      seta.visible = !!onde;
+      if (onde) {
+        seta.position.set(onde.x, onde.y + 0.62 + Math.sin(performance.now() / 180) * 0.06, onde.z);
+        seta.rotation.y += dt * 2;
+      }
       ctx.hud.setWork(lines, c ? Math.max(0, c.patience / c.max) : null);
-    } else ctx.hud.setWork(null, null);
+    } else {
+      seta.visible = false;
+      ctx.hud.setWork(null, null);
+    }
   });
 
   return { store: s, hand, customers };
