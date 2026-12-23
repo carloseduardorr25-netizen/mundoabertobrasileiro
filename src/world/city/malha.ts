@@ -75,6 +75,14 @@ export class Lista {
   private y1 = -Infinity;
   private z1 = -Infinity;
 
+  /** O que `fn` fizer some quando a malha está longe. */
+  soPerto(fn: () => void): void {
+    const i = this.i;
+    this.i = this.iPerto;
+    fn();
+    this.i = i;
+  }
+
   protected cresce(): void {
     const novo = this.cap * 2;
     const p = new Float32Array(novo * 3);
@@ -137,7 +145,7 @@ export class Lista {
 /** Peças opacas com a textura em camadas das construções. */
 export class PB extends Lista {
   /**
-   * Camada da textura, brilho da noite (1 = lâmpada, 2 = janela com luz) e, no tronco e no poste, a
+   * Camada da textura, brilho da noite (1 = lâmpada, 2 = janela com luz, 3 = aceso na própria cor) e, no tronco e no poste, a
    * distância do vértice até o eixo (meio centímetro por passo, 128 = no eixo; 0 = não é fino).
    */
   private peca = new Uint8Array(256 * 4);
@@ -150,14 +158,6 @@ export class PB extends Lista {
   wall: [number, number] | null = null;
   /** Eixo do tronco ou poste que está sendo feito (pé e ponta): ele afina quando tapa quem joga. */
   eixo: [V3, V3] | null = null;
-
-  /** O que `fn` fizer some quando a malha está longe. */
-  soPerto(fn: () => void): void {
-    const i = this.i;
-    this.i = this.iPerto;
-    fn();
-    this.i = i;
-  }
 
   mat(n: FacName): this {
     this.lay = FAC[n];
@@ -299,6 +299,11 @@ export class PB extends Lista {
       if (j === 0) i0 = i;
     }
     this.i.push(i0, i0 + 1, i0 + 2);
+  }
+
+  /** Vértice avulso com a normal dada (pedras, barrancos); os triângulos vão direto em `i`. `u` e `v` em ladrilhos. */
+  ponto(q: V3, n: V3, col: THREE.Color, k: number, u: number, v: number): number {
+    return this.vert(q, n[0], n[1], n[2], col, 0, k, u, v, FORA_DA_PAREDE, FORA_DA_PAREDE);
   }
 
   geometry(): THREE.BufferGeometry | null {

@@ -6,7 +6,7 @@ import * as THREE from 'three';
  * Volume cai com a distância do jogador. O navegador só libera o som depois
  * de um toque ou clique, por isso `unlock()`.
  */
-export type LoopKind = 'water' | 'shower' | 'fan' | 'static' | 'tv' | 'flame' | 'radio' | 'crickets' | 'fliper' | 'festa' | 'helice';
+export type LoopKind = 'water' | 'shower' | 'fan' | 'static' | 'tv' | 'flame' | 'radio' | 'crickets' | 'fliper' | 'festa' | 'helice' | 'cachoeira' | 'mar';
 
 /** Batida da música de festa (as luzinhas da carreta piscam junto). */
 export const FESTA_BPM = 130;
@@ -328,6 +328,7 @@ export class AudioManager {
     if (l.kind === 'fan') filter('lowpass', 380);
     if (l.kind === 'tv') filter('bandpass', 900, 1.2);
     if (l.kind === 'flame') filter('lowpass', 500);
+    if (l.kind === 'cachoeira') filter('lowpass', 1500, 0.4);
     last.connect(g).connect(this.master);
     src.start(ctx.currentTime + Math.random() * 0.1);
     l.node = g;
@@ -335,7 +336,7 @@ export class AudioManager {
   }
 
   private buffer(kind: LoopKind): AudioBuffer {
-    const key: LoopKind = kind === 'radio' || kind === 'fan' || kind === 'crickets' || kind === 'fliper' || kind === 'festa' || kind === 'helice' ? kind : 'water';
+    const key: LoopKind = kind === 'radio' || kind === 'fan' || kind === 'crickets' || kind === 'fliper' || kind === 'festa' || kind === 'helice' || kind === 'cachoeira' || kind === 'mar' ? kind : 'water';
     let b = this.buffers.get(key);
     if (b) return b;
     const ctx = this.ctx!;
@@ -395,6 +396,42 @@ export class AudioManager {
       for (let i = 0; i < 40; i++) toca(i * 0.15, 0.11, escala[(i * 5 + (i >> 3) * 3) % 8], escala[(i * 5 + (i >> 3) * 3) % 8], 0.035);
       for (let i = 0; i < 14; i++) toca(Math.random() * 6, 0.18, 900 + Math.random() * 900, 180, 0.05);
       for (let i = 0; i < 6; i++) for (let k = 0; k < 3; k++) toca(i + Math.random() * 0.3 + k * 0.07, 0.07, 988 + k * 330, 988 + k * 330, 0.045);
+    } else if (key === 'cachoeira') {
+      // queda d'água: um ronco grave por baixo do chiado, com a força variando devagar
+      const len = rate * 5;
+      b = ctx.createBuffer(1, len, rate);
+      const d = b.getChannelData(0);
+      let grave = 0;
+      let medio = 0;
+      for (let i = 0; i < len; i++) {
+        const r = Math.random() * 2 - 1;
+        grave += (r - grave) * 0.012;
+        medio += (r - medio) * 0.16;
+        const q = (i / len) * Math.PI * 2;
+        d[i] = grave * (4.4 + Math.sin(q * 3) * 0.7) + medio * (0.75 + 0.12 * Math.sin(q * 5 + 1) + 0.08 * Math.sin(q * 11)) + r * 0.06;
+      }
+    } else if (key === 'mar') {
+      // ondas: o chiado cresce, estoura e escorre de volta pela areia
+      const len = rate * 14;
+      b = ctx.createBuffer(1, len, rate);
+      const d = b.getChannelData(0);
+      const vagas = [0.4, 5.2, 9.7];
+      let grave = 0;
+      let medio = 0;
+      for (let i = 0; i < len; i++) {
+        const s = i / rate;
+        const r = Math.random() * 2 - 1;
+        grave += (r - grave) * 0.02;
+        medio += (r - medio) * 0.22;
+        let forca = 0;
+        let areia = 0;
+        for (const v of vagas) {
+          const t = (s - v + 14) % 14;
+          forca += t < 1.5 ? (t / 1.5) ** 2 : Math.exp(-(t - 1.5) * 0.95);
+          areia += t > 2 && t < 5.4 ? Math.sin(((t - 2) / 3.4) * Math.PI) : 0;
+        }
+        d[i] = grave * (1.5 + forca * 2.2) + medio * (0.12 + 0.6 * forca) + (r - medio) * 0.07 * areia;
+      }
     } else if (key === 'fan') {
       // ruído marrom (grave) com leve pulsação das pás
       const len = rate * 2;

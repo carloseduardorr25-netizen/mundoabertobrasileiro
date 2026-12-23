@@ -4,13 +4,13 @@ import * as THREE from 'three';
 export const FAC = {
   liso: 0, reboco: 1, reboco_velho: 2, tijolo: 3, telha: 4, fibro: 5, laje: 6, enrolar: 7,
   janela_grade: 8, janela_alum: 9, porta: 10, portao: 11, tronco: 12, vitrine: 13, muro: 14, concreto: 15,
-  tabua: 16, cobogo: 17,
+  tabua: 16, cobogo: 17, rocha: 18,
 } as const;
 export type FacName = keyof typeof FAC;
 /** Metros por ladrilho (0 = desenho inteiro na peça). */
 export const FTILE: Record<FacName, number> = {
   liso: 1, reboco: 5, reboco_velho: 5, tijolo: 2, telha: 2, fibro: 2.2, laje: 5, enrolar: 0,
-  janela_grade: 0, janela_alum: 0, porta: 0, portao: 0, tronco: 1.2, vitrine: 0, muro: 4, concreto: 3, tabua: 2, cobogo: 1,
+  janela_grade: 0, janela_alum: 0, porta: 0, portao: 0, tronco: 1.2, vitrine: 0, muro: 4, concreto: 3, tabua: 2, cobogo: 1, rocha: 4,
 };
 const S = 256;
 function rng(seed: number): () => number {
@@ -232,6 +232,24 @@ const PAINT: Record<FacName, (g: G) => void> = {
       }
     }
     mancha(g, 8, '90,75,55', 0.16, 20, 60, 111);
+  },
+  rocha: (g) => {
+    // pedra bruta: manchas grandes, grão, rachas com a beira clara e líquen (a cor vem do vértice)
+    g.fillStyle = '#d6d2ca'; g.fillRect(0, 0, S, S);
+    mancha(g, 26, '70,64,56', 0.3, 14, 58, 121); mancha(g, 18, '255,252,242', 0.3, 10, 40, 122);
+    pontos(g, 7000, ['rgba(255,255,255,0.28)', 'rgba(50,46,40,0.3)', 'rgba(110,98,80,0.3)'], 123, 2.2);
+    const r = rng(124);
+    for (let i = 0; i < 26; i++) {
+      let x = r() * S, y = r() * S, a = (r() < 0.65 ? 1.45 : 0.1) + (r() - 0.5) * 0.9;
+      const P: [number, number][] = [[x, y]];
+      for (let k = 0; k < 9; k++) { a += (r() - 0.5) * 1.1; x += Math.cos(a) * 12; y += Math.sin(a) * 12; P.push([x, y]); }
+      for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) for (const [o, c, w] of [[1.6, 'rgba(255,252,240,0.4)', 1.4], [0, 'rgba(38,33,28,0.6)', 0.8 + (i % 3) * 0.8]] as const) {
+        g.strokeStyle = c; g.lineWidth = w; g.beginPath();
+        P.forEach(([u, v], k) => (k ? g.lineTo(u + dx + o, v + dy + o) : g.moveTo(u + dx + o, v + dy + o)));
+        g.stroke();
+      }
+    }
+    mancha(g, 16, '150,160,110', 0.28, 4, 14, 125);
   },
 };
 /** Parte que acende à noite (vidro) de cada camada, em frações do desenho. */

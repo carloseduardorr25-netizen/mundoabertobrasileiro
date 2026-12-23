@@ -59,7 +59,7 @@ const CONCRETE_DARK = new THREE.Color(0.6, 0.6, 0.6);
 const CULVERT_DARK = new THREE.Color(0.11, 0.12, 0.13);
 const PLAIN = new THREE.Color(1, 1, 1);
 
-const GROUND_COLORS = ['#dcc596', '#7a8a4b', '#a57c55', '#5f7139', '#b3aea3', '#ecdfb4', '#8e877c', '#6f6a4e'];
+const GROUND_COLORS = ['#dcc596', '#7a8a4b', '#a57c55', '#56663a', '#b3aea3', '#ecdfb4', '#8e877c', '#6f6a4e'];
 /** A textura de detalhe do chão escurece um pouco: a cor do vértice compensa. */
 const DETAIL_GAIN = 1.12;
 

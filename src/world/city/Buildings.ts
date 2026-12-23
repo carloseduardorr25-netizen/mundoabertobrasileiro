@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pedra } from '../natureza/pedra';
 import { ESPECIES, arvore, type Copa } from './arvores';
 import { facTexture, folhaTexture, type FacName } from './fachadas';
 import { comLuz } from './luz';
@@ -33,6 +34,8 @@ export interface PropTable {
 export interface PropSource {
   casas?: number[];
   arvores?: number[];
+  /** Pedras da mata: x e z em dm e o raio em cm (ver natureza/mata.ts). */
+  pedras?: number[];
   postes?: number[];
   fios?: number[];
   muros?: number[];
@@ -874,6 +877,21 @@ export function* montaBloco(src: PropSource, tab: PropTable, cols: THREE.Color[]
     arvore(b, lf, x, heightAt(x, z), z, sp, ts[k + 3] / 10, rng(ts[k] * 92821 + ts[k + 1] * 31 + ts[k + 2]), p.coll, p.sombra.copas);
     if ((k / 4) % PAUSA_ARVORES === PAUSA_ARVORES - 1) yield;
   }
+  const rs = src.pedras ?? [];
+  for (let k = 0; k + 3 <= rs.length; k += 3) {
+    const x = ox + rs[k] / 10;
+    const z = oz + rs[k + 1] / 10;
+    const r = rs[k + 2] / 100;
+    const y = heightAt(x, z);
+    const p = ped(x, z);
+    // as miúdas só aparecem de perto
+    const faz = () => pedra(b, x, y + r * 0.12, z, r, rng(rs[k] * 517 + rs[k + 1] * 7919), { limo: 0.75, n: r > 1.1 ? 3 : 2 });
+    if (r > 0.55) faz();
+    else b.soPerto(faz);
+    if (r > 0.45) p.coll.cyl.push(x, y + r * 0.2, z, r * 0.8, r * 0.42);
+    if (r > 0.9) p.sombra.copas.push({ x, y: y + r * 0.15, z, rx: r * 0.9, ry: r * 0.6 });
+    if ((k / 3) % PAUSA_ARVORES === PAUSA_ARVORES - 1) yield;
+  }
   const ps = src.postes ?? [];
   for (let k = 0; k + 4 <= ps.length; k += 4) {
     const x = ox + ps[k] / 10;
@@ -1047,7 +1065,8 @@ diffuseColor.rgb *= mix(vec3(1.0), vec3(0.5, 0.42, 0.33), su * 0.7) * (1.0 - 0.3
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-if (vGlow > 0.5) totalEmissiveRadiance += vGlow < 1.5 ? vec3(1.0, 0.8, 0.48) * 2.4 * uLamp : vec3(1.0, 0.76, 0.42) * 0.95 * uWin * facA;`,
+if (vGlow > 2.5) totalEmissiveRadiance += diffuseColor.rgb * 2.6 * uLamp;
+else if (vGlow > 0.5) totalEmissiveRadiance += vGlow < 1.5 ? vec3(1.0, 0.8, 0.48) * 2.4 * uLamp : vec3(1.0, 0.76, 0.42) * 0.95 * uWin * facA;`,
       );
     comLuz(sh, 'parede');
   };

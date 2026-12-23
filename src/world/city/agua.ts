@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { CityData } from './CityData';
 import { FUNDO_MAX, LUZ } from './luz';
 import type { CoresDoCeu } from '../Ceu';
+import { descida, type Cachoeira } from '../natureza/relevo';
 
 /**
  * Água da cidade (mar, lagoas e riachos) numa malha só: ondinhas que andam, reflexo do céu e do
@@ -51,9 +52,9 @@ function ondas(): THREE.DataTexture {
 }
 
 const VERTICE = `
-attribute vec2 agua;
+attribute vec3 agua;
 varying vec3 vWp;
-varying vec2 vAg;
+varying vec3 vAg;
 #include <fog_pars_vertex>
 void main() {
   vWp = position;
@@ -75,7 +76,7 @@ uniform float uDia;
 uniform float uT;
 uniform float uPoste;
 varying vec3 vWp;
-varying vec2 vAg;
+varying vec3 vAg;
 #include <fog_pars_fragment>
 void main() {
   vec3 V = cameraPosition - vWp;
@@ -112,6 +113,14 @@ void main() {
     c = mix(c, vec3(0.86, 0.9, 0.9) * dia, espuma * 0.85);
     alfa = max(alfa, espuma);
   }
+  if (vAg.z > 0.004) {
+    // espuma no pé da cachoeira: ferve onde a água bate e se espalha em rendas
+    float r1 = texture2D(tOnda, p * 0.23 + vec2(uT * 0.09, -uT * 0.06)).z;
+    float r2 = texture2D(tOnda, p * 0.61 + vec2(-uT * 0.13, uT * 0.11)).z;
+    float esp = smoothstep(0.92 - vAg.z * 0.75, 1.12 - vAg.z * 0.55, r1 * 0.6 + r2 * 0.5);
+    c = mix(c, vec3(0.86, 0.91, 0.92) * dia, esp * 0.9);
+    alfa = max(alfa, esp * 0.95);
+  }
   gl_FragColor = vec4(c, alfa * smoothstep(0.0, 0.07, prof));
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -129,6 +138,39 @@ function adentro(c: ArrayLike<number>, x: number, z: number): number {
     d2 = Math.min(d2, (x0 + ex * t - x) ** 2 + (z0 + ez * t - z) ** 2);
   }
   return dentro ? Math.sqrt(d2) : 0;
+}
+
+/** A água parada do poço de uma cachoeira, com a fundura de verdade e a espuma mais forte no pé da queda. */
+function poco(data: CityData, c: Cachoeira, larg: number, pos: number[], tipo: number[], idx: number[]): void {
+  const PASSO = 1.1;
+  const { s: ps, rs, rt } = c.poco;
+  const fim = ps + rs + 1.5;
+  const ini = -1;
+  const lado = rt * 1.25;
+  const nS = Math.ceil((fim - ini) / PASSO);
+  const nT = Math.ceil((lado * 2) / PASSO);
+  const base = pos.length / 3;
+  const pe = descida(c.degraus) + 2.2;
+  const meia = larg / 2 + 0.7;
+  for (let i = 0; i <= nS; i++) {
+    const s = ini + ((fim - ini) * i) / nS;
+    // no fim o poço vai afinando até a largura do riacho, com a mesma fundura desenhada na fita dele
+    const k = THREE.MathUtils.smoothstep(s, fim - 5, fim);
+    for (let j = 0; j <= nT; j++) {
+      const t = -lado + (lado * 2 * j) / nT;
+      const x = c.x + c.dx * s + c.nx * t;
+      const z = c.z + c.dz * s + c.nz * t;
+      const fita = Math.max(0, 0.8 - (0.8 * Math.abs(t)) / meia);
+      const fundo = Math.max(0, c.pe - data.heightAt(x, z));
+      pos.push(x, c.pe, z);
+      const d = Math.hypot(Math.max(0, Math.abs(t) - c.larg * 0.42), Math.max(0, s - pe));
+      tipo.push(2, fundo * (1 - k) + Math.min(fundo + 0.1, fita) * k, Math.exp(-d / 3.2));
+      if (!i || !j) continue;
+      const a = base + i * (nT + 1) + j;
+      const b = a - nT - 1;
+      idx.push(b - 1, b, a - 1, a - 1, b, a);
+    }
+  }
 }
 
 export class Agua {
@@ -162,7 +204,7 @@ export class Agua {
         const base = pos.length / 3;
         for (const q of todos) {
           pos.push(q.x, w.level, q.y);
-          tipo.push(w.nome === 'Mar' ? 0 : 1, 0);
+          tipo.push(w.nome === 'Mar' ? 0 : 1, 0, 0);
         }
         for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(v2[0], v2.slice(1))) {
           const A = todos[a];
@@ -177,7 +219,7 @@ export class Agua {
     const margens = data.waters.flatMap((w) => w.polys.map((rings) => rings[0]));
     for (const r of data.rivers) {
       const n = r.x.length;
-      const half = r.largura / 2 + 0.4;
+      const half = r.largura / 2 + 0.7;
       for (let i = 0; i < n; i++) {
         const a = Math.max(0, i - 1);
         const b = Math.min(n - 1, i + 1);
@@ -190,20 +232,21 @@ export class Agua {
         const some = Math.max(0, 1 - Math.max(0, ...margens.map((m) => adentro(m, r.x[i], r.z[i]))) / 7);
         for (const o of [-1, 0, 1]) {
           pos.push(r.x[i] - dz * half * o, r.y[i], r.z[i] + dx * half * o);
-          tipo.push(2, (o === 0 ? 0.7 : 0.05) * some);
+          tipo.push(2, (o === 0 ? 0.8 : 0) * some, 0);
         }
-        if (i === 0) continue;
+        if (i === 0 || (r.corte && i > r.corte[0] && i <= r.corte[1])) continue;
         const p = base - 3;
         idx.push(p, p + 1, base, p + 1, base + 1, base, p + 1, p + 2, base + 1, p + 2, base + 2, base + 1);
       }
     }
+    for (const c of data.cachoeiras) poco(data, c, c.rio, pos, tipo, idx);
     if (!idx.length) {
       this.mesh = null;
       return;
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('agua', new THREE.Float32BufferAttribute(tipo, 2));
+    g.setAttribute('agua', new THREE.Float32BufferAttribute(tipo, 3));
     g.setIndex(idx);
     g.computeBoundingSphere();
     this.mesh = new THREE.Mesh(g, this.mat);

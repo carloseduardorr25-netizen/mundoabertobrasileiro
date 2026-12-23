@@ -6,7 +6,7 @@ import { COL, LF, PB, cor, type PropColliders, type V3 } from './malha';
 /** Copa de cada espécie: cores e forma. */
 export interface Especie {
   copa: THREE.Color[];
-  tipo: 'redonda' | 'camadas' | 'larga' | 'palma' | 'leque' | 'bananeira' | 'moita';
+  tipo: 'redonda' | 'camadas' | 'larga' | 'palma' | 'leque' | 'bananeira' | 'moita' | 'mata';
   /** Altura do tronco (fração da altura) e raios da copa (frações). */
   tronco: number;
   rx: number;
@@ -28,11 +28,15 @@ export const ESPECIES: Record<string, Especie> = {
   carnauba: { copa: [cor('#71856a'), cor('#7c9072')], tipo: 'leque', tronco: 1, rx: 0.25, ry: 0, raioTronco: 0.16 },
   bananeira: { copa: [cor('#7f9c4a'), cor('#748f43')], tipo: 'bananeira', tronco: 0.4, rx: 0.4, ry: 0, raioTronco: 0.13 },
   mato: { copa: [cor('#6c7c3e'), cor('#788645')], tipo: 'moita', tronco: 0, rx: 0.6, ry: 0.4, raioTronco: 0 },
+  // da mata (postas em volta da cidade por natureza/mata.ts)
+  mata_alta: { copa: [cor('#2f4c26'), cor('#3a5a2c'), cor('#446330'), cor('#28432a')], tipo: 'mata', tronco: 0.5, rx: 0.32, ry: 0.27, raioTronco: 0.21 },
+  mata_media: { copa: [cor('#4d6a30'), cor('#3f5f2d'), cor('#5c7434'), cor('#6b7c3a')], tipo: 'mata', tronco: 0.38, rx: 0.42, ry: 0.32, raioTronco: 0.15 },
+  mata_rala: { copa: [cor('#76823f'), cor('#83884a'), cor('#6a7a42')], tipo: 'mata', tronco: 0.4, rx: 0.42, ry: 0.27, raioTronco: 0.11 },
+  arbusto: { copa: [cor('#506b30'), cor('#637837'), cor('#44602c')], tipo: 'mata', tronco: 0, rx: 0.62, ry: 0.46, raioTronco: 0 },
 };
 
-/** Tronco de 5 lados, afinando de r0 a r1 e inclinado (lx, lz). */
-function tronco(b: PB, x: number, y: number, z: number, r0: number, r1: number, h: number, lx: number, lz: number, col: THREE.Color): void {
-  const n = 5;
+/** Tronco de `n` lados, afinando de r0 a r1 e inclinado (lx, lz). */
+function tronco(b: PB, x: number, y: number, z: number, r0: number, r1: number, h: number, lx: number, lz: number, col: THREE.Color, n = 5): void {
   b.eixo = [[x, y, z], [x + lx, y + h, z + lz]];
   for (let i = 0; i < n; i++) {
     const a0 = (i / n) * Math.PI * 2;
@@ -175,6 +179,21 @@ export function arvore(b: PB, lf: LF, x: number, y: number, z: number, sp: Espec
       copa(lf, x, y + h * 0.9, z, h * sp.rx * 0.45, h * sp.ry, sp.copa[0], rnd, 4, sp.copa[2], seca);
       sombra.push({ x, y: y + ht + h * 0.12, z, rx: h * sp.rx * 0.92, ry: h * 0.16 });
       coll.cyl.push(x, y + 1.5, z, rt + 0.05, 1.5);
+      break;
+    }
+    case 'mata': {
+      // são muitas: poucos galhos, e de longe menos ainda
+      const cy = y + h * (sp.tronco ? sp.tronco + sp.ry * 0.8 : 0.34);
+      const lx = (rnd() - 0.5) * h * 0.07;
+      const lz = (rnd() - 0.5) * h * 0.07;
+      if (sp.tronco) {
+        const rt = sp.raioTronco * (0.6 + h / 20);
+        tronco(b, x, y - 0.4, z, rt * 1.15, rt * 0.6, h * (sp.tronco + sp.ry * 0.5) + 0.4, lx, lz, COL.tronco, 3);
+        sombra.push({ x: x + lx, y: cy, z: z + lz, rx: h * sp.rx * 0.9, ry: h * sp.ry * 0.85 });
+        coll.cyl.push(x, y + 1.2, z, rt + 0.05, 1.6);
+      }
+      copa(lf, x + lx, cy, z + lz, h * sp.rx, h * sp.ry, tinta, rnd, sp.tronco ? 5 : 4);
+      lf.soPerto(() => copa(lf, x + lx, cy + h * 0.03, z + lz, h * sp.rx * 0.95, h * sp.ry * 0.95, tinta, rnd, sp.tronco ? 5 : 2));
       break;
     }
     case 'moita': {

@@ -3,6 +3,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { seat } from '../../interaction/props';
 import type { Action, Interactable } from '../../interaction/Interaction';
 import { itemName } from '../../economy/Items';
+import type { PlaceHours } from '../../economy/Schedule';
 import type { MapOnibus } from '../../ui/BigMap';
 import { greeting } from '../Bodega';
 import type { CityData } from '../city/CityData';
@@ -46,6 +47,9 @@ const BARRACAS: { nome: string; lona: string; vende: string[] | null; monte: str
   { nome: 'Barraca de panelas', lona: '#1f8f8a', vende: null, monte: ['#a8552a', '#8a4220', '#b5653a', '#9aa0a4', '#c0c6ca', '#7a3a1c'], falas: [] },
 ];
 
+/** Barraca do mirante: todo dia, até o povo ir embora depois do pôr do sol. */
+const HORAS_DA_BARRACA: PlaceHours = { nome: 'Lanche do Mirante', horarios: [{ dias: [0, 1, 2, 3, 4, 5, 6], faixas: [[8, 21]] }] };
+
 export interface MundoAoAr {
   data: CityData;
   scene: THREE.Scene;
@@ -53,6 +57,8 @@ export interface MundoAoAr {
   onibus: () => MapOnibus | null;
   /** Abre o mapa grande mostrando as linhas de ônibus. */
   verLinhas: () => void;
+  /** Beira do terraço do mirante (natureza/Serra.ts). */
+  vista: THREE.Vector3;
 }
 
 /** Os serviços sem prédio: postos, feira, campos, praças, terminal, mirante e cemitério. */
@@ -603,10 +609,59 @@ export class AoAr {
     const olha = Math.atan2(850, 420);
     const { ctx } = this;
     for (const l of [-1, 1]) this.banco(t, 3 + l * 1.2 * Math.cos(olha), 2.4 - l * 1.2 * Math.sin(olha), olha);
-    this.poe({ x: s.x, z: s.z, malhas: [t.malha('bancos do mirante')] });
-    const p = t.em(4.6, 0, 3.2);
-    p.y = this.chao(p.x, p.z) + 1.2;
-    this.ponto('Mirante', p, 2.2, () => [{
+    // a barraca de lanche, de costas para a mata e de frente para o terraço
+    const b = { x: -3.4, z: -2.2, ry: olha };
+    const [c, q] = [Math.cos(b.ry), Math.sin(b.ry)];
+    /** Ponto da barraca: `u` para o lado, `w` para a frente. */
+    const P = (u: number, w: number): [number, number] => [b.x + c * u + q * w, b.z - q * u + c * w];
+    const y = Math.max(...[[-1.6, -1.2], [1.6, 1.2], [-1.6, 1.2], [1.6, -1.2]].map(([u, w]) => { const g = t.em(...this.xyz(P(u, w), 0)); return this.chao(g.x, g.z) - t.pos.y; }));
+    for (const u of [-1.55, 1.55]) for (const w of [-1.15, 1.15]) t.caixa(0.1, 2.5, 0.1, ...this.xyz(P(u, w), y - 0.3), '#5a3f28', b.ry);
+    for (let k = 0; k < 7; k++) {
+      // cobertura de palha em camadas
+      const w = 1.55 - k * 0.5;
+      const [a0, a1] = [P(-2.0, w), P(2.0, w)];
+      const [e0, e1] = [P(-2.0, w - 0.62), P(2.0, w - 0.62)];
+      const h = y + 2.02 + k * 0.09;
+      t.pano([a0[0], h, a0[1]], [a1[0], h, a1[1]], [e1[0], h + 0.16, e1[1]], [e0[0], h + 0.16, e0[1]], k % 2 ? '#b49a62' : '#a08650');
+    }
+    t.caixa(3.1, 1.0, 0.08, ...this.xyz(P(0, 1.0), y - 0.1), '#2f7a5a', b.ry).caixa(3.3, 0.06, 0.62, ...this.xyz(P(0, 0.85), y + 0.92), '#c9a878', b.ry);
+    t.caixa(2.9, 0.24, 0.05, ...this.xyz(P(0, 1.62), y + 1.92), '#e8b418', b.ry);
+    for (const u of [-1.55, 1.55]) t.caixa(0.06, 1.0, 1.9, ...this.xyz(P(u, 0), y - 0.1), '#2f7a5a', b.ry);
+    // estufa de pastel, moenda de cana, cocos e a caixa de isopor
+    t.caixa(0.7, 0.4, 0.4, ...this.xyz(P(-0.95, 0.85), y + 0.98), '#dfe6ea', b.ry);
+    for (let k = 0; k < 6; k++) t.bola(0.07, P(-1.18 + (k % 3) * 0.22, 0)[0], y + 1.42, P(-1.18 + (k % 3) * 0.22, 0.76 + (k > 2 ? 0.18 : 0))[1], '#d9a03a', 0.5);
+    t.caixa(0.5, 0.62, 0.42, ...this.xyz(P(1.1, 0.8), y + 0.98), '#8a8f92', b.ry);
+    for (let k = 0; k < 5; k++) t.bola(0.13, ...this.xyz(P(-0.1 + (k % 3) * 0.27, 0.78 + (k > 2 ? 0.2 : 0)), y + 1.1), k % 2 ? '#5f8a3a' : '#7a9a42', 1.05, 1);
+    t.caixa(0.7, 0.45, 0.5, ...this.xyz(P(-0.8, -0.8), y), '#f2f2ee', b.ry);
+    // duas mesinhas de plástico com cadeiras
+    const mesas: [number, number][] = [[-1.7, 4.0], [2.1, 4.4]];
+    for (const [u, w] of mesas) {
+      const [mx, mz] = P(u, w);
+      const g = t.em(mx, 0, mz);
+      const my = this.chao(g.x, g.z) - t.pos.y;
+      t.caixa(0.8, 0.04, 0.8, mx, my + 0.7, mz, '#f1efe8', b.ry);
+      for (const [a, e] of [[-0.32, -0.32], [0.32, -0.32], [-0.32, 0.32], [0.32, 0.32]]) t.caixa(0.05, 0.7, 0.05, ...this.xyz(P(u + a, w + e), my), '#e2dfd6', b.ry);
+      for (const l of [-1, 1]) {
+        const [cx, cz] = P(u + l * 0.78, w);
+        const cy = this.chao(t.em(cx, 0, cz).x, t.em(cx, 0, cz).z) - t.pos.y;
+        t.caixa(0.44, 0.04, 0.44, cx, cy + 0.43, cz, '#d8352a', b.ry);
+        t.caixa(0.04, 0.46, 0.44, ...this.xyz(P(u + l * 0.98, w), cy + 0.45), '#d8352a', b.ry);
+        for (const [a, e] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) t.caixa(0.04, 0.43, 0.04, ...this.xyz(P(u + l * 0.78 + a, w + e), cy), '#d8352a', b.ry);
+        seat(ctx, 'Cadeira', t.em(cx, cy + 0.48, cz), t.giro + b.ry - (l * PI) / 2, () => []);
+      }
+    }
+    this.poe({ x: s.x, z: s.z, malhas: [t.malha('barraca e bancos do mirante')] }, () => {
+      this.bate(t, 3.2, 1, 0.7, ...this.xyz(P(0, 0.85), y), b.ry);
+      for (const u of [-1.55, 1.55]) this.bate(t, 0.12, 2.4, 2.4, ...this.xyz(P(u, 0), y), b.ry);
+      for (const [u, w] of mesas) this.bate(t, 0.8, 0.74, 0.8, ...this.xyz(P(u, w), y - 0.1), b.ry);
+    });
+    this.vendedor(
+      { ...s, id: 9700, horario: HORAS_DA_BARRACA }, 'Dona Neuza', 'senhora', t.em(...this.xyz(P(0.1, 0.1), y)), b.ry, t.em(...this.xyz(P(0, 1.35), y + 1.05)), 'Lanche do Mirante',
+      [['pastel', 150], ['caldo_cana', 100], ['coco', 120], ['tapioca', 150]],
+      ['Subiu isso tudo? Merece um caldo de cana!', 'De noite a cidade parece um presépio lá embaixo.', 'O vigia diz que a antena canta quando venta forte.', 'Cuidado na descida, meu filho. A curva de cima já levou muito retrovisor.'],
+      { cap: null },
+    );
+    this.ponto('Mirante', this.m.vista.clone().setY(this.m.vista.y + 1.2), 2.6, () => [{
       label: 'Olhar a vista',
       run: () => void passaTempo(ctx, 'Olhando a cidade lá embaixo...', 20, 16, () => {
         ctx.needs?.add('calor', -8);

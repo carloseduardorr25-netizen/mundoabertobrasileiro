@@ -1,5 +1,7 @@
 import { gunzipSync } from 'three/examples/jsm/libs/fflate.module.js';
 import type { PropSource, PropTable } from './Buildings';
+import { plantaMata } from '../natureza/mata';
+import { encurtaTrilhas, esculpe, type Cachoeira } from '../natureza/relevo';
 
 /**
  * Dados da cidade inteira (public/mapa/cidade.json, gerado por ferramentas/mapa/jogo.py).
@@ -127,6 +129,8 @@ export interface River {
   x: Float32Array;
   z: Float32Array;
   y: Float32Array;
+  /** Cachoeira: entre estes dois pontos não há fita de água (ver natureza/Cachoeiras.ts). */
+  corte?: [number, number];
 }
 
 export interface Region {
@@ -289,6 +293,7 @@ export class CityData {
   readonly culverts: Culvert[] = [];
   readonly waters: WaterBody[] = [];
   readonly rivers: River[] = [];
+  readonly cachoeiras: Cachoeira[];
   readonly regions: Region[] = [];
   readonly greens: Green[] = [];
   /** Trecho do começo do jogo: aqui manda o Comeco.ts (a cidade só põe o chão). */
@@ -354,6 +359,8 @@ export class CityData {
       });
       this.rivers.push(rv);
     }
+    // antes das ruas e das pontes, que se apoiam no chão
+    this.cachoeiras = esculpe(this);
     for (const il of raw.ilhas) {
       const rings = this.rings(il.a);
       const o = rings[0];
@@ -426,6 +433,7 @@ export class CityData {
     }
     this.icols = Math.ceil(this.width / CELL) + 1;
     this.buildIndex();
+    plantaMata(this);
   }
 
   static async load(url: string, onProgress?: (frac: number) => void): Promise<CityData> {
@@ -456,6 +464,7 @@ export class CityData {
     const chao = gunzipSync(b64(pack.chao));
     const raw = JSON.parse(new TextDecoder().decode(gunzipSync(b64(pack.mapa)))) as RawCity;
     abrePortoes(raw);
+    encurtaTrilhas(raw);
     return new CityData(raw, chao, assinatura(text));
   }
 

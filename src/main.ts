@@ -54,6 +54,8 @@ import { City } from './world/city/City';
 import { carregaPlacas } from './world/city/placas';
 import { Heliponto } from './world/city/Heliponto';
 import { Lagoa } from './world/city/Lagoa';
+import { Cachoeiras } from './world/natureza/Cachoeiras';
+import { Serra } from './world/natureza/Serra';
 import { Moradores } from './world/moradores/Moradores';
 import { AoAr } from './world/servicos/AoAr';
 import { noMapaGrande } from './world/servicos/noMapa';
@@ -171,10 +173,12 @@ async function start(): Promise<void> {
   const info = montaComeco(builder, city);
   const lagoa = new Lagoa(builder, city);
   const heliponto = new Heliponto(builder, city);
-  city.iluminar([...lagoa.lampadas, ...heliponto.lampadas]);
+  const serra = new Serra(builder, city);
+  city.iluminar([...lagoa.lampadas, ...heliponto.lampadas, ...serra.lampadas]);
   const input = new Input(renderer.domElement);
   const hud = new Hud(touch);
   const audio = new AudioManager();
+  const cachoeiras = new Cachoeiras(builder, city, audio);
   const clock = new GameClock();
   const dayNight = new DayNight(scene, renderer, ceu, audio, touch ? 1024 : 2048, alcanceSombra, fogFar, touch);
 
@@ -186,6 +190,11 @@ async function start(): Promise<void> {
   const panel = new ShopPanel();
   const escolha = new Escolha();
   const needs = new Needs();
+  // banho de cachoeira: limpa e refresca
+  for (const p of cachoeiras.banhos) {
+    needs.addSource('higiene', p, 4.5, 240, () => true);
+    needs.addSource('calor', p, 7, -200, () => true);
+  }
   const meter = new PowerMeter(HOUSE);
   const household = new Household(meter);
   const bag = new BagPanel(wallet, needs);
@@ -362,6 +371,7 @@ async function start(): Promise<void> {
   const aoAr = new AoAr(ctx, {
     data: cityData, scene, lista: servicos.lista,
     onibus: () => bigMap.onibus,
+    vista: serra.vista,
     verLinhas: () => {
       bigMap.mostraOnibus();
       openMap();
@@ -880,6 +890,8 @@ async function start(): Promise<void> {
     city.agua.update(real);
     lagoa.update(camera.position);
     heliponto.update(camera.position);
+    cachoeiras.update(camera, renderer.domElement.height);
+    serra.update(camera.position);
     minimap.update(real, p.x, p.z, cam.yaw, drv ? drv.heading : player.facing, drv ? Math.abs(drv.speed) : bus ? bus.v : player.flying ? player.speed : 0, alt);
 
     fpsFrames++;
