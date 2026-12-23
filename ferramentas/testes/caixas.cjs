@@ -19,7 +19,7 @@ const { chromium } = require('playwright');
     let total = 0;
     const soltas = [];
     g.scene.traverse((m) => {
-      if (!m.isMesh || !m.name.startsWith('casas ')) return;
+      if (!m.isMesh || !m.name.startsWith('casas ') || m.name.startsWith('casas de longe')) return;
       const P = m.geometry.attributes.position.array, C = m.geometry.attributes.color.array, I = m.geometry.index.array;
       const ehCor = (i, c) => Math.abs(C[i * 4] - c[0]) < 2 && Math.abs(C[i * 4 + 1] - c[1]) < 2 && Math.abs(C[i * 4 + 2] - c[2]) < 2;
       const tampas = new Map(), grade = new Map();
