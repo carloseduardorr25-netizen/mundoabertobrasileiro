@@ -201,7 +201,7 @@ async function start(): Promise<void> {
   // banho de cachoeira: limpa e refresca
   for (const p of cachoeiras.banhos) {
     needs.addSource('higiene', p, 4.5, 240, () => true);
-    needs.addSource('calor', p, 7, -200, () => true);
+    needs.addSource('calor', p, 4.5, -250, () => true, true);
   }
   const meter = new PowerMeter(HOUSE);
   const household = new Household(meter);
@@ -441,7 +441,7 @@ async function start(): Promise<void> {
   let flyK = 0;
   // de um lugar alto (mirante, topo do morro, voo) a vista abre para a cidade toda
   const VISTA = 2300;
-  const PERTO_DA_VISTA = touch ? 290 : 560;
+  const PERTO_DA_VISTA = touch ? 190 : 560;
   let vistaK = 0;
   const deepWater = (x: number, z: number) => {
     const w = cityData.waterLevelAt(x, z);
@@ -828,15 +828,16 @@ async function start(): Promise<void> {
     flyK += (THREE.MathUtils.clamp(alt / 120, 0, 1) - flyK) * Math.min(1, dt * 2);
     if (flyK < 0.002) flyK = 0;
     // (o helicóptero também pesa no desenho: no celular a neblina fica um pouco mais perto)
-    const alto = interiores.dentro ? 0 : THREE.MathUtils.smoothstep(camera.position.y, 15, 55);
+    const alto = interiores.dentro ? 0 : THREE.MathUtils.smoothstep(camera.position.y, 23, 55);
     vistaK += (alto - vistaK) * Math.min(1, dt * 2);
     if (vistaK < 0.002) vistaK = 0;
     dayNight.vista = vistaK;
     dayNight.fogFar = (fogFar + flyK * ((touch && drv ? 455 : FLY_FOG) - fogFar)) ** (1 - vistaK) * VISTA ** vistaK;
     city.opts.loadRadius = baseLoad + flyK * ((touch && drv ? 505 : FLY_LOAD) - baseLoad);
     // (com a vista aberta, daqui para lá quem aparece é a cidade de longe)
-    city.opts.loadRadius += vistaK * (PERTO_DA_VISTA - city.opts.loadRadius);
-    city.opts.folga = 80 - 60 * vistaK;
+    const troca = Math.min(1, vistaK * 12);
+    city.opts.loadRadius += troca * (PERTO_DA_VISTA - city.opts.loadRadius);
+    city.opts.folga = 80 - 60 * troca;
     const far = dayNight.fogFar + 40;
     if (Math.abs(camera.far - far) > 1 || (flyK === 0 && camera.far !== far)) {
       camera.far = far;
@@ -995,7 +996,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, moradores, poeMira: ligaMira };
+  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, moradores, cachoeiras, serra, praia, mar, poeMira: ligaMira };
 }
 
 start().catch((err) => {

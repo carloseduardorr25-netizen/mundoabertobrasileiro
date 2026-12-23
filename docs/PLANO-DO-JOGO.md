@@ -430,5 +430,6 @@ Cada etapa termina com algo **jogável e testável no navegador**.
 - [x] Entrega 3b: 29 veículos feitos do zero em código (os 29 prontos: duas rodas, carros, grandes, água e ar, com animação de entrar, montar e abrir portas e tampas; e a tela mais limpa com a opção de mira)
 - [x] Entrega 4: letreiros dos serviços e das lojas, varandas, alpendres e escadas de fora
 - [x] Entrega 5: semáforos mais rápidos, trânsito na cidade inteira e as 4 linhas de ônibus
-- [ ] Entrega 6: interiores, horários e bicos nos serviços, feira, racha, moradores, táxi, restaurante da ilha e aluguel de barco (pronta, esperando aprovação)
-- [ ] Entregas 7 e 8: natureza e marcos (ver [PLANO-DO-MAPA.md](PLANO-DO-MAPA.md))
+- [x] Entrega 6: interiores, horários e bicos nos serviços, feira, racha, moradores, táxi, restaurante da ilha e aluguel de barco
+- [ ] Entrega 7: ondas na praia, jangadas, duas cachoeiras, mata, estrada da serra com mirante, cidade vista de longe e a luz de cada região à noite (pronta, esperando aprovação)
+- [ ] Entrega 8: marcos e acabamento (ver [PLANO-DO-MAPA.md](PLANO-DO-MAPA.md))

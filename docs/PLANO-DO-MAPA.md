@@ -336,8 +336,8 @@ O teste `limite.cjs` mede mais 40 ruas espalhadas pela cidade, e nenhuma passa d
 | 3b | 29 veículos feitos em código | Pronta e aprovada |
 | 4 | Varandas, letreiros e escadas de fora | Pronta e aprovada |
 | 5 | Trânsito e ônibus | Pronta e aprovada |
-| 6 | Serviços e moradores | Pronta, esperando aprovação |
-| 7 | Natureza | |
+| 6 | Serviços e moradores | Pronta e aprovada |
+| 7 | Natureza | Pronta, esperando aprovação |
 | 8 | Marcos e acabamento | |
 
 ### 1. Terreno e ruas (pronta)
@@ -584,7 +584,7 @@ Nesta etapa eles ficam prontos para dirigir e abrir. Os trabalhos (táxi, entreg
 
 - O jogo agora só desenha o pedaço de cada bloco que a câmera vê (`src/world/city/quartos.ts`). A imagem é a mesma, ponto a ponto, e o lugar mais pesado a pé caiu de 288 para 244 mil triângulos, já com as placas e varandas. Voando baixo em cima do Morro, caiu de 357 para 274 mil. O limite é 300 mil.
 
-As portas, os horários e os trabalhos dos serviços entram na entrega 6. As placas das cachoeiras entram com elas, na entrega 7.
+As portas, os horários e os trabalhos dos serviços entram na entrega 6. As placas das cachoeiras entraram com elas, na entrega 7.
 
 ### 5. Trânsito e ônibus (pronta e aprovada)
 
@@ -617,7 +617,7 @@ As portas, os horários e os trabalhos dos serviços entram na entrega 6. As pla
 - **Viajar:** dá para ir olhando a cidade, puxar a cordinha para descer no próximo ponto ou **pular a viagem** escolhendo a parada. O relógio anda o tempo do trajeto.
 - **Mapa grande:** o botão ÔNIBUS mostra as 4 linhas, os pontos com nome e onde está cada ônibus.
 
-### 6. Serviços e moradores (pronta, esperando aprovação)
+### 6. Serviços e moradores (pronta e aprovada)
 
 **Portas e interiores**
 
@@ -659,9 +659,34 @@ As portas, os horários e os trabalhos dos serviços entram na entrega 6. As pla
 - Dá para **conversar** e **pedir informação**: a pessoa diz onde comer, comprar, se tratar ou dormir, e marca no mapa.
 - De madrugada a rua fica quase vazia. São até 14 pessoas por perto no celular e 28 no computador.
 
-### 7. Natureza
+### 7. Natureza (pronta, esperando aprovação)
 
-Mar, cachoeiras e a estrada da serra; a luz de cada região à noite.
+**Mar e praia**
+
+- As **ondas** vêm de fora, crescem no raso, quebram em espuma e sobem na areia, que fica molhada e brilhando quando a água volta. Nenhuma é igual à outra, e o barulho vem do pedaço de praia mais perto.
+- O mar agora vai até o horizonte, verde-claro no raso e azul no fundo.
+- Na areia tem **jangadas** puxadas para cima da maré, com vela aberta ou enrolada, e **guarda-sóis** com cadeiras onde dá para sentar.
+
+**Cachoeiras**
+
+- São duas, a da serra (oeste) e a do sul, com paredão de pedra, queda d'água, névoa, poço e placa com o nome. Dá para **tomar banho** embaixo da queda.
+- O caminho até elas passa por dentro da **mata fechada**, com árvores altas, samambaias, cipós e pedras.
+
+**Estrada da serra e mirante**
+
+- A estrada sobe com **mureta** e olho de gato do lado do precipício, corte de pedra do lado do morro e placas nas curvas.
+- No alto fica o **mirante**: deque de madeira com bancos e luneta, *Olhar a vista* e a barraca da Dona Neuza (pastel, caldo de cana, coco e tapioca, das 8h às 21h).
+- Atrás dele estão a **antena** vermelha e branca, com luzes que piscam à noite, e a casa do vigia.
+
+**A cidade de longe**
+
+- Do mirante, do alto do morro ou voando se vê a **cidade inteira**, com casas, prédios, ruas, lagoa e mar. No chão, a neblina continua como era.
+- À noite ela vira um **mar de luzes**: cada poste, janela e lâmpada da antena aparece no lugar certo.
+
+**A luz de cada região**
+
+- Cada bairro tem a cor e a força da própria luz: laranja forte nos bairros populares, branca no Centro e na praia, amarela e fraca no sítio. Na mata não há poste aceso.
+- As janelas mudam de casa para casa: lâmpada amarela, luz branca ou o azul da TV piscando. As portas têm lâmpada, e as barracas de palha, um varal de luzes coloridas.
 
 ### 8. Marcos e acabamento
 

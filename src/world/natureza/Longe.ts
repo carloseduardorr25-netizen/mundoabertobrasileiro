@@ -376,7 +376,7 @@ if (vDados.x < 0.5) {
   /** `montados`: blocos de verdade que já estão na tela; `abre`: 0 fechado, 1 a vista toda. */
   update(montados: Iterable<string>, versao: number, abre: number, janelas: number): void {
     this.uWin.value = janelas;
-    const v = abre > 0.01;
+    const v = abre > 0.03;
     if (v !== this.visivel) {
       this.visivel = v;
       this.moldura.visible = v;

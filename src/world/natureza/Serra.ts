@@ -328,6 +328,15 @@ export class Serra {
     });
     b.physics.addStaticBox([8, 0.4, 12], [f.P(-1.4, 0, 0)[0], y - 0.2, f.P(-1.4, 0, 0)[2]], -DECK.ang);
     b.physics.addStaticBox([3.6, 0.4, 7.6], [f.P(4, 0, 0)[0], y - 0.2, f.P(4, 0, 0)[2]], -DECK.ang);
+    // os dois cantos cortados do terraço, em tiras que não passam do guarda-corpo
+    for (const s of [-1, 1]) {
+      for (let q = 0; q < 4; q++) {
+        const v0 = 3.8 + q * 0.55;
+        const u1 = 2.6 + ((6 - v0) / 3) * 3.2;
+        const p = f.P((2.4 + u1) / 2, s * (v0 + 0.275), y - 0.2);
+        b.physics.addStaticBox([u1 - 2.4, 0.4, 0.56], p, -DECK.ang);
+      }
+    }
     // meio degrau na entrada
     const d = f.P(-5.65, 3.4 * cima, y - 0.5);
     k.caixa('concreto', [4.6, 0.42, 0.6], d, COL.concreto, { ang: DECK.ang });

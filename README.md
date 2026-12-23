@@ -51,6 +51,9 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
   - 65 km de ruas, becos e trilhas, com pontes, 13 rotatórias, morro, serra, praia e uma lagoa com ilha;
   - mais de 5 mil casas e prédios com muro, portão e quintal, e toda casa com saída para uma rua ou beco;
   - árvores, postes com fios, água com ondas e nuvens; à noite os postes iluminam a rua e as paredes;
+  - **praia** com ondas que quebram e molham a areia, jangadas e guarda-sóis; **duas cachoeiras** boas para banho no meio da mata;
+  - **estrada da serra** com mureta, placas e um **mirante** de onde se vê a cidade inteira, de dia e acesa à noite;
+  - cada região com a cor da própria luz: laranja, branca ou amarela, e janelas com lâmpada ou TV ligada;
   - **mapa grande** com os nomes das ruas e dos bairros, minimapa e **voo** para ver tudo de cima.
 - **O jogo salva sozinho**, no aparelho e, quando a página está aberta no Claude, também na internet.
 - **Medidor de velocidade** (liga na tela de pausa): mostra os quadros por segundo e o peso da cena no seu aparelho.
@@ -164,6 +167,7 @@ src/world/comercio  as sete lojas da avenida e quem fica dentro delas
 src/world/servicos  os serviços da cidade: plantas, portas, horários, bicos, táxi, ilha, feira e quadras
 src/world/moradores quem anda pela rua, a rotina de cada região e o racha
 src/world/city   a cidade: lê o mapa, monta chão, ruas, casas, muros, árvores, água e luz por bloco
+src/world/natureza  o mar, a praia, as cachoeiras, a mata, a serra e a cidade vista de longe
 src/player       personagem (corpo, roupa e poses) e câmera
 src/interaction  sistema de interação e objetos usáveis da casa
 src/economy      carteira, fiado, contas, emprego, necessidades e horários
