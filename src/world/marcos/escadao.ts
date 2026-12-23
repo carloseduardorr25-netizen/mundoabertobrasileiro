@@ -132,12 +132,12 @@ function beco(data: CityData, v: Via, conta: number, dentro: (x: number, z: numb
     q.placa(d, 'liso', [beira(A, D, 0), beira(B, C, 0), beira(B, C, k), beira(A, D, k)], [0, 0, 1], CAL);
     q.solido(-L / 2, L / 2, -meia, meia, a.y - 0.3, y);
   }
-  // corrimão de cano, de um lado, onde a subida é forte
+  // corrimão de cano, encostado de um lado (no meio, quem sobe reto esbarrava nele), onde a subida é forte
   const inclina = (alto - y0) / Math.max(1, s1 - s0);
   if (inclina > 0.12) {
     const passo = 2.4;
     for (let s = s0 + 1; s + passo < s1 - 1; s += passo) {
-      const [p, r] = [ponto(s, meia * 0.0), ponto(s + passo, 0)];
+      const [p, r] = [ponto(s, meia - 0.2), ponto(s + passo, meia - 0.2)];
       if (!dentro(p[0], p[1])) continue;
       const q = new Obra(onde(p[0], p[1]), p[0], p[1], 0);
       const [ya, yb] = [H(s), H(s + passo)];

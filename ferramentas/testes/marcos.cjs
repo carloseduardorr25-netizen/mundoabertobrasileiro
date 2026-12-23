@@ -74,7 +74,7 @@ const { chromium } = require('playwright');
       for (let s = 1; s < L; s += 4) { d.viaPoint(v, s, p); pts.push([p.x, p.z]); }
       d.viaPoint(v, L - 0.5, p);
       pts.push([p.x, p.z]);
-      // (o corrimão fica no meio: anda de um lado dele)
+      // (quem sobe e quem desce se cruzam: anda um pouco para o lado)
       const lado = pts.map((q, i) => { const [a, b] = [pts[Math.max(0, i - 1)], pts[Math.min(pts.length - 1, i + 1)]]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [q[0] - ((b[1] - a[1]) / l) * 0.6, q[1] + ((b[0] - a[0]) / l) * 0.6]; });
       return d.heightAt(...pts[0]) < d.heightAt(...pts[pts.length - 1]) === sobe ? lado : lado.reverse();
     };
