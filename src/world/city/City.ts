@@ -1,3 +1,4 @@
+import { noiteEm } from './noite';
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { GRUPO_FINO, MEIO_FINO, type Physics } from '../../core/Physics';
@@ -91,6 +92,8 @@ const WHITE = new THREE.Color('#ecebe4');
 export interface CityOptions {
   /** Raio (m) em que os blocos ficam carregados. */
   loadRadius: number;
+  /** Quanto além disso um bloco pronto ainda fica (m), para não montar e desmontar na beira. */
+  folga?: number;
   /** Raio (m) em que as calçadas (bloco inteiro) têm colisão. */
   colliderRadius: number;
   /** Raio (m) em que casas, muros, árvores e postes (1/4 de bloco) têm colisão. */
@@ -554,7 +557,7 @@ export class City {
   /** Bloco sendo montado aos poucos. */
   private obra: { key: string; it: Generator<void, Block> } | null = null;
   /** Muda quando entra ou sai um bloco. */
-  private versao = 0;
+  versao = 0;
 
   constructor(
     data: CityData,
@@ -602,6 +605,11 @@ export class City {
     this.agua = new Agua(data, ceu);
     if (this.agua.mesh) scene.add(this.agua.mesh);
     this.buildBridges();
+  }
+
+  /** Blocos já montados. */
+  get prontos(): Iterable<string> {
+    return this.blocks.keys();
   }
 
   /** Desenha o mapa de luz da noite com os postes da cidade e mais estas lâmpadas (chamar uma vez, no começo). */
@@ -684,7 +692,7 @@ export class City {
 
   /** A cada quadro: monta um pouco do bloco que falta e descarrega os que ficaram longe. */
   update(x: number, z: number, y?: number): void {
-    const want = this.data.blocksNear(x, z, this.opts.loadRadius + 80);
+    const want = this.data.blocksNear(x, z, this.opts.loadRadius + (this.opts.folga ?? 80));
     const near = new Map(want.map((w) => [`${w.bx},${w.bz}`, w.d]));
     if (this.obra && !near.has(this.obra.key)) this.obra = null;
     const t0 = performance.now();
@@ -934,7 +942,7 @@ export class City {
     const geo = g.geometry();
     yield;
     // casas, árvores, muros, postes e fios
-    const r = bd?.props && d.propTable ? yield* montaBloco(bd.props, d.propTable, this.propCols, x0, z0, B, d.y0, (x, z) => d.heightAt(x, z), (x, z) => d.livreParaDegrau(x, z), key, (onde) => {
+    const r = bd?.props && d.propTable ? yield* montaBloco(bd.props, d.propTable, this.propCols, x0, z0, B, d.y0, (x, z) => d.heightAt(x, z), (x, z) => d.livreParaDegrau(x, z), key, (x, z) => noiteEm(d, x, z), (onde) => {
       const dentro = (x: number, z: number) => x >= x0 && x < x0 + B && z >= z0 && z < z0 + B;
       const chao = (x: number, z: number) => d.heightAt(x, z);
       semaforosDoBloco(this.rede, dentro, chao, onde);

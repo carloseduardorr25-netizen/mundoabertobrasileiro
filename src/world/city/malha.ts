@@ -145,7 +145,7 @@ export class Lista {
 /** Peças opacas com a textura em camadas das construções. */
 export class PB extends Lista {
   /**
-   * Camada da textura, brilho da noite (1 = lâmpada, 2 = janela com luz, 3 = aceso na própria cor) e, no tronco e no poste, a
+   * Camada da textura, brilho da noite (1 = lâmpada, 2 = janela com luz, 3 = aceso na própria cor; os outros em `materialDasCasas`) e, no tronco e no poste, a
    * distância do vértice até o eixo (meio centímetro por passo, 128 = no eixo; 0 = não é fino).
    */
   private peca = new Uint8Array(256 * 4);

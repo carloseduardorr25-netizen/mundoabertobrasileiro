@@ -65,6 +65,7 @@ export class Serra {
     if (!g) return;
     const m = new THREE.Mesh(g, mat);
     m.name = nome;
+    m.userData.sempre = true;
     m.receiveShadow = true;
     m.matrixAutoUpdate = false;
     this.b.scene.add(m);

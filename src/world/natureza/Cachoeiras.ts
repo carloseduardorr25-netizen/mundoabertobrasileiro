@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { AudioManager } from '../../core/Audio';
 import type { Builder } from '../Builder';
 import type { City } from '../city/City';
-import { LUZ } from '../city/luz';
+import { LUZ, corDaLuz } from '../city/luz';
 import { LF, PB, cor, rng, type V3 } from '../city/malha';
 import { ESPECIES, arvore } from '../city/arvores';
 import { plaqueTexture } from '../textures';
@@ -226,6 +226,7 @@ uniform vec3 uTopo;
 uniform float uDia;
 uniform float uT;
 uniform float uPoste;
+uniform sampler2D tCorLuz;
 uniform float uMeia;
 varying vec3 vWp;
 varying vec3 vAg;
@@ -247,7 +248,7 @@ void main() {
   vec3 cor = mix(funda * dia, vec3(0.86, 0.92, 0.94) * dia, branca);
   cor += mix(uHor, uTopo, 0.5) * 0.10 * (1.0 - branca);
   vec4 L = texture2D(tLuz, (vWp.xz + uLuz.xy) * uLuz.zw);
-  cor += vec3(1.0, 0.7, 0.4) * L.b * uPoste * (0.15 + 0.5 * branca);
+  cor += ${corDaLuz('vWp.xz')} * L.b * uPoste * (0.15 + 0.5 * branca);
   float alfa = beira * mix(0.55 + 0.4 * branca, cheio * (0.62 + 0.36 * branca), cai) * smoothstep(0.0, 0.8, v);
   if (alfa < 0.01) discard;
   gl_FragColor = vec4(cor, alfa);
@@ -309,7 +310,7 @@ export class Cachoeiras {
   constructor(b: Builder, city: City, audio: AudioManager) {
     const { data } = city;
     const agua = city.agua.mat.uniforms;
-    const comuns = { tOnda: agua.tOnda, uT: agua.uT, uTopo: agua.uTopo, uHor: agua.uHor, uDia: agua.uDia, tLuz: LUZ.tex, uLuz: LUZ.ref, uPoste: LUZ.lamp };
+    const comuns = { tOnda: agua.tOnda, uT: agua.uT, uTopo: agua.uTopo, uHor: agua.uHor, uDia: agua.uDia, tLuz: LUZ.tex, tCorLuz: LUZ.cor, uLuz: LUZ.ref, uPoste: LUZ.lamp };
     const nevoa = new THREE.ShaderMaterial({
       vertexShader: NEVOA_V,
       fragmentShader: NEVOA_P,

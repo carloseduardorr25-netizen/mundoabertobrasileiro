@@ -1,18 +1,22 @@
 import * as THREE from 'three';
 import type { CityData } from './CityData';
-import { LAMPADA } from './Buildings';
+import { LAMPADA, casasComLuz } from './Buildings';
+import { noiteEm, sorte } from './noite';
 
 /**
  * Mapa de luz da cidade: uma imagem vista de cima com a luz de todos os postes. Parede, chão,
  * folhas, carros e gente consultam essa imagem à noite, sem nenhuma lâmpada de verdade (cada
  * lâmpada de verdade pesaria em todos os pontos da tela, acesa ou apagada).
- * Vermelho e verde: direção da lâmpada. Azul: força.
+ * Vermelho e verde: direção da lâmpada. Azul: força. A cor da luz (cada região tem a sua) fica
+ * numa segunda imagem, pequena.
  */
 
 /** Profundidade da água que o canal alfa guarda (m, 255 = tudo isso ou mais): usada em agua.ts. */
 export const FUNDO_MAX = 4;
 /** Metros por ponto da imagem. */
 const M = 2.5;
+/** Quantos pontos da imagem cabem num ponto da imagem das cores (de lado). */
+const COR_M = 4;
 /** Quantos lugares fechados (casa, lojas) valem ao mesmo tempo para a luz da rua não entrar: os mais perto. */
 const FECHADOS = 4;
 /** Quantas luzes de dentro (lâmpada do teto, TV, fogão) valem ao mesmo tempo: as mais perto da câmera. */
@@ -20,6 +24,7 @@ export const DENTRO_MAX = 4;
 
 export const LUZ = {
   tex: { value: null as THREE.Texture | null },
+  cor: { value: null as THREE.Texture | null },
   ref: { value: new THREE.Vector4(0, 0, 1, 1) },
   lamp: { value: 0 },
   dentro: { value: Array.from({ length: FECHADOS }, () => new THREE.Vector4(1e6, 1e6, -1e6, -1e6)) },
@@ -103,6 +108,9 @@ export interface Lampada {
   /** Alcance no chão (m) e força (1 = poste comum). */
   r: number;
   k: number;
+  /** Cor (linear) e altura da lâmpada; sem isso, vale a da região e o poste comum. */
+  cor?: [number, number, number];
+  y?: number;
 }
 
 /** Todas as lâmpadas de poste da cidade (posição da ponta do braço). */
@@ -117,9 +125,13 @@ export function lampadasDaCidade(data: CityData): Lampada[] {
     for (let i = 0; i + 4 <= ps.length; i += 4) {
       const l = LAMPADA[tipos[ps[i + 3]]] ?? LAMPADA.concreto;
       const a = ps[i + 2] / 1000;
-      out.push({ x: ox + ps[i] / 10 + Math.cos(a) * l.d, z: oz + ps[i + 1] / 10 + Math.sin(a) * l.d, r: l.r, k: 1 });
+      const [px, pz] = [ox + ps[i] / 10, oz + ps[i + 1] / 10];
+      const n = noiteEm(data, px, pz);
+      if (sorte(ps[i], ps[i + 1]) >= n.acesos) continue;
+      out.push({ x: px + Math.cos(a) * l.d, z: pz + Math.sin(a) * l.d, y: data.heightAt(px, pz) + l.h, r: l.r, k: n.k, cor: n.cor });
     }
   }
+  out.push(...casasComLuz(data));
   return out;
 }
 
@@ -129,7 +141,11 @@ export function mapaDeLuz(data: CityData, lampadas: Lampada[]): void {
   const dx = new Float32Array(W * H);
   const dz = new Float32Array(W * H);
   const s = new Float32Array(W * H);
+  const cw = Math.ceil(W / COR_M);
+  const ch = Math.ceil(H / COR_M);
+  const cor = new Float32Array(cw * ch * 4);
   for (const l of lampadas) {
+    const [r, g, b] = l.cor ?? noiteEm(data, l.x, l.z).cor;
     const cx = (l.x + data.ox) / M;
     const cz = (l.z + data.oz) / M;
     const alc = Math.ceil(l.r / M);
@@ -146,6 +162,11 @@ export function mapaDeLuz(data: CityData, lampadas: Lampada[]): void {
         s[q] += f;
         dx[q] += (ex / (d + 1)) * f;
         dz[q] += (ez / (d + 1)) * f;
+        const c = (Math.floor(j / COR_M) * cw + Math.floor(i / COR_M)) * 4;
+        cor[c] += r * f;
+        cor[c + 1] += g * f;
+        cor[c + 2] += b * f;
+        cor[c + 3] += f;
       }
     }
   }
@@ -186,13 +207,29 @@ export function mapaDeLuz(data: CityData, lampadas: Lampada[]): void {
   t.magFilter = t.minFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   LUZ.tex.value = t;
+  // as cores: onde nenhuma lâmpada chega vale a da região
+  const tinta = new Uint8Array(cw * ch * 4);
+  for (let j = 0; j < ch; j++) {
+    for (let i = 0; i < cw; i++) {
+      const c = (j * cw + i) * 4;
+      const k = cor[c + 3];
+      const base = noiteEm(data, (i + 0.5) * M * COR_M - data.ox, (j + 0.5) * M * COR_M - data.oz).cor;
+      for (let q = 0; q < 3; q++) tinta[c + q] = ((cor[c + q] + base[q] * 0.02) / (k + 0.02)) * 255;
+      tinta[c + 3] = 255;
+    }
+  }
+  LUZ.cor.value?.dispose();
+  const tc = new THREE.DataTexture(tinta, cw, ch);
+  tc.magFilter = tc.minFilter = THREE.LinearFilter;
+  tc.needsUpdate = true;
+  LUZ.cor.value = tc;
   LUZ.ref.value.set(data.ox, data.oz, 1 / (W * M), 1 / (H * M));
 }
 
 type Shader = { uniforms: Record<string, unknown>; vertexShader: string; fragmentShader: string };
 
-/** Cor da lâmpada de sódio dos postes de 2004. */
-const COR = 'vec3(1.0, 0.6, 0.26)';
+/** Lê a cor da luz dos postes naquele lugar (`p`: x e z do mundo). */
+export const corDaLuz = (p: string) => `texture2D(tCorLuz, (${p} + uLuz.xy) * uLuz.zw).rgb`;
 
 /**
  * Encaixa a luz dos postes num material do three. `parede`, `chao` e `folha` são da cidade (a
@@ -200,6 +237,7 @@ const COR = 'vec3(1.0, 0.6, 0.26)';
  */
 export function comLuz(sh: Shader, modo: 'parede' | 'chao' | 'folha' | 'objeto'): void {
   sh.uniforms.tLuz = LUZ.tex;
+  sh.uniforms.tCorLuz = LUZ.cor;
   sh.uniforms.uLuz = LUZ.ref;
   sh.uniforms.uPoste = LUZ.lamp;
   sh.uniforms.uFarolP = LUZ.farolP;
@@ -256,6 +294,7 @@ vWn = inverseTransformDirection(transformedNormal, viewMatrix);`,
   }
 }`;
   const decl = `uniform sampler2D tLuz;
+uniform sampler2D tCorLuz;
 uniform vec4 uLuz;
 uniform float uPoste;
 uniform vec4 uFarolP;
@@ -267,10 +306,12 @@ varying vec3 vWn;`;
     '#include <emissivemap_fragment>',
     `#include <emissivemap_fragment>
 ${objeto ? `for (int i = 0; i < ${FECHADOS}; i++) { vec4 q = uDentro[i]; if (vWp.x > q.x && vWp.z > q.y && vWp.x < q.z && vWp.z < q.w && vWp.y < uTeto[i]) coberto = 1.0; }` : ''}
-if (uPoste > 0.01) { ${luz} totalEmissiveRadiance += diffuseColor.rgb * ${COR} * (f * uPoste); }
+if (uPoste > 0.01) { ${luz} totalEmissiveRadiance += diffuseColor.rgb * ${corDaLuz('vWp.xz')} * (f * uPoste); }
 ${farol}
 ${objeto ? dentro : ''}`,
   );
+  // de noite as folhas não brilham sozinhas: longe dos postes a árvore é um vulto
+  if (modo === 'folha') sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= 1.0 - 0.5 * uPoste;');
   // debaixo do teto entra só metade da claridade do céu (de dia)
   if (objeto) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= 1.0 - coberto * 0.5 * (1.0 - uPoste);');
 }

@@ -1,6 +1,7 @@
+import { costaDoMar, marLiso, type CostaDoMar } from '../natureza/Mar';
 import * as THREE from 'three';
 import type { CityData } from './CityData';
-import { FUNDO_MAX, LUZ } from './luz';
+import { FUNDO_MAX, LUZ, corDaLuz } from './luz';
 import type { CoresDoCeu } from '../Ceu';
 import { descida, type Cachoeira } from '../natureza/relevo';
 
@@ -67,6 +68,7 @@ void main() {
 const PONTO = `
 uniform sampler2D tOnda;
 uniform sampler2D tLuz;
+uniform sampler2D tCorLuz;
 uniform vec4 uLuz;
 uniform vec3 uTopo;
 uniform vec3 uHor;
@@ -102,17 +104,8 @@ void main() {
   vec3 fundo = mix(vec3(0.03, 0.085, 0.075), vec3(0.012, 0.12, 0.19), mar);
   vec3 c = mix(raso, fundo, 1.0 - exp(-prof * 1.2)) * dia * (0.9 + 0.35 * (a2.z - 0.5));
   c = mix(c, ceu, fres);
-  c += vec3(1.0, 0.6, 0.26) * L.b * uPoste * (0.05 + 0.3 * fres) * (0.6 + 0.8 * a2.z);
+  c += ${corDaLuz('p')} * L.b * uPoste * (0.05 + 0.3 * fres) * (0.6 + 0.8 * a2.z);
   float alfa = clamp(mix(0.35, 0.97, 1.0 - exp(-prof * 2.4)) + fres * 0.6, 0.0, 1.0);
-  if (mar > 0.5) {
-    // linhas de espuma que vêm chegando na areia
-    float w = texture2D(tOnda, p * 0.017 + vec2(uT * 0.002, 0.0)).z;
-    float onda = sin(prof * 3.1 + uT * 0.75 + w * 5.0) * 0.5 + 0.5;
-    float espuma = smoothstep(0.82, 1.0, onda) * smoothstep(1.9, 0.2, prof) * (0.45 + 0.55 * a2.z);
-    espuma = max(espuma, smoothstep(0.2, 0.03, prof) * (0.35 + 0.65 * a1.z));
-    c = mix(c, vec3(0.86, 0.9, 0.9) * dia, espuma * 0.85);
-    alfa = max(alfa, espuma);
-  }
   if (vAg.z > 0.004) {
     // espuma no pé da cachoeira: ferve onde a água bate e se espalha em rendas
     float r1 = texture2D(tOnda, p * 0.23 + vec2(uT * 0.09, -uT * 0.06)).z;
@@ -176,6 +169,8 @@ function poco(data: CityData, c: Cachoeira, larg: number, pos: number[], tipo: n
 export class Agua {
   readonly mesh: THREE.Mesh | null;
   readonly mat: THREE.ShaderMaterial;
+  /** A linha da praia, para as ondas. */
+  readonly costa: CostaDoMar | null;
 
   constructor(data: CityData, ceu: CoresDoCeu) {
     this.mat = new THREE.ShaderMaterial({
@@ -189,6 +184,7 @@ export class Agua {
         ...ceu,
         tOnda: { value: ondas() },
         tLuz: LUZ.tex,
+        tCorLuz: LUZ.cor,
         uLuz: LUZ.ref,
         uPoste: LUZ.lamp,
         uT: { value: 0 },
@@ -197,9 +193,12 @@ export class Agua {
     const pos: number[] = [];
     const tipo: number[] = [];
     const idx: number[] = [];
+    const costa = costaDoMar(data);
+    this.costa = costa;
     for (const w of data.waters) {
       for (const rings of w.polys) {
-        const v2 = rings.map((r) => Array.from({ length: r.length / 2 }, (_, k) => new THREE.Vector2(r[k * 2], r[k * 2 + 1])));
+        // (a beira da praia é das ondas, em natureza/Mar.ts; daí o mar liso vai até o horizonte)
+        const v2 = w.nome === 'Mar' && costa ? [marLiso(data, costa)] : rings.map((r) => Array.from({ length: r.length / 2 }, (_, k) => new THREE.Vector2(r[k * 2], r[k * 2 + 1])));
         const todos = v2.flat();
         const base = pos.length / 3;
         for (const q of todos) {

@@ -43,6 +43,8 @@ export class DayNight {
   private crickets: LoopSound;
   /** 0 = noite fechada, 1 = dia claro. */
   daylight = 1;
+  /** Vista aberta de um lugar alto (0 a 1): a neblina vira só o ar, desde perto e bem devagar. */
+  vista = 0;
   lampsOn = false;
   /** Janelas das casas acesas (do anoitecer até meia-noite e meia, e de madrugada). */
   windowsOn = false;
@@ -127,7 +129,7 @@ export class DayNight {
     const fog = this.scene.fog as THREE.Fog;
     fog.color.copy(COLORS.fogNight).lerp(COLORS.fogDay, this.daylight).lerp(COLORS.fogDusk, warm * 0.55);
     // de noite enxerga menos
-    fog.near = this.fogFar * THREE.MathUtils.lerp(0.1, 0.3, this.daylight);
+    fog.near = this.fogFar * THREE.MathUtils.lerp(0.1, 0.3, this.daylight) * (1 - 0.8 * this.vista);
     fog.far = this.fogFar * THREE.MathUtils.lerp(0.62, 1, this.daylight);
     this.renderer.toneMappingExposure = THREE.MathUtils.lerp(0.98, 0.9, this.daylight);
 

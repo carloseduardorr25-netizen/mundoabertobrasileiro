@@ -308,11 +308,13 @@ const PAINT: Record<LayerName, Painter> = {
     speckle(g, 900, ['#e6e6e6', '#d8d8d8'], 101, 2);
   },
   chao: (g) => {
-    // detalhe do terreno: a cor vem dos vértices, isto só dá textura (claro e escuro)
-    g.fillStyle = '#efefef';
+    // detalhe do terreno: a cor vem dos vértices, isto só dá textura (grão fino e manchas macias)
+    g.fillStyle = '#ececec';
     g.fillRect(0, 0, S, S);
-    speckle(g, 7000, ['#f8f8f8', '#e2e2e2', '#ffffff', '#d6d6d6', '#cacaca'], 111, 2);
-    speckle(g, 400, ['#b8b8b8', '#ffffff'], 112, 4);
+    blotches(g, 26, '150,146,138', 0.2, 10, 34, 113);
+    blotches(g, 20, '255,255,255', 0.35, 12, 40, 114);
+    speckle(g, 9000, ['#f6f6f6', '#dedede', '#ffffff', '#d2d2d2', '#c6c6c6'], 111, 1.4);
+    blotches(g, 46, '110,104,92', 0.3, 1.5, 4, 112);
   },
 };
 

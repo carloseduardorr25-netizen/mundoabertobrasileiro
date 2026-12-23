@@ -56,6 +56,10 @@ import { Heliponto } from './world/city/Heliponto';
 import { Lagoa } from './world/city/Lagoa';
 import { Cachoeiras } from './world/natureza/Cachoeiras';
 import { Serra } from './world/natureza/Serra';
+import { Luzinhas } from './world/natureza/Luzinhas';
+import { Longe } from './world/natureza/Longe';
+import { Mar } from './world/natureza/Mar';
+import { Praia } from './world/natureza/Praia';
 import { Moradores } from './world/moradores/Moradores';
 import { AoAr } from './world/servicos/AoAr';
 import { noMapaGrande } from './world/servicos/noMapa';
@@ -174,11 +178,15 @@ async function start(): Promise<void> {
   const lagoa = new Lagoa(builder, city);
   const heliponto = new Heliponto(builder, city);
   const serra = new Serra(builder, city);
-  city.iluminar([...lagoa.lampadas, ...heliponto.lampadas, ...serra.lampadas]);
+  const outrasLuzes = [...lagoa.lampadas, ...heliponto.lampadas, ...serra.lampadas];
+  city.iluminar(outrasLuzes);
+  const luzinhas = new Luzinhas(scene, cityData, outrasLuzes, serra.vermelhas);
+  const longe = new Longe(scene, cityData);
   const input = new Input(renderer.domElement);
   const hud = new Hud(touch);
   const audio = new AudioManager();
   const cachoeiras = new Cachoeiras(builder, city, audio);
+  const mar = city.agua.costa ? new Mar(scene, cityData, city.agua.costa, city.agua.mat.uniforms, audio) : null;
   const clock = new GameClock();
   const dayNight = new DayNight(scene, renderer, ceu, audio, touch ? 1024 : 2048, alcanceSombra, fogFar, touch);
 
@@ -367,6 +375,8 @@ async function start(): Promise<void> {
   const servicos = new Servicos(ctx, household, { scene, renderer, camera, city, dayNight, cam, player }, { garage, minimap, bigMap, trabalhando: () => job.onDuty });
   const { interiores } = servicos;
 
+  const praia = city.agua.costa ? new Praia(ctx, city, scene, city.agua.costa) : null;
+
   // postos, feira, campos, praças, terminal, mirante e cemitério
   const aoAr = new AoAr(ctx, {
     data: cityData, scene, lista: servicos.lista,
@@ -429,6 +439,10 @@ async function start(): Promise<void> {
   const FLY_LOAD = touch ? 560 : 800;
   const baseLoad = city.opts.loadRadius;
   let flyK = 0;
+  // de um lugar alto (mirante, topo do morro, voo) a vista abre para a cidade toda
+  const VISTA = 2300;
+  const PERTO_DA_VISTA = touch ? 290 : 560;
+  let vistaK = 0;
   const deepWater = (x: number, z: number) => {
     const w = cityData.waterLevelAt(x, z);
     return w !== null && w - cityData.heightAt(x, z) > 1.0;
@@ -814,8 +828,15 @@ async function start(): Promise<void> {
     flyK += (THREE.MathUtils.clamp(alt / 120, 0, 1) - flyK) * Math.min(1, dt * 2);
     if (flyK < 0.002) flyK = 0;
     // (o helicóptero também pesa no desenho: no celular a neblina fica um pouco mais perto)
-    dayNight.fogFar = fogFar + flyK * ((touch && drv ? 455 : FLY_FOG) - fogFar);
+    const alto = interiores.dentro ? 0 : THREE.MathUtils.smoothstep(camera.position.y, 15, 55);
+    vistaK += (alto - vistaK) * Math.min(1, dt * 2);
+    if (vistaK < 0.002) vistaK = 0;
+    dayNight.vista = vistaK;
+    dayNight.fogFar = (fogFar + flyK * ((touch && drv ? 455 : FLY_FOG) - fogFar)) ** (1 - vistaK) * VISTA ** vistaK;
     city.opts.loadRadius = baseLoad + flyK * ((touch && drv ? 505 : FLY_LOAD) - baseLoad);
+    // (com a vista aberta, daqui para lá quem aparece é a cidade de longe)
+    city.opts.loadRadius += vistaK * (PERTO_DA_VISTA - city.opts.loadRadius);
+    city.opts.folga = 80 - 60 * vistaK;
     const far = dayNight.fogFar + 40;
     if (Math.abs(camera.far - far) > 1 || (flyK === 0 && camera.far !== far)) {
       camera.far = far;
@@ -830,6 +851,8 @@ async function start(): Promise<void> {
     acendeAsDePerto(camera.position);
     fechaOsDePerto(camera.position);
     city.setNight(dayNight.lampsOn ? 1 : 0, dayNight.windowsOn ? 1 : 0);
+    longe.update(city.prontos, city.versao, vistaK, dayNight.windowsOn ? 1 : 0);
+    luzinhas.update(camera, renderer.domElement.height, dayNight.windowsOn ? 1 : 0, Math.min((scene.fog as THREE.Fog).far, city.opts.loadRadius), !!interiores.dentro);
     // necessidades, luz e contas
     const hours = Math.max(0, clock.minutes - lastNeedMin) / 60;
     lastNeedMin = clock.minutes;
@@ -892,6 +915,8 @@ async function start(): Promise<void> {
     heliponto.update(camera.position);
     cachoeiras.update(camera, renderer.domElement.height);
     serra.update(camera.position);
+    mar?.update(camera.position, (scene.fog as THREE.Fog).far + 20);
+    praia?.update(camera.position, (scene.fog as THREE.Fog).far);
     minimap.update(real, p.x, p.z, cam.yaw, drv ? drv.heading : player.facing, drv ? Math.abs(drv.speed) : bus ? bus.v : player.flying ? player.speed : 0, alt);
 
     fpsFrames++;

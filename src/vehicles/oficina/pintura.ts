@@ -117,7 +117,7 @@ diffuseColor.a = 1.0;`
   vec3 luz = refletido(rd, ru) * mix(1.0, 0.35, coberto);
   // de noite, o poste brilha na lataria
   float poste = texture2D(tLuz, (vWp.xz + uLuz.xy) * uLuz.zw).b * uPoste * (1.0 - coberto);
-  luz += vec3(1.0, 0.6, 0.26) * poste * (0.12 + 2.2 * smoothstep(0.8 - ru * 0.5, 0.99, rd.y));
+  luz += texture2D(tCorLuz, (vWp.xz + uLuz.xy) * uLuz.zw).rgb * poste * (0.12 + 2.2 * smoothstep(0.8 - ru * 0.5, 0.99, rd.y));
   float brilha = liso * mix(0.25, 1.0, canto);
   reflectedLight.indirectDiffuse *= canto;
   reflectedLight.directDiffuse *= mix(0.55, 1.0, canto);

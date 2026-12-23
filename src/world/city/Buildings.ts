@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import { pedra } from '../natureza/pedra';
 import { ESPECIES, arvore, type Copa } from './arvores';
 import { facTexture, folhaTexture, type FacName } from './fachadas';
-import { comLuz } from './luz';
-import { EIXO_ESCALA, COL, Frame, LE_COR, LF, PB, UV_ESCALA, UV_FOLHA, rng, xz, type HeightFn, type LivreFn, type PropColliders, type V3 } from './malha';
+import { comLuz, corDaLuz, LUZ, type Lampada } from './luz';
+import { noiteEm, sorte, type Noite } from './noite';
+import type { CityData } from './CityData';
+import { EIXO_ESCALA, COL, Frame, LE_COR, cor, LF, PB, UV_ESCALA, UV_FOLHA, rng, xz, type HeightFn, type LivreFn, type PropColliders, type V3 } from './malha';
 import { MURO_REC, muro, pontasDosMuros, type MurosDoBloco } from './muros';
 import { LARGA, LT, fachadasDoBloco, grande, placasEmPe, poeBandeira, poePintura, poePlaca, murosAbertos, type NaFachada } from './placas';
 import { MURETA, alpendre, escada, sacada, varanda, type Obra } from './varandas';
@@ -181,7 +183,37 @@ interface Alvo {
   lt: LT;
 }
 
-function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: number, cols: THREE.Color[], heightAt: HeightFn, livre: LivreFn, tem: NaFachada | undefined): void {
+/** Esta casa tem lâmpada em cima da porta? */
+const temLuzNaPorta = (r: number[], k: number, n: Noite) => (r[k + 14] === F_CASA || r[k + 14] === F_GARAGEM) && sorte(r[k] + 7, r[k + 1]) < n.porta;
+
+/** Lampadinhas de festa das barracas de palha. */
+const FESTA = ['#f2442e', '#ffc83c', '#4fd05a', '#4f8dff'].map(cor);
+
+/** As lâmpadas das casas para o mapa de luz: a da porta e as das barracas da praia. */
+export function casasComLuz(data: CityData): Lampada[] {
+  const out: Lampada[] = [];
+  for (const [key, b] of data.blocks) {
+    const r = b.props?.casas;
+    if (!r) continue;
+    const [bx, bz] = key.split(',').map(Number);
+    const [ox, oz] = data.blockOrigin(bx, bz);
+    for (let k = 0; k + REC <= r.length; k += REC) {
+      const [x, z] = [ox + r[k] / 10, oz + r[k + 1] / 10];
+      const n = noiteEm(data, x, z);
+      const a = r[k + 2] / 1000;
+      const y = r[k + 5] / 100 - data.y0 + 2.4;
+      if (r[k + 8] === T_PALHA) {
+        for (const s of [-1, 1]) out.push({ x: x + Math.cos(a) * s * (r[k + 4] / 20 + 0.8), z: z + Math.sin(a) * s * (r[k + 4] / 20 + 0.8), y, r: 11, k: 0.75, cor: [1, 0.72, 0.4] });
+      } else if (temLuzNaPorta(r, k, n)) {
+        const d = r[k + 4] / 20 + 0.9;
+        out.push({ x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, y, r: 6.5, k: 0.42, cor: n.branca > 0.3 ? [0.9, 0.97, 0.92] : [1, 0.76, 0.42] });
+      }
+    }
+  }
+  return out;
+}
+
+function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: number, cols: THREE.Color[], heightAt: HeightFn, livre: LivreFn, tem: NaFachada | undefined, nt: Noite): void {
   const { b, d: bd, coll, sombra, lf, lt } = alvo;
   const x = ox + r[k] / 10;
   const z = oz + r[k + 1] / 10;
@@ -347,6 +379,18 @@ function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: nu
       b.tri(P(eu, -ev, yE), P(-eu, -ev, yE), apex, cr, 0, f.D(0, -1, 1), 0.92);
       b.tri(P(-eu, -ev, yE), P(-eu, ev, yE), apex, cr, 0, f.D(-1, 0, 1), 0.88);
       b.tri(P(-eu, ev, yE), P(eu, ev, yE), apex, cr, 0, f.D(0, 1, 1), 0.92);
+      // varal de lâmpadas coloridas na beira da palha, fazendo barriga entre um canto e outro
+      bd.mat('liso');
+      const cantos: [number, number][] = [[eu, ev], [eu, -ev], [-eu, -ev], [-eu, ev]];
+      cantos.forEach(([ua, va], q) => {
+        const [ub, vb] = cantos[(q + 1) % 4];
+        const n = Math.max(3, Math.round(Math.hypot(ub - ua, vb - va) / 0.8));
+        for (let i = 0; i < n; i++) {
+          const t = (i + 0.5) / n;
+          const [cu, cv, cy] = [ua + (ub - ua) * t, va + (vb - va) * t, yE - 0.1 - 0.55 * t * (1 - t)];
+          f.box(bd, cu - 0.045, cu + 0.045, cv - 0.045, cv + 0.045, cy - 0.12, cy, FESTA[(i + q) % 4], FESTA[(i + q) % 4], 3);
+        }
+      });
     } else if (d >= w) {
       const ru = Math.max(0, hu - hv);
       b.quad(P(eu, -ev, yE), P(-eu, -ev, yE), P(-ru, 0, yR), P(ru, 0, yR), cr, 0, f.D(0, -1, 1), 0.92);
@@ -409,7 +453,11 @@ function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: nu
   // fachada
   const fq = (va: number, vb: number, ya: number, yb: number, col: THREE.Color, glow = 0) =>
     bd.quad(P(hu + EPS, va, ya), P(hu + EPS, vb, ya), P(hu + EPS, vb, yb), P(hu + EPS, va, yb), col, glow, f.D(1, 0, 0));
-  const lit = () => (rnd() < 0.55 ? 2 : 0);
+  /** Brilho da janela de noite: apagada, lâmpada comum, TV ou branca. */
+  const lit = () => {
+    const q = rnd() / nt.janelas;
+    return q >= 1 ? 0 : q < nt.tv ? 4 : q < nt.tv + nt.branca ? (nt.sempre ? 6 : 5) : 2;
+  };
   const W1 = COL.branco;
   const grade = rt() < 0.65;
   /** Na altura do chão em frente à fachada: degraus até a porta, ou uma rampa para o carro. */
@@ -466,11 +514,16 @@ function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: nu
     fq(vc - ww / 2, vc + ww / 2, yb, yb + hh, W1, lit());
     bd.mat('liso');
   };
+  let luzNaPorta = temLuzNaPorta(r, k, nt);
   const claro = (q: THREE.Color) => q.clone().lerp(W1, 0.12).multiplyScalar(1.25);
   const porta = (vc: number, col: THREE.Color = cd, ww = 0.9, hh = 2.1) => {
     bd.mat('porta');
     fq(vc - ww / 2, vc + ww / 2, piso, piso + hh, claro(col));
     bd.mat('liso');
+    if (luzNaPorta) {
+      f.box(bd, hu, hu + 0.13, vc - 0.07, vc + 0.07, piso + hh + 0.16, piso + hh + 0.3, COL.lampada, COL.lampada, 7);
+      luzNaPorta = false;
+    }
     degraus(vc, ww + 0.3);
   };
   const portaoCarro = (va: number, vb: number, yb: number) => {
@@ -720,7 +773,11 @@ function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: nu
       faces.push([-1, 0, w, f.D(-1, 0, 0)], [0, 1, d, f.D(0, 1, 0)], [0, -1, d, f.D(0, -1, 0)]);
     }
     const desde = fach === F_VITRINE ? Math.max(1, Math.round(3.9 / hA)) : 1;
-    bd.mat('janela_alum');
+    // (o prédio alto se vê de muito longe: as janelas dele ficam na malha do bloco, que não some)
+    const alto = floors >= 4;
+    const bj = alto ? b : bd;
+    const ej = alto ? 0.07 : EPS;
+    bj.mat('janela_alum');
     for (const [su, sv, len, out] of faces) {
       // uma faixa de vidro por andar, em até 3 pedaços (cada um aceso ou apagado à noite)
       const n = Math.max(1, Math.min(3, Math.round((len - 1.2) / 4)));
@@ -735,20 +792,21 @@ function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: nu
           if (su > 0 && tem?.sacadas && a >= (nomes.length && roof !== T_QUATRO ? 2 : 1)) {
             const meia = Math.min((s1 - s0) / 2, 1.7);
             sacada(obra, (s0 + s1) / 2 - meia, (s0 + s1) / 2 + meia, piso + a * hA, tem.sacadas.prof, tem.sacadas.tipo);
-            bd.mat('janela_alum');
+            bj.mat('janela_alum');
           }
           if (su !== 0) {
-            const uu = su * (hu + EPS);
+            const uu = su * (hu + ej);
             const va = su > 0 ? s0 : -s0;
             const vb = su > 0 ? s1 : -s1;
-            bd.quad(P(uu, va, ya), P(uu, vb, ya), P(uu, vb, yb), P(uu, va, yb), W1, g, out);
+            bj.quad(P(uu, va, ya), P(uu, vb, ya), P(uu, vb, yb), P(uu, va, yb), W1, g, out);
           } else {
-            const vv = sv * (hv + EPS);
-            bd.quad(P(s0, vv, ya), P(s1, vv, ya), P(s1, vv, yb), P(s0, vv, yb), W1, g, out);
+            const vv = sv * (hv + ej);
+            bj.quad(P(s0, vv, ya), P(s1, vv, ya), P(s1, vv, yb), P(s0, vv, yb), W1, g, out);
           }
         }
       }
     }
+    b.mat(matParede(c2));
     bd.mat('liso');
   } else if (fach === F_IGREJA) {
     porta(0, COL.madeira, 1.6, 3.0);
@@ -785,7 +843,7 @@ function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: nu
 
 // ------------------------------------------------------------------ postes
 
-function poste(b: PB, x: number, y: number, z: number, ang: number, tipo: string, rnd: () => number, coll: PropColliders, sombra: Sombra): void {
+function poste(b: PB, x: number, y: number, z: number, ang: number, tipo: string, rnd: () => number, coll: PropColliders, sombra: Sombra, acesa = true): void {
   const f = new Frame(x, z, ang);
   const lampada = LAMPADA[tipo] ?? LAMPADA.concreto;
   if (tipo === 'ornamental') {
@@ -793,7 +851,7 @@ function poste(b: PB, x: number, y: number, z: number, ang: number, tipo: string
     f.box(b, -0.08, 0.08, -0.08, 0.08, y - 0.2, y + 5.2, COL.ferro, COL.ferro);
     f.box(b, -0.12, 0.12, -0.12, 0.12, y, y + 0.6, COL.ferro, COL.ferro);
     f.box(b, -0.06, 0.75, -0.04, 0.04, y + 5.0, y + 5.08, COL.ferro, COL.ferro);
-    f.box(b, 0.55, 0.85, -0.15, 0.15, y + 4.6, y + 5.0, COL.lampada, COL.ferro, 1);
+    f.box(b, 0.55, 0.85, -0.15, 0.15, y + 4.6, y + 5.0, COL.lampada, COL.ferro, acesa ? 1 : 0);
     coll.cyl.push(x, y + 2.5, z, 0.14, 2.5);
     sombra.caixas.push(x, y - 0.2, y + 5.2, z, 0.09, 0.09, ang);
     return;
@@ -823,7 +881,7 @@ function poste(b: PB, x: number, y: number, z: number, ang: number, tipo: string
   b.quad(P(r1, r1, yb), P(r1, -r1, yb), P(-r1, -r1, yb), P(-r1, r1, yb), col, 0, [0, 1, 0]);
   if (refletor) {
     f.box(b, -0.05, 0.9, -0.05, 0.05, yb - 0.6, yb - 0.5, COL.trafo, COL.trafo);
-    f.box(b, 0.6, 1.0, -0.35, 0.35, yb - 0.9, yb - 0.45, COL.lampada, COL.trafo, 1);
+    f.box(b, 0.6, 1.0, -0.35, 0.35, yb - 0.9, yb - 0.45, COL.lampada, COL.trafo, acesa ? 1 : 0);
   } else {
     // cruzeta dos fios e braço da luminária para o lado da rua
     const yc = y + (madeira ? 7.4 : 8.3);
@@ -831,7 +889,7 @@ function poste(b: PB, x: number, y: number, z: number, ang: number, tipo: string
     const yl = y + lampada.h;
     const L = lampada.d - 0.05;
     f.box(b, 0, L, -0.04, 0.04, yl, yl + 0.08, COL.concretoEscuro, COL.concretoEscuro);
-    f.box(b, L - 0.25, L + 0.35, -0.13, 0.13, yl - 0.12, yl + 0.06, COL.lampada, COL.concretoEscuro, 1);
+    f.box(b, L - 0.25, L + 0.35, -0.13, 0.13, yl - 0.12, yl + 0.06, COL.lampada, COL.concretoEscuro, acesa ? 1 : 0);
     if (tipo === 'concreto_trafo' && rnd() < 0.35) f.box(b, -0.75, -0.2, -0.3, 0.3, y + 5.8, y + 6.9, COL.trafo, COL.trafo);
   }
   coll.cyl.push(x, y + 3, z, r0 + 0.02, 3);
@@ -848,7 +906,7 @@ const PAUSA_ARVORES = 12;
 /** O que mais entra na malha do bloco (semáforos, pontos de ônibus): recebe quem escolhe o pedaço pela posição. */
 export type ExtrasDoBloco = (onde: (x: number, z: number) => { b: PB; d: PB; coll: PropColliders; sombra: Sombra }) => void;
 
-export function* montaBloco(src: PropSource, tab: PropTable, cols: THREE.Color[], ox: number, oz: number, size: number, y0: number, heightAt: HeightFn, livre: LivreFn, key: string, extra?: ExtrasDoBloco): Generator<void, BlockProps> {
+export function* montaBloco(src: PropSource, tab: PropTable, cols: THREE.Color[], ox: number, oz: number, size: number, y0: number, heightAt: HeightFn, livre: LivreFn, key: string, noite: (x: number, z: number) => Noite, extra?: ExtrasDoBloco): Generator<void, BlockProps> {
   const b = new PB();
   const lf = new LF();
   const lt = new LT();
@@ -863,7 +921,7 @@ export function* montaBloco(src: PropSource, tab: PropTable, cols: THREE.Color[]
     const x = ox + cs[k] / 10;
     const z = oz + cs[k + 1] / 10;
     centros.push(x, z);
-    casa(ped(x, z), cs, k, ox, oz, y0, cols, heightAt, livre, naFachada.get(k / REC));
+    casa(ped(x, z), cs, k, ox, oz, y0, cols, heightAt, livre, naFachada.get(k / REC), noite(x, z));
     if ((k / REC) % PAUSA_CASAS === PAUSA_CASAS - 1) yield;
   }
   placasEmPe(key, ox, oz, lt, heightAt, ped);
@@ -897,7 +955,7 @@ export function* montaBloco(src: PropSource, tab: PropTable, cols: THREE.Color[]
     const x = ox + ps[k] / 10;
     const z = oz + ps[k + 1] / 10;
     const p = ped(x, z);
-    poste(p.d, x, heightAt(x, z), z, ps[k + 2] / 1000, tab.postes[ps[k + 3]] ?? 'concreto', rng(ps[k] * 7 + ps[k + 1] * 131), p.coll, p.sombra);
+    poste(p.d, x, heightAt(x, z), z, ps[k + 2] / 1000, tab.postes[ps[k + 3]] ?? 'concreto', rng(ps[k] * 7 + ps[k + 1] * 131), p.coll, p.sombra, sorte(ps[k], ps[k + 1]) < noite(x, z).acesos);
   }
   extra?.(ped);
   yield;
@@ -1002,6 +1060,7 @@ export function materialDasCasas(uniforms: DaCena, perto = false): THREE.MeshLam
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uLamp = uniforms.uLamp;
     sh.uniforms.uWin = uniforms.uWin;
+    sh.uniforms.uTv = LUZ.tempo;
     sh.uniforms.uQuem = uniforms.uQuem;
     sh.uniforms.tFac = { value: tex };
     sh.vertexShader = sh.vertexShader
@@ -1044,6 +1103,7 @@ vPar = par * 0.01;`,
         `#include <common>
 uniform float uLamp;
 uniform float uWin;
+uniform float uTv;
 uniform highp sampler2DArray tFac;
 flat varying float vLayer;
 varying float vGlow;
@@ -1065,8 +1125,17 @@ diffuseColor.rgb *= mix(vec3(1.0), vec3(0.5, 0.42, 0.33), su * 0.7) * (1.0 - 0.3
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-if (vGlow > 2.5) totalEmissiveRadiance += diffuseColor.rgb * 2.6 * uLamp;
-else if (vGlow > 0.5) totalEmissiveRadiance += vGlow < 1.5 ? vec3(1.0, 0.8, 0.48) * 2.4 * uLamp : vec3(1.0, 0.76, 0.42) * 0.95 * uWin * facA;`,
+if (vGlow > 0.5) {
+  // 1 poste, 2 janela, 3 aceso na própria cor, 4 TV, 5 lâmpada branca, 6 branca a noite toda, 7 lâmpada da porta
+  vec3 br;
+  if (vGlow < 1.5) br = mix(${corDaLuz('vWp.xz')}, vec3(1.0), 0.3) * 2.6 * uLamp;
+  else if (vGlow < 2.5) br = vec3(1.0, 0.7, 0.36) * 0.95 * uWin * facA;
+  else if (vGlow < 3.5) br = diffuseColor.rgb * 2.6 * uLamp;
+  else if (vGlow < 4.5) br = vec3(0.34, 0.52, 1.0) * (0.42 + 0.2 * sin(uTv * 7.3 + vWp.x) * sin(uTv * 3.1 + vWp.z) + 0.14 * step(0.6, fract(uTv * 0.43 + vWp.x * 0.37))) * uWin * facA;
+  else if (vGlow < 6.5) br = vec3(0.8, 0.95, 0.86) * 0.85 * (vGlow < 5.5 ? uWin : uLamp) * facA;
+  else br = vec3(1.0, 0.8, 0.5) * 2.2 * uLamp;
+  totalEmissiveRadiance += br;
+}`,
       );
     comLuz(sh, 'parede');
   };
