@@ -1,0 +1,25 @@
+{
+  "falas": {
+    "geral": ["E aí, macho, beleza?", "Eita calor da gota!", "Tu viu o jogo do Verdão ontem?", "Tô indo ali resolver uns negócio.", "Tá tudo caro, visse?", "Deus te abençoe!", "Opa! Tudo na paz?", "Esse ano o inverno vai ser bom, tu vai ver.", "Rapaz, 2004 já tá é voando!"],
+    "manha": ["Bom dia! Já tomou café?", "Acordei com o galo hoje.", "Vou é buscar o pão antes que acabe.", "Bom dia, meu filho!"],
+    "tarde": ["Nesse sol eu só ando pela sombra.", "Boa tarde! Que quentura é essa?", "Tá bom é de uma água de coco."],
+    "noite": ["Boa noite! O vento tá bom agora, né?", "Vim só pegar um ventinho.", "Tu viu a novela hoje?", "Cuidado aí de noite, visse?"],
+    "pop": ["Aqui todo mundo se conhece.", "A bodega da esquina ainda vende fiado, acredita?", "Faltou água de novo na minha rua.", "No sábado vai ter forró lá em cima!", "Meu menino passou o dia na lan house."],
+    "morro": ["Subir essa ladeira todo dia deixa a perna boa!", "Daqui de cima dá pra ver a cidade toda.", "Cuidado nos becos, tem escada que não acaba mais."],
+    "cen": ["Tô atrasado pro serviço!", "No Centro tem de tudo, é só pechinchar.", "Olha a hora! A lotérica já vai fechar.", "Comprei um CD de dez real ali na esquina."],
+    "ind": ["Mais um turno... Falta pouco pra sexta.", "A fábrica tá pegando gente pra diária.", "O ônibus da fábrica passa lotado."],
+    "rica": ["Bom dia. Procurando alguém?", "A caminhada da manhã é sagrada.", "Essa rua era só mato, uns anos atrás."],
+    "praia": ["A água tá uma delícia hoje!", "Vim só ver o mar.", "Bora um futebol na areia?", "Passa protetor que esse sol não perdoa!"],
+    "lagoa": ["Já foi na ilha? O peixe de lá é o melhor.", "O seu Zequinha aluga barco ali no cais.", "Venho caminhar aqui todo dia."],
+    "escola": ["Hoje tem prova de matemática, me lasquei.", "Bora jogar bola depois da aula?", "Tu tem figurinha repetida aí?"]
+  },
+  "dicas": [
+    "Se quiser um dinheirinho, pergunta nas lojas: sempre tem caixa pra carregar.",
+    "Com o táxi dá pra tirar um bom trocado. É só parar pra quem tá dando com a mão.",
+    "A pizzaria paga por entrega, e quem chega rápido ganha gorjeta.",
+    "O depósito tem uma moto só pra entregar gás.",
+    "Quem termina o supletivo na escola ganha mais em todo bico.",
+    "No posto de saúde a consulta é de graça.",
+    "Na sorveteria tem ar-condicionado. Eu entro só pra me refrescar!"
+  ]
+}

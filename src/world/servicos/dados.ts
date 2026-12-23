@@ -124,6 +124,9 @@ function vaos(r: number[], k: number, placas: number[], vira: boolean): [number,
   return [];
 }
 
+/** O restaurante da ilha da lagoa: só se chega de barco ou de helicóptero. */
+export const ILHA = 140;
+
 /** Os 141 serviços da cidade, com a porta de cada um. */
 export function servicosDaCidade(data: CityData): Servico[] {
   return (casas as [number, string, string, string, number, number, string?, number?][]).map(([id, tipo, nome, regiao, X, Z, bloco, indice]) => {
@@ -142,6 +145,11 @@ export function servicosDaCidade(data: CityData): Servico[] {
       for (const [v, largura, altura, vao] of vaos(cs, k, na?.placas ?? [], !!na?.vira)) {
         portas.push({ x: x + (c * d) / 2 - s * v, y: cs[k + 5] / 100 - data.y0, z: z + (s * d) / 2 + c * v, ang, largura, altura, vao });
       }
+    }
+    const ilha = id === ILHA ? data.lagoa?.restaurante : null;
+    if (ilha) {
+      predio = { largura: ilha.d, fundo: ilha.w, andares: 1 };
+      portas.push({ x: ilha.x + ilha.w / 2, y: ilha.y, z: ilha.z, ang: 0, largura: 2.2, altura: 2.3, vao: 'folha' });
     }
     const dados = T.tipos[tipo] ?? null;
     const muda = T.mudam[id] ?? {};

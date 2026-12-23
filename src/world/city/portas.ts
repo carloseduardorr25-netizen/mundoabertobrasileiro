@@ -1,4 +1,5 @@
 import type { CityData } from './CityData';
+import { MURO_REC } from './muros';
 
 /** Uma casa da cidade e a porta dela (coordenadas do jogo). */
 export interface CasaComPorta {
@@ -57,4 +58,33 @@ export function vaoDaPorta(fachada: string, w: number, lado: number): number {
     default:
       return 0;
   }
+}
+
+/** A frente de uma casa vista da rua: na porta, ou do lado de fora do portão quando há muro no caminho. */
+export function frenteDaCasa(data: CityData, c: Pick<CasaComPorta, 'x' | 'z' | 'ang' | 'piso' | 'porta'>): { x: number; y: number; z: number; sai: number } | null {
+  const [n, s] = [Math.cos(c.ang), Math.sin(c.ang)];
+  let sai = 0.9;
+  const bx = Math.floor((c.x + data.ox) / data.blockSize);
+  const bz = Math.floor((c.z + data.oz) / data.blockSize);
+  const [ox, oz] = data.blockOrigin(bx, bz);
+  const muros = data.blocks.get(`${bx},${bz}`)?.props?.muros ?? [];
+  for (let k = 0; k + MURO_REC <= muros.length; k += MURO_REC) {
+    const [ax, az, dx, dz] = [ox + muros[k] / 10, oz + muros[k + 1] / 10, (muros[k + 2] - muros[k]) / 10, (muros[k + 3] - muros[k + 1]) / 10];
+    // cruza a linha que sai da porta?
+    const det = n * -dz + s * dx;
+    if (Math.abs(det) < 1e-6) continue;
+    const [ex, ez] = [ax - c.porta.x, az - c.porta.z];
+    const t = (ex * -dz + ez * dx) / det;
+    const u = (n * ez - s * ex) / det;
+    if (t > 0 && t < 9 && u > -0.05 && u < 1.05) sai = Math.max(sai, t + 0.9);
+  }
+  const [x, z] = [c.porta.x + n * sai, c.porta.z + s * sai];
+  if (data.outside(x, z, 6) || data.waterLevelAt(x, z) !== null) return null;
+  // tem de ter rua ou calçada ali na frente
+  let rua = false;
+  for (let k = 0; k <= 7 && !rua; k++) rua = !!data.viaAt(x + n * k, z + s * k);
+  if (!rua) return null;
+  const chao = data.pisoEm(x, z);
+  if (sai < 1.2 && Math.abs(c.piso - chao) > 0.9) return null;
+  return { x, y: sai < 1.2 ? Math.max(c.piso, chao) : chao, z, sai };
 }

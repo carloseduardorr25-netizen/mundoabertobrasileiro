@@ -723,6 +723,12 @@ export class CityData {
     return false;
   }
 
+  /** Altura de quem pisa aqui: em cima da calçada (15 cm) ou no chão desenhado sobre o relevo. */
+  pisoEm(x: number, z: number): number {
+    const v = this.viaAt(x, z);
+    return this.heightAt(x, z) + (v?.via.calcada && !v.via.pedestre && !this.onCarriageway(x, z) ? 0.15 : 0.05);
+  }
+
   /** Dá para pôr um degrau aqui? Não na pista dos carros nem no meio de um beco (sobra passagem para gente). */
   livreParaDegrau(x: number, z: number): boolean {
     if (this.onCarriageway(x, z)) return false;

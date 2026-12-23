@@ -54,6 +54,7 @@ import { City } from './world/city/City';
 import { carregaPlacas } from './world/city/placas';
 import { Heliponto } from './world/city/Heliponto';
 import { Lagoa } from './world/city/Lagoa';
+import { Moradores } from './world/moradores/Moradores';
 import { Servicos } from './world/servicos/Servicos';
 import { LUZ, acendeAsDePerto, fechaOsDePerto, lugarFechado, luzNosObjetos } from './world/city/luz';
 import { Minimap } from './ui/Minimap';
@@ -354,6 +355,14 @@ async function start(): Promise<void> {
   // os serviços da cidade: portas, interiores e o que se faz lá dentro
   const servicos = new Servicos(ctx, household, { scene, renderer, camera, city, dayNight, cam, player }, { garage, minimap, bigMap, trabalhando: () => job.onDuty });
   const { interiores } = servicos;
+
+  const moradores = new Moradores(ctx, {
+    city, garage, transito: traffic, camera, celular: touch, servicos: servicos.lista,
+    marca: (x, z) => {
+      bigMap.mark = { x, z };
+      bigMap.onMark?.(bigMap.mark);
+    },
+  });
 
   bigMap.onibus = onibus.noMapa();
   bigMap.onMark = (m) => {
@@ -815,6 +824,7 @@ async function start(): Promise<void> {
     household.update(clock);
     player.speedMul = needs.speedFactor() * (interiores.dentro ? 1 : terrainAt(p.x, p.z).walk);
     servicos.update(dt, hours);
+    moradores.update(anyPanel() ? 0 : dt, !interiores.dentro);
     // pedalar cansa e dá sede; dar uma volta de carro distrai
     if (drv && Math.abs(drv.speed) > 1) {
       if (drv.pedala) {
@@ -933,7 +943,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, poeMira: ligaMira };
+  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, moradores, poeMira: ligaMira };
 }
 
 start().catch((err) => {

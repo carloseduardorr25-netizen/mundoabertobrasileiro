@@ -7,6 +7,7 @@ import { Interiores, pontoDaPorta, type Cenario } from './Interiores';
 import { Ficha, PLANTAS, type Jogo } from './plantas';
 import { FOTO, FOTOS, PortasAbertas } from './PortasAbertas';
 import { Bicos, Guia } from './Bicos';
+import { AluguelDeBarcos, servicoDaIlha, VarandaDaIlha } from './Ilha';
 import { Taxi } from './Taxi';
 import type { Garage } from '../../vehicles/Vehicle';
 import type { BigMap } from '../../ui/BigMap';
@@ -26,6 +27,7 @@ export class Servicos {
   readonly guia: Guia;
   readonly bicos: Bicos;
   readonly taxi: Taxi;
+  readonly barcos: AluguelDeBarcos;
 
   constructor(ctx: CtxServico & { salvo: Salvo }, household: Household, private c: Cenario, m: { garage: Garage; minimap: Minimap; bigMap: BigMap; trabalhando: () => boolean }) {
     this.lista = servicosDaCidade(c.city.data);
@@ -47,6 +49,10 @@ export class Servicos {
     this.bicos = ctx.bicos = new Bicos(ctx, { data, garage: m.garage, guia: this.guia, ficha: this.ficha, lista: this.lista });
     this.taxi = new Taxi(ctx, { data, garage: m.garage, guia: this.guia, lista: this.lista, livre: () => !this.bicos.atual && !m.trabalhando() });
     ctx.salvo.parte('taxi', this.taxi);
+    this.barcos = new AluguelDeBarcos(ctx, data, m.garage);
+    ctx.salvo.parte('barcos', this.barcos);
+    const ilha = servicoDaIlha(this.lista);
+    if (data.lagoa && ilha) new VarandaDaIlha(ctx, data.lagoa, ilha);
     const jogo: Jogo = { ficha: this.ficha, household };
     this.interiores = new Interiores(ctx, jogo, c);
     for (const s of this.lista) {
@@ -69,6 +75,7 @@ export class Servicos {
     this.interiores.update(dt, horas);
     this.bicos.update(this.interiores.dentro);
     this.taxi.update(dt);
+    this.barcos.update();
     this.guia.update(this.c.camera.position);
     if (!this.interiores.dentro) this.abertas.update(dt, this.c.camera.position, this.c.dayNight.daylight);
   }

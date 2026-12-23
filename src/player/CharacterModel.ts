@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { formaDe, pinturaDe } from './aparencia';
 import { IMAGEM, JUNTA as J, corpo } from './corpo';
 import { pinta, type Estampa } from './roupa';
 
@@ -197,37 +198,11 @@ export class CharacterModel {
 
   setOutfit(o: Outfit): void {
     this.outfit = o;
-    const { look } = this;
-    const mulher = !!look.mulher;
-    const manga = !o.shirtless && o.estampa !== 'regata';
-    this.mesh.geometry = corpo({
-      mulher,
-      barriga: !!look.belly,
-      saia: !!o.saia,
-      calca: !!o.calca && !o.saia,
-      manga,
-      cabeca: o.cap && (o.touca || !look.semBone) ? (o.touca ? 'touca' : 'bone') : mulher ? (look.solto ? 'solto' : 'coque') : 'curto',
-    });
+    const look = { ...this.look, outfit: o };
+    this.mesh.geometry = corpo(formaDe(look));
     const c = this.tela.getContext('2d')!;
     c.setTransform(this.nitidez, 0, 0, this.nitidez, 0, 0);
-    pinta(c, {
-      pele: look.skin,
-      cabelo: look.hair,
-      corte: look.corte,
-      mulher,
-      bigode: !!look.mustache,
-      idosa: !!look.idosa,
-      camisa: o.shirt,
-      detalhe: o.stripe,
-      baixo: o.shorts,
-      estampa: o.shirtless ? 'pele' : (o.estampa ?? 'faixa'),
-      numero: o.numero ?? '',
-      manga,
-      saia: !!o.saia,
-      calca: !!o.calca && !o.saia,
-      bone: o.cap,
-      chinelo: o.touca ? (o.sandal ?? '#1d1d1d') : (look.calcado ?? o.sandal ?? '#f2d21b'),
-    });
+    pinta(c, pinturaDe(look));
     this.mesh.material.map!.needsUpdate = true;
   }
 
@@ -252,6 +227,16 @@ export class CharacterModel {
   vira(look: Look): void {
     this.look = look;
     this.setOutfit(look.outfit);
+  }
+
+  /** Onde cada osso está agora, a partir da pose em pé: 3 linhas de 4 números por osso (para a gente da rua). */
+  medeOssos(saida: Float32Array, em: number): void {
+    this.group.updateMatrixWorld(true);
+    const m = new THREE.Matrix4();
+    this.ossos.forEach((b, i) => {
+      const e = m.multiplyMatrices(b.matrixWorld, this.mesh.skeleton.boneInverses[i]).elements;
+      for (let l = 0; l < 3; l++) saida.set([e[l], e[l + 4], e[l + 8], e[l + 12]], em + (i * 3 + l) * 4);
+    });
   }
 
   // ------------------------------------------------------------- poses
@@ -304,6 +289,15 @@ export class CharacterModel {
     this.spine.rotation.y += y * 0.25;
     this.head.rotation.x += x;
     this.head.rotation.y += y * 0.75;
+  }
+
+  /** Metros por volta completa do passo nesta velocidade. */
+  passada(v: number): number {
+    const corre = THREE.MathUtils.smoothstep(v, 2.8, 4.6);
+    return (1.76 * Math.sin(Math.min(0.6, 0.12 + 0.25 * v) * (1 - 0.06 * corre))) / (0.6 - 0.3 * corre);
+  }
+  get faseDoPasso(): number {
+    return this.fase;
   }
 
   /** Anda sozinho no passo de 1,4 m/s (NPCs). `t` em segundos. */

@@ -62,6 +62,8 @@ export class Vehicle {
   heading: number;
   /** Velocidade ao longo da frente (m/s; negativo = ré). */
   speed = 0;
+  /** Tem dono (barco de aluguel): o que dá para fazer com ele enquanto não é do jogador; null se já pode usar. */
+  tranca: (() => Action[] | null) | null = null;
   protected vel = new THREE.Vector3();
   protected vy = 0;
   protected steer = 0;
@@ -161,6 +163,8 @@ export class Vehicle {
         if (this.cena) return [];
         if (this.driven) return this.acoesDirigindo(sai);
         if (ctx.player.anchor) return [];
+        const preso = this.tranca?.();
+        if (preso) return preso;
         return this.parado() ? [{ label: verb, run: () => this.entra() }] : [];
       },
     });

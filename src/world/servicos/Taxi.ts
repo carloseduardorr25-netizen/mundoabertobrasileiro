@@ -8,7 +8,7 @@ import { sorteia } from '../comercio/util';
 import type { CityData } from '../city/CityData';
 import type { CtxServico } from './Planta';
 import { metros, type Guia } from './Bicos';
-import type { Servico } from './dados';
+import { ILHA, type Servico } from './dados';
 
 const NOMES: [string, 'senhor' | 'senhora' | 'moça' | 'rapaz'][] = [
   ['Dona Zefa', 'senhora'], ['Seu Raimundo', 'senhor'], ['Jéssica', 'moça'], ['Wellington', 'rapaz'], ['Dona Lourdes', 'senhora'], ['Seu Tarcísio', 'senhor'], ['Rayane', 'moça'], ['Cleiton', 'rapaz'],
@@ -18,8 +18,6 @@ const DESTINOS = ['hospital', 'terminal', 'supermercado', 'igreja', 'hotel', 'sh
 /** Bandeirada, preço por km e o que se perde do troco a cada batida (centavos). */
 const BANDEIRADA = 280;
 const POR_KM = 420;
-/** O piso da calçada é desenhado um pouco acima do relevo. */
-const PISO = 0.06;
 
 type Fase = 'livre' | 'espera' | 'embarca' | 'leva' | 'desce';
 
@@ -72,7 +70,7 @@ export class Taxi {
       const v = data.viaAt(px, pz);
       if (!v || v.via.pedestre || !v.via.calcada || v.via.pista < 5) continue;
       if (v.d < v.via.pista / 2 + 0.4 || v.d > v.via.largura / 2 - 0.3 || data.onCarriageway(px, pz)) continue;
-      return new THREE.Vector3(px, data.heightAt(px, pz) + PISO, pz);
+      return new THREE.Vector3(px, data.pisoEm(px, pz), pz);
     }
     return null;
   }
@@ -128,7 +126,7 @@ export class Taxi {
       const l = d.length();
       if (l < 0.25) return true;
       g!.position.addScaledVector(d.divideScalar(l), Math.min(l, 1.7 * dt));
-      g!.position.y = Math.max(this.m.data.heightAt(g!.position.x, g!.position.z) + PISO, g!.position.y - dt);
+      g!.position.y = Math.max(this.m.data.pisoEm(g!.position.x, g!.position.z), g!.position.y - dt);
       g!.rotation.y = Math.atan2(d.x, d.z);
       this.pessoa!.pose('anda', dt, () => this.pessoa!.walk(this.t));
       return false;
@@ -186,7 +184,7 @@ export class Taxi {
     const { ctx } = this;
     const perto = this.m.lista.filter((s) => {
       const d = Math.hypot(s.x - c.position.x, s.z - c.position.z);
-      return DESTINOS.includes(s.tipo) && s.regiao !== 'ilha' && d > 260 && d < 1100;
+      return DESTINOS.includes(s.tipo) && s.id !== ILHA && d > 260 && d < 1100;
     });
     let achou: THREE.Vector3 | null = null;
     for (let k = 0; k < 12 && !achou && perto.length; k++) {
@@ -223,7 +221,7 @@ export class Taxi {
     const g = this.pessoa!.group;
     const l = c.left();
     ctx.b.scene.add(g);
-    g.position.set(c.position.x - l.x * 1.3, this.m.data.heightAt(c.position.x, c.position.z) + PISO, c.position.z - l.z * 1.3);
+    g.position.set(c.position.x - l.x * 1.3, this.m.data.pisoEm(c.position.x, c.position.z), c.position.z - l.z * 1.3);
     this.fase = 'desce';
     this.t = 0;
     this.m.guia.aponta(null);

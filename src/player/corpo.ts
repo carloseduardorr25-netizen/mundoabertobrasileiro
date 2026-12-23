@@ -59,6 +59,9 @@ interface Anel {
   v?: number;
 }
 
+/** Quanto simplificar o que está sendo montado. */
+let nivel: 0 | 1 | 2 = 0;
+
 class Malha {
   pos: number[] = [];
   nor: number[] = [];
@@ -97,6 +100,13 @@ class Malha {
    * para outro lugar. A costura fica atrás.
    */
   tubo(aneis: Anel[], lados: number, r: Regiao, op: { e?: number; gira?: (p: THREE.Vector3) => THREE.Vector3; faixa?: readonly [number, number]; tampas?: boolean } = {}): void {
+    if (nivel) {
+      if (Math.max(...aneis.map((a) => a.rx)) < 0.014 && lados <= 4) return; // (o polegar some)
+      lados = nivel === 1 ? Math.max(5, Math.round(lados * 0.62)) : Math.max(4, Math.round(lados * 0.42));
+      // anéis do meio que quase não mudam o contorno
+      const n = aneis.length;
+      if (n > 4) aneis = aneis.filter((a, i) => i === 0 || i === n - 1 || a.v !== undefined || (nivel === 1 ? n < 8 || i % 3 !== 1 : i % 2 === 0));
+    }
     const e = 2 / (op.e ?? 2);
     const gira = op.gira ?? ((p) => p);
     const s = (v: number) => Math.sign(v) * Math.abs(v) ** e;
@@ -229,10 +239,16 @@ function cabelao(m: Malha, solto: boolean): void {
 
 const cache = new Map<string, THREE.BufferGeometry>();
 
-export function corpo(f: Forma): THREE.BufferGeometry {
-  const chave = JSON.stringify(f);
+/** `leve`: 1 tem metade dos triângulos e 2 um quarto (para a gente da rua, vista de longe). */
+export function corpo(f: Forma, leve: 0 | 1 | 2 = 0): THREE.BufferGeometry {
+  const chave = JSON.stringify(f) + leve;
   let g = cache.get(chave);
-  if (!g) cache.set(chave, (g = monta(f)));
+  if (!g) {
+    nivel = leve;
+    g = monta(f);
+    nivel = 0;
+    cache.set(chave, g);
+  }
   return g;
 }
 

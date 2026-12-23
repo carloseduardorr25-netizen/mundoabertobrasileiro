@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Builder } from '../Builder';
 import { Kit } from '../Kit';
-import { muralTexture, signTexture } from '../textures';
+import { muralTexture, plaqueTexture, signTexture } from '../textures';
 import type { City } from './City';
 import type { Pier } from './CityData';
 import type { Lampada } from './luz';
@@ -183,6 +183,49 @@ export class Lagoa {
     }
   }
 
+  /** A barraca de quem aluga os barcos: guarda-sol, mesinha com os coletes e a tábua de preços. */
+  private barraca(b: Builder, k: Kit, P: (s: number, t: number, y: number) => V3, h: number, city: City, ang: number): void {
+    const { pb } = k;
+    const [px, , pz] = P(-2.1, -(h + 3.9), 0);
+    const chao = city.data.heightAt(px, pz);
+    const Q = (s: number, t: number, y: number) => P(-2.1 + s, -(h + 3.9) + t, chao + y);
+    k.haste('liso', Q(0, 0, -0.1), Q(0, 0, 2.55), 0.03, BRANCO);
+    const cores = [cor('#d8352a'), cor('#f4efe2')];
+    const n = 10;
+    pb.mat('liso');
+    pb.origin(px, chao + 2, pz, 1, 0);
+    for (let i = 0; i < n; i++) {
+      const [a, e] = [(i / n) * Math.PI * 2, ((i + 1) / n) * Math.PI * 2];
+      const [A, E, C] = [Q(Math.cos(a) * 1.5, Math.sin(a) * 1.5, 2.12), Q(Math.cos(e) * 1.5, Math.sin(e) * 1.5, 2.12), Q(0, 0, 2.6)];
+      pb.tri(A, E, C, cores[i % 2], 0, [0, 1, 0]);
+      const f = (q: V3): V3 => [q[0], q[1] - 0.02, q[2]];
+      pb.tri(f(A), f(E), f(C), cores[i % 2], 0, [0, -1, 0], 0.7);
+      const m = (q: V3): V3 => [q[0], q[1] - 0.16, q[2]];
+      pb.quad(m(A), m(E), E, A, cores[(i + 1) % 2], 0, [Math.cos(a), 0, Math.sin(a)]);
+      pb.quad(m(A), m(E), E, A, cores[(i + 1) % 2], 0, [-Math.cos(a), 0, -Math.sin(a)], 0.7);
+    }
+    const caixa = (tam: [number, number, number], s: number, t: number, y: number, c: THREE.Color, colide = false) => {
+      const q = Q(s, t, y);
+      k.caixa('tabua', tam, q, c, { ang, colide, baixo: true });
+    };
+    // mesinha com os coletes salva-vidas em cima
+    caixa([1.1, 0.05, 0.6], 0.5, 0, 0.7, MADEIRA_CLARA);
+    for (const [s, t] of [[0.28, -0.48], [0.72, -0.48], [0.28, 0.48], [0.72, 0.48]]) k.haste('liso', Q(s, t, 0), Q(s, t, 0.7), 0.025, MADEIRA_ESCURA);
+    b.physics.addStaticBox([1.1, 0.8, 0.6], [Q(0.5, 0, 0)[0], chao + 0.4, Q(0.5, 0, 0)[2]], Math.PI / 2 - ang);
+    for (let i = 0; i < 3; i++) k.caixa('liso', [0.32, 0.09, 0.42], Q(0.5, -0.2 + i * 0.03, 0.75 + i * 0.09), cor(i % 2 ? '#f2b21a' : '#f0641e'), { ang, colide: false });
+    k.caixa('liso', [0.2, 0.12, 0.14], Q(0.5, 0.32, 0.75), cor('#3a7a4a'), { ang, colide: false });
+    // remos encostados e a tábua de preços
+    for (const t of [-1.25, -1.4]) {
+      k.haste('liso', Q(0.9, t, 0), Q(0.7, t * 0.9, 1.9), 0.022, MADEIRA_CLARA);
+      k.caixa('liso', [0.16, 0.5, 0.03], Q(0.72, t * 0.9, 1.75), cor('#1f6db0'), { ang, colide: false });
+    }
+    const placa = plaqueTexture(['ALUGUEL DE BARCOS', '3 horas:', 'Pedalinho  R$ 3,00', 'Barquinho  R$ 4,00', 'Jet ski  R$ 12,00', 'Lancha  R$ 15,00'], '#f4e7c3', '#1c3f6e');
+    const [tx, , tz] = Q(-0.62, 0.05, 0);
+    b.plane(1.05, 0.8, [tx, chao + 1.42, tz], placa, undefined, Math.atan2(-(P(1, 0, 0)[0] - P(0, 0, 0)[0]), -(P(1, 0, 0)[2] - P(0, 0, 0)[2])));
+    caixa([1.13, 0.88, 0.04], -0.56, 0.05, 0.98, MADEIRA_ESCURA);
+    for (const t of [-0.5, 0.6]) k.haste('liso', Q(-0.55, t, 0), Q(-0.55, t, 1.9), 0.025, MADEIRA_ESCURA);
+  }
+
   /** Estrado de tábuas sobre estacas, com a ponta em T onde os barcos vão encostar. */
   private pier(b: Builder, k: Kit, p: Pier, city: City): void {
     const { x, z, dx, dz, comp, larg, teLarg, teComp, y } = p;
@@ -253,6 +296,7 @@ export class Lagoa {
       k.caixa('liso', [0.24, 0.14, 0.44], [l[0], y + 3.0, l[2]], COL.lampada, { ang, colide: false, baixo: true, glow: 1 });
       this.lampadas.push({ x: l[0], z: l[2], r: 13, k: 1 });
     }
+    if (p.id === 'cais') this.barraca(b, k, P, h, city, ang);
     // placa na entrada, virada para quem chega por terra
     const [ex, , ez] = P(-0.4, h + 0.9, 0);
     const chao = city.data.heightAt(ex, ez);

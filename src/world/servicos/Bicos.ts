@@ -4,14 +4,13 @@ import type { Garage } from '../../vehicles/Vehicle';
 import type { BigMap } from '../../ui/BigMap';
 import type { Minimap } from '../../ui/Minimap';
 import type { CityData } from '../city/CityData';
-import { MURO_REC } from '../city/muros';
-import { casasComPorta } from '../city/portas';
+import { casasComPorta, frenteDaCasa } from '../city/portas';
 import type { Interactable } from '../../interaction/Interaction';
 import type { Opcao } from '../../ui/Escolha';
 import { ocupado, sorteia } from '../comercio/util';
 import type { CtxServico, Planta } from './Planta';
 import type { Ficha } from './plantas';
-import type { Servico } from './dados';
+import { ILHA, type Servico } from './dados';
 
 /** Carregar coisas dentro do serviço: [o que se faz, o que se leva, viagens, diária em centavos, jeito do volume]. */
 const CARGA: Record<string, [string, string, number, number, Volume]> = {
@@ -75,6 +74,8 @@ const ENTREGA: Record<string, TipoDeEntrega[]> = {
     { nome: 'Entregar água', oque: 'o garrafão', paradas: 4, paga: 200, veiculo: 'motoAgua' },
   ],
 };
+/** O atacado não entrega nas casas, e da ilha não se vai a pé. */
+const SEM_ENTREGA = new Set([92, ILHA]);
 /** Minutos do jogo por parada para ganhar gorjeta, e até quando a entrega vale. */
 const RAPIDO = 40;
 const VALE = 6 * 60;
@@ -184,7 +185,7 @@ export class Bicos {
 
   /** Este serviço costuma dar trabalho? */
   tem(s: Servico): boolean {
-    return !!CARGA[s.tipo] || (!!ENTREGA[s.tipo] && s.id !== 92);
+    return !!CARGA[s.tipo] || (!!ENTREGA[s.tipo] && !SEM_ENTREGA.has(s.id));
   }
 
   /** O que o dono oferece agora. */
@@ -209,7 +210,7 @@ export class Bicos {
       });
     }
     for (const [k, def] of (ENTREGA[s.tipo] ?? []).entries()) {
-      if (s.id === 92) break;
+      if (SEM_ENTREGA.has(s.id)) break;
       const chave = `e${s.id}${k || ''}`;
       const feito = ficha.bicos[chave] === hoje;
       const v = def.veiculo ? this.m.garage.list.find((q) => q.id === def.veiculo) : null;
@@ -276,36 +277,6 @@ export class Bicos {
 
   // ------------------------------------------------------------ pela cidade
 
-  /** Onde dá para entregar numa casa: na porta, ou no portão quando há muro no caminho. */
-  private naPorta(c: { x: number; z: number; ang: number; piso: number; porta: { x: number; z: number } }): THREE.Vector3 | null {
-    const { data } = this.m;
-    const [n, s] = [Math.cos(c.ang), Math.sin(c.ang)];
-    let sai = 0.9;
-    const bx = Math.floor((c.x + data.ox) / data.blockSize);
-    const bz = Math.floor((c.z + data.oz) / data.blockSize);
-    const [ox, oz] = data.blockOrigin(bx, bz);
-    const muros = data.blocks.get(`${bx},${bz}`)?.props?.muros ?? [];
-    for (let k = 0; k + MURO_REC <= muros.length; k += MURO_REC) {
-      const [ax, az, dx, dz] = [ox + muros[k] / 10, oz + muros[k + 1] / 10, (muros[k + 2] - muros[k]) / 10, (muros[k + 3] - muros[k + 1]) / 10];
-      // cruza a linha que sai da porta?
-      const det = n * -dz + s * dx;
-      if (Math.abs(det) < 1e-6) continue;
-      const [ex, ez] = [ax - c.porta.x, az - c.porta.z];
-      const t = (ex * -dz + ez * dx) / det;
-      const u = (n * ez - s * ex) / det;
-      if (t > 0 && t < 9 && u > -0.05 && u < 1.05) sai = Math.max(sai, t + 0.9);
-    }
-    const [x, z] = [c.porta.x + n * sai, c.porta.z + s * sai];
-    if (data.outside(x, z, 6) || data.waterLevelAt(x, z) !== null) return null;
-    // tem de ter rua ou calçada ali na frente
-    let rua = false;
-    for (let k = 0; k <= 7 && !rua; k++) rua = !!data.viaAt(x + n * k, z + s * k);
-    if (!rua) return null;
-    const chao = data.heightAt(x, z);
-    if (sai < 1.2 && Math.abs(c.piso - chao) > 0.9) return null;
-    return new THREE.Vector3(x, sai < 1.2 ? Math.max(c.piso, chao) : chao, z);
-  }
-
   private entrega(s: Servico, def: TipoDeEntrega, chave: string): void {
     const { ctx } = this;
     const { data, ficha } = this.m;
@@ -331,8 +302,9 @@ export class Bicos {
         const d = Math.hypot(c.x - ali.x, c.z - ali.z);
         // paradas em roda, sem cruzar o bairro a cada uma
         if (d < 45 || d > (def.veiculo ? 340 : 210) * (1 + q / 90)) continue;
-        const pos = this.naPorta(c);
-        if (!pos) continue;
+        const f = frenteDaCasa(data, c);
+        if (!f) continue;
+        const pos = new THREE.Vector3(f.x, f.y, f.z);
         paradas.push({ pos, nome: 'a casa marcada' });
         ali = pos;
       }
