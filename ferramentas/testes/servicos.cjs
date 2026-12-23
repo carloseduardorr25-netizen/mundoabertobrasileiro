@@ -1,6 +1,7 @@
 // Serviços da cidade: entra em cada um, confere o chão, as coisas de usar e o espaço para andar, e sai para a calçada.
-// Depois (parte "rua") a feira, o racha, o posto, o terminal, o horário de fechar, o aluguel de barco e os moradores.
-// uso: node servicos.cjs 1/6 (até 6/6, um de cada vez: dois juntos se atrapalham; uns 50 s cada) | node servicos.cjs rua
+// Depois (parte "caminho") a ida a pé de cada porta até a rua, e (parte "rua") a feira, o racha, o posto, o terminal,
+// o horário de fechar e os moradores.
+// uso: node servicos.cjs 1/6 (até 6/6, um de cada vez: dois juntos se atrapalham; uns 50 s cada) | node servicos.cjs caminho | node servicos.cjs rua
 const { chromium } = require('playwright');
 (async () => {
   const qual = process.argv[2] || '1/1';
@@ -23,7 +24,7 @@ const { chromium } = require('playwright');
       else setTimeout(() => q(performance.now()), 0);
       return 0;
     };
-    await new Promise((r) => setTimeout(r, 500));
+    for (let i = 0; i < 300 && !quadro; i++) await new Promise((r) => setTimeout(r, 100));
     g.renderer.render = () => {};
     g.needs.update = () => {};
     // (o jogo só deixa entrar ou sair de novo uns 2 s depois: o relógio do navegador adianta junto)
@@ -45,7 +46,7 @@ const { chromium } = require('playwright');
   let ruim = 0;
   const diz = (nome, ok, x = '') => { if (!ok) ruim++; console.log(ok ? 'OK    ' : 'FALHA ', nome, typeof x === 'string' ? x : JSON.stringify(x)); };
 
-  if (qual !== 'rua') {
+  if (qual.includes('/')) {
     // (só importa o interior e a calçada: os carros e os moradores ficam parados, e a cidade se monta mais devagar)
     await page.evaluate(() => { const g = window.__game; g.traffic.update = g.onibus.update = g.moradores.update = () => {}; const u = g.city.update.bind(g.city); let n = 0; g.city.update = (...a) => { if (n++ % 15 === 0) u(...a); }; });
     const [parte, partes] = qual.split('/').map(Number);
@@ -128,7 +129,7 @@ const { chromium } = require('playwright');
       if (process.env.TEMPO) console.log(id, r.nome, r.portas, 'portas', ((Date.now() - antes) / 1000).toFixed(1), 's');
     }
     console.log(`${meus.length} serviços, ${portas} portas, ${tipos.size} tipos; com problema: ${ruim}`);
-  } else {
+  } else if (qual === 'caminho') {
     diz('da porta de cada serviço há um caminho a pé até a rua', ...(await page.evaluate(async () => {
       const g = window.__game, F = g.physics, D = g.cityData, R = [];
       const bola = new F.R.Capsule(0.45, 0.24);
@@ -167,6 +168,7 @@ const { chromium } = require('playwright');
       }
       return [!R.length, `${quantos} serviços ${R.join(', ')}`];
     })));
+  } else {
     for (const [nome, fn] of [
       ['fecha com gente dentro', async () => {
         const g = window.__game, P = g.servicos.interiores;
