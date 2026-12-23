@@ -763,8 +763,9 @@ async function start(): Promise<void> {
     const p = player.root.position;
     flyK += (THREE.MathUtils.clamp(alt / 120, 0, 1) - flyK) * Math.min(1, dt * 2);
     if (flyK < 0.002) flyK = 0;
-    dayNight.fogFar = fogFar + flyK * (FLY_FOG - fogFar);
-    city.opts.loadRadius = baseLoad + flyK * (FLY_LOAD - baseLoad);
+    // (o helicóptero também pesa no desenho: no celular a neblina fica um pouco mais perto)
+    dayNight.fogFar = fogFar + flyK * ((touch && drv ? 455 : FLY_FOG) - fogFar);
+    city.opts.loadRadius = baseLoad + flyK * ((touch && drv ? 505 : FLY_LOAD) - baseLoad);
     const far = dayNight.fogFar + 40;
     if (Math.abs(camera.far - far) > 1 || (flyK === 0 && camera.far !== far)) {
       camera.far = far;

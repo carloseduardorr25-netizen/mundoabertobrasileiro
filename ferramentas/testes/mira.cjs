@@ -45,9 +45,16 @@ const { chromium } = require('playwright');
       const r = await E(async (i) => {
         const g = window.__game, it = g.ix.list[i], V = g.player.position.constructor;
         if (g.player.anchor) g.player.standUp();
-        if (it.actions().length === 0 && !/Fusquete|Cinquentinha|Magrela|Motor|Porta-malas|Bicicleta/i.test(it.name)) return { fora: true };
+        if (it.actions().length === 0 && !/Fusquete|Cinquentinha|Magrela|Motor|Porta-malas|Bicicleta|Pedalinho|Barquinho|Lancha|Jet ski|Helicóptero/i.test(it.name)) return { fora: true };
         const raio = it.radius ?? 1.3, tentou = [];
         g.city.prime(it.pos.x, it.pos.z);
+        g.physics.step();
+        // (nos barcos, o ponto acompanha quem está no cais)
+        if (/Pedalinho|Barquinho|Lancha|Jet ski/.test(it.name)) {
+          g.player.teleport(new V(749.3, -7.7, 509.3));
+          await window.__quadro();
+          await window.__quadro();
+        }
         for (const d of [0.75, 1.0, 1.25, raio]) {
           for (let k = 0; k < 8; k++) {
             const a = (k * Math.PI) / 4, x = it.pos.x + Math.sin(a) * d, z = it.pos.z + Math.cos(a) * d;

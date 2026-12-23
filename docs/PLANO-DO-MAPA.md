@@ -1,7 +1,7 @@
 # Bairro Real: plano do mapa
 
 > Documento de planejamento do mapa novo, feito a partir da imagem de referência "Bairro 2000 – Mapa Completo – Versão 2.0".
-> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1, 2 e 3a prontas. Da 3b estão aprovados os 3 primeiros veículos, a tela mais limpa com a mira, o grupo 1 (8 de duas rodas) e o grupo 2 (6 carros); o grupo 3 (7 grandes) está pronto e espera aprovação.**
+> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1, 2 e 3a prontas. Da 3b estão aprovados os 3 primeiros veículos, a tela mais limpa com a mira, o grupo 1 (8 de duas rodas), o grupo 2 (6 carros) e o grupo 3 (7 grandes); o grupo 4 (água e ar, 5 veículos) está pronto e espera aprovação.**
 
 O plano tem duas partes:
 
@@ -333,7 +333,7 @@ O teste `limite.cjs` mede mais 40 ruas espalhadas pela cidade, e nenhuma passa d
 | 1 | Terreno e ruas | Pronta e revisada |
 | 2 | Lotes, casas, árvores e postes | Pronta e revisada |
 | 3a | Casa, bodega, padaria e lojas dentro da Vila Nova | Pronta |
-| **3b** | **28 veículos feitos em código** | **24 prontos, 17 deles aprovados; falta o grupo 4 (água e ar)** |
+| **3b** | **29 veículos feitos em código** | **Os 29 prontos, 24 deles aprovados; o grupo 4 (água e ar) espera aprovação** |
 | 4 | Varandas e letreiros | |
 | 5 | Trânsito e ônibus | |
 | 6 | Serviços e moradores | |
@@ -405,9 +405,9 @@ O que foi feito:
 
 Ficam para depois: jogar de verdade nas máquinas e nos computadores, e emprego nessas lojas.
 
-### 3b. Os 28 veículos
+### 3b. Os 29 veículos
 
-A lista de 23 tinha 22 nomes. Com um caminhão a mais, os 3 barcos, o helicóptero e o táxi, são 28.
+A lista de 23 tinha 22 nomes. Com um caminhão a mais, os 3 barcos, o helicóptero, o táxi e o jet ski, são 29.
 
 | # | Veículo | Nome no jogo (ideia) | O que faz | Como consegue |
 |---|---|---|---|---|
@@ -434,11 +434,12 @@ A lista de 23 tinha 22 nomes. Com um caminhão a mais, os 3 barcos, o helicópte
 | 21 | Ônibus escolar | Escolar | Leva os alunos | Trabalho |
 | 22 | Ônibus urbano | Circular | Linha com paradas | Trabalho ou passagem |
 | 23 | Carreta Furacão 2000 | Carreta Vendaval 2000 | Música e gente dançando | Evento especial |
-| 24 | Pedalinho | Pedalinho | Lagoa e ilha | Aluguel no cais |
+| 24 | Pedalinho | Pedalinho Cisne | Lagoa e ilha | Aluguel no cais |
 | 25 | Barquinho | Barquinho | Lagoa e ilha | Aluguel no cais |
-| 26 | Lancha | Lancha | Lagoa e ilha, mais rápida | Compra ou aluguel |
-| 27 | Helicóptero | Helicóptero | Voa pela cidade e pousa na ilha | No alto de um prédio |
+| 26 | Lancha | Lancha Foquinha | Lagoa e ilha, mais rápida | Compra ou aluguel |
+| 27 | Helicóptero | Helicóptero Esquilinho | Voa pela cidade e pousa na rua, em laje e na ilha | No alto do hospital |
 | 28 | Táxi amarelo e branco dos anos 2000 (sedã tipo Santana) | Táxi Santino | Leva passageiros com o taxímetro; também dá para pegar um e ser levado | Trabalho ou passagem |
+| 29 | Jet ski | Jet ski Siri-Dú | Lagoa e ilha, o mais ligeiro da água | Aluguel no cais |
 
 Os nomes, os preços e o jeito de conseguir são ideias: dá para mudar tudo antes de fazer cada um.
 
@@ -449,10 +450,10 @@ Os nomes, os preços e o jeito de conseguir são ideias: dá para mudar tudo ant
 | Teste | Magrela, Cinquentinha, Fusquete | Aprovados |
 | 1. Duas rodas | Magrela 18, Magrela Motor, Popinha 100, Titânia 125, Titânia 150, Trovão 300, Moto do Gás, Moto da Água | Aprovadas |
 | 2. Carros | Unico, Kombosa, Opalino 67, Golaço Bolinha, Táxi Santino, Viatura | Aprovados |
-| 3. Grandes | Ambulância, Bombeiros, HT 100, HT 1600, Escolar, Circular, Carreta Vendaval | Prontos, esperando aprovação |
-| 4. Água e ar | Pedalinho, Barquinho, Lancha, Helicóptero | A fazer |
+| 3. Grandes | Ambulância, Bombeiros, HT 100, HT 1600, Escolar, Circular, Carreta Vendaval | Aprovados |
+| 4. Água e ar | Pedalinho, Barquinho, Lancha, Jet ski, Helicóptero | Prontos, esperando aprovação |
 
-Nesta etapa eles ficam prontos para dirigir e abrir. Os trabalhos (táxi, entregas, bombeiros) vêm depois dos 25.
+Nesta etapa eles ficam prontos para dirigir e abrir. Os trabalhos (táxi, entregas, bombeiros) vêm depois, agora que os 29 estão prontos.
 
 **Grupo 1: onde estão e o que mudou**
 
@@ -483,6 +484,19 @@ Nesta etapa eles ficam prontos para dirigir e abrir. Os trabalhos (táxi, entreg
 - No celular, com os sete parados, o pior ponto medido no terreno dá 95 desenhos e 286 mil triângulos.
 - O `patio.cjs` tira cada um do terreno pelo portão, entra na avenida e dá ré.
 - Ainda não há gente dançando na Carreta, alunos no Escolar nem jato de água: vêm com os trabalhos e eventos.
+
+**Grupo 4: onde estão e o que mudou**
+
+- Os quatro da água esperam amarrados na ponta do Cais da Lagoa, na margem norte da Lagoa da Messejana. Dali dá para ir até o Píer da Ilha, onde fica o restaurante.
+- Na água o barco escorrega na curva, demora a parar, balança e levanta o bico ao correr. Deixa rastro de espuma, e cada um tem a sua velocidade: pedalinho 8 km/h, barquinho 22, lancha 60 e jet ski 68.
+- O pedalinho anda na força da perna (cansa e dá sede). Nos outros, o motor de popa ou o jato vira com o guidão, o cabo ou o volante.
+- Para descer é preciso encostar no cais, no píer ou na margem rasa. O barco não sobe no seco.
+- O helicóptero espera no heliponto do alto do hospital, na Av. Quinze de Novembro. Um elevador na calçada leva até a laje e traz de volta. O segundo heliponto fica no gramado da ilha.
+- Para voar: a hélice leva uns 4 segundos para pegar força; Espaço sobe, Shift desce, e sem mexer em nada ele fica parado no ar. O botão de usar vira Pousar, e ele desce sozinho. Pousa na rua, em laje, no campo e na ilha; na água e em chão torto, não. Só dá para sair no chão.
+- O helicóptero para antes de encostar a hélice numa parede, sobe até 160 m e, de noite, ilumina o chão embaixo dele.
+- O jogo salva dentro do barco e no ar, e volta do mesmo jeito.
+- No celular, o pior ponto medido no cais dá 116 desenhos e 256 mil triângulos; voando sobre o bairro mais cheio, 83 desenhos e 288 mil.
+- O `agua-ar.cjs` testa os cinco. O aluguel e a compra dos barcos vêm com os serviços (Entrega 6).
 
 **Teste de estilo (aprovado): Magrela, Cinquentinha e Fusquete**
 

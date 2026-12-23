@@ -7,6 +7,7 @@ import { escuroNaAgua, Espuma } from './Espuma';
 import { Vehicle, type VehicleOpts } from './Vehicle';
 import type { Navega } from './catalogo';
 import type { Estado } from './oficina/ficha';
+import { REFLEXO } from './oficina/pintura';
 
 /**
  * Pedalinho, barquinho, lancha e jet ski. A origem fica no nível da água. O empurrão vai para onde
@@ -28,7 +29,7 @@ export class Barco extends Vehicle {
   private helicePos = 0;
   private som: LoopSound;
   private espuma: Espuma;
-  private escuro: THREE.Mesh;
+  private escuro: ReturnType<typeof escuroNaAgua>;
   /** Onde a pessoa sobe ou desce agora: lado e lugar no casco (z). */
   private vaga: { s: 1 | -1; z: number } | null = null;
   private avisou = 0;
@@ -277,6 +278,8 @@ export class Barco extends Vehicle {
     this.group.rotation.set(-this.bico + onda * 0.75 * Math.sin(t * 1.05 + 1) + plana * 0.008 * Math.sin(t * 8.3), this.heading, this.deita + peso + onda * 1.2 * Math.sin(t * 0.83), 'YXZ');
     this.escuro.position.set(p.x, this.nivel + 0.015, p.z);
     this.escuro.rotation.y = this.heading;
+    // (de noite a água já é quase preta)
+    this.escuro.material.color.setScalar(REFLEXO.uDia.value ** 2);
     // (planando o casco sai quase todo da água)
     this.escuro.scale.set(1 - 0.12 * plana, 1, 1 - 0.3 * plana);
     this.escuro.position.addScaledVector(this.forward(), -0.3 * plana * this.spec.half[2]);

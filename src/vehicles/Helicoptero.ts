@@ -361,8 +361,14 @@ export class Helicoptero extends Vehicle {
     super.farol();
     const f = this.forward();
     const p = this.position;
-    LUZ.farolP.value.set(p.x + f.x * 1.4, p.y + 0.6, p.z + f.z * 1.4, LUZ.farolP.value.w * (this.forca > 0.3 ? 1.6 : 0));
-    LUZ.farolD.value.set(f.x * 0.75, -0.66, f.z * 0.75).normalize();
+    const d = LUZ.farolD.value.set(f.x * 0.6, -0.8, f.z * 0.6);
+    // a luz do jogo alcança 30 m: mais alto que isso, ela "nasce" no meio do caminho e o círculo continua no chão
+    const alto = Math.max(0, p.y - this.chao);
+    const anda = Math.max(0, alto / 0.8 - 11);
+    LUZ.farolP.value.set(p.x + f.x * 1.4, p.y + 0.6, p.z + f.z * 1.4, LUZ.farolP.value.w * (this.forca > 0.3 ? 1.8 * THREE.MathUtils.clamp(1.6 - alto / 60, 0, 1) : 0));
+    LUZ.farolP.value.x += d.x * anda;
+    LUZ.farolP.value.y += d.y * anda;
+    LUZ.farolP.value.z += d.z * anda;
   }
 
   /** Por quem vem de fora: a porta fica na altura do peito. */

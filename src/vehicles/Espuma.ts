@@ -63,7 +63,7 @@ function contorno(g: CanvasRenderingContext2D, l: number, a: number, meiaL: numb
 
 const PX = 40;
 /** O escuro do casco na água (sombra e reflexo), um plano deitado um pouco maior que o barco. */
-export function escuroNaAgua(hx: number, hz: number): THREE.Mesh {
+export function escuroNaAgua(hx: number, hz: number): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
   const [l, a] = [(hx + 0.7) * 2, (hz + 0.7) * 2];
   const c = document.createElement('canvas');
   c.width = Math.round(l * PX);

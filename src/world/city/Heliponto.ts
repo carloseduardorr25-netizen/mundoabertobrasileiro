@@ -87,8 +87,8 @@ export class Heliponto {
     this.malhas.push({ m, x, z });
   }
 
-  /** O círculo amarelo, a beira branca e o H. */
-  private pintura(k: Kit, x: number, y: number, z: number, r: number): void {
+  /** O círculo amarelo, a beira branca e o H, com tinta que ainda aparece de noite. */
+  private pintura(k: Kit, x: number, y: number, z: number, r: number, brilho = 0.22): void {
     const pb = k.pb;
     pb.mat('laje');
     pb.origin(x, y, z, 1, 0);
@@ -96,22 +96,22 @@ export class Heliponto {
       const N = 40;
       for (let i = 0; i < N; i++) {
         const p = (raio: number, j: number): V3 => [x + Math.cos((j * 2 * Math.PI) / N) * raio, y + h, z + Math.sin((j * 2 * Math.PI) / N) * raio];
-        pb.quad(p(r0, i), p(r1, i), p(r1, i + 1), p(r0, i + 1), c, 0, [0, 1, 0]);
+        pb.quad(p(r0, i), p(r1, i), p(r1, i + 1), p(r0, i + 1), c, brilho, [0, 1, 0]);
       }
     };
     anel(r * 0.8, r * 0.88, AMARELO, 0.03);
     const e = r - 0.12;
     const w = 0.22;
-    k.laje('laje', x - e, z - e, x + e, z - e + w, y + 0.03, BRANCO);
-    k.laje('laje', x - e, z + e - w, x + e, z + e, y + 0.03, BRANCO);
-    k.laje('laje', x - e, z - e + w, x - e + w, z + e - w, y + 0.03, BRANCO);
-    k.laje('laje', x + e - w, z - e + w, x + e, z + e - w, y + 0.03, BRANCO);
+    k.laje('laje', x - e, z - e, x + e, z - e + w, y + 0.03, BRANCO, true, brilho);
+    k.laje('laje', x - e, z + e - w, x + e, z + e, y + 0.03, BRANCO, true, brilho);
+    k.laje('laje', x - e, z - e + w, x - e + w, z + e - w, y + 0.03, BRANCO, true, brilho);
+    k.laje('laje', x + e - w, z - e + w, x + e, z + e - w, y + 0.03, BRANCO, true, brilho);
     // H
     const hw = r * 0.24;
     const hh = r * 0.4;
     const t = r * 0.105;
-    for (const s of [-1, 1]) k.laje('laje', x + s * hw - t, z - hh, x + s * hw + t, z + hh, y + 0.035, BRANCO);
-    k.laje('laje', x - hw + t, z - t, x + hw - t, z + t, y + 0.035, BRANCO);
+    for (const s of [-1, 1]) k.laje('laje', x + s * hw - t, z - hh, x + s * hw + t, z + hh, y + 0.035, BRANCO, true, brilho);
+    k.laje('laje', x - hw + t, z - t, x + hw - t, z + t, y + 0.035, BRANCO, true, brilho);
   }
 
   /** Luzinha verde baixa na beira da pista. */

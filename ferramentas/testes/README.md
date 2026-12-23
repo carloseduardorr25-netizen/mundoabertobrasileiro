@@ -44,11 +44,12 @@ SAIDA=/tmp/fotos node vistas.cjs teste -150,100,60,0.6,-0.55,70
 | `quebra.cjs` | Triângulos na tela por tipo de objeto (casas, ruas, chão, veículos…) no celular | `node quebra.cjs start 0,125,2,0,-0.1,14` | — |
 | `vistas.cjs` | Prints em pontos dados (o boneco some), de dia ou de noite | `node vistas.cjs prefixo x,z,h,yaw,pitch,dist ... [--hora=21] [--celular]`; também `pontes`, `rotatorias`, `galerias` | — |
 | `rua.cjs` | Prints no meio de uma rua de cada região, olhando ao longo dela | `node rua.cjs prefixo vilanova:2 morro:3 centro:1 praia:0 [--hora=21] [--celular]` | — |
-| `voo.cjs` | Voo no computador: decolar, subir, pousar (terra, água, perto da casa) e o mapa grande | `node voo.cjs` | `erros []` |
+| `voo.cjs` | Voo no computador: decolar, subir, pousar (terra, água, perto da casa) e o mapa grande | `node voo.cjs voo` e `node voo.cjs mapa` ao mesmo tempo (uns 90 s) | `erros []` |
 | `voo-cel.cjs` | Voo e mapa no celular: botões, tocar no minimapa, pinça, marcar e voar até lá | `node voo-cel.cjs` | `erros []` |
 | `volta.cjs` | Teste rápido de cada veículo numa rua só: mãos e pés no lugar, entra e sai pelos dois lados, anda, freia, dá ré e dobra para os dois lados | `node volta.cjs todos 1/2` e `2/2` ao mesmo tempo (uns 30 s cada), `node volta.cjs trovao,motoGas` | todos `ok` |
 | `abrir.cjs` | Abre e fecha cada porta e cada tampa de cada carro com o personagem, confere se a mão acompanha, se tudo fecha andando, as sirenes, os letreiros e a festa da Carreta | `node abrir.cjs 1/2` e `2/2` ao mesmo tempo | `tudo certo` |
 | `patio.cjs` | Os sete grandes saem do terreno pelo portão, entram na avenida, param e dão ré; confere se nada prende e se o reboque da Carreta acompanha | `node patio.cjs 1/2` e `2/2` ao mesmo tempo (uns 20 s) | `tudo certo` |
+| `agua-ar.cjs` | Os quatro da água perto do cais (andar, frear, ré, dobrar, encostar no cais, descer na margem) e o helicóptero (subir, parar no ar, pousar na laje, na rua e na ilha, recusar a água, não encostar a hélice) | `node agua-ar.cjs pedalinho,barquinho,helicoptero` e `node agua-ar.cjs lancha,jetski` ao mesmo tempo (uns 60 s) | `tudo certo` |
 | `lados.cjs` | Entra e sai de cada veículo pelos dois lados, com as animações em tempo de jogo | `node lados.cjs celular`, `node lados.cjs computador car` (só um: `bike`, `car` ou `moto`) | todos `entrou: true saiu: true` |
 | `cenas.cjs` | Animações dos veículos: mão na maçaneta, no guidão e nas tampas, pausa, lugar apertado, salvar no meio, sair em lugar livre, tampas que batem andando | `node cenas.cjs entrar`, `node cenas.cjs tampas` | `tudo certo` |
 | `maos.cjs` | As mãos chegam ao guidão ou ao volante e os pés aos pedais, com a direção reta e virada | `node maos.cjs` | `tudo certo` |

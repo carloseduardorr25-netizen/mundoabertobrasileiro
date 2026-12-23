@@ -1,10 +1,11 @@
+// uso: node voo.cjs [voo | mapa]  (sem nada: tudo)
 // Voo no computador: decolar, subir, andar, ver de cima, pousar (terra, água, protótipo) e o mapa grande.
 const { chromium } = require('playwright');
 const SAIDA = process.env.SAIDA || require('os').tmpdir(); // onde ficam os prints
 const OUT = SAIDA + '/voo-';
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 0.5 });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
@@ -22,6 +23,9 @@ const OUT = SAIDA + '/voo-';
   });
   const hold = async (key, ms) => { await page.keyboard.down(key); await page.waitForTimeout(ms); await page.keyboard.up(key); };
 
+  const so = process.argv[2];
+  let t0 = Date.now();
+  if (so !== 'mapa') {
   // sai de casa para a rua (o voo atravessa o teto)
   await E(() => window.__game.player.teleport({ x: 0, y: 1.2, z: 40 }));
   await page.waitForTimeout(800);
@@ -45,7 +49,7 @@ const OUT = SAIDA + '/voo-';
 
   // pousa
   await page.keyboard.press('KeyV');
-  let t0 = Date.now();
+  t0 = Date.now();
   while (Date.now() - t0 < 20000) { const s = await st(); if (!s.flying) break; await page.waitForTimeout(250); }
   await page.waitForTimeout(1500);
   const landed = await st();
@@ -95,6 +99,8 @@ const OUT = SAIDA + '/voo-';
   }
   await page.screenshot({ path: OUT + 'pouso-prototipo.png' });
 
+  }
+  if (so !== 'voo') {
   // mapa grande
   await page.keyboard.press('KeyM');
   await page.waitForTimeout(600);
@@ -140,6 +146,7 @@ const OUT = SAIDA + '/voo-';
   // dentro do carro: V recusa
   await E(() => { const g = window.__game; const p = g.car.body.translation(); g.player.teleport({ x: p.x + 1.6, y: p.y + 1.2, z: p.z }); });
   await page.waitForTimeout(1000);
+  }
   console.log('erros', errors);
   await browser.close();
 })();

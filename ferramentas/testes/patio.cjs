@@ -20,7 +20,7 @@ const { chromium } = require('playwright');
     g.city.prime(-75, 115, 220);
     for (let i = 0; i < 5; i++) g.physics.step();
     const out = [];
-    const grandes = g.garage.list.filter((v) => v.position.z > 105);
+    const grandes = g.garage.list.filter((v) => v.position.z > 105 && v.kind !== 'barco' && v.kind !== 'heli');
     for (const v of grandes.filter((_, i) => i % partes === parte - 1)) {
       const casa = [v.position, v.heading];
       const m = { x: 0, y: 0 };

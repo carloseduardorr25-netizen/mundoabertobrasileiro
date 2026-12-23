@@ -155,6 +155,8 @@ async function veiculos(browser) {
     ['de bicicleta', (g) => g.bike.enter(), (a, d) => d.jogador.veiculo === 'bicicleta'],
     ['na Moto do Gás', (g) => { const v = g.garage.list.find((q) => q.id === 'motoGas'); g.city.prime(v.position.x, v.position.z); v.enter(); }, (a, d) => d.jogador.veiculo === 'motoGas'],
     ['na Kombosa', (g) => { const v = g.garage.list.find((q) => q.id === 'kombosa'); g.city.prime(v.position.x, v.position.z); v.enter(); }, (a, d) => d.jogador.veiculo === 'kombosa'],
+    ['de lancha no meio da lagoa', (g, V) => { const v = g.garage.list.find((q) => q.id === 'lancha'); g.city.prime(830, 580); v.place(new V(830, -9.39, 580), 1); v.enter(); }, (a, d) => d.jogador.veiculo === 'lancha' && Math.abs(d.jogador.x - 830) < 3],
+    ['no helicóptero, no ar', (g, V) => { const v = g.garage.list.find((q) => q.id === 'helicoptero'); g.city.prime(560, 300); v.place(new V(560, 45, 300), 1, 1); v.enter(); }, (a, d) => d.jogador.veiculo === 'helicoptero' && d.jogador.y > 30],
     ['voando', (g) => g.player.flyTo(120, -90, 45), (a, d) => d.jogador.voando === true && d.jogador.y > 30],
     ['trabalhando na padaria', (g, V) => { g.job.hired = true; g.job.firstDay = 0; g.player.teleport(new V(g.padaria.store.x0 + 2, 1.4, -14)); g.job.start(g.clock); }, (a, d) => d.emprego.trabalhando === true],
     ['deitado na cama', (g) => g.ix.list.find((i) => /cama/i.test(i.name)).actions()[0].run(), () => true],
