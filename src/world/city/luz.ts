@@ -216,6 +216,9 @@ export function comLuz(sh: Shader, modo: 'parede' | 'chao' | 'folha' | 'objeto')
       '#include <project_vertex>',
       `#include <project_vertex>
 vec4 lzP = vec4(transformed, 1.0);
+#ifdef USE_BATCHING
+lzP = batchingMatrix * lzP;
+#endif
 #ifdef USE_INSTANCING
 lzP = instanceMatrix * lzP;
 #endif

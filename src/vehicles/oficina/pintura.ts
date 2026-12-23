@@ -39,18 +39,47 @@ vec3 refletido(vec3 d, float r) {
   return mix(c, ceu, smoothstep(alto - b * 0.45, alto + b * 0.45, d.y));
 }`;
 
-function prepara(sh: THREE.WebGLProgramParametersWithUniforms, pecas: { value: THREE.Matrix4[] }, tinta: { value: THREE.Color }, acesos: { value: THREE.Vector4 }, vidro: boolean): void {
+/** Quem é o veículo que está sendo desenhado: um só (as peças em `uPecas`) ou um dos muitos da frota (uma linha da tabela). */
+type Dono = { pecas: { value: THREE.Matrix4[] }; tinta: { value: THREE.Color }; acesos: { value: THREE.Vector4 } } | { tabela: { value: THREE.DataTexture } };
+
+/** Colunas da tabela da frota: 4 por peça, a tinta e as luzes próprias. */
+export const COLUNAS = PECAS * 4 + 2;
+const DA_TABELA = `uniform sampler2D uFrota;
+mat4 daFrota(int linha, int qual) {
+  int c = qual * 4;
+  return mat4(texelFetch(uFrota, ivec2(c, linha), 0), texelFetch(uFrota, ivec2(c + 1, linha), 0), texelFetch(uFrota, ivec2(c + 2, linha), 0), texelFetch(uFrota, ivec2(c + 3, linha), 0));
+}`;
+const LINHA = 'int linha = int(getIndirectIndex(gl_DrawID));';
+
+function prepara(sh: THREE.WebGLProgramParametersWithUniforms, dono: Dono, vidro: boolean): void {
   comLuz(sh, 'objeto');
-  sh.uniforms.uPecas = pecas;
-  sh.uniforms.uTinta = tinta;
-  sh.uniforms.uAcesos = acesos;
+  const frota = 'tabela' in dono;
+  if (frota) sh.uniforms.uFrota = dono.tabela;
+  else {
+    sh.uniforms.uPecas = dono.pecas;
+    sh.uniforms.uTinta = dono.tinta;
+    sh.uniforms.uAcesos = dono.acesos;
+  }
   Object.assign(sh.uniforms, REFLEXO);
   sh.vertexShader = sh.vertexShader
-    .replace('#include <common>', `#include <common>\nattribute vec4 acab;\nvarying vec4 vAcab;\nvarying vec3 vLugar;\nvarying float vAceso;\nuniform vec4 uAcesos;\nuniform mat4 uPecas[${PECAS}];`)
-    .replace('#include <beginnormal_vertex>', 'int qual = int(acab.w * 255.0 + 0.5);\nmat4 peca = uPecas[qual & 15];\nvAceso = uAcesos[qual >> 4];\nvec3 objectNormal = mat3(peca) * normal;')
+    .replace('#include <common>', `#include <common>\nattribute vec4 acab;\nvarying vec4 vAcab;\nvarying vec3 vLugar;\nvarying float vAceso;\n${frota ? 'varying vec3 vTinta;' : `uniform vec4 uAcesos;\nuniform mat4 uPecas[${PECAS}];`}`)
+    .replace('#include <batching_pars_vertex>', `#include <batching_pars_vertex>\n${frota ? DA_TABELA : ''}`)
+    .replace(
+      '#include <beginnormal_vertex>',
+      `int qual = int(acab.w * 255.0 + 0.5);
+${
+  frota
+    ? `${LINHA}
+mat4 peca = daFrota(linha, qual & 15);
+vAceso = texelFetch(uFrota, ivec2(${COLUNAS - 1}, linha), 0)[qual >> 4];
+vTinta = texelFetch(uFrota, ivec2(${COLUNAS - 2}, linha), 0).rgb;`
+    : 'mat4 peca = uPecas[qual & 15];\nvAceso = uAcesos[qual >> 4];'
+}
+vec3 objectNormal = mat3(peca) * normal;`,
+    )
     .replace('#include <begin_vertex>', 'vec3 transformed = (peca * vec4(position, 1.0)).xyz;\nvAcab = acab;\nvLugar = position;');
   let f = sh.fragmentShader
-    .replace('#include <common>', `#include <common>\nvarying vec4 vAcab;\nvarying vec3 vLugar;\nvarying float vAceso;\nuniform vec3 uTinta;\n${CEU}`)
+    .replace('#include <common>', `#include <common>\nvarying vec4 vAcab;\nvarying vec3 vLugar;\nvarying float vAceso;\n${frota ? 'varying vec3 vTinta;\n#define uTinta vTinta' : 'uniform vec3 uTinta;'}\n${CEU}`)
     // a cor do ponto guarda no quarto valor a claridade do canto (ou, no vidro, a transparência)
     .replace(
       '#include <color_fragment>',
@@ -104,6 +133,36 @@ diffuseColor.a = 1.0;`
   sh.fragmentShader = f;
 }
 
+function material(vidro: boolean, dono: Dono): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ map: folhaDeFiguras(), vertexColors: true, roughness: 1, metalness: 1 });
+  if (vidro) {
+    m.transparent = true;
+    m.premultipliedAlpha = true;
+    m.depthWrite = false;
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = m.polygonOffsetUnits = -1;
+  }
+  const quem = 'tabela' in dono ? 'frota' : 'veiculo';
+  m.name = vidro ? 'vidro dos veículos' : 'lataria dos veículos';
+  m.onBeforeCompile = (sh) => prepara(sh, dono, vidro);
+  m.customProgramCacheKey = () => (vidro ? `${quem}-vidro` : `${quem}-chapa`);
+  return m;
+}
+
+/** Pinturas do trânsito: um desenho só para muitos veículos, com as peças de cada um numa linha da tabela. */
+export function pinturaDaFrota(tabela: { value: THREE.DataTexture }): { chapa: THREE.MeshStandardMaterial; vidro: THREE.MeshStandardMaterial; sombra: THREE.MeshDepthMaterial } {
+  const sombra = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  sombra.onBeforeCompile = (sh) => {
+    sh.uniforms.uFrota = tabela;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 acab;')
+      .replace('#include <batching_pars_vertex>', `#include <batching_pars_vertex>\n${DA_TABELA}`)
+      .replace('#include <begin_vertex>', `${LINHA}\nvec3 transformed = (daFrota(linha, int(acab.w * 255.0 + 0.5) & 15) * vec4(position, 1.0)).xyz;`);
+  };
+  sombra.customProgramCacheKey = () => 'frota-sombra';
+  return { chapa: material(false, { tabela }), vidro: material(true, { tabela }), sombra };
+}
+
 /** Pintura de um veículo: a lataria (opaca) e os vidros, com a posição das peças que se mexem. */
 export class Pintura {
   readonly pecas = { value: Array.from({ length: PECAS }, () => new THREE.Matrix4()) };
@@ -117,23 +176,9 @@ export class Pintura {
 
   constructor(cor: string) {
     this.tinta.value.set(cor);
-    const map = folhaDeFiguras();
-    const faz = (vidro: boolean): THREE.MeshStandardMaterial => {
-      const m = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 1, metalness: 1 });
-      if (vidro) {
-        m.transparent = true;
-        m.premultipliedAlpha = true;
-        m.depthWrite = false;
-        m.polygonOffset = true;
-        m.polygonOffsetFactor = m.polygonOffsetUnits = -1;
-      }
-      m.name = vidro ? 'vidro dos veículos' : 'lataria dos veículos';
-      m.onBeforeCompile = (sh) => prepara(sh, this.pecas, this.tinta, this.acesos, vidro);
-      m.customProgramCacheKey = () => (vidro ? 'veiculo-vidro' : 'veiculo-chapa');
-      return m;
-    };
-    this.chapa = faz(false);
-    this.vidro = faz(true);
+    const dono = { pecas: this.pecas, tinta: this.tinta, acesos: this.acesos };
+    this.chapa = material(false, dono);
+    this.vidro = material(true, dono);
     this.sombra.onBeforeCompile = (sh) => {
       sh.uniforms.uPecas = this.pecas;
       sh.vertexShader = sh.vertexShader

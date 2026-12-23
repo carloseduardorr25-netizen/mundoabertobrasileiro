@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { Carroceria } from '../vehicles/models';
 import type { Builder } from './Builder';
 import type { City } from './city/City';
 import { COL, cor } from './city/malha';
@@ -76,10 +75,6 @@ export function montaComeco(b: Builder, city: City): WorldInfo {
   b.plasticChair(-5.4, H_ALTA, 21.8, Math.PI / 2, '#2c63b8');
   b.plasticChair(-5.4, H_ALTA, 22.7, Math.PI / 2 + 0.3, '#d23a2e');
 
-  carroParado(b, -2.6, 58, Math.PI, '#e8e3d6');
-  b.kombiParada(-12, -4.5, Math.PI / 2, '#2a5aa8');
-  carroParado(b, 18, 4.3, -Math.PI / 2, '#3b7a3a');
-
   return {
     lojas,
     vizinha: oeste[0] ?? null,
@@ -153,7 +148,6 @@ function praca(b: Builder): void {
     for (const d of [-0.5, 0.5]) b.seats.push({ name: 'Banco da praça', pos: new THREE.Vector3(bx - s * d, Y + 0.54, bz + c * d), yaw: Math.PI / 2 - ang });
   }
   b.payphone(22, 8.2, Math.PI);
-  b.busStop(52, 8.3, Math.PI);
   // banca de revista: caixa de chapa verde com a tampa aberta para a praça
   const verde = cor('#2f7f4a');
   const escuro = cor('#1f5a33');
@@ -233,15 +227,4 @@ function campinho(b: Builder, city: City): void {
     }
     k.haste('liso', [cx - 2.545, g + 2.1, gz], [cx + 2.545, g + 2.1, gz], 0.045, trave);
   }
-}
-
-/** Carro popular estacionado (o mesmo desenho dos que passam na avenida). */
-function carroParado(b: Builder, x: number, z: number, rotY: number, cor: string): void {
-  const g = new THREE.Group();
-  g.position.set(x, 0, z);
-  g.rotation.y = rotY;
-  new Carroceria(g, 'carro_popular', cor);
-  b.scene.add(g);
-  b.physics.addStaticBox([1.6, 0.8, 3.7], [x, 0.65, z], rotY);
-  b.physics.addStaticBox([1.35, 0.6, 2.2], [x - Math.sin(rotY) * 0.35, 1.35, z - Math.cos(rotY) * 0.35], rotY);
 }

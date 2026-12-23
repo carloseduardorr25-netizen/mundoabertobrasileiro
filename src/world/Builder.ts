@@ -308,43 +308,6 @@ export class Builder {
     this.box([0.25, 0.45, 0.15], [0, 1.45, 0.12], this.mat('#d8d8d0'), { frame: f, collide: false });
   }
 
-  /** Ponto de ônibus de concreto. */
-  busStop(x: number, z: number, rotY: number): void {
-    const f: Frame = { x, z, rotY };
-    const c = this.mat('#c2bdb2');
-    this.box([3.2, 0.15, 1.6], [0, 2.6, 0], c, { frame: f });
-    this.box([0.15, 2.6, 0.15], [-1.4, 1.3, -0.6], c, { frame: f });
-    this.box([0.15, 2.6, 0.15], [1.4, 1.3, -0.6], c, { frame: f });
-    this.box([2.8, 0.1, 0.45], [0, 0.48, -0.45], c, { frame: f });
-    this.box([3.0, 1.2, 0.08], [0, 1.6, -0.75], this.mat('#d9cf9f'), { frame: f });
-    for (const lx of [-0.9, 0, 0.9]) {
-      const [wx, wz] = this.toWorld(f, lx, -0.4);
-      this.seats.push({ name: 'Banco do ponto de ônibus', pos: new THREE.Vector3(wx, 0.57, wz), yaw: rotY });
-    }
-  }
-
-  /** Kombi estacionada, feita de caixas (só cenário, até a entrega dos veículos). */
-  kombiParada(x: number, z: number, rotY: number, color: string): void {
-    const f: Frame = { x, z, rotY };
-    this.box([1.8, 1.0, 4.3], [0, 0.85, 0], this.mat(color, { roughness: 0.4, metalness: 0.2 }), { frame: f });
-    this.box([1.78, 0.9, 4.28], [0, 1.8, 0], this.mat('#f2efe6'), { frame: f });
-    this.box([1.82, 0.5, 4.0], [0, 1.85, -0.1], this.mat('#22303a', { roughness: 0.2 }), { frame: f, collide: false });
-    const tire = this.mat('#1b1b1b');
-    for (const [wx, wz] of [
-      [-0.8, 1.2],
-      [0.8, 1.2],
-      [-0.8, -1.2],
-      [0.8, -1.2],
-    ]) {
-      const [px, pz] = this.toWorld(f, wx, wz);
-      const t = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 12), tire);
-      t.rotation.set(0, rotY, Math.PI / 2, 'YXZ');
-      t.position.set(px, 0.32, pz);
-      t.castShadow = true;
-      this.add(t);
-    }
-  }
-
   /** Cadeira de fio plástico ("cadeira de macarrão") na calçada. Só visual. */
   plasticChair(x: number, y: number, z: number, rotY: number, color: string): void {
     const f: Frame = { x, z, rotY };

@@ -43,9 +43,8 @@ import { Places } from './world/Places';
 import { MODELOS } from './vehicles/catalogo';
 import { Garage, type Vehicle } from './vehicles/Vehicle';
 import { novoVeiculo } from './vehicles/novo';
-import { Traffic } from './vehicles/Traffic';
-import { carregaLeves, nivelaVeiculos, quemPrepara } from './vehicles/models';
-import { fabrica, type NomeFeito } from './vehicles/oficina';
+import { Transito } from './vehicles/Transito';
+import { fabrica, nivelaFeitos, type NomeFeito } from './vehicles/oficina';
 import { reflexoDoCeu } from './vehicles/oficina/pintura';
 import { groundHeight, terrainAt, setCity } from './world/Terrain';
 import { CityData } from './world/city/CityData';
@@ -118,7 +117,6 @@ async function start(): Promise<void> {
     CityData.load(import.meta.env.BASE_URL + 'mapa/cidade.json', (f) => {
       loading.textContent = `Carregando a cidade... ${Math.round(f * 100)}%`;
     }),
-    carregaLeves().catch((err) => console.warn('versões leves dos veículos não carregaram:', err)),
     carregaPlacas().catch((err) => console.warn('as placas não carregaram:', err)),
   ]);
   setCity(cityData);
@@ -141,17 +139,6 @@ async function start(): Promise<void> {
   // a neblina fecha antes do fim da câmera; no celular enxerga um pouco menos
   const fogFar = touch ? 330 : 460;
   const camera = new THREE.PerspectiveCamera(touch ? 68 : 62, window.innerWidth / window.innerHeight, 0.25, fogFar + 40);
-
-  // o modelo de um veículo chega no meio do jogo: a placa de vídeo prepara o desenho e as fotos dele
-  // aos poucos, antes de ele aparecer
-  quemPrepara(async (o) => {
-    await renderer.compileAsync(o, camera, scene);
-    for (const foto of new Set([o.material.map, o.material.metalnessMap, o.material.roughnessMap])) {
-      if (!foto) continue;
-      renderer.initTexture(foto);
-      await nextFrame();
-    }
-  });
 
   // ---------- mundo, jogador, interação ----------
   luzNosObjetos();
@@ -311,7 +298,7 @@ async function start(): Promise<void> {
   for (const [modelo, color, x, z, heading] of BARCOS) garage.add(novoVeiculo(ctx, { id: modelo, modelo, name: MODELOS[modelo].nome, color, pos: new THREE.Vector3(x, cityData.waterLevelAt(x, z) ?? 0, z), heading }));
   // e o helicóptero, em cima do hospital
   garage.add(novoVeiculo(ctx, { id: 'helicoptero', modelo: 'helicoptero', name: MODELOS.helicoptero.nome, color: '#b3201e', pos: heliponto.vaga, heading: heliponto.rumo }));
-  const traffic = new Traffic(ctx, garage);
+  const traffic = new Transito(ctx, garage, city, { celular: touch, camera });
   const places = new Places([bodega, padaria.store, ...comercio]);
   const showMoney = () => {
     hud.setMoney(brl(wallet.cents));
@@ -751,7 +738,7 @@ async function start(): Promise<void> {
     const alvo = player.cameraTarget();
     cam.update(real, input, drv ? drv.miraDaCamera(alvo.clone(), real) : alvo);
     city.mostra(alvo, !drv ? 1.3 : drv.kind === 'car' ? 2.4 : drv.kind === 'heli' ? 3 : 1.6);
-    nivelaVeiculos(camera.position, touch);
+    nivelaFeitos(camera.position, touch);
     // câmera colada no personagem (parede atrás): esconde o boneco para não tapar a visão
     player.root.visible = camera.position.distanceTo(player.cameraTarget()) > 0.9;
     audio.update(camera.position.clone().lerp(player.cameraTarget(), 0.6));

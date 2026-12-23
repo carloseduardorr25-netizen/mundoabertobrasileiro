@@ -11,6 +11,9 @@ import { LUZ, lampadasDaCidade, mapaDeLuz, type Lampada } from './luz';
 import { materialDasPlacas } from './placas';
 import { deLonge, porQuartos } from './quartos';
 import { materialDasCasas, materialDasFolhas, montaBloco, type DaCena, type Pedaco } from './Buildings';
+import { pontosDoBloco } from './ponto';
+import { Rede } from './Rede';
+import { pinturaDoTransito, semaforosDoBloco, type Pintura } from './semaforo';
 import { Sombras } from './sombras';
 
 /**
@@ -70,6 +73,18 @@ const SIDEWALK_LAYER: Record<string, LayerName> = {
 /** Pintura: avenidas com faixa dupla amarela e faixas brancas; ruas largas com tracejado amarelo. */
 const AVENUES = new Set(['anel', 'beiramar', 'av_comercial', 'av_bairro']);
 const TWO_LANE = new Set(['via_industrial', 'av_lagoa', 'rua_centro', 'rua_arborizada']);
+const PT = { x: 0, z: 0, dx: 0, dz: 0 };
+/** Em que pedaço do eixo da rua está a posição `s`, e quanto dele já passou (0 a 1). */
+function trechoEm(v: Via, s: number): [number, number] {
+  let lo = 0;
+  let hi = v.s.length - 1;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (v.s[m] <= s) lo = m;
+    else hi = m;
+  }
+  return [lo, Math.max(0, Math.min(1, (s - v.s[lo]) / (v.s[lo + 1] - v.s[lo] || 1)))];
+}
 const YELLOW = new THREE.Color('#e6c229');
 const WHITE = new THREE.Color('#ecebe4');
 
@@ -516,6 +531,9 @@ export class City {
   /** Malha da pista de cada via (feita na primeira vez que um bloco precisa dela). */
   private grids = new Map<number, ViaGrid>();
   /** Quanto a pista, as placas e as calçadas tiveram de subir onde o chão furava (máximo, m). */
+  /** As ruas como o trânsito as vê: cruzamentos, semáforos e linhas de ônibus. */
+  readonly rede: Rede;
+  private pinturas = new Map<string, Pintura[]>();
   readonly lifted = { pista: 0, placa: 0, calcada: 0 };
   /** Luz dos postes e das janelas, ligada pelo ciclo do dia, e quem joga (ver `DaCena`). */
   private propUniforms: DaCena = { uLamp: { value: 0 }, uWin: { value: 0 }, uQuem: { value: new THREE.Vector4(0, -1000, 0, 1) } };
@@ -568,6 +586,16 @@ export class City {
         list.push(vi, i);
       }
     });
+    this.rede = new Rede(data);
+    for (const p of pinturaDoTransito(this.rede)) {
+      const v = data.vias[p.vi];
+      data.viaPoint(v, (p.s0 + p.s1) / 2, PT);
+      const k = this.blockKeyAt(PT.x, PT.z);
+      if (!k) continue;
+      const l = this.pinturas.get(k);
+      if (l) l.push(p);
+      else this.pinturas.set(k, [p]);
+    }
     this.sombras = new Sombras(scene, opts.shadowRadius);
     this.heightfield = this.buildHeightfield();
     this.buildWalls();
@@ -899,13 +927,19 @@ export class City {
     }
     mark('ilhas');
     this.markings(g, key);
+    this.pintaTransito(g, key);
     for (const r of d.roundabouts) if (inRect(r.x, r.z)) this.ringMarks(g, r);
     mark('pintura');
     yield;
     const geo = g.geometry();
     yield;
     // casas, árvores, muros, postes e fios
-    const r = bd?.props && d.propTable ? yield* montaBloco(bd.props, d.propTable, this.propCols, x0, z0, B, d.y0, (x, z) => d.heightAt(x, z), (x, z) => d.livreParaDegrau(x, z), key) : null;
+    const r = bd?.props && d.propTable ? yield* montaBloco(bd.props, d.propTable, this.propCols, x0, z0, B, d.y0, (x, z) => d.heightAt(x, z), (x, z) => d.livreParaDegrau(x, z), key, (onde) => {
+      const dentro = (x: number, z: number) => x >= x0 && x < x0 + B && z >= z0 && z < z0 + B;
+      const chao = (x: number, z: number) => d.heightAt(x, z);
+      semaforosDoBloco(this.rede, dentro, chao, onde);
+      pontosDoBloco(this.rede, dentro, chao, onde);
+    }) : null;
 
     let tris = 0;
     const malha = <T extends THREE.BufferGeometry | null>(q: T, mat: THREE.Material, nome: string, sombra = true): THREE.Mesh | null => {
@@ -1379,6 +1413,47 @@ export class City {
    * Pintura de uma rotatória: linha tracejada de "dê a preferência" na boca de cada entrada (do
    * lado de quem chega, à direita) e, no anel largo, o tracejado entre as duas faixas.
    */
+  /** Linhas de parada, faixas de pedestre e vagas dos pontos de ônibus, no jeito da rua. */
+  private pintaTransito(g: Geo, key: string): void {
+    const d = this.data;
+    const L = LAYER.tinta;
+    const up = LIFT_MARK - LIFT_RIBBON + 0.004;
+    for (const p of this.pinturas.get(key) ?? []) {
+      const v = d.vias[p.vi];
+      const vg = this.viaGrid(p.vi);
+      const half = v.pista / 2;
+      const col = p.cor === 'branco' ? WHITE : YELLOW;
+      // quantos pedaços: a pista tem caimento e as faixas largas o acompanham
+      const nl = Math.max(1, Math.ceil((p.o1 - p.o0) / 1.6));
+      const ns = Math.max(1, Math.ceil((p.s1 - p.s0) / 1.4));
+      const base = g.count;
+      for (let a = 0; a <= ns; a++) {
+        const s = p.s0 + ((p.s1 - p.s0) * a) / ns;
+        d.viaPoint(v, s, PT);
+        const [i, t] = trechoEm(v, s);
+        for (let b = 0; b <= nl; b++) {
+          const o = p.o0 + ((p.o1 - p.o0) * b) / nl;
+          g.v(PT.x + PT.dz * o, this.gridY(vg, half, i, t, o) + up, PT.z - PT.dx * o, 0, 1, 0, col.r, col.g, col.b, o, s / 2, L);
+        }
+      }
+      for (let a = 0; a < ns; a++) {
+        for (let b = 0; b < nl; b++) {
+          const q = base + a * (nl + 1) + b;
+          g.t(q, q + nl + 1, q + 1);
+          g.t(q + 1, q + nl + 1, q + nl + 2);
+        }
+      }
+    }
+  }
+
+  /** Altura da pista (y do jogo) num ponto da rua: `o` metros à esquerda do eixo. */
+  alturaDaRua(vi: number, s: number, o: number): number {
+    const v = this.data.vias[vi];
+    const [i, t] = trechoEm(v, s);
+    const half = v.pista / 2;
+    return this.gridY(this.viaGrid(vi), half, i, t, Math.max(-half, Math.min(half, o)));
+  }
+
   private ringMarks(g: Geo, r: Roundabout): void {
     const d = this.data;
     const L = LAYER.tinta;

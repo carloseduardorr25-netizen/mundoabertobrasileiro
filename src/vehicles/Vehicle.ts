@@ -8,7 +8,7 @@ import type { Action, Interactable } from '../interaction/Interaction';
 import type { Player, PoseAnchor } from '../player/Player';
 import { groundHeight, terrainAt, type TerrainInfo } from '../world/Terrain';
 import { LUZ } from '../world/city/luz';
-import type { LuzesDosVeiculos } from './models';
+import type { LuzesDosVeiculos } from './luzes';
 import { MODELOS, twoWheels, type Modelo, type Spec, type VehicleKind } from './catalogo';
 import { Cena, LUGAR, abreDeLado, abreTampa, entraNoBarco, entraNoCarro, entraNoOnibus, lugarDaPorta, lugarDoOnibus, montaNaBicicleta, montaNaMoto, montaNoJet, montaPorCima, sobeNaCabine, type Palco, type Roteiro } from './embarque';
 import { Feito, type NomeFeito } from './oficina';
@@ -815,7 +815,8 @@ export class Vehicle {
   luzes(l: LuzesDosVeiculos): void {
     if (!this.driven) return;
     const on = this.noite();
-    l.acende(this.group, this.feito.ficha, on ? '#fff1c4' : null, this.braking ? '#ff3a24' : on ? '#8a1408' : null, this.feito.pecas);
+    this.group.updateMatrixWorld();
+    l.acende(this.group.matrixWorld, this.feito.ficha, on ? '#fff1c4' : null, this.braking ? '#ff3a24' : on ? '#8a1408' : null, this.feito.pecas);
   }
 
   /** Atualiza o desenho e o som (a cada quadro). */

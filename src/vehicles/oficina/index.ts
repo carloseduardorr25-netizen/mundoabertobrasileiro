@@ -65,7 +65,7 @@ export const FICHAS = {
 } satisfies Record<string, Ficha>;
 export type NomeFeito = keyof typeof FICHAS;
 
-interface Malha {
+export interface Malha {
   chapa: THREE.BufferGeometry;
   vidro: THREE.BufferGeometry | null;
   aberto: THREE.BufferGeometry | null;
@@ -115,7 +115,7 @@ function folga(nome: NomeFeito, g: THREE.BufferGeometry): void {
   if (reboque) g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.8, reboque.pino), reboque.pino - reboque.caixa.z[0] + 1);
 }
 
-function malha(nome: NomeFeito, nivel: Nivel): Malha {
+export function malha(nome: NomeFeito, nivel: Nivel): Malha {
   const ch = `${nome}/${nivel}`;
   let m = malhas.get(ch);
   if (!m) {

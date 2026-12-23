@@ -832,7 +832,10 @@ const PAUSA_CASAS = 16;
 const PAUSA_MUROS = 80;
 const PAUSA_ARVORES = 12;
 
-export function* montaBloco(src: PropSource, tab: PropTable, cols: THREE.Color[], ox: number, oz: number, size: number, y0: number, heightAt: HeightFn, livre: LivreFn, key: string): Generator<void, BlockProps> {
+/** O que mais entra na malha do bloco (semáforos, pontos de ônibus): recebe quem escolhe o pedaço pela posição. */
+export type ExtrasDoBloco = (onde: (x: number, z: number) => { b: PB; d: PB; coll: PropColliders; sombra: Sombra }) => void;
+
+export function* montaBloco(src: PropSource, tab: PropTable, cols: THREE.Color[], ox: number, oz: number, size: number, y0: number, heightAt: HeightFn, livre: LivreFn, key: string, extra?: ExtrasDoBloco): Generator<void, BlockProps> {
   const b = new PB();
   const lf = new LF();
   const lt = new LT();
@@ -868,6 +871,7 @@ export function* montaBloco(src: PropSource, tab: PropTable, cols: THREE.Color[]
     const p = ped(x, z);
     poste(p.d, x, heightAt(x, z), z, ps[k + 2] / 1000, tab.postes[ps[k + 3]] ?? 'concreto', rng(ps[k] * 7 + ps[k + 1] * 131), p.coll, p.sombra);
   }
+  extra?.(ped);
   yield;
   const ms = murosAbertos(key, src.muros ?? [], MURO_REC);
   const m: MurosDoBloco = { src: ms, tipos: tab.muros ?? [], cols, ox, oz, heightAt, casas: centros };
