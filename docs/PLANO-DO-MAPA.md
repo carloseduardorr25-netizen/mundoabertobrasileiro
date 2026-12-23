@@ -717,6 +717,7 @@ Quatro lugares feitos à mão, em código, com gente e coisas para fazer. A ante
 **Trânsito**
 
 - Resolvido o ponto achado na entrega 7: perto do Centro uma fila travava por mais de meio minuto. Quem perdia o verde perdia também a vez; agora ele passa primeiro no verde seguinte, e o cruzamento largo não espera mais quem já está saindo dele.
+- Perto de uma rotatória, um pedaço de rua bem curto fazia o carro dar um pulo de meio metro para o lado. Agora a faixa abre aos poucos.
 
 **Como funciona por dentro**
 
