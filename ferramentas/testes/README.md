@@ -25,6 +25,8 @@ SAIDA=/tmp/fotos node vistas.cjs teste -150,100,60,0.6,-0.55,70
 | Script | O que faz | Como chamar | Resultado esperado hoje |
 |---|---|---|---|
 | `jogar.cjs` | Joga de verdade, com os mesmos comandos de quem joga: usa a casa toda, compra e deve na bodega, trabalha um turno na padaria, paga o aluguel, entra e usa as sete lojas da avenida, anda, corre, pula e sobe a escada da laje | `node jogar.cjs` ou as partes que quiser: `casa`, `lojas`, `trabalho`, `rua`, `fliperama`, `bar`, `lanhouse`, `salao`, `farmacia`, `restaurante`, `locadora` (ex.: `node jogar.cjs bar,salao`) | todos `OK` |
+| `transito.cjs` | Anda o trânsito sem desenhar em vários lugares: ninguém atravessa ninguém, dá pulos, surge na frente da câmera ou trava para sempre | `node transito.cjs`, `node transito.cjs celular 60 0,14 579,-60` (segundos e lugares) | `tudo certo` |
+| `onibus.cjs` | Segue um ônibus de cada linha e faz a viagem de quem joga: esperar, subir pagando, puxar a cordinha, descer na calçada e pular a viagem | `node onibus.cjs`, `node onibus.cjs celular 100` (segundos por linha) | `tudo certo` |
 | `escadas.cjs` | O boneco sobe as escadas de fora das casas, do pé ao patamar de cima | `node escadas.cjs 200 1/4` até `4/4`, dois de cada vez (todas, uns 80 s cada), `node escadas.cjs 8` (8 de cada tipo) | `146 de 146 escadas sobem` |
 | `quartos.cjs` | O jogo só desenha o pedaço de cada bloco que a câmera vê. Compara a imagem com a de desenhar tudo, ponto a ponto | `node quartos.cjs 60` (quantas vistas) | `diferentes: 0` |
 | `portas.cjs` | De dentro da casa e das lojas só é desenhado o que aparece pelas portas e janelas. Compara a imagem com e sem esse corte, em 24 olhares por cômodo | `node portas.cjs` | `tudo certo` |

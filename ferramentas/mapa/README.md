@@ -70,6 +70,7 @@ No fim do `jogo.py` estas linhas precisam dizer "nenhum" ou "nenhuma":
 | `casas.py` | A casa de cada lote (platô na altura da calçada, medidas, cores, telhado e fachada), os prédios dos serviços, os muros e portões, as árvores, os postes e os fios. No fim faz as conferências acima |
 | `letreiros.py` | Entrega 4: nome e lugar de cada placa, toldos, pinturas de muro, varandas, alpendres, sacadas e escadas de fora, só onde cabem, e os muros que abrem para a porta da loja e para a escada |
 | `letreiros.cjs` | Pinta as placas numa imagem só, com as letras de `fontes/` (todas livres; ver `fontes/LICENCAS.txt`) |
+| `transito.py` | Entrega 5: a rede por onde os carros e os ônibus andam (trechos, cruzamentos, semáforos, preferenciais, pontos e o caminho das linhas), gravada em `src/world/city/transito.json`. Lê o `cidade.json` pronto e não mexe nele |
 | `numeros.py`, `pagina.py`, `monta_pagina.py` | Números e página do plano |
 | `render.py`, `desenha5.py`, `desenha_lotes.py`, `teste_lotes.py`, `ver.py` | Desenhos de conferência |
 | `entrada/etapas1a3.html` | A página das etapas 1 a 3; a página nova reaproveita essas seções |

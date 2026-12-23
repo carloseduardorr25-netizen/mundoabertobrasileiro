@@ -120,13 +120,15 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
     o porta-malas fica na frente e o motor atrás. Andando com a tampa aberta, ela bate e fecha.
   - **Terrenos diferentes**: asfalto é liso e rápido; calçamento trepida e segura a velocidade;
     areia derrapa e prende (até a pé você anda um pouco mais devagar); calçada é para ir devagar.
-  - **Semáforo** no cruzamento da avenida com a Rua do Calçamento, com linhas de parada. A tela mostra a
+  - **Semáforos** em 26 cruzamentos, com linha de parada e faixa de pedestre. A tela mostra a
     velocidade, a cor do sinal à frente e a distância. Parar e esperar abrir é reconhecido; avançar o vermelho é contado
     (a polícia vai usar isso numa etapa futura).
-  - **Trânsito na avenida**: carros que param no vermelho, mantêm distância do da frente, diminuem na lombada,
-    param para você (a pé ou de veículo) e buzinam se você ficar no meio da pista.
-- **Carros da avenida:** por enquanto um só modelo 3D, gerado no [Triverse](https://triverse.ai) (licença CC BY 4.0).
-  Sai do jogo quando o carro popular for feito em código, na continuação da parte 3b.
+  - **Trânsito na cidade inteira**: carros, motos e caminhões que param no vermelho, dão a vez na rotatória e na
+    preferencial, mantêm distância do da frente, diminuem na lombada, param para você (a pé ou de veículo) e
+    buzinam se você ficar no meio da pista.
+- **Ônibus**: as linhas 101, 202, 303 e 400 rodam o tempo todo e param em 91 pontos. Espere no ponto, suba
+  (R$ 1,50), viaje sentado, puxe a cordinha para descer ou pule a viagem até a parada que quiser.
+  O botão ÔNIBUS do mapa grande mostra as linhas.
 - Ao levantar de um assento encostado na parede, o personagem procura um lugar livre ao lado (não trava mais).
 - **Cadeiras e bancos da rua** (calçadas, praça, ponto de ônibus): dá para sentar em todos.
 - Bodega: rádio do Seu Zé (pede pra desligar), garrafão de água, sacos de arroz e feijão a granel, balança, interruptor do ventilador.
@@ -157,10 +159,9 @@ src/player       personagem (corpo, roupa e poses) e câmera
 src/interaction  sistema de interação e objetos usáveis da casa
 src/economy      carteira, fiado, contas, emprego, necessidades e horários
 src/data         dados editáveis (horários, produtos, itens e efeitos, receitas, empregos, contas, falas)
-src/vehicles     bicicleta, moto, carro, semáforo e trânsito da avenida
+src/vehicles     os 29 veículos, o trânsito e as linhas de ônibus
 src/ui           HUD, menu, minimapa, mapa grande, medidor, painéis e estilos
 public/mapa      a cidade que o jogo carrega (feita por ferramentas/mapa)
-public/models    modelo 3D dos carros da avenida
 ferramentas      gerador da cidade, estúdio de fotos dos veículos e testes automáticos
 docs             planos, prints da revisão e o arquivo completo da cidade
 ```

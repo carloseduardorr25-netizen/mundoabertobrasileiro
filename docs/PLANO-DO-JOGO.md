@@ -428,5 +428,6 @@ Cada etapa termina com algo **jogável e testável no navegador**.
 - [x] Revisão das entregas 1 e 2: bairro completo perto da casa, ilha maior, becos, acabamento realista, jogo que salva sozinho e metade do peso no celular
 - [x] Entrega 3a: casa, bodega, padaria e as sete lojas da avenida com interior, dono e uso, dentro da Vila Nova
 - [x] Entrega 3b: 29 veículos feitos do zero em código (os 29 prontos: duas rodas, carros, grandes, água e ar, com animação de entrar, montar e abrir portas e tampas; e a tela mais limpa com a opção de mira)
-- [ ] Entrega 4: letreiros dos serviços e das lojas, varandas, alpendres e escadas de fora (pronta, esperando aprovação)
-- [ ] Entregas 5 a 8: trânsito, serviços e moradores, natureza e marcos (ver [PLANO-DO-MAPA.md](PLANO-DO-MAPA.md))
+- [x] Entrega 4: letreiros dos serviços e das lojas, varandas, alpendres e escadas de fora
+- [ ] Entrega 5: semáforos mais rápidos, trânsito na cidade inteira e as 4 linhas de ônibus (pronta, esperando aprovação)
+- [ ] Entregas 6 a 8: serviços e moradores, natureza e marcos (ver [PLANO-DO-MAPA.md](PLANO-DO-MAPA.md))

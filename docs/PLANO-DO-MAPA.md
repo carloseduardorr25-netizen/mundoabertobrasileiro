@@ -334,8 +334,8 @@ O teste `limite.cjs` mede mais 40 ruas espalhadas pela cidade, e nenhuma passa d
 | 2 | Lotes, casas, árvores e postes | Pronta e revisada |
 | 3a | Casa, bodega, padaria e lojas dentro da Vila Nova | Pronta |
 | 3b | 29 veículos feitos em código | Pronta e aprovada |
-| 4 | Varandas, letreiros e escadas de fora | Pronta, esperando aprovação |
-| 5 | Trânsito e ônibus | |
+| 4 | Varandas, letreiros e escadas de fora | Pronta e aprovada |
+| 5 | Trânsito e ônibus | Pronta, esperando aprovação |
 | 6 | Serviços e moradores | |
 | 7 | Natureza | |
 | 8 | Marcos e acabamento | |
@@ -557,7 +557,7 @@ Nesta etapa eles ficam prontos para dirigir e abrir. Os trabalhos (táxi, entreg
 - Com a mira ligada, a câmera chega mais perto, a cabeça acompanha o ponto e o corpo vira junto.
 - O jogo guarda se a mira está ligada.
 
-### 4. Varandas e letreiros (pronta, esperando aprovação)
+### 4. Varandas e letreiros (pronta e aprovada)
 
 **Letreiros**
 
@@ -586,9 +586,36 @@ Nesta etapa eles ficam prontos para dirigir e abrir. Os trabalhos (táxi, entreg
 
 As portas, os horários e os trabalhos dos serviços entram na entrega 6. As placas das cachoeiras entram com elas, na entrega 7.
 
-### 5. Trânsito e ônibus
+### 5. Trânsito e ônibus (pronta, esperando aprovação)
 
-Semáforos de ciclo mais curto, rotatórias, carros que não surgem do nada e as 4 linhas de ônibus, com a opção de pular a viagem.
+**Semáforos**
+
+- São 26 cruzamentos com semáforo, 94 postes no total, com faixa de pedestre e linha de parada. As luzes acendem de verdade.
+- O ciclo inteiro leva **23 segundos** (antes, 43) e troca sozinho, sem ninguém precisar chegar perto.
+
+**Trânsito**
+
+- Os carros agora andam na **cidade inteira**, não só na avenida do começo: param no vermelho, dão a vez na rotatória e na preferencial, trocam de faixa, diminuem na curva e na lombada e passam ao lado de quem está parado.
+- São 14 veículos diferentes, contando o ônibus, todos feitos em código, com motorista dentro. As motos levam piloto de capacete.
+- Avenida tem muito movimento; ladeira e rua de terra, quase nenhum. Caminhão e escolar só andam de dia, e de madrugada passa pouca gente.
+- Eles aparecem e somem longe ou escondidos atrás das casas, nunca na frente de quem joga.
+- Continuam parando para o jogador, a pé ou dirigindo, e buzinam quando alguém fica no meio da pista.
+
+**Ônibus**
+
+| Linha | Trajeto | Cor |
+|---|---|---|
+| 101 | Vila Nova / Centro / Praia | Vermelha |
+| 202 | Morro / Centro / Lagoa | Azul |
+| 303 | Esperança / Centro / Palmeiras | Verde |
+| 400 | Circular do Anel, nos dois sentidos | Roxa |
+
+- São 45 ônibus rodando o tempo todo. Cada um mostra o número e o trajeto no letreiro, leva passageiros e para em todos os pontos.
+- São 91 pontos (um de cada lado da rua), com placa e, onde cabe, abrigo com banco.
+- **Esperar:** no ponto, *Esperar o ônibus* mostra as linhas dali e quanto falta para cada uma. Ao escolher, a tela escurece, o relógio anda e o ônibus chega.
+- **Subir:** a passagem custa R$ 1,50. O personagem sobe os degraus, passa a catraca e senta.
+- **Viajar:** dá para ir olhando a cidade, puxar a cordinha para descer no próximo ponto ou **pular a viagem** escolhendo a parada. O relógio anda o tempo do trajeto.
+- **Mapa grande:** o botão ÔNIBUS mostra as 4 linhas, os pontos com nome e onde está cada ônibus.
 
 ### 6. Serviços e moradores
 
@@ -606,6 +633,6 @@ Os marcos feitos à mão (igreja do morro, shopping, ferro-velho, píer, antena)
 
 ## Pedidos anteriores que entram junto
 
-- **Semáforos:** trocando mais rápido, sem precisar chegar perto. Entra na entrega 5.
+- **Semáforos:** trocando mais rápido, sem precisar chegar perto. *Resolvido na entrega 5.*
 - **Padaria:** um tutorial do trabalho e um jeito simples de descartar um pedido errado. Entra na entrega 6. Até lá, a lixeira do balcão já joga fora o que está na mão.
 - **Veículos em que não dava para entrar** (o Fusca e a moto). *Resolvido na entrega 1: só dava para entrar pela porta do motorista, e quem chega pela calçada fica do lado do carona. Agora entra pelos dois lados.*
