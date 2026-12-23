@@ -27,7 +27,7 @@ const { chromium } = require('playwright');
       else setTimeout(() => q(performance.now()), 0);
       return 0;
     };
-    await new Promise((r) => setTimeout(r, 500));
+    for (let i = 0; i < 300 && !quadro; i++) await new Promise((r) => setTimeout(r, 100));
     g.renderer.render = () => {};
     g.needs.update = () => {};
     let t = performance.now();

@@ -36,7 +36,8 @@ const minhas = lista.slice(Math.floor(((parte - 1) * lista.length) / partes), Ma
     const g = window.__game;
     let f, dono;
     window.requestAnimationFrame = (q) => { const k = q.toString().length; if (!dono && k > 200) dono = k; if (k === dono) f = q; else setTimeout(() => q(performance.now()), 0); return 0; };
-    await new Promise((r) => setTimeout(r, 400));
+    // (numa máquina devagar o primeiro quadro demora)
+    for (let i = 0; i < 300 && !f; i++) await new Promise((r) => setTimeout(r, 100));
     g.needs.update = () => {};
     g.renderer.render = () => {};
     let t = performance.now();
