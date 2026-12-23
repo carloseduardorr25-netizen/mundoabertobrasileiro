@@ -164,7 +164,8 @@ async function start(): Promise<void> {
     {
       loadRadius: touch ? 375 : 500,
       colliderRadius: 150,
-      propRadius: 92,
+      // (cada parede sólida custa processador a todo instante: só as de perto; o carro mais rápido leva mais de 1 s até lá)
+      propRadius: 50,
       shadowRadius: alcanceSombra * 1.4,
       detailRadius: touch ? 120 : 220,
       wireRadius: touch ? 110 : 160,
