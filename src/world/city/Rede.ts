@@ -177,8 +177,15 @@ export class Curva {
     const t = (d - l[k]) / c;
     o.x = x[k] + (x[k + 1] - x[k]) * t;
     o.z = z[k] + (z[k + 1] - z[k]) * t;
-    o.hx = (x[k + 1] - x[k]) / c;
-    o.hz = (z[k + 1] - z[k]) / c;
+    // (a direção vai virando aos poucos de um ponto para o outro: quem anda fora do meio da faixa não dá pulo)
+    const [i, j] = [Math.max(0, k - 1), Math.min(n - 1, k + 2)];
+    const [ax, az, bx, bz] = [x[k + 1] - x[i], z[k + 1] - z[i], x[j] - x[k], z[j] - z[k]];
+    const [la, lb] = [Math.hypot(ax, az) || 1, Math.hypot(bx, bz) || 1];
+    const hx = (ax / la) * (1 - t) + (bx / lb) * t;
+    const hz = (az / la) * (1 - t) + (bz / lb) * t;
+    const lh = Math.hypot(hx, hz) || 1;
+    o.hx = hx / lh;
+    o.hz = hz / lh;
   }
 
   /** A curva mais fechada do caminho manda na velocidade. */
@@ -267,10 +274,14 @@ export class Rede {
   lado(q: Sentido, k: number, d: number): number {
     const t = this.trechos[q >> 1];
     const base = this.faixa(t, k);
-    const [no, falta] = d < t.comp / 2 ? [this.comeco(q), d] : [this.fim(q), t.comp - d];
-    if (falta > GOTA || no < 0 || !this.nos[no].rot) return base;
-    const abre = this.gota(t, no);
-    return abre > base ? base + (abre - base) * suave(1 - falta / GOTA) : base;
+    let l = base;
+    // (as duas pontas contam em toda a extensão: no trecho mais curto que a gota, a faixa abre aos poucos, sem pulo no meio)
+    for (const [no, falta] of [[this.comeco(q), d], [this.fim(q), t.comp - d]]) {
+      if (falta > GOTA || no < 0 || !this.nos[no].rot) continue;
+      const abre = this.gota(t, no);
+      if (abre > base) l = Math.max(l, base + (abre - base) * suave(1 - Math.max(0, falta) / GOTA));
+    }
+    return l;
   }
 
   private gotas = new Map<number, number>();
