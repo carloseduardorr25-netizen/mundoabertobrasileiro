@@ -44,6 +44,8 @@ import { MODELOS } from './vehicles/catalogo';
 import { Garage, type Vehicle } from './vehicles/Vehicle';
 import { novoVeiculo } from './vehicles/novo';
 import { Transito } from './vehicles/Transito';
+import { Onibus } from './vehicles/Onibus';
+import { Escolha } from './ui/Escolha';
 import { fabrica, nivelaFeitos, type NomeFeito } from './vehicles/oficina';
 import { reflexoDoCeu } from './vehicles/oficina/pintura';
 import { groundHeight, terrainAt, setCity } from './world/Terrain';
@@ -178,6 +180,7 @@ async function start(): Promise<void> {
   const ix = new Interactions(physics, () => player.collider);
   const wallet = new Wallet();
   const panel = new ShopPanel();
+  const escolha = new Escolha();
   const needs = new Needs();
   const meter = new PowerMeter(HOUSE);
   const household = new Household(meter);
@@ -195,7 +198,7 @@ async function start(): Promise<void> {
   salvo.parte('casa', household, { importante: true });
   const fita = new Locacao();
   salvo.parte('locadora', fita, { importante: true });
-  const anyPanel = () => panel.isOpen || bag.isOpen || bigMap.isOpen;
+  const anyPanel = () => panel.isOpen || bag.isOpen || escolha.isOpen || bigMap.isOpen;
   const ctx = {
     wallet,
     panel,
@@ -299,6 +302,11 @@ async function start(): Promise<void> {
   // e o helicóptero, em cima do hospital
   garage.add(novoVeiculo(ctx, { id: 'helicoptero', modelo: 'helicoptero', name: MODELOS.helicoptero.nome, color: '#b3201e', pos: heliponto.vaga, heading: heliponto.rumo }));
   const traffic = new Transito(ctx, garage, city, { celular: touch, camera });
+  const onibus = new Onibus(ctx, traffic, city, escolha, (nome, pos, yaw, extra) => seat(ctx, nome, pos, yaw, extra));
+  onibus.onChegou = (olha) => {
+    cam.yaw = olha + Math.PI;
+    cam.snap();
+  };
   const places = new Places([bodega, padaria.store, ...comercio]);
   const showMoney = () => {
     hud.setMoney(brl(wallet.cents));
@@ -338,6 +346,7 @@ async function start(): Promise<void> {
   ring.rotation.x = -Math.PI / 2;
   ring.visible = false;
   scene.add(ring);
+  bigMap.onibus = onibus.noMapa();
   bigMap.onMark = (m) => {
     minimap.mark = m;
     beacon.visible = ring.visible = !!m;
@@ -451,7 +460,7 @@ async function start(): Promise<void> {
     {
       guarda: () => {
         const drv = garage.driving;
-        const p = drv ? drv.position : player.flying || (player.grounded && !player.anchor) ? player.position : safeFoot;
+        const p = onibus.calcada() ?? (drv ? drv.position : player.flying || (player.grounded && !player.anchor) ? player.position : safeFoot);
         return { x: p.x, y: p.y, z: p.z, olha: drv ? drv.heading : player.facing, camera: [cam.yaw, cam.pitch], voando: player.flying, veiculo: drv?.id ?? null };
       },
       volta: (d) => {
@@ -696,6 +705,7 @@ async function start(): Promise<void> {
       panel.close();
       bag.close();
       bigMap.close();
+      escolha.close();
     }
     if (anyPanel() && !wasPanel && document.pointerLockElement) document.exitPointerLock();
     wasPanel = anyPanel();
@@ -721,12 +731,13 @@ async function start(): Promise<void> {
     // dirigindo: câmera atrás do veículo, mais longe no carro
     const drv = garage.driving;
     const alt = drv ? drv.altura : player.flying ? player.altitude() : 0;
-    cam.follow = drv?.puxaCamera ? drv.heading + Math.PI : null;
+    const bus = onibus.carona?.carro ?? null;
+    cam.follow = drv?.puxaCamera ? drv.heading + Math.PI : bus && !player.emCena ? bus.rumo + Math.PI : null;
     // (durante a cena de entrar ela fica perto, para dar para ver)
-    cam.minDistance = drv && !player.emCena ? (drv.kind === 'car' ? (drv.modelo.camera ?? 6.8) : drv.modelo.camera ?? (drv.kind === 'moto' ? 5.0 : 4.6)) : player.flying ? 6 : 0;
+    cam.minDistance = bus && !player.emCena ? 9.5 : drv && !player.emCena ? (drv.kind === 'car' ? (drv.modelo.camera ?? 6.8) : drv.modelo.camera ?? (drv.kind === 'moto' ? 5.0 : 4.6)) : player.flying ? 6 : 0;
     // voando: dá para afastar bem e olhar quase reto para baixo
     const noAr = player.flying || drv?.kind === 'heli';
-    cam.maxDistance = noAr ? 30 : Math.max(9, cam.minDistance + 3);
+    cam.maxDistance = noAr ? 30 : Math.max(9, cam.minDistance + (bus ? 6 : 3));
     cam.minPitch = noAr ? -1.45 : -1.2;
     cam.nasAlturas = alt > 25;
     touchUi?.setMode(!!drv, player.flying ? (player.landing ? 'pousando' : 'voando') : drv?.kind === 'heli' ? 'helicoptero' : 'nao');
@@ -798,7 +809,8 @@ async function start(): Promise<void> {
     }
     if (drv) {
       hud.setVehicle(drv.kmh(), drv.kind === 'heli' ? { cor: '', texto: `${Math.round(alt)} m de altura` } : drv.kind === 'barco' ? null : traffic.ahead());
-    } else if (player.flying) hud.setVehicle(player.speed * 3.6, { cor: '', texto: `${Math.round(alt)} m de altura` });
+    } else if (bus) hud.setVehicle(onibus.kmh);
+    else if (player.flying) hud.setVehicle(player.speed * 3.6, { cor: '', texto: `${Math.round(alt)} m de altura` });
     else hud.setVehicle(null);
     hud.setNeeds(asNecessidades());
     house.frontDoor.blockedMsg = household.evicted && !inHouse(player.feet()) ? 'Tem um cadeado na porta! Dona Socorro só tira quando você pagar o aluguel atrasado.' : null;
@@ -827,7 +839,7 @@ async function start(): Promise<void> {
     city.agua.update(real);
     lagoa.update(camera.position);
     heliponto.update(camera.position);
-    minimap.update(real, p.x, p.z, cam.yaw, drv ? drv.heading : player.facing, drv ? Math.abs(drv.speed) : player.flying ? player.speed : 0, alt);
+    minimap.update(real, p.x, p.z, cam.yaw, drv ? drv.heading : player.facing, drv ? Math.abs(drv.speed) : bus ? bus.v : player.flying ? player.speed : 0, alt);
 
     fpsFrames++;
     fpsTime += real;
@@ -905,7 +917,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, poeMira: ligaMira };
+  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, poeMira: ligaMira };
 }
 
 start().catch((err) => {

@@ -13,6 +13,14 @@ export interface MapPoi {
   sigla?: string;
 }
 
+/** Linhas de ônibus para desenhar por cima das ruas. */
+export interface MapOnibus {
+  linhas: { codigo: string; cor: string; /** x, z e direção de cada ponto do caminho. */ pts: Float32Array }[];
+  pontos: { x: number; z: number; nome: string; linhas: string[] }[];
+  /** Onde estão os ônibus agora. */
+  carros: () => { x: number; z: number; codigo: string; cor: string }[];
+}
+
 export interface MapMark {
   x: number;
   z: number;
@@ -136,6 +144,9 @@ export class BigMap {
   private pois: MapPoi[] = [];
   private dirty = true;
   private tint = false;
+  /** Linhas e pontos de ônibus (o botão ÔNIBUS liga e desliga). */
+  onibus: MapOnibus | null = null;
+  private verOnibus = false;
   private firstOpen = true;
   private pointers = new Map<number, { x: number; y: number }>();
   private moved = 0;
@@ -169,6 +180,7 @@ export class BigMap {
         <button class="bm-in" aria-label="Aproximar">+</button>
         <button class="bm-out" aria-label="Afastar">−</button>
         <button class="bm-me" aria-label="Centralizar em você">◎</button>
+        <button class="bm-bus" aria-label="Mostrar as linhas de ônibus">ÔNIBUS</button>
         <button class="bm-tint" aria-label="Mostrar os bairros">BAIRROS</button>
       </div>
       <div class="bm-info">
@@ -195,6 +207,11 @@ export class BigMap {
     on('.bm-tint', () => {
       this.tint = !this.tint;
       this.tintBtn.classList.toggle('on', this.tint);
+      this.dirty = true;
+    });
+    on('.bm-bus', () => {
+      this.verOnibus = !this.verOnibus;
+      this.root.querySelector('.bm-bus')!.classList.toggle('on', this.verOnibus);
       this.dirty = true;
     });
     on('.bm-fly', () => {
@@ -415,6 +432,8 @@ export class BigMap {
   /** Nome do lugar: rua e bairro (ou água). */
   describe(x: number, z: number): string {
     const d = this.data;
+    const p = this.verOnibus ? this.onibus?.pontos.find((q) => Math.hypot(q.x - x, q.z - z) * this.s < 14) : undefined;
+    if (p) return `Ponto de ônibus: ${p.nome} (${p.linhas.join(', ')})`;
     const reg = d.regionAt(x, z);
     const w = d.waterLevelAt(x, z);
     if (w !== null && w - d.heightAt(x, z) > 1) return reg ? `Água · ${reg.nome}` : 'Água';
@@ -505,6 +524,7 @@ export class BigMap {
     const my = Y(this.me.z);
     this.reserve(mx - 13, my - 13, mx + 13, my + 13);
     if (this.mark) this.reserve(X(this.mark.x) - 12, Y(this.mark.z) - 34, X(this.mark.x) + 12, Y(this.mark.z) + 2);
+    if (this.verOnibus && this.onibus) this.drawOnibus(this.onibus, X, Y);
     this.drawPois(X, Y);
     if (s < 1.4) {
       this.drawAreaNames(X, Y);
@@ -580,6 +600,83 @@ export class BigMap {
     g.strokeText(text, x, y);
     g.fillStyle = fill;
     g.fillText(text, x, y);
+  }
+
+  /** Linhas de ônibus: cada sentido do lado direito da rua, uma linha ao lado da outra; pontos e ônibus por cima. */
+  private drawOnibus(o: MapOnibus, X: (x: number) => number, Y: (z: number) => number): void {
+    const g = this.g;
+    const s = this.s;
+    const largo = clamp(2 + s * 1.4, 2.4, 5);
+    g.lineJoin = 'round';
+    g.lineCap = 'round';
+    const lugar: Record<string, number> = { 400: 0.5, 101: 1.5, 202: 2.5, 303: 3.5 };
+    for (const l of o.linhas) {
+      const fora = (lugar[l.codigo] ?? 0.5) * largo;
+      g.beginPath();
+      for (let i = 0; i < l.pts.length; i += 4) {
+        const x = X(l.pts[i]) - l.pts[i + 3] * fora;
+        const y = Y(l.pts[i + 1]) + l.pts[i + 2] * fora;
+        if (i) g.lineTo(x, y);
+        else g.moveTo(x, y);
+      }
+      g.closePath();
+      g.strokeStyle = l.cor;
+      g.lineWidth = largo;
+      g.globalAlpha = 0.9;
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+    // código das linhas num cantinho (a legenda)
+    const vistos = o.linhas.filter((l, i) => o.linhas.findIndex((q) => q.codigo === l.codigo) === i);
+    g.textBaseline = 'middle';
+    vistos.forEach((l, i) => {
+      const [x, y] = [16 + i * 50, this.h - 78];
+      g.fillStyle = l.cor;
+      g.fillRect(x, y - 11, 44, 22);
+      g.font = 'bold 14px sans-serif';
+      g.textAlign = 'center';
+      g.fillStyle = '#ffffff';
+      g.fillText(l.codigo, x + 22, y + 1);
+      this.reserve(x, y - 11, x + 44, y + 11);
+    });
+    const r = clamp(2.5 + s * 1.6, 3, 7);
+    const font = 'bold 11px sans-serif';
+    for (const p of o.pontos) {
+      const [x, y] = [X(p.x), Y(p.z)];
+      if (x < -20 || y < -20 || x > this.w + 20 || y > this.h + 20) continue;
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fillStyle = '#ffffff';
+      g.fill();
+      g.lineWidth = 2;
+      g.strokeStyle = '#1c5c9e';
+      g.stroke();
+      if (s < 1) continue;
+      const w = this.textWidth(p.nome, font);
+      g.font = font;
+      g.textAlign = 'left';
+      for (const [tx, ty] of [[x + r + 4, y], [x - r - 4 - w, y]]) {
+        if (!this.claim(tx - 2, ty - 7, tx + w + 2, ty + 7)) continue;
+        this.haloText(p.nome, tx, ty, '#1c5c9e');
+        break;
+      }
+    }
+    for (const c of o.carros()) {
+      const [x, y] = [X(c.x), Y(c.z)];
+      if (x < -20 || y < -20 || x > this.w + 20 || y > this.h + 20) continue;
+      g.fillStyle = c.cor;
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.rect(x - 13, y - 8, 26, 16);
+      g.fill();
+      g.stroke();
+      g.font = 'bold 11px sans-serif';
+      g.textAlign = 'center';
+      g.fillStyle = '#ffffff';
+      g.fillText(c.codigo, x, y + 0.5);
+      this.reserve(x - 14, y - 9, x + 14, y + 9);
+    }
   }
 
   private drawPois(X: (x: number) => number, Y: (z: number) => number): void {

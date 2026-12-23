@@ -4,7 +4,7 @@ import * as THREE from 'three';
  * Folha de figuras dos veículos, desenhada na hora: placa, velocímetro, letreiros, borracha do
  * pneu, tecido do banco. Tudo numa imagem só, para cada veículo ser um desenho só.
  */
-const LADO = 1536;
+const LADO = 1632;
 const LARGO = 2048;
 /** Lugar de cada figura na folha (x, y, largura, altura em pontos, a partir de cima). */
 const LUGAR = {
@@ -111,6 +111,11 @@ const LUGAR = {
   nomeJet: [528, 720, 256, 64],
   cisne: [528, 788, 256, 36],
   painelHeli: [792, 656, 232, 168],
+  // (última fileira: os letreiros das linhas, do mesmo tamanho de `linha`)
+  linha101: [0, 1528, 512, 96],
+  linha202: [512, 1528, 512, 96],
+  linha303: [1024, 1528, 512, 96],
+  linha400: [1536, 1528, 512, 96],
 } as const;
 export type NomeFigura = keyof typeof LUGAR;
 
@@ -152,6 +157,21 @@ function placa(g: G, w: number, h: number, cidade: string, a: string, b: string,
     texto(g, b, w / 2, 102, w - 20);
   } else texto(g, `${a} ${b}`, w / 2, 60, w - 28);
 }
+
+/** Letreiro de ônibus: o número grande e, do lado, o caminho em duas linhas. */
+const letreiroDeLinha = (numero: string, cima: string, baixo: string): Desenho => (g, w, h) => {
+  g.fillStyle = '#0d0d0c';
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = '#ffc64a';
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  g.font = 'bold 74px "Arial Narrow", Arial, sans-serif';
+  g.fillText(numero, 18, h / 2 + 4);
+  g.textAlign = 'center';
+  g.font = 'bold 34px "Arial Narrow", Arial, sans-serif';
+  texto(g, cima, w * 0.63, h * 0.3, w * 0.66);
+  texto(g, baixo, w * 0.63, h * 0.72, w * 0.66);
+};
 
 /** Placa cinza (ou vermelha, de aluguel; ou branca, do governo) de carro. */
 const placaDe = (letras: string, num: string, fundo = '#b9bcbd', tinta = '#17181a'): Desenho => (g, w, h) => {
@@ -860,19 +880,11 @@ const DESENHO: Record<NomeFigura, Desenho> = {
     }
   },
   // letreiro da linha: letras cor de âmbar num fundo preto
-  linha: (g, w, h) => {
-    g.fillStyle = '#0d0d0c';
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = '#ffc64a';
-    g.textAlign = 'left';
-    g.textBaseline = 'middle';
-    g.font = 'bold 74px "Arial Narrow", Arial, sans-serif';
-    g.fillText('051', 18, h / 2 + 4);
-    g.textAlign = 'center';
-    g.font = 'bold 34px "Arial Narrow", Arial, sans-serif';
-    texto(g, 'CIRCULAR', w * 0.63, h * 0.3, w * 0.66);
-    texto(g, 'ESPERANÇA - CENTRO', w * 0.63, h * 0.72, w * 0.66);
-  },
+  linha: letreiroDeLinha('051', 'CIRCULAR', 'ESPERANÇA - CENTRO'),
+  linha101: letreiroDeLinha('101', 'VILA NOVA', 'CENTRO - PRAIA'),
+  linha202: letreiroDeLinha('202', 'MORRO', 'CENTRO - LAGOA'),
+  linha303: letreiroDeLinha('303', 'ESPERANÇA', 'CENTRO - PALMEIRAS'),
+  linha400: letreiroDeLinha('400', 'CIRCULAR', 'ANEL VIÁRIO'),
   placaAmbulancia: placaDe('HZS', '0192', '#f0f0ec', '#17181a'),
   placaBombeiros: placaDe('HZB', '0193', '#f0f0ec', '#17181a'),
   placaHt100: placaDe('HVF', '1000', '#a5161a', '#f6f3f3'),
@@ -975,3 +987,6 @@ export function folhaDeFiguras(): THREE.Texture {
   folha.anisotropy = 4;
   return folha;
 }
+
+/** Quanto o desenho do letreiro anda na folha para mostrar outra linha (1 = 101, 2 = 202, 3 = 303, 4 = 400). */
+export const LETREIROS = (['linha101', 'linha202', 'linha303', 'linha400'] as const).map((n): [number, number] => [(LUGAR[n][0] - LUGAR.linha[0]) / LARGO, -(LUGAR[n][1] - LUGAR.linha[1]) / LADO]);

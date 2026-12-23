@@ -147,7 +147,7 @@ function praca(b: Builder): void {
     for (const d of [-0.75, 0.75]) k.caixa('concreto', [0.14, 0.45, 0.42], [bx - s * d, Y, bz + c * d], COL.concretoEscuro, { ang });
     for (const d of [-0.5, 0.5]) b.seats.push({ name: 'Banco da praça', pos: new THREE.Vector3(bx - s * d, Y + 0.54, bz + c * d), yaw: Math.PI / 2 - ang });
   }
-  b.payphone(22, 8.2, Math.PI);
+  b.payphone(30.5, 8.2, Math.PI);
   // banca de revista: caixa de chapa verde com a tampa aberta para a praça
   const verde = cor('#2f7f4a');
   const escuro = cor('#1f5a33');

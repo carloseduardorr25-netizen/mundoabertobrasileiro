@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { comLuz } from '../../world/city/luz';
-import { folhaDeFiguras } from './figuras';
+import { LETREIROS, folhaDeFiguras } from './figuras';
 
 /** Quantas peças que se mexem um veículo pode ter (roda, guidão, volante, pedal...). */
 export const PECAS = 16;
@@ -45,6 +45,7 @@ type Dono = { pecas: { value: THREE.Matrix4[] }; tinta: { value: THREE.Color }; 
 /** Colunas da tabela da frota: 4 por peça, a tinta e as luzes próprias. */
 export const COLUNAS = PECAS * 4 + 2;
 const DA_TABELA = `uniform sampler2D uFrota;
+const vec2 LETREIRO[${LETREIROS.length}] = vec2[${LETREIROS.length}](${LETREIROS.map((q) => `vec2(${q.map((v) => v.toFixed(7)).join(', ')})`).join(', ')});
 mat4 daFrota(int linha, int qual) {
   int c = qual * 4;
   return mat4(texelFetch(uFrota, ivec2(c, linha), 0), texelFetch(uFrota, ivec2(c + 1, linha), 0), texelFetch(uFrota, ivec2(c + 2, linha), 0), texelFetch(uFrota, ivec2(c + 3, linha), 0));
@@ -72,7 +73,9 @@ ${
     ? `${LINHA}
 mat4 peca = daFrota(linha, qual & 15);
 vAceso = texelFetch(uFrota, ivec2(${COLUNAS - 1}, linha), 0)[qual >> 4];
-vTinta = texelFetch(uFrota, ivec2(${COLUNAS - 2}, linha), 0).rgb;`
+vec4 daTinta = texelFetch(uFrota, ivec2(${COLUNAS - 2}, linha), 0);
+vTinta = daTinta.rgb;
+if ((qual >> 4) == 1 && daTinta.w > 0.5) vMapUv += LETREIRO[int(daTinta.w + 0.5) - 1];`
     : 'mat4 peca = uPecas[qual & 15];\nvAceso = uAcesos[qual >> 4];'
 }
 vec3 objectNormal = mat3(peca) * normal;`,

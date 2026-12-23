@@ -13,7 +13,7 @@ import { COLUNAS, PECAS, pinturaDaFrota } from './pintura';
 
 /** Uma malha a mais além das quatro da oficina: bem simples, para quem está longe. */
 type Versao = Nivel | 4;
-export type Boneco = 'motorista' | `piloto:${NomeFeito}` | `piloto-longe:${NomeFeito}`;
+export type Boneco = 'motorista' | `lotacao:${number}` | `piloto:${NomeFeito}` | `piloto-longe:${NomeFeito}`;
 
 /** Junta os pontos vizinhos (a menos de `passo` m) que olham para o mesmo lado e joga fora o que some. */
 function simplifica(g: THREE.BufferGeometry, passo: number): THREE.BufferGeometry {
@@ -162,6 +162,7 @@ export class Frota {
     this.sombra.setVisibleAt(i, true);
     this.vidro.setVisibleAt(i, false);
     this.pinta(i, cor);
+    this.itinerario(i, 0);
     return i;
   }
 
@@ -185,6 +186,11 @@ export class Frota {
 
   private pinta(linha: number, cor: string): void {
     COR.set(cor).toArray(this.dados, (linha * COLUNAS + COLUNAS - 2) * 4);
+  }
+
+  /** Letreiro de ônibus: mostra a linha `n` (1 = 101, 2 = 202, 3 = 303, 4 = 400). */
+  itinerario(i: number, n: number): void {
+    this.dados[(i * COLUNAS + COLUNAS - 2) * 4 + 3] = n;
   }
 
   /** Brilho do letreiro e das sirenes. */

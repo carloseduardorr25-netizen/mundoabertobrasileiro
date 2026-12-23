@@ -11,12 +11,18 @@ import type { Boneco } from './oficina/frota';
  * Quem dirige os carros e pilota as motos do trânsito: bonecos simples, já sentados no lugar de cada
  * veículo. A camisa (e o capacete) pega a cor sorteada; o resto é igual para todos.
  */
-const ROUPA: Tinta = { cor: '#ffffff', rug: 0.85, lataria: 1 };
-const PELE: Tinta = { cor: '#8a5b3e', rug: 0.7 };
+const CAMISA: Tinta = { cor: '#ffffff', rug: 0.85, lataria: 1 };
+const MORENA: Tinta = { cor: '#8a5b3e', rug: 0.7 };
 const CABELO: Tinta = { cor: '#17110d', rug: 0.9 };
-const CALCA: Tinta = { cor: '#2b3345', rug: 0.9 };
+const JEANS: Tinta = { cor: '#2b3345', rug: 0.9 };
 const SAPATO: Tinta = { cor: '#1a1816', rug: 0.7 };
+const OLHO: Tinta = { cor: '#ece9e2', rug: 0.4 };
+const BOCA: Tinta = { cor: '#6b2f28', rug: 0.7 };
 const VISEIRA: Tinta = { cor: '#0d1013', rug: 0.12, metal: 0.3 };
+
+const CAMISAS = ['#c94f3d', '#e6e2d6', '#3f6fa8', '#d9b64a', '#4d7f5a', '#8fa7b8', '#7a4f8a'];
+const PELES = ['#8a5b3e', '#6b4129', '#b07c56', '#a06a45'];
+const CALCAS = ['#2b3345', '#4a4038', '#5c6b7a', '#7a2f3a'];
 
 const v = (p: V3) => new THREE.Vector3(...p);
 const a3 = (p: THREE.Vector3): V3 => [p.x, p.y, p.z];
@@ -33,7 +39,7 @@ function junta(de: THREE.Vector3, ate: THREE.Vector3, a: number, b: number, para
 }
 
 /** Um corpo sentado com os pés e as mãos no apoio (medidas a partir do assento). */
-function corpo(f: Forja, ap: Apoio, capacete: boolean, simples: boolean): void {
+function corpo(f: Forja, ap: Apoio, capacete: boolean, simples: boolean, [ROUPA, PELE, CALCA]: [Tinta, Tinta, Tinta] = [CAMISA, MORENA, JEANS]): void {
   const n = simples ? 5 : 8;
   const quadril = new THREE.Vector3(0, 0.1, 0);
   const t = ap.tronco;
@@ -74,7 +80,46 @@ function corpo(f: Forja, ap: Apoio, capacete: boolean, simples: boolean): void {
     f.bola([cabeca.x, cabeca.y + 0.01, cabeca.z], [0.088, 0.118, 0.1], 9, 7);
     f.tinta(CABELO);
     f.bola([cabeca.x, cabeca.y + 0.035, cabeca.z - 0.018], [0.096, 0.112, 0.102], 9, 6, 0, 1.75);
+    // rosto: olhos, sobrancelhas, nariz e boca
+    const [x, y, z] = [cabeca.x, cabeca.y, cabeca.z];
+    for (const s of [1, -1]) {
+      f.tinta(OLHO);
+      f.bola([x + 0.034 * s, y + 0.022, z + 0.087], [0.014, 0.009, 0.009], 6, 4);
+      f.tinta(CABELO);
+      f.bola([x + 0.034 * s, y + 0.022, z + 0.0935], [0.0062, 0.0075, 0.005], 5, 3);
+      f.em([x + 0.035 * s, y + 0.045, z + 0.09], [0, 0.3 * s, 0], () => f.caixa(0.036, 0.007, 0.012, 0));
+    }
+    f.tinta(PELE);
+    f.bola([x, y - 0.008, z + 0.1], [0.014, 0.024, 0.018], 6, 4);
+    f.tinta(BOCA);
+    f.em([x, y - 0.052, z + 0.089], [0.2, 0, 0], () => f.caixa(0.044, 0.01, 0.012, 0));
   }
+}
+
+/** Pés e mãos de quem vai sentado no banco do ônibus (a partir do assento). */
+export const PASSAGEIRO: Apoio = { pes: [[0.1, -0.455, 0.36], [-0.1, -0.455, 0.36]], maos: [[0.12, 0.13, 0.33], [-0.12, 0.13, 0.33]], tronco: -0.07 };
+/** Lugares ocupados em cada lotação: [x, z] (o do jogador fica sempre livre). */
+const LOTACOES: [number, number][][] = [
+  [[0.95, 1.9], [-0.95, 0.26], [0.53, -1.38], [-0.53, -2.2], [0.95, -3.02]],
+  [[0.53, 1.08], [-0.95, -0.56], [-0.53, -0.56], [0.95, -2.2], [-0.95, -3.02], [0.4, -4.98]],
+  [[0.95, 2.72], [-0.53, 1.08], [0.95, -1.38], [-0.95, -1.38]],
+];
+export const QUANTAS_LOTACOES = LOTACOES.length;
+
+/** Quem vai no circular: o motorista e alguns passageiros, num desenho só. */
+function lotacao(n: number, assento: THREE.Vector3): THREE.BufferGeometry {
+  const f = new Forja();
+  const ficha = FICHAS.circular as Ficha;
+  const m = Array.from({ length: 16 }, () => new THREE.Matrix4());
+  ficha.mexe(m, { ...FECHADO, parado: 0 });
+  const de = (k: number): [Tinta, Tinta, Tinta] => [
+    { cor: CAMISAS[(k * 3 + n) % CAMISAS.length], rug: 0.85 },
+    { cor: PELES[(k + n) % PELES.length], rug: 0.7 },
+    { cor: CALCAS[(k * 2 + n) % CALCAS.length], rug: 0.9 },
+  ];
+  f.em(a3(assento), [0, 0, 0], () => corpo(f, ficha.apoio(m, assento), false, false, [{ cor: '#9fc0d8', rug: 0.85 }, de(1)[1], JEANS]));
+  LOTACOES[n].forEach(([x, z], k) => f.em([x, z < -4.5 ? 1.635 : 1.435, z], [0, 0, 0], () => corpo(f, PASSAGEIRO, false, false, de(k + 2))));
+  return f.pronta();
 }
 
 /** Os bonecos de que o trânsito precisa: quem dirige carro e quem pilota cada moto (de perto e de longe). */
@@ -83,6 +128,7 @@ export function bonecos(motos: NomeFeito[]): [Boneco, THREE.BufferGeometry][] {
   const f = new Forja();
   corpo(f, { pes: [[0.12, -0.24, 0.62], [-0.12, -0.24, 0.62]], maos: [[0.17, 0.33, 0.42], [-0.17, 0.33, 0.42]], tronco: -0.16 }, false, false);
   o.push(['motorista', f.pronta()]);
+  LOTACOES.forEach((_, n) => o.push([`lotacao:${n}`, lotacao(n, MODELOS.circular.spec.seat)]));
   for (const n of motos) {
     const ficha = FICHAS[n] as Ficha;
     const m = Array.from({ length: 16 }, () => new THREE.Matrix4());

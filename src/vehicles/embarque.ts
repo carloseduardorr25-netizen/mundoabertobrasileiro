@@ -386,6 +386,124 @@ export function entraNoOnibus(p: Palco, q: Portas): Roteiro {
   };
 }
 
+/** Lugar por onde se passa andando: onde pisar, para onde olhar e quanto o pé sobe para chegar lá. */
+interface Pisada {
+  onde: Onde;
+  rumo: number;
+  alto?: number;
+}
+
+/** Anda pisando em cada lugar, um pé de cada vez, e termina com os dois juntos. Devolve a hora em que acabou. */
+function andaPor(lugares: Pisada[], t0: number, passo: number, pes: Par<Trilha>, quadril: Trilha, rumo: Valores): number {
+  let antes = lugares[0];
+  const lista = [...lugares.slice(1), lugares[lugares.length - 1]];
+  for (const [k, w] of lista.entries()) {
+    const i = k % 2 ? 0 : 1;
+    const t = t0 + k * passo;
+    const l = i ? -0.09 : 0.09;
+    const [c, s] = [Math.cos(w.rumo), Math.sin(w.rumo)];
+    const ultimo = pes[i][pes[i].length - 1][1]!;
+    const aqui: Onde = () => w.onde().add(ladoDe(c * l, -s * l)).add(new THREE.Vector3(0, 0.015, 0));
+    pes[i].push([t, ultimo], [t + passo * 0.5, () => ultimo().lerp(aqui(), 0.5).add(new THREE.Vector3(0, w.alto ?? 0.06, 0))], [t + passo * 0.95, aqui]);
+    const de = antes;
+    quadril.push([t + passo * 0.9, () => {
+      const [a, b] = [de.onde(), w.onde()];
+      const y = Math.min(b.y, a.y + 0.12);
+      return a.lerp(b, k === lista.length - 1 ? 1 : 0.6).setY(y + SENTADO - 0.01);
+    }]);
+    rumo.push([t + passo * 0.8, w.rumo]);
+    antes = w;
+  }
+  return t0 + lista.length * passo;
+}
+/** Vetor do veículo (x esquerda, z frente) no mundo; quem monta o roteiro diz para onde ele aponta. */
+let eixos: THREE.Quaternion = new THREE.Quaternion();
+const ladoDe = (x: number, z: number): THREE.Vector3 => new THREE.Vector3(x, 0, z).applyQuaternion(eixos);
+
+/** Pisadas pelo corredor, de meio em meio metro, de um z a outro. */
+function corredor(p: Palco, piso: number, de: number, ate: number, rumo: number): Pisada[] {
+  const n = Math.max(1, Math.round(Math.abs(ate - de) / 0.52));
+  return Array.from({ length: n }, (_, k) => ({ onde: () => p.corpo(0, piso, de + ((ate - de) * (k + 1)) / n), rumo }));
+}
+
+/** Subir no ônibus como passageiro: degraus, catraca, corredor e o banco. */
+export function sobeDePassageiro(p: Palco, q: Portas): Roteiro {
+  eixos = p.giro();
+  const [rua, ...anda] = q.corredor!;
+  const zm = rua[2];
+  const { x, y, z } = p.assento;
+  const c = (x: number, y: number, z: number): Onde => () => p.corpo(x, y, z);
+  const dentro = Math.PI / 2;
+  const a = emPe(p, rua[0], zm, dentro);
+  const fora: Onde = () => a.q().setY(a.q().y - SENTADO);
+  const pes: Par<Trilha> = [[[0, a.pes[0]]], [[0, a.pes[1]]]];
+  const quadril: Trilha = [[0, a.q], [0.25, a.q]];
+  const rumo: Valores = [[0, dentro], [0.9, dentro]];
+  const lugares: Pisada[] = [
+    { onde: fora, rumo: dentro },
+    { onde: c(...anda[0]), rumo: dentro, alto: 0.17 },
+    { onde: c(...anda[1]), rumo: dentro, alto: 0.17 },
+    { onde: c(...anda[2]), rumo: dentro + 0.35, alto: 0.17 },
+    { onde: c(-0.06, q.piso, zm - 0.42), rumo: 2.7 },
+    ...corredor(p, q.piso, zm - 0.42, z + 0.08, Math.PI),
+  ];
+  const t1 = andaPor(lugares, 0.35, 0.34, pes, quadril, rumo);
+  // vira para a frente e senta
+  const f = dirigindo(p);
+  const [bx, by, bz] = q.alca;
+  quadril.push([t1 + 0.35, c(0.05 * Math.sign(x), q.piso + SENTADO - 0.03, z + 0.05)], [t1 + 0.75, c(x * 0.6, y + 0.12, z + 0.1)], [t1 + 1.05, f.q]);
+  pes[0].push([t1 + 0.1, pes[0][pes[0].length - 1][1]], [t1 + 0.32, c(x * 0.5, q.piso + 0.08, z + 0.2)], [t1 + 0.55, f.pes[0]]);
+  pes[1].push([t1 + 0.4, pes[1][pes[1].length - 1][1]], [t1 + 0.62, c(x * 0.4, q.piso + 0.08, z + 0.25)], [t1 + 0.85, f.pes[1]]);
+  rumo.push([t1 + 0.1, Math.PI], [t1 + 0.65, 0]);
+  return {
+    dura: t1 + 1.3,
+    quadril,
+    rumo,
+    junto: [[0.5, 0], [1.3, 1]],
+    tronco: [[0, 0], [0.5, 0.18], [1.3, 0.1], [1.7, 0.02], [t1, 0.02], [t1 + 0.6, 0.35], [t1 + 1.1, f.tronco]],
+    pes,
+    maos: [[[0, null], [t1 + 0.7, null], [t1 + 1.15, f.maos[0]]], [[0, null], [0.3, null], [0.6, c(-bx, by, bz)], [1.05, c(-bx, by, bz)], [1.45, null], [t1 + 0.7, null], [t1 + 1.15, f.maos[1]]]],
+    sons: [[2.1, 'click', null]],
+    de: p.piso(rua[0], zm),
+  };
+}
+
+/** Descer pela porta de trás: levanta, vai até o fundo e desce os degraus. */
+export function desceDoOnibus(p: Palco, q: Portas, zPorta: number): Roteiro {
+  eixos = p.giro();
+  const { x, y, z } = p.assento;
+  const [rua, d1, d2, topo] = q.corredor!;
+  const c = (x: number, y: number, z: number): Onde => () => p.corpo(x, y, z);
+  const f = dirigindo(p);
+  const fundo = -Math.PI;
+  const sai = -Math.PI / 2;
+  const [tx, tz] = [rua[0] - 0.12, zPorta];
+  const chao = p.piso(tx, tz);
+  const pes: Par<Trilha> = [[[0, f.pes[0]], [0.3, f.pes[0]], [0.55, c(0.12, q.piso + 0.07, z + 0.12)], [0.75, c(0.1, q.piso + 0.015, z)]], [[0, f.pes[1]], [0.1, f.pes[1]], [0.35, c(-0.02, q.piso + 0.08, z + 0.2)], [0.55, c(-0.09, q.piso + 0.015, z + 0.05)]]];
+  const quadril: Trilha = [[0, f.q], [0.2, f.q], [0.55, c(x * 0.45, y + 0.2, z + 0.12)], [0.9, c(0, q.piso + SENTADO - 0.02, z)]];
+  const rumo: Valores = [[0, 0], [0.4, 0], [1, fundo]];
+  const lugares: Pisada[] = [
+    { onde: c(0, q.piso, z), rumo: fundo },
+    ...corredor(p, q.piso, z, zPorta + 0.35, fundo),
+    { onde: c(topo[0] + 0.1, q.piso, zPorta), rumo: sai - 0.5 },
+    { onde: c(d2[0], d2[1], zPorta), rumo: sai, alto: 0.03 },
+    { onde: c(d1[0], d1[1], zPorta), rumo: sai, alto: 0.03 },
+    { onde: () => chao.clone(), rumo: sai, alto: 0.03 },
+  ];
+  const t1 = andaPor(lugares, 1.0, 0.33, pes, quadril, rumo);
+  return {
+    dura: t1 + 0.15,
+    quadril,
+    rumo,
+    junto: [[t1 - 1.1, 1], [t1 - 0.35, 0]],
+    tronco: [[0, f.tronco], [0.35, 0.4], [0.9, 0.05], [t1 - 1.2, 0.06], [t1, 0]],
+    pes,
+    maos: [[[0, f.maos[0]], [0.25, f.maos[0]], [0.7, null], [t1, null]], [[0, f.maos[1]], [0.25, f.maos[1]], [0.7, null], [t1, null]]],
+    sons: [],
+    de: chao,
+  };
+}
+
 /**
  * Entrar num barco aberto, do cais ou da margem: passa uma perna de cada vez por cima da beirada (na altura
  * `borda`), anda por `dentro` (lugares do chão do barco; o último é na frente do banco) e senta.

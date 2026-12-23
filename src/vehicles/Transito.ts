@@ -101,6 +101,8 @@ interface Desvio {
 /** O caminho de um ônibus: quem escolhe a próxima rua e onde ele para. */
 export interface Guia {
   proximo(c: Carro): Sentido;
+  /** O trecho que está entrando no caminho tem parada (vai pela faixa da direita)? */
+  direita(): boolean;
   /** Avisa que o trecho `p` entrou no caminho (é aqui que o ônibus marca as paradas). */
   entrou(c: Carro, p: Peca): void;
 }
@@ -154,6 +156,8 @@ export class Carro {
   /** Parado no ponto, com gente subindo e descendo. */
   noPonto = false;
   guia: Guia | null = null;
+  /** No ônibus: que grupo de passageiros vai dentro. */
+  lotacao = 0;
   /** Estacionado que já não atrapalha (passou raspando porque não havia outro jeito). */
   ignora: object | null = null;
   /** O que o segura agora, para testes. */
@@ -344,6 +348,10 @@ export class Transito {
   private quadro = 0;
   private reservas = new Map<No, Set<Carro>>();
   private ultimo = new THREE.Vector3(Infinity, 0, 0);
+  /** Depois de um pulo grande: os ônibus de perto podem aparecer à vista. */
+  pulou = true;
+  /** O ônibus em que o jogador vai: sempre com o desenho mais caprichado. */
+  mirado: Carro | null = null;
   /** Quem guia os ônibus (posto por Onibus.ts). */
   onibus: { antes(dt: number): void; depois(dt: number): void } | null = null;
   /** Mais ou menos carros (testes e desempenho). */
@@ -422,7 +430,7 @@ export class Transito {
   /** Faixa certa no trecho `q` para depois ir a `dep`. */
   private faixa(c: Carro, q: Sentido, dep: Sentido): number {
     if (this.rede.trechos[q >> 1].faixas === 1) return 0;
-    if (dep < 0) return 0;
+    if (dep < 0 || c.guia?.direita()) return 0;
     const no = this.rede.nos[this.rede.fim(q)];
     if (no.rot) return 0;
     const g = this.rede.giro(q, dep);
@@ -458,6 +466,19 @@ export class Transito {
   }
 
   // ---------------------------------------------------------------- nascer e sumir
+
+  get camera(): THREE.PerspectiveCamera {
+    return this.op.camera;
+  }
+  /** Daqui para fora os veículos somem (m). */
+  get some(): number {
+    return this.dis.some;
+  }
+  /** Tira os carros de um pedaço da rua (só com a tela escura). */
+  abreEspaco(x: number, z: number, r: number): void {
+    for (const c of [...this.cars]) if (!c.guia && Math.hypot(c.group.position.x - x, c.group.position.z - z) < r) this.tira(c);
+    this.juntaCorpos();
+  }
 
   /** Cria um veículo no trecho `q`, a `d` metros do começo dele. */
   cria(nome: NomeFeito, cor: string, q: Sentido, d: number, guia: Guia | null = null): Carro | null {
@@ -561,6 +582,7 @@ export class Transito {
 
   /** Enche as ruas em volta de uma vez (começo do jogo e depois de um pulo grande). */
   povoa(): void {
+    this.pulou = true;
     for (const c of [...this.cars]) if (!c.guia) this.tira(c);
     this.juntaCorpos();
     for (let n = 0; n < this.meta() * 10 && this.cars.length < this.meta(); n++) {
@@ -998,7 +1020,7 @@ export class Transito {
       return c;
     }).sort((a, b) => a.dist - b.dist);
     // (nos compridos conta a ponta mais perto)
-    const perto = fila.map((c) => [c.vaga, Math.max(0, c.dist - (c.porte === 'grande' ? 3 : 0))] as [number, number]);
+    const perto = fila.map((c) => [c.vaga, c === this.mirado ? 0 : Math.max(0, c.dist - (c.porte === 'grande' ? 3 : 0))] as [number, number]);
     for (const e of this.estacionados) perto.push([e.vaga, e.onde.distanceTo(pc)]);
     this.frota.nivela(perto.sort((a, b) => a[1] - b[1]));
     for (const c of fila) {
@@ -1034,7 +1056,8 @@ export class Transito {
     if (c.porte === 'moto') {
       if (c.dist > 190) this.frota.gente(c.vaga, null);
       else this.frota.gente(c.vaga, `${n <= 2 ? 'piloto' : 'piloto-longe'}:${c.nome}`, M.makeTranslation(seat).premultiply(c.group.matrixWorld), c.roupa);
-    } else if (n === 1) this.frota.gente(c.vaga, 'motorista', M.makeTranslation(seat).premultiply(c.group.matrixWorld), c.roupa);
+    } else if (c.nome === 'circular') this.frota.gente(c.vaga, n <= 2 ? `lotacao:${c.lotacao}` : null, c.group.matrixWorld, '#ffffff');
+    else if (n === 1) this.frota.gente(c.vaga, 'motorista', M.makeTranslation(seat).premultiply(c.group.matrixWorld), c.roupa);
     else this.frota.gente(c.vaga, null);
   }
 
