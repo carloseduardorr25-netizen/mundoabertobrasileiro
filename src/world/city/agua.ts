@@ -143,7 +143,8 @@ function poco(data: CityData, c: Cachoeira, larg: number, pos: number[], tipo: n
   const nS = Math.ceil((fim - ini) / PASSO);
   const nT = Math.ceil((lado * 2) / PASSO);
   const base = pos.length / 3;
-  const pe = descida(c.degraus) + 2.2;
+  // (na queda reta a pedra avança mais para dentro do poço)
+  const pe = descida(c.degraus) + (c.degraus > 1 ? 2.2 : 5);
   const meia = larg / 2 + 0.7;
   for (let i = 0; i <= nS; i++) {
     const s = ini + ((fim - ini) * i) / nS;

@@ -392,13 +392,19 @@ export class Cachoeiras {
         [-0.5, c.topo, 0.1],
       ];
       let solta = -1;
+      let pe = -Infinity;
       for (let j = 3; j < p.length; j++) {
         if (p[j].deitado) {
           pts.push([p[j].s, p[j].y + 0.2, 0]);
           solta = -1;
           continue;
         }
-        if (p[j].y < c.pe - 0.05) break;
+        if (p[j].y < c.pe - 0.05) {
+          // o pé: corre por cima da pedra até entrar no poço
+          const a = p[j - 1];
+          pe = a.s + ((p[j].s - a.s) * Math.max(0, a.y - c.pe)) / Math.max(0.01, a.y - p[j].y);
+          break;
+        }
         // a água sai com impulso e cai em curva; se a pedra avança, ela escorre por cima
         if (solta < 0) solta = pts.length;
         const [s0, y0] = [Math.max(p[j].s, pts[solta - 1][0]), pts[solta - 1][1]];
@@ -407,7 +413,9 @@ export class Cachoeiras {
         pts.push([Math.max(s0 + 0.16, curva), Math.min(p[j].y + (queda < 0.1 ? 0.12 : 0), y0), queda < 0.3 ? 0.5 : 1]);
       }
       const u = pts[pts.length - 1];
-      pts.push([u[0] + 0.1, c.pe - 0.1, 1]);
+      pe = Math.max(pe, u[0]);
+      pts.push([u[0] + 0.12, Math.min(u[1], c.pe + Math.max(0.12, (pe - u[0]) * 0.4)), 0.9]);
+      pts.push([pe + 0.3, c.pe + 0.1, 0.6], [pe + 1.3, c.pe - 0.04, 0.4]);
       let v = 0;
       pts.forEach(([s, y, cai], j) => {
         if (j) v += Math.hypot(s - pts[j - 1][0], y - pts[j - 1][1]);

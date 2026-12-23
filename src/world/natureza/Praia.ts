@@ -106,7 +106,8 @@ export class Praia {
       b.quad(f.P(u0, -w0 * 0.8, y0 + a0), f.P(u1, -w1 * 0.8, y0 + a1), f.P(u1, w1 * 0.8, y0 + a1), f.P(u0, w0 * 0.8, y0 + a0), casco, 0, [0, -1, 0], 0.6);
     }
     const [, wp, ap, tp] = SEC[0];
-    b.quad(f.P(-3, -wp * 0.8, y0 + ap), f.P(-3, wp * 0.8, y0 + ap), f.P(-3, wp, y0 + tp), f.P(-3, -wp, y0 + tp), casco, 0, f.D(-1, 0, 0));
+    b.quad(f.P(-3, -wp * 0.8, y0 + ap), f.P(-3, wp * 0.8, y0 + ap), f.P(-3, wp, y0 + tp - 0.1), f.P(-3, -wp, y0 + tp - 0.1), casco, 0, f.D(-1, 0, 0));
+    b.quad(f.P(-3, -wp, y0 + tp - 0.1), f.P(-3, wp, y0 + tp - 0.1), f.P(-3, wp, y0 + tp), f.P(-3, -wp, y0 + tp), faixa, 0, f.D(-1, 0, 0));
     // toras de coqueiro embaixo, para rolar até a água
     for (const u of [-1.7, 1.2]) k.haste('tronco', f.P(u, -1.25, p.y + 0.06), f.P(u, 1.25, p.y + 0.06), 0.1, MADEIRA);
     // banco de governo, banco de vela e o samburá
