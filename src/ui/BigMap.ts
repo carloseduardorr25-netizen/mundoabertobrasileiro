@@ -21,6 +21,17 @@ export interface MapOnibus {
   carros: () => { x: number; z: number; codigo: string; cor: string }[];
 }
 
+/** Um serviço no mapa (o botão SERVIÇOS liga e desliga). */
+export interface MapServico {
+  x: number;
+  z: number;
+  nome: string;
+  cor: string;
+  aberto: () => boolean;
+  /** "Aberto agora" ou quando abre. */
+  hora: () => string;
+}
+
 export interface MapMark {
   x: number;
   z: number;
@@ -149,6 +160,8 @@ export class BigMap {
   /** Linhas e pontos de ônibus (o botão ÔNIBUS liga e desliga). */
   onibus: MapOnibus | null = null;
   private verOnibus = false;
+  servicos: MapServico[] = [];
+  private verServicos = false;
   private firstOpen = true;
   private pointers = new Map<number, { x: number; y: number }>();
   private moved = 0;
@@ -178,11 +191,16 @@ export class BigMap {
         <span><i class="ln av"></i>Avenida</span><span><i class="ln rua"></i>Rua</span><span><i class="ln terra"></i>Terra</span>
         <span><i class="ln beco"></i>Beco/escada</span><span><i class="sq agua"></i>Água</span><span><i class="sq verde"></i>Praça</span>
       </div>
+      <div class="bm-legend so-serv">
+        <span><i class="bola" style="background:#d9702e"></i>Comida</span><span><i class="bola" style="background:#2f8f3a"></i>Compras</span><span><i class="bola" style="background:#c62828"></i>Saúde</span>
+        <span><i class="bola" style="background:#7a3a8a"></i>Lazer</span><span><i class="bola" style="background:#2c63b8"></i>Público</span><span><i class="bola" style="background:#7a5a2a"></i>Ofícios</span><span><i class="bola" style="background:#8d8d88"></i>Fechado agora</span>
+      </div>
       <div class="bm-tools">
         <button class="bm-in" aria-label="Aproximar">+</button>
         <button class="bm-out" aria-label="Afastar">−</button>
         <button class="bm-me" aria-label="Centralizar em você">◎</button>
         <button class="bm-bus" aria-label="Mostrar as linhas de ônibus">ÔNIBUS</button>
+        <button class="bm-serv" aria-label="Mostrar os serviços abertos agora">SERVIÇOS</button>
         <button class="bm-tint" aria-label="Mostrar os bairros">BAIRROS</button>
       </div>
       <div class="bm-info">
@@ -214,6 +232,13 @@ export class BigMap {
     on('.bm-bus', () => {
       this.verOnibus = !this.verOnibus;
       this.root.querySelector('.bm-bus')!.classList.toggle('on', this.verOnibus);
+      this.dirty = true;
+    });
+    on('.bm-serv', () => {
+      this.verServicos = !this.verServicos;
+      this.root.querySelector('.bm-serv')!.classList.toggle('on', this.verServicos);
+      this.root.querySelector('.bm-legend')!.classList.toggle('serv', this.verServicos);
+      this.showInfo();
       this.dirty = true;
     });
     on('.bm-fly', () => {
@@ -257,6 +282,22 @@ export class BigMap {
       }
       this.streets.push({ v, nome: nomeDaVia(v), rank: rankOf(v), x0, z0, x1, z1 });
     }
+  }
+
+  /** Liga as linhas de ônibus (o painel do terminal abre o mapa assim). */
+  mostraOnibus(): void {
+    if (!this.verOnibus) this.root.querySelector<HTMLElement>('.bm-bus')!.click();
+  }
+
+  private servicoEm(x: number, z: number, px = 15): MapServico | undefined {
+    if (!this.verServicos) return undefined;
+    let melhor: MapServico | undefined;
+    let d = px / this.s;
+    for (const q of this.servicos) {
+      const e = Math.hypot(q.x - x, q.z - z);
+      if (e < d) [melhor, d] = [q, e];
+    }
+    return melhor;
   }
 
   // ------------------------------------------------------------ abrir e fechar
@@ -413,7 +454,8 @@ export class BigMap {
       return;
     }
     if (this.data.outside(x, z, 2)) return;
-    this.setMark({ x, z });
+    const q = this.servicoEm(x, z);
+    this.setMark(q ? { x: q.x, z: q.z } : { x, z });
   }
 
   private setMark(m: MapMark | null): void {
@@ -428,12 +470,15 @@ export class BigMap {
     this.infoEl.classList.toggle('show', !!m);
     if (!m) return;
     this.placeEl.textContent = this.describe(m.x, m.z);
-    this.distEl.textContent = `a ${fmtDist(Math.hypot(m.x - this.me.x, m.z - this.me.z))} de você`;
+    const q = this.servicoEm(m.x, m.z, 4);
+    this.distEl.textContent = `${q ? `${q.hora()} · ` : ''}a ${fmtDist(Math.hypot(m.x - this.me.x, m.z - this.me.z))} de você`;
   }
 
   /** Nome do lugar: rua e bairro (ou água). */
   describe(x: number, z: number): string {
     const d = this.data;
+    const q = this.servicoEm(x, z, 4);
+    if (q) return q.nome;
     const p = this.verOnibus ? this.onibus?.pontos.find((q) => Math.hypot(q.x - x, q.z - z) * this.s < 14) : undefined;
     if (p) return `Ponto de ônibus: ${p.nome} (${p.linhas.join(', ')})`;
     const reg = d.regionAt(x, z);
@@ -527,7 +572,9 @@ export class BigMap {
     this.reserve(mx - 13, my - 13, mx + 13, my + 13);
     if (this.mark) this.reserve(X(this.mark.x) - 12, Y(this.mark.z) - 34, X(this.mark.x) + 12, Y(this.mark.z) + 2);
     if (this.verOnibus && this.onibus) this.drawOnibus(this.onibus, X, Y);
+    if (this.verServicos) this.drawServicos(X, Y);
     this.drawPois(X, Y);
+    if (this.verServicos) this.nomesDosServicos(X, Y);
     if (s < 1.4) {
       this.drawAreaNames(X, Y);
       this.drawStreetNames(vis, X, Y);
@@ -686,6 +733,44 @@ export class BigMap {
       g.fillStyle = '#ffffff';
       g.fillText(c.codigo, x, y + 0.5);
       this.reserve(x - 14, y - 9, x + 14, y + 9);
+    }
+  }
+
+  /** Bolinhas dos serviços: coloridas quando abertos, cinza quando fechados. */
+  private drawServicos(X: (x: number) => number, Y: (z: number) => number): void {
+    const g = this.g;
+    const r = clamp(3.6 + this.s * 2.4, 4, 7.5);
+    for (const k of [false, true]) {
+      for (const q of this.servicos) {
+        const [x, y] = [X(q.x), Y(q.z)];
+        if (x < -20 || y < -20 || x > this.w + 20 || y > this.h + 20 || q.aberto() !== k) continue;
+        g.beginPath();
+        g.arc(x, y, r, 0, Math.PI * 2);
+        g.fillStyle = k ? q.cor : '#8d8d88';
+        g.fill();
+        g.lineWidth = 1.5;
+        g.strokeStyle = k ? '#ffffff' : '#d8d8d2';
+        g.stroke();
+      }
+    }
+  }
+
+  private nomesDosServicos(X: (x: number) => number, Y: (z: number) => number): void {
+    if (this.s < 0.85) return;
+    const g = this.g;
+    g.font = 'bold 11px sans-serif';
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    for (const q of this.servicos) {
+      const [x, y] = [X(q.x), Y(q.z)];
+      const w = g.measureText(q.nome).width;
+      const lado = [x + 10, x - 10 - w].find((a) => this.claim(a - 2, y - 7, a + w + 2, y + 7));
+      if (lado === undefined) continue;
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(255,255,255,.92)';
+      g.strokeText(q.nome, lado, y);
+      g.fillStyle = q.aberto() ? '#1c1c1c' : '#6d6d68';
+      g.fillText(q.nome, lado, y);
     }
   }
 

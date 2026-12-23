@@ -11,6 +11,7 @@ import { ocupado, sorteia } from '../comercio/util';
 import type { CtxServico } from '../servicos/Planta';
 import { atende, type Servico } from '../servicos/dados';
 import { Multidao, PASSADA, type Movimento } from './Multidao';
+import { Racha, type Campo } from './Racha';
 import { cadeiraNaCalcada, lugarDe, movimento, pesos, VISUAIS } from './rotina';
 
 /** O chão é desenhado um pouco acima do relevo. */
@@ -82,6 +83,7 @@ export interface MundoDosMoradores {
   camera: THREE.PerspectiveCamera;
   servicos: Servico[];
   celular: boolean;
+  campos: Campo[];
   /** Põe a marca vermelha no mapa. */
   marca: (x: number, z: number) => void;
 }
@@ -93,6 +95,7 @@ export interface MundoDosMoradores {
 export class Moradores {
   private gente: Pessoa[] = [];
   private multidao: Multidao;
+  readonly racha: Racha;
   private cadeiras: THREE.InstancedMesh;
   private vagasDeCadeira: boolean[] = Array.from({ length: CADEIRAS }, () => false);
   private frustum = new THREE.Frustum();
@@ -111,7 +114,12 @@ export class Moradores {
   ) {
     this.max = m.celular ? 14 : 28;
     this.longe = m.celular ? 72 : 105;
-    this.multidao = new Multidao(ctx.b.scene, VISUAIS, this.max);
+    // (seis vagas a mais para o racha)
+    this.multidao = new Multidao(ctx.b.scene, VISUAIS, this.max + 6);
+    this.racha = new Racha(ctx.b.scene, this.multidao, m.campos, (x, z) => m.city.data.heightAt(x, z) + PISO);
+    this.racha.onGol = (c, [a, b]) => {
+      if (Math.hypot(ctx.player.position.x - c.x, ctx.player.position.z - c.z) < 26) ctx.hud.toast(`Goool! ${a} a ${b} no ${c.nome}.`, 3);
+    };
     this.cadeiras = new THREE.InstancedMesh(cadeiraDePlastico(), new THREE.MeshLambertMaterial({ color: '#f1f0ea', vertexColors: true }), CADEIRAS);
     this.cadeiras.name = 'cadeiras na calçada';
     this.cadeiras.frustumCulled = false;
@@ -526,6 +534,7 @@ export class Moradores {
       for (const p of this.gente) this.multidao.poe(p.vaga, p.x, p.y, p.z, p.rumo, 1, 'parado', 0, -1, false);
       this.item.pos.y = -1e4;
       this.perto = null;
+      this.racha.some();
       return;
     }
     if (dt <= 0) return;
@@ -580,6 +589,7 @@ export class Moradores {
       const nivel = d < 9 && i < 4 ? 0 : d < (this.m.celular ? 22 : 34) && i < 12 ? 1 : 2;
       this.multidao.poe(p.vaga, p.x, p.y + (p.modo === 'sentado' ? SENTA * visual.tamanho : 0), p.z, p.rumo, visual.tamanho, mov, p.fase, nivel, d < 32);
     });
+    this.racha.update(dt, c, eu.x, eu.z, !this.ctx.player.anchor && !this.ctx.player.flying, this.longe);
     this.multidao.termina();
     if (mexeu) this.cadeiras.instanceMatrix.needsUpdate = true;
     this.m.transito.pedestres = atravessando;

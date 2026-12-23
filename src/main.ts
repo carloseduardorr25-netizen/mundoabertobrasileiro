@@ -55,6 +55,8 @@ import { carregaPlacas } from './world/city/placas';
 import { Heliponto } from './world/city/Heliponto';
 import { Lagoa } from './world/city/Lagoa';
 import { Moradores } from './world/moradores/Moradores';
+import { AoAr } from './world/servicos/AoAr';
+import { noMapaGrande } from './world/servicos/noMapa';
 import { Servicos } from './world/servicos/Servicos';
 import { LUZ, acendeAsDePerto, fechaOsDePerto, lugarFechado, luzNosObjetos } from './world/city/luz';
 import { Minimap } from './ui/Minimap';
@@ -356,7 +358,18 @@ async function start(): Promise<void> {
   const servicos = new Servicos(ctx, household, { scene, renderer, camera, city, dayNight, cam, player }, { garage, minimap, bigMap, trabalhando: () => job.onDuty });
   const { interiores } = servicos;
 
+  // postos, feira, campos, praças, terminal, mirante e cemitério
+  const aoAr = new AoAr(ctx, {
+    data: cityData, scene, lista: servicos.lista,
+    onibus: () => bigMap.onibus,
+    verLinhas: () => {
+      bigMap.mostraOnibus();
+      openMap();
+    },
+  });
+  bigMap.servicos = noMapaGrande(servicos.lista, clock);
   const moradores = new Moradores(ctx, {
+    campos: aoAr.campos,
     city, garage, transito: traffic, camera, celular: touch, servicos: servicos.lista,
     marca: (x, z) => {
       bigMap.mark = { x, z };
@@ -817,6 +830,7 @@ async function start(): Promise<void> {
       sitting: player.anchor?.kind === 'sit',
       indoors: !!interiores.dentro || (!!zoneNow && INDOORS.has(zoneNow.name)),
       sombra: naSombra,
+      radinho: wallet.count('radinho') > 0,
       sun: Math.max(0, Math.sin((Math.PI * (clock.hour - 5.5)) / 12)),
       working: job.onDuty,
     });
@@ -824,6 +838,7 @@ async function start(): Promise<void> {
     household.update(clock);
     player.speedMul = needs.speedFactor() * (interiores.dentro ? 1 : terrainAt(p.x, p.z).walk);
     servicos.update(dt, hours);
+    aoAr.update(dt);
     moradores.update(anyPanel() ? 0 : dt, !interiores.dentro);
     // pedalar cansa e dá sede; dar uma volta de carro distrai
     if (drv && Math.abs(drv.speed) > 1) {

@@ -222,8 +222,18 @@ function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: nu
     }
     f.box(b, -hu, hu, -hv, hv, top - 0.6, top, cd, c1);
     b.quad(P(hu, -hv, top - 0.6), P(hu, hv, top - 0.6), P(-hu, hv, top - 0.6), P(-hu, -hv, top - 0.6), c1, 1, [0, -1, 0], 0.9);
-    if (fach === F_POSTO && w > 6) {
-      for (const sv of [-0.25, 0.25]) f.box(b, -0.6, 0.6, sv * w - 0.3, sv * w + 0.3, piso - 0.2, piso + 1.6, COL.bomba, COL.concreto);
+    if (fach === F_POSTO && w > 6 && d < 20) {
+      // (o terminal de ônibus também é uma cobertura, mas não tem bomba)
+      for (const sv of [-0.25, 0.25]) {
+        const v = sv * w;
+        f.box(b, -0.55, 0.55, v - 1.5, v + 1.5, piso - 0.3, piso + 0.14, COL.concreto, COL.concreto);
+        for (const q of [-0.55, 0.55]) {
+          f.box(b, -0.26, 0.26, v + q - 0.36, v + q + 0.36, piso + 0.14, piso + 1.0, COL.bomba, COL.bomba);
+          f.box(b, -0.26, 0.26, v + q - 0.36, v + q + 0.36, piso + 1.0, piso + 1.62, c1, c1);
+          f.box(b, -0.28, 0.28, v + q - 0.26, v + q + 0.26, piso + 1.12, piso + 1.42, COL.trafo, COL.trafo);
+          f.box(b, -0.29, 0.29, v + q + 0.3, v + q + 0.4, piso + 0.7, piso + 0.95, COL.trafo, COL.trafo);
+        }
+      }
     }
     sombra.caixas.push(x, top - 0.55, top - 0.05, z, hu, hv, ang);
     if (tem?.placas.length) {

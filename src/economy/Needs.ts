@@ -35,6 +35,8 @@ export interface NeedsContext {
   /** 0 de noite, 1 ao meio-dia. */
   sun: number;
   working: boolean;
+  /** Com o radinho de pilha na sacola. */
+  radinho?: boolean;
 }
 
 /**
@@ -105,7 +107,7 @@ export class Needs {
     if (sleeping) this.add('energia', 11 * h);
     else this.add('energia', -(c.sitting ? 2.5 : 4.5) * h * (this.calor > 75 ? 1.25 : 1) * (this.diversao < 15 ? 1.2 : 1));
     this.add('higiene', -2.5 * h * hot * (c.working ? 1.4 : 1));
-    this.add('diversao', -2.5 * h);
+    this.add('diversao', -(c.radinho ? 1.3 : 2.5) * h);
 
     // calor: vai em direção a um "alvo" que depende do sol, da sombra e do vento
     let target = 25 + 55 * c.sun;

@@ -31,7 +31,7 @@
 [29, "calcados", "Sapataria Central", "centro", 1224.1, 984.1, "4,3", 130],
 [30, "variedades", "Bazar Variedades", "centro", 1313.3, 799.5, "5,3", 35],
 [31, "eletronicos", "Assistência Técnica Ligado", "centro", 1946.4, 879.3, "7,3", 70],
-[32, "feira", "Feira livre (sábado)", "", 1677.6, 892.0],
+[32, "feira", "Feira livre (sábado)", "centro", 1419.0, 861.9],
 [33, "hospital", "Hospital e UPA Bairro Real", "publica", 1286.7, 1043.3, "5,4", 10],
 [34, "delegacia", "Delegacia de Polícia", "publica", 1475.7, 1043.3, "5,4", 11],
 [35, "bombeiros", "Posto de Bombeiros", "publica", 1622.0, 1217.3, "6,4", 12],

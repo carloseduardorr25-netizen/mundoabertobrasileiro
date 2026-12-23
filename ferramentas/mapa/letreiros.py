@@ -151,6 +151,12 @@ BANDEIRA = {'cruz': 'FARMÁCIA', 'pao': 'PÃO', 'tesoura': 'SALÃO', 'copo': 'BA
 TOLDOS = 5            # quantas listras diferentes o pintor faz
 
 
+# placas em pé que saem do meio do campo, da quadra e da feira (entrega 6): serviço -> (x, z, ângulo)
+PLACA_FIXA = {
+    9: (743.0, 911.4, 0), 12: (1397.5, 873.4, math.pi), 32: (1406.5, 861.9, math.pi),
+    38: (2072.0, 1116.4, math.pi / 2), 69: (690.0, 1297.9, -math.pi / 2), 96: (825.0, 1634.4, 0),
+}
+
 def clamp(v, a, b):
     return max(a, min(b, v))
 
@@ -265,6 +271,10 @@ def main():
         return 1
 
     # ---------------------------------------------------------------- serviços
+    # (entrega 6) a feira de sábado é na Praça da Matriz, e não no meio do cruzamento
+    for s in c['servicos']:
+        if s['tipo'] == 'feira':
+            s['pos'], s['regiao'] = [1419.0, 861.9], 'centro'
     feito = {}
     sem_predio = []
     placas = []          # placas em pé: [x, z, ângulo, arte, tipo] (0 = duas estacas, 1 = totem do posto)
@@ -559,6 +569,8 @@ def main():
         if not achou:
             avisos.append(s['nome'])
             continue
+        if s['id'] in PLACA_FIXA:
+            achou = PLACA_FIXA[s['id']]
         placas.append([round(achou[0], 1), round(achou[1], 1), round(achou[2], 3), a, 0])
 
     # totem de preços em cada posto
