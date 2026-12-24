@@ -8,10 +8,10 @@
 
 | # | Defeito | O que já se sabe | Situação |
 |---|---|---|---|
-| A1 | Carros muito lentos na rotatória | Medido: a velocidade do meio é 13 km/h, a mínima 10 | Causa achada |
-| A2 | Carros sobem na calçada do meio da rua, antes da rotatória | Medido: em 133 de 172 caminhos o carro passa por cima dela, nas 13 rotatórias. O desvio começa tarde e é pequeno | Causa achada |
-| A3 | Barreiras invisíveis | Varridos uns 75% das quadras, com moto e caminhão. O caminhão enrosca no próprio chão onde a rua muda de inclinação, no encontro de ruas (cruzamentos 18, 21, 211, 214, 217, 221 e 225, entre outros). A moto prende em poucos lugares (dois trechos do anel e três rotatórias). A parada **de moto** das fotos ainda não foi repetida; o teste foi feito sem trânsito | Achado em parte |
-| A4 | Risco preto no encaixe das ruas | Pelo código, é a beirada lateral da peça do cruzamento, que aparece quando ela fica mais alta que a rua. Falta confirmar na imagem | Causa provável |
+| A1 | Carros muito lentos na rotatória | A média de uma passagem foi de 13 para 27 km/h. O carro só freia onde a curva pede; antes o ponto mais fechado segurava a volta inteira | Pronto |
+| A2 | Carros sobem na calçada do meio da rua, antes da rotatória | De 133 caminhos em cima dela para nenhum, nas 13 rotatórias. As calçadas que avançavam para dentro da roda foram para a borda, e as ruas pequenas que encostam ao lado ganharam conversão certa | Pronto |
+| A3 | Barreiras invisíveis | O próprio chão e quem encosta por trás ou de lado não seguram mais o veículo; parede, muro e degrau alto continuam segurando. O caminhão passou nos cruzamentos do morro que travavam | Pronto, falta confirmar jogando |
+| A4 | Risco preto no encaixe das ruas | Era a beirada em pé da peça do cruzamento. Virou uma emenda inclinada da cor da rua | Pronto |
 | A5 | Outros defeitos que aparecerem no teste do jogo | O dono do jogo está testando | Aberto |
 
 ## 2. O que vamos adicionar

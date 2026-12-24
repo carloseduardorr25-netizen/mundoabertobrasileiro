@@ -383,6 +383,22 @@ export class CityData {
         arms: r.b.map(([a, h, ws]) => ({ ang: a / 1000, half: h / 10, splitter: ws / 10 })),
       });
     }
+    // gota que avança para dentro da roda (a rua dela chega torta): empurra para fora, até a borda
+    for (const il of this.islands) {
+      if (il.central) continue;
+      const r = this.roundabouts.find((q) => Math.hypot(q.x - il.cx, q.z - il.cz) < q.ro + 26);
+      if (!r) continue;
+      const o = il.rings[0];
+      let perto = Infinity;
+      for (let i = 0; i < o.length; i += 2) perto = Math.min(perto, Math.hypot(o[i] - r.x, o[i + 1] - r.z));
+      const falta = r.ro + 0.5 - perto;
+      if (falta <= 0.2) continue;
+      const l = Math.hypot(il.cx - r.x, il.cz - r.z);
+      const [dx, dz] = [((il.cx - r.x) / l) * falta, ((il.cz - r.z) / l) * falta];
+      for (const a of il.rings) for (let i = 0; i < a.length; i += 2) [a[i], a[i + 1]] = [a[i] + dx, a[i + 1] + dz];
+      il.cx += dx;
+      il.cz += dz;
+    }
     for (const [k, b] of Object.entries(raw.blocos)) {
       this.blocks.set(k, {
         sidewalks: (b.calcadas ?? []).map((c) => ({ material: c.m, height: c.h, rings: this.rings(c.a) })),

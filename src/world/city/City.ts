@@ -41,6 +41,8 @@ const CLEAR_ROAD = 0.02;
 const CLEAR_WALK = 0.06;
 /** A borda da pista sem calçada e a da placa descem um pouco abaixo do chão (saia). */
 const SKIRT_DOWN = 0.2;
+/** Largura da beira inclinada das placas de cruzamento (m). */
+const RAMPINHA = 0.5;
 /** Largura máxima de cada faixa da malha da pista, de lado a lado (m). */
 const RIBBON_COL = 3.5;
 /** Lado máximo dos triângulos das calçadas e cruzamentos (para acompanhar o chão). */
@@ -1516,7 +1518,7 @@ export class City {
   /**
    * Polígono com furos acompanhando o chão a `lift` m de altura (e subindo onde o chão furaria).
    * Com `curb`, levanta o meio-fio em volta (menos na borda do bloco, onde a calçada continua no
-   * bloco vizinho) e guarda os triângulos para o colisor; com `skirt`, a borda desce até abaixo do
+   * bloco vizinho) e guarda os triângulos para o colisor; com `skirt`, a borda desce numa rampa até abaixo do
    * chão (placa de cruzamento).
    */
   private polygon(g: Geo, rings: Rings, lift: number, ln: LayerName, rect: [number, number, number, number], solid: Solid | null, curb: number | null, skirt = false): void {
@@ -1579,7 +1581,7 @@ export class City {
     const wl: LayerName = curb === null ? ln : 'meio_fio';
     const Lc = LAYER[wl];
     const Tc = TILE[wl];
-    const down = curb === null ? SKIRT_DOWN : CURB_DOWN;
+    const down = CURB_DOWN;
     const ringsXZ = [contour, ...holes];
     let first = 0;
     ringsXZ.forEach((ring, ri) => {
@@ -1590,6 +1592,37 @@ export class City {
       const outRight = ri === 0 ? ccw : !ccw;
       const n = xs.length;
       let run = 0;
+      if (curb === null) {
+        // cruzamento: a beira desce numa rampinha até sumir embaixo da pista que chega (sem degrau nem risco)
+        const pe: number[] = [];
+        for (let k = 0; k < n; k++) {
+          const [a, c] = [(k + n - 1) % n, (k + 1) % n];
+          let [ox, oz] = [0, 0];
+          for (const [i, j] of [[a, k], [k, c]]) {
+            const l = Math.hypot(xs[j] - xs[i], zs[j] - zs[i]) || 1;
+            ox += ((zs[j] - zs[i]) / l) * (outRight ? 1 : -1);
+            oz -= ((xs[j] - xs[i]) / l) * (outRight ? 1 : -1);
+          }
+          const l = Math.hypot(ox, oz) || 1;
+          const [x, z] = [xs[k] + (ox / l) * RAMPINHA, zs[k] + (oz / l) * RAMPINHA];
+          d.normalAt(x, z, nrm);
+          pe.push(g.v(x, Math.min(d.heightAt(x, z) - 0.01, ys[first + k]), z, nrm.x, nrm.y, nrm.z, 1, 1, 1, (x - ur) / T, (z - vr) / T, L));
+        }
+        for (let k = 0; k < n; k++) {
+          const c = (k + 1) % n;
+          if (onBorder(xs[k], zs[k], xs[c], zs[c])) continue;
+          const [t0, t1] = [base + first + k, base + first + c];
+          if (outRight) {
+            g.tPerto(t0, t1, pe[k]);
+            g.tPerto(t1, pe[c], pe[k]);
+          } else {
+            g.tPerto(t0, pe[k], t1);
+            g.tPerto(t1, pe[k], pe[c]);
+          }
+        }
+        first += n;
+        return;
+      }
       for (let k = 0; k < n; k++) {
         const k2 = (k + 1) % n;
         const x0 = xs[k];

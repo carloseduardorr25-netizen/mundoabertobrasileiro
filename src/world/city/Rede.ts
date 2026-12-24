@@ -105,6 +105,18 @@ export interface Linha {
   destino: [string, string];
 }
 
+/** Rua que encosta de lado num braço de rotatória. */
+interface Encosto {
+  /** O braço, no sentido de quem chega na rotatória, e quantos metros ele ainda anda até a boca. */
+  q: Sentido;
+  ate: number;
+  /** Onde se encontram: metros depois do fim do trecho do braço, e do trecho da rua. */
+  em: number;
+  meu: number;
+  /** Do lado direito de quem chega (senão, do lado de quem sai). */
+  direita: boolean;
+}
+
 /** Lugar na rua: ponto e direção de quem anda. */
 export interface Lugar {
   x: number;
@@ -129,6 +141,10 @@ const CLASSE: Record<string, number> = {
 
 /** A quantos metros da rotatória a faixa começa a abrir por causa da gota. */
 const GOTA = 16;
+/** Espaço para virar de uma rua para o braço da rotatória em que ela encosta (m). */
+const VIRADA = 5;
+/** Quanto se freia, sem pressa, antes de uma curva (m/s²). */
+const FREADA = 1.7;
 const suave = (t: number) => t * t * (3 - 2 * t);
 
 const P = { x: 0, z: 0, dx: 0, dz: 0 };
@@ -143,6 +159,9 @@ export class Curva {
   max = 99;
   /** Onde se entra na roda da rotatória (m do começo; -1 = não é rotatória). */
   roda = -1;
+  /** Rotatória: o braço é reto até a boca (onde se dá a vez) e de novo depois da saída (m do começo). */
+  boca = 0;
+  saida = Infinity;
   /** Quanto vira (rad, positivo = direita). */
   vira = 0;
   /** Quanto passa por cima da calçada, no pior ponto (m). */
@@ -188,15 +207,36 @@ export class Curva {
     o.hz = hz / lh;
   }
 
+  /** Rotatória: a velocidade que cada ponto aguenta, já contando a freada para o próximo (m/s). */
+  private readonly aguenta: number[] = [];
+  /** Quanto dá para andar a `d` metros do começo. */
+  velocidade(d: number): number {
+    const { l, aguenta } = this;
+    if (d < 0) return Math.sqrt(aguenta[0] ** 2 - 2 * FREADA * d);
+    let [a, b] = [0, l.length - 1];
+    while (a < b) {
+      const m = (a + b) >> 1;
+      if (l[m] < d) a = m + 1;
+      else b = m;
+    }
+    return aguenta[a];
+  }
+
   /** A curva mais fechada do caminho manda na velocidade. */
   fecha(): this {
-    const { x, z } = this;
+    const { x, z, l } = this;
+    // (na rotatória a curva é aberta e se vê longe: dá para ir um pouco mais depressa)
+    const lado = this.roda >= 0 ? 3.4 : 2.3;
+    const { aguenta } = this;
+    for (let k = 0; k < x.length; k++) aguenta.push(99);
     for (let k = 2; k < x.length - 2; k++) {
       const [ax, az, bx, bz] = [x[k] - x[k - 2], z[k] - z[k - 2], x[k + 2] - x[k], z[k + 2] - z[k]];
       const giro = Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz));
       const raio = (Math.hypot(ax, az) + Math.hypot(bx, bz)) / 2 / Math.max(giro, 1e-3);
-      this.max = Math.min(this.max, Math.max(2.8, Math.sqrt(2.3 * raio)));
+      aguenta[k] = Math.max(2.8, Math.sqrt(lado * raio));
+      this.max = Math.min(this.max, aguenta[k]);
     }
+    for (let k = x.length - 2; k >= 0; k--) aguenta[k] = Math.min(aguenta[k], Math.sqrt(aguenta[k + 1] ** 2 + 2 * FREADA * (l[k + 1] - l[k])));
     return this;
   }
 }
@@ -228,6 +268,7 @@ export class Rede {
       if (a >= 0) this.nos[a].bracos.push({ trecho: id, fim: 0 });
       if (b >= 0) this.nos[b].bracos.push({ trecho: id, fim: 1 });
     }
+    this.apara();
     for (const [no, bracos] of D.semaforos as [number, number[][]][]) {
       const n = this.nos[no];
       const sinal: Semaforo = { no: n, bracos: [], atraso: (((n.x / ONDA) % CICLO) + CICLO) % CICLO };
@@ -250,6 +291,38 @@ export class Rede {
       const circular = l.codigo === '400';
       this.linhas.push({ id: this.linhas.length, codigo: l.codigo, nome: l.nome, cor: l.cor, rota: l.rota, ida: l.ida, pontos, destino: circular ? [l.nome, l.nome] : [para ?? meio, de] });
     }
+  }
+
+  /** Rua que encosta num braço de rotatória: o trecho acaba antes da faixa do braço, para sobrar lugar para virar. */
+  private apara(): void {
+    for (const no of this.nos) {
+      if (!no.rot) continue;
+      for (const b of no.bracos) {
+        const t = this.trechos[b.trecho];
+        // (rua que entrou na roda: recua até a boca)
+        for (; t.comp > 12; t.comp = t.s1 - t.s0) {
+          this.d.viaPoint(t.via, b.fim ? t.s1 : t.s0, P);
+          if (Math.hypot(P.x - no.rot.x, P.z - no.rot.z) > no.rot.ro + 4) break;
+          if (b.fim) t.s1 -= 1;
+          else t.s0 += 1;
+        }
+        const e = this.encosto(t, !!b.fim, no);
+        if (!e) continue;
+        const corta = Math.min(this.noBraco(e, no) + VIRADA + 1 - e.meu, t.comp - 10);
+        if (corta <= 0) continue;
+        if (b.fim) t.s1 -= corta;
+        else t.s0 += corta;
+        t.comp = t.s1 - t.s0;
+      }
+      this.encostos.clear();
+      this.gotas.clear();
+    }
+  }
+
+  /** A que distância do eixo do braço anda quem veio da rua que encosta nele. */
+  private noBraco(e: Encosto, no: No): number {
+    const h = this.trechos[e.q >> 1];
+    return Math.max(this.faixa(h, 0) * 0.8, this.gota(h, no.id));
   }
 
   // ---------------------------------------------------------------- semáforos
@@ -291,14 +364,22 @@ export class Rede {
     let g = this.gotas.get(ch);
     if (g === undefined) {
       const { rot } = this.nos[no];
-      this.d.viaPoint(t.via, t.b === no ? t.s1 : t.s0, P);
+      this.naBoca(t, t.b === no, rot!);
       const a = Math.atan2(P.z - rot!.z, P.x - rot!.x);
       const dif = (b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
       const braco = rot!.arms.reduce((m, b) => (dif(b.ang) < dif(m.ang) ? b : m));
-      g = dif(braco.ang) < 0.4 ? Math.min(braco.splitter / 2 + 1.25, t.via.pista / 2 - 1.1) : 0;
+      g = dif(braco.ang) < 0.4 ? Math.min(braco.splitter / 2 + 1.6, t.via.pista / 2 - 1.1) : 0;
       this.gotas.set(ch, g);
     }
     return g;
+  }
+
+  /** Quantos metros o braço ainda anda, depois do fim do trecho, até a borda da rotatória (deixa em `P` o eixo ali). */
+  private naBoca(t: Trecho, fim: boolean, r: Roundabout): number {
+    for (let e = 0; ; e += 0.5) {
+      this.d.viaPoint(t.via, fim ? t.s1 + e : t.s0 - e, P);
+      if (e >= 45 || Math.hypot(P.x - r.x, P.z - r.z) <= r.ro + 1.2) return e;
+    }
   }
 
   /** Lugar a `d` metros do começo do trecho, no sentido dado, `lado` metros à direita do eixo. */
@@ -344,7 +425,9 @@ export class Rede {
     this.em(de, this.trechos[de >> 1].comp, ladoDe, A);
     this.em(para, 0, ladoPara, B);
     c.vira = Math.atan2(A.hx * B.hz - A.hz * B.hx, A.hx * B.hx + A.hz * B.hz);
-    if (no.rot) this.pelaRoda(c, no.rot, A, B);
+    if (no.rot) {
+      this.pelaRoda(c, no.rot, de, ladoDe, para, ladoPara);
+    }
     else {
       bezier(c, A, B, 0.55);
       // encontro grande ou torto: segue pelas próprias ruas em vez de cortar por cima da esquina
@@ -439,30 +522,154 @@ export class Rede {
     return null;
   }
 
-  /** Rotatória: entra na roda, gira no sentido contrário ao do relógio (visto de cima) e sai. */
-  private pelaRoda(c: Curva, r: Roundabout, a: Lugar, b: Lugar): void {
-    const raio = r.ro - r.ri >= 8.5 ? r.ro - (r.ro - r.ri) * 0.36 : (r.ro + r.ri) / 2;
-    const ang = (p: Lugar) => Math.atan2(p.z - r.z, p.x - r.x);
-    const abre = Math.min(0.75, 4.2 / raio);
-    // quem chega fica do lado "antes" do braço; quem sai, do lado "depois"
-    const ini = ang(a) - abre;
-    let volta = ini - (ang(b) + abre);
-    volta = ((volta % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-    // saindo logo no braço seguinte: não chega a entrar na roda
-    if (volta > 2 * Math.PI - 2 * abre - 0.35 && c.de >> 1 !== c.para >> 1) {
-      bezier(c, a, b, 0.5);
-      c.roda = c.comp * 0.35;
+  private encostos = new Map<number, Encosto | null>();
+  /** Rua que não chega na rotatória: encosta de lado num dos braços dela. Onde e em qual (null = chega sozinha). */
+  private encosto(t: Trecho, fim: boolean, no: No): Encosto | null {
+    const ch = t.id * 2 + (fim ? 1 : 0);
+    const tem = this.encostos.get(ch);
+    if (tem !== undefined) return tem;
+    const r = no.rot!;
+    let acho: Encosto | null = null;
+    this.naBoca(t, fim, r);
+    if (Math.hypot(P.x - r.x, P.z - r.z) > r.ro + 2.5) {
+      const o: Lugar = { x: 0, z: 0, hx: 0, hz: 0 };
+      const eu = t.id * 2 + (fim ? 1 : 0);
+      let perto = 14;
+      for (const b of no.bracos) {
+        const h = this.trechos[b.trecho];
+        const ate = this.naBoca(h, !!b.fim, r);
+        if (h === t || Math.hypot(P.x - r.x, P.z - r.z) > r.ro + 2.5) continue;
+        const q = h.id * 2 + b.fim;
+        for (let e = -8; e <= ate; e += 1) {
+          this.em(q, h.comp + e, 0, A);
+          for (let m = 0; m <= 45; m += 1) {
+            this.em(eu, t.comp + m, 0, o);
+            const d = Math.hypot(o.x - A.x, o.z - A.z);
+            if (d > perto - 0.2) continue;
+            perto = d;
+            this.em(eu, t.comp + m - 9, 0, B);
+            acho = { q, em: e, meu: m, ate, direita: (B.z - A.z) * A.hx - (B.x - A.x) * A.hz > 0 };
+          }
+        }
+      }
+    }
+    this.encostos.set(ch, acho);
+    return acho;
+  }
+
+  /**
+   * Do fim do trecho `q` (que chega na rotatória) até a boca dela, reto pelo braço e ao lado da gota de
+   * concreto. Rua que encosta num braço vira nele. Serve também para a saída: o sentido contrário, com o
+   * lado trocado, andado de trás para a frente.
+   */
+  private peloBraco(q: Sentido, lado: number, no: No): Lugar[] {
+    const t = this.trechos[q >> 1];
+    const l: Lugar[] = [];
+    const poe = (s: Sentido, d: number, f: number) => {
+      const o: Lugar = { x: 0, z: 0, hx: 0, hz: 0 };
+      this.em(s, d, f, o);
+      l.push(o);
+    };
+    const reto = (s: Sentido, d0: number, d1: number, f: number) => {
+      const n = Math.max(1, Math.ceil(Math.abs(d1 - d0) / 1.2));
+      for (let k = 0; k <= n; k++) poe(s, d0 + ((d1 - d0) * k) / n, f);
+    };
+    const e = this.encosto(t, !!(q & 1), no);
+    if (!e) {
+      reto(q, t.comp, t.comp + this.naBoca(t, !!(q & 1), no.rot!), lado);
+      return l;
+    }
+    const h = this.trechos[e.q >> 1];
+    const f = Math.sign(lado) * this.noBraco(e, no);
+    reto(q, t.comp, t.comp + Math.max(0, e.meu - Math.abs(f) - VIRADA), lado);
+    reto(e.q, h.comp + Math.min(e.ate - 0.5, e.em + Math.abs(lado) + VIRADA), h.comp + e.ate, f);
+    return l;
+  }
+
+  /**
+   * Rotatória: segue pelo braço, entra na roda, gira no sentido contrário ao do relógio (visto de cima)
+   * e sai pelo outro braço.
+   */
+  private pelaRoda(c: Curva, r: Roundabout, de: Sentido, ladoDe: number, para: Sentido, ladoPara: number): void {
+    const { no } = c;
+    const segue = (l: Lugar[]) => l.forEach((p, k) => {
+      const a = l[k - 1];
+      if (a && Math.hypot(p.x - a.x, p.z - a.z) > 2) {
+        bezier(c, a, p, 0.5);
+        // (teria de quase voltar para trás)
+        if (a.hx * p.hx + a.hz * p.hz < -0.5) c.sai = 9;
+      } else c.poe(p.x, p.z);
+    });
+    const [t1, t2] = [this.trechos[de >> 1], this.trechos[para >> 1]];
+    const comeca = (): void => {
+      this.em(de, t1.comp, ladoDe, A);
+      c.poe(A.x, A.z);
+    };
+    const e1 = this.encosto(t1, !!(de & 1), no);
+    const e2 = this.encosto(t2, !(para & 1), no);
+    // da rua que encosta para o próprio braço, ou o contrário: vira à direita sem passar pela rotatória
+    if (e1 && !e1.direita && e1.q === (para ^ 1)) {
+      const o: Lugar = { x: 0, z: 0, hx: 0, hz: 0 };
+      this.em(de, t1.comp + Math.max(0, e1.meu - ladoPara - VIRADA), ladoDe, o);
+      comeca();
+      this.liga(c, o, para, Math.min(0, ladoDe + VIRADA - e1.em), ladoPara);
       return;
     }
-    const naRoda = (t: number): Lugar => ({ x: r.x + Math.cos(t) * raio, z: r.z + Math.sin(t) * raio, hx: Math.sin(t), hz: -Math.cos(t) });
-    bezier(c, a, naRoda(ini), 0.4);
-    c.roda = c.comp;
-    const n = Math.max(1, Math.round((volta * raio) / 1.2));
-    for (let k = 1; k <= n; k++) {
-      const p = naRoda(ini - (volta * k) / n);
-      c.poe(p.x, p.z);
+    if (e2 && e2.direita && e2.q === de) {
+      const o: Lugar = { x: 0, z: 0, hx: 0, hz: 0 };
+      this.em(de, t1.comp + Math.max(0, e2.em - ladoPara - VIRADA), ladoDe, o);
+      comeca();
+      this.liga(c, o, para, -Math.max(0, e2.meu - ladoDe - VIRADA), ladoPara);
+      return;
     }
-    bezier(c, naRoda(ini - volta), b, 0.4);
+    const raio = r.ro - r.ri >= 8.5 ? r.ro - (r.ro - r.ri) * 0.36 : (r.ro + r.ri) / 2;
+    const ang = (p: Lugar) => Math.atan2(p.z - r.z, p.x - r.x);
+    const chega = this.peloBraco(de, ladoDe, no);
+    // (a saída é o braço andado de trás para a frente)
+    const larga = this.peloBraco(para ^ 1, -ladoPara, no).reverse().map((p) => ({ x: p.x, z: p.z, hx: -p.hx, hz: -p.hz }));
+    const a = chega[chega.length - 1];
+    const b = larga[0];
+    segue(chega);
+    c.boca = c.comp;
+    // quem chega fica do lado "antes" do braço; quem sai, do lado "depois"
+    const entre = (((ang(a) - ang(b)) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    const abre = Math.min(0.75, 12 / raio, Math.max(0.35, entre / 2));
+    const ini = ang(a) - abre;
+    const volta = Math.max(0, entre - 2 * abre);
+    if (entre < 0.7 && (e1?.q ?? de) >> 1 !== (e2?.q ?? para) >> 1) {
+      // saindo logo no braço seguinte: não chega a entrar na roda
+      const antes = c.comp;
+      bezier(c, a, b, 0.5);
+      c.roda = antes + (c.comp - antes) * 0.35;
+    } else {
+      const naRoda = (t: number): Lugar => ({ x: r.x + Math.cos(t) * raio, z: r.z + Math.sin(t) * raio, hx: Math.sin(t), hz: -Math.cos(t) });
+      bezier(c, a, naRoda(ini), 0.4);
+      c.roda = c.comp;
+      const n = Math.max(1, Math.round((volta * raio) / 1.2));
+      for (let k = 1; k <= n; k++) {
+        const p = naRoda(ini - (volta * k) / n);
+        c.poe(p.x, p.z);
+      }
+      bezier(c, naRoda(ini - volta), b, 0.4);
+    }
+    c.saida = c.comp;
+    segue(larga);
+    // teria de passar por cima da gota para entrar ou sair
+    if ((e1 && !e1.direita) || (e2 && e2.direita)) c.sai = 9;
+  }
+
+  /** De `o` até o começo de `para`, entrando nele `d` metros antes (negativo) e seguindo reto. */
+  private liga(c: Curva, o: Lugar, para: Sentido, d: number, lado: number): void {
+    const b: Lugar = { x: 0, z: 0, hx: 0, hz: 0 };
+    c.poe(o.x, o.z);
+    this.em(para, d, lado, b);
+    bezier(c, o, b, 0.55);
+    for (let q = d + 1.2; q < 0; q += 1.2) {
+      this.em(para, q, lado, b);
+      c.poe(b.x, b.z);
+    }
+    this.em(para, 0, lado, b);
+    c.poe(b.x, b.z);
   }
 
   /** Dois caminhos do mesmo cruzamento se encontram? */

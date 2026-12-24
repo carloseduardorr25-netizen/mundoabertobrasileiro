@@ -800,6 +800,14 @@ export class Transito {
       const falta = Math.max(0, p.ini - c.d);
       if (falta > vista) break;
       const lim = p.curva ? p.max * (c.porte === 'grande' ? 0.8 : 1) : p.max * c.jeito;
+      if (p.curva && p.curva.roda >= 0) {
+        // rotatória: só vai devagar onde a curva pede; nos braços vale a velocidade da rua
+        const cv = p.curva;
+        const rua = this.rede.trechos[(c.d < p.ini + cv.boca ? cv.de : cv.para) >> 1].max * c.jeito;
+        quer = Math.min(quer, Math.sqrt(rua * rua + 2 * 1.7 * falta));
+        if (c.d < p.ini + cv.comp) quer = Math.min(quer, cv.velocidade(c.d - p.ini) * (c.porte === 'grande' ? 0.8 : 1));
+        continue;
+      }
       quer = Math.min(quer, Math.sqrt(lim * lim + 2 * 1.7 * falta));
     }
     const p0 = c.group.position;
@@ -842,7 +850,8 @@ export class Transito {
         p.livre = false;
         this.reservas.get(p.curva.no)?.delete(c);
       }
-      const falta = p.ini - nariz;
+      // (na rotatória a vez é dada na boca, não onde o braço começa)
+      const falta = p.ini + p.curva.boca - nariz;
       if (falta > vista + 4) break;
       const b = this.braco(p.curva);
       // linha de parada do semáforo, ou um pouco antes da esquina

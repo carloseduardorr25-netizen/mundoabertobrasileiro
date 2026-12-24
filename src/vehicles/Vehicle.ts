@@ -670,8 +670,7 @@ export class Vehicle {
     desired.z -= Math.sin(reto) * lado;
     this.body.setNextKinematicRotation(this.quat());
     // (colisor desativado, como o do jogador sentado, ainda aparece na consulta)
-    this.controller.computeColliderMovement(this.collider, desired, this.ctx.b.physics.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.estranho);
-    const m = this.controller.computedMovement();
+    const m = this.desliza(desired);
     if (this.reboque && this.prendeReboque(pos, m, reto)) {
       if (Math.abs(this.speed) > 3) this.ctx.audio.oneShot('bump', pos);
       this.speed = 0;
@@ -739,6 +738,79 @@ export class Vehicle {
       this.vy = 0;
       this.vel.set(0, 0, 0);
     }
+  }
+
+  /** Quanto dá para andar de `desejo`, parando no que está na frente (e só nele). */
+  private desliza(desejo: { x: number; y: number; z: number }): RAPIER.Vector {
+    const { controller, collider } = this;
+    const { EXCLUDE_SENSORS } = this.ctx.b.physics.R.QueryFilterFlags;
+    const quer = desejo.x * desejo.x + desejo.z * desejo.z;
+    const fora = new Set<number>();
+    for (;;) {
+      controller.computeColliderMovement(collider, desejo, EXCLUDE_SENSORS, undefined, fora.size ? (c) => !fora.has(c.handle) && this.estranho(c) : this.estranho);
+      const m = controller.computedMovement();
+      if (fora.size > 5 || m.x * desejo.x + m.z * desejo.z > quer * 0.9) return m;
+      const antes = fora.size;
+      const segura = new Set<number>();
+      for (let i = 0; i < controller.numComputedCollisions(); i++) {
+        const q = controller.computedCollision(i);
+        const c = q?.collider;
+        if (!c) continue;
+        if (this.naoSegura(c, q.normal1, desejo)) fora.add(c.handle);
+        else segura.add(c.handle);
+      }
+      // (o mesmo chão pode ter também um degrau alto de pé: esse segura)
+      for (const h of segura) fora.delete(h);
+      if (fora.size <= antes) return m;
+    }
+  }
+
+  /**
+   * Encostou, mas não é obstáculo: o próprio chão, onde a rua muda de inclinação embaixo de um veículo
+   * comprido (a altura dele vem dos raios), e quem do trânsito encostou por trás ou de lado.
+   */
+  private naoSegura(c: RAPIER.Collider, normal: RAPIER.Vector, desejo: { x: number; z: number }): boolean {
+    const { ShapeType } = this.ctx.b.physics.R;
+    const tipo = c.shape.type;
+    if (tipo === ShapeType.HeightField || tipo === ShapeType.TriMesh) return Math.abs(normal.y) > 0.77 || this.daParaSubir(c, desejo);
+    const corpo = c.parent();
+    if (!corpo || corpo.isFixed() || tipo !== ShapeType.Cuboid) return false;
+    const [o, p] = [corpo.translation(), this.body.translation()];
+    const f = this.forward();
+    const [dx, dz] = [o.x - p.x, o.z - p.z];
+    const frente = (dx * f.x + dz * f.z) * Math.sign(desejo.x * f.x + desejo.z * f.z);
+    const { halfExtents: h } = c.shape as RAPIER.Cuboid;
+    const [hx, , hz] = this.spec.half;
+    return frente < -0.3 * (hz + h.z) || (Math.abs(dx * f.z - dz * f.x) > hx + h.x - 0.25 && frente < 0.8 * (hz + h.z));
+  }
+
+  /** O chão logo à frente é rua ou rampa que se sobe (e não parede, barranco ou degrau mais alto que a roda)? */
+  private daParaSubir(c: RAPIER.Collider, desejo: { x: number; z: number }): boolean {
+    const { R } = this.ctx.b.physics;
+    const p = this.body.translation();
+    const f = this.forward();
+    const vai = Math.sign(desejo.x * f.x + desejo.z * f.z) || 1;
+    const [hx, , hz] = this.spec.half;
+    const ponta = hz + vai * (this.spec.centro ?? 0);
+    const sobe = Math.sin(this.pitch);
+    for (const l of [-0.9 * hx, 0, 0.9 * hx]) {
+      const [x, z] = [p.x + f.z * l, p.z - f.x * l];
+      let antes: number | null = null;
+      let ini = 0;
+      for (let d = ponta - 0.4; d <= ponta + 0.5; d += 0.1) {
+        const y = this.chaoEm(x + f.x * vai * d, p.y + 1.6 + Math.max(0, sobe * vai * d), z + f.z * vai * d);
+        if (y === null) return false;
+        if (antes === null) ini = y;
+        else if (y - antes > this.spec.step || y - ini > 0.8) return false;
+        antes = y;
+      }
+      // parede mais alta que a vista de cima
+      const cos = Math.cos(this.pitch);
+      const reto = { x: f.x * vai * cos, y: sobe * vai, z: f.z * vai * cos };
+      const bate = c.castRayAndGetNormal(new R.Ray({ x, y: p.y + this.spec.step + 0.45, z }, reto), ponta + 0.4, false);
+      if (bate && Math.abs(bate.normal.y) < 0.6) return false;
+    }
+    return true;
   }
 
   /** O reboque acompanha o passo do cavalo; se ele for bater, tudo fica onde estava (devolve se prendeu). */
