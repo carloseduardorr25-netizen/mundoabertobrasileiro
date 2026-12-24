@@ -36,6 +36,9 @@ const PONTOS_CARRO: [number, number][] = [...PONTOS_MOTO, [0, 1], [0, -1]];
 export const KMH = 3.6;
 /** Abaixo desta parte do tanque o marcador fica na reserva. */
 export const RESERVA = 0.12;
+/** Motor gasto: a partir daqui ele puxa menos, e daqui solta fumaça e falha (em 1, para). */
+export const FRACO = 0.4;
+export const FUMACA = 0.65;
 /** O máximo que se empurra um carro ou uma moto (m/s). */
 const EMPURRANDO = 1.7;
 
@@ -109,7 +112,16 @@ export class Vehicle {
   /** Tampas e portas de trás: quanto cada uma está aberta agora e para onde vai. */
   readonly tampas: Record<Abre['qual'], { abre: number; alvo: number }> = { capo: { abre: 0, alvo: 0 }, tampa: { abre: 0, alvo: 0 }, atrasE: { abre: 0, alvo: 0 }, atrasD: { abre: 0, alvo: 0 } };
   protected daCena: Abre['qual'] | null = null;
-  readonly cor: string;
+  /** Cor da lataria (muda na oficina de pintura) e a que ele tinha no começo do jogo. */
+  cor: string;
+  readonly corDeFabrica: string;
+  /** Quanto o motor já gastou (0 novo, 1 parou) e quanto a lataria está arranhada e amassada (0 a 1). */
+  dano = 0;
+  risco = 0;
+  /** Durante o conserto: o que se vê, no lugar do que já vale. */
+  visto: { dano: number; risco: number } | null = null;
+  /** Mecânico testando o motor. */
+  testando = false;
   /** Tanque de gasolina (quem não gasta não tem) e quantos litros há nele. */
   readonly tanque: Tanque | null;
   litros = 0;
@@ -127,7 +139,7 @@ export class Vehicle {
   ) {
     this.id = o.id;
     this.modelo = MODELOS[o.modelo];
-    this.cor = o.color;
+    this.cor = this.corDeFabrica = o.color;
     this.tanque = TANQUES[o.modelo] ?? null;
     const { kind } = this.modelo;
     this.kind = kind;
@@ -255,7 +267,7 @@ export class Vehicle {
 
   /** Anda na força da perna (cansa e fica mais lento com fome e sono)? A bicicleta a motor sem gasolina também. */
   get pedala(): boolean {
-    return !this.modelo.motor || (this.kind === 'bike' && this.seco);
+    return !this.modelo.motor || (this.kind === 'bike' && this.parou);
   }
 
   /** Acabou a gasolina? */
@@ -266,9 +278,41 @@ export class Vehicle {
   get cheio(): number {
     return this.tanque ? this.litros / this.tanque.litros : 1;
   }
+  /** O motor quebrou? (só conserta quem gasta gasolina: barco e bicicleta comum não estragam) */
+  get quebrado(): boolean {
+    return !!this.tanque && this.dano >= 1;
+  }
+  /** Não anda sozinho: sem gasolina ou quebrado. */
+  get parou(): boolean {
+    return this.seco || this.quebrado;
+  }
+  /** Quanto o motor gasto ainda puxa (1 = tudo). */
+  get vigor(): number {
+    return this.tanque ? 1 - 0.32 * THREE.MathUtils.clamp((this.dano - FRACO) / (1 - FRACO), 0, 1) : 1;
+  }
   /** O motor está ligado? */
   get ligado(): boolean {
-    return this.driven && !this.cena && !this.empurrao && !this.preso && !this.seco;
+    return this.testando || (this.driven && !this.cena && !this.empurrao && !this.preso && !this.parou);
+  }
+
+  /** Pinta a lataria. */
+  pinta(cor: string): void {
+    this.cor = cor;
+    this.feito.pintura.tinta.value.set(cor);
+  }
+
+  /** Estraga o motor e a lataria, e avisa quando ele fica fraco, solta fumaça ou para. */
+  estraga(motor: number, lataria = 0): void {
+    if (!this.tanque) return;
+    const antes = this.dano;
+    this.dano = Math.min(1, antes + motor);
+    this.risco = Math.min(1, this.risco + lataria);
+    if (!this.driven) return;
+    const passou = (q: number) => antes < q && this.dano >= q;
+    const { hud } = this.ctx;
+    if (passou(1)) hud.toast('O motor parou de vez! Encoste e veja o que fazer.', 7);
+    else if (passou(FUMACA)) hud.toast('Está saindo fumaça do motor. Leve numa oficina antes que ele pare!', 7);
+    else if (passou(FRACO)) hud.toast('O motor está ficando fraco. Uma oficina resolve (no mapa, em SERVIÇOS).', 6);
   }
 
   /** Gasta o que andou, e avisa quando entra na reserva e quando acaba. */
@@ -277,6 +321,8 @@ export class Vehicle {
     if (!t || !this.ligado) return;
     const antes = this.cheio;
     const andou = (Math.abs(this.speed) * dt) / 1000;
+    // rodar gasta o motor devagar, e mais depressa no chão ruim
+    this.estraga((andou / t.km) * (0.2 + this.terrain.shake * 0.12));
     this.litros = Math.max(0, this.litros - (andou * t.litros * (acelera > 0.05 ? 1.1 : 0.7)) / t.km - 0.00015 * dt);
     const { hud } = this.ctx;
     const nome = t.diesel ? 'O diesel' : 'A gasolina';
@@ -727,15 +773,15 @@ export class Vehicle {
       steerIn = mv.x;
       hand = input.isDown('Space');
       // sem gasolina o motor não puxa: só dá para frear (ou alguém empurra)
-      if (this.seco && !empurrao && !this.pedala) throttle = throttle > 0 ? (this.speed < -0.2 ? throttle : 0) : this.speed > 0.2 ? throttle : 0;
+      if (this.parou && !empurrao && !this.pedala) throttle = throttle > 0 ? (this.speed < -0.2 ? throttle : 0) : this.speed > 0.2 ? throttle : 0;
     }
     const idle = !this.driven && Math.abs(this.speed) < 0.01 && this.grounded && this.vel.lengthSq() < 1e-4;
     if (idle) return;
 
     // velocidade ao longo da frente
     // a moto sofre na areia e no calçamento como a bicicleta, mas não cansa
-    const top = empurrao ? EMPURRANDO : sp.max * (this.kind === 'car' ? t.car : t.bike) * (this.pedala ? strength : 1) * (this.kind === 'bike' && this.seco ? 0.4 : 1);
-    const forca = empurrao ? 1.6 : sp.accel;
+    const top = empurrao ? EMPURRANDO : sp.max * (this.kind === 'car' ? t.car : t.bike) * (this.pedala ? strength : 1) * (this.kind === 'bike' && this.parou ? 0.4 : this.vigor);
+    const forca = empurrao ? 1.6 : sp.accel * this.vigor;
     const re = empurrao ? 0.5 : sp.reverse;
     this.braking = false;
     if (throttle > 0.05) {
@@ -805,6 +851,8 @@ export class Vehicle {
           this.ctx.audio.oneShot('bump', pos);
           this.shakeT = 0.4;
           this.bumpCool = 0.6;
+          // (os grandes aguentam mais; a moto, menos)
+          if (this.driven) this.estraga(Math.min(0.22, Math.max(0, impact - 4) * (sp.eixos ? 0.009 : 0.015)), Math.min(0.4, (impact - 3) * 0.028));
           if (this.driven && impact > 7) this.ctx.hud.toast(this.kind === 'car' ? this.id === 'fusca' ? 'Pancada! Cuidado com o carro do Joca.' : this.modelo.fala ? 'Pancada! Esse é grande, vá devagar.' : 'Pancada! Cuidado com o carro.' : this.kind === 'moto' ? 'Eita! Quase cai da moto.' : 'Eita! Quase caiu da bicicleta.', 2);
         }
         this.speed *= Math.max(0, ratio);
@@ -1038,6 +1086,7 @@ export class Vehicle {
     const dobra = this.reboque?.dobra(this.heading) ?? 0;
     this.roda = (this.roda + (this.speed * dt) / this.feito.ficha.raio) % (Math.PI * 2);
     this.feito.mexe({ ...FECHADO, ...this.estado(), vira: this.steer, roda: this.roda, pedal: this.pedal, parado: parked, tomba: twoWheels(this.kind) ? this.group.rotation.z : 0, portaE: this.ladoDaPorta === 'portaE' ? porta : 0, portaD: this.ladoDaPorta === 'portaD' ? porta : 0, capo: tampas.capo.abre, tampa: tampas.tampa.abre, atrasE: tampas.atrasE.abre, atrasD: tampas.atrasD.abre, ...(this.reboque && { dobra, empina: this.reboque.pitch - this.pitch * Math.cos(dobra) }) });
+    this.feito.pintura.gasto.value = this.visto?.risco ?? this.risco;
     // letreiro do táxi de noite; a sirene pisca dois lampejos de cada lado
     const { ficha, acesos } = this.feito;
     if (ficha.letreiro) acesos.y = (this.driven || this.festa) && this.noite() ? 1.5 : 0;
@@ -1074,7 +1123,14 @@ export class Vehicle {
   /** Rotação do motor, de 0 a 1: quatro marchas, ela sobe e cai a cada troca. */
   protected rotacao(): number {
     const g = (Math.abs(this.speed) / this.spec.max) * 4;
+    // motor ruim falha
+    if (this.dano > FUMACA && Math.sin(performance.now() / 90) + Math.sin(performance.now() / 37) > 1.1) return 0;
     return g < 0.05 ? 0 : Math.min(1, 0.2 + 0.8 * (g >= 3.999 ? 1 : g - Math.floor(g)));
+  }
+
+  /** Virado como está, ele entra em alguma coisa? */
+  get batendo(): boolean {
+    return this.bate(this.heading);
   }
 
   /** Lugar do desenho neste quadro (`treme` = sacudida, m). */
@@ -1154,6 +1210,29 @@ export class Garage {
     guarda: (): Dados => Object.fromEntries(this.list.filter((v) => v.tanque).map((v) => [v.id, Math.round(v.litros * 1000) / 1000])),
     volta: (d: Dados): void => {
       for (const v of this.list) if (v.tanque) v.litros = num(d[v.id], deFabrica(v), 0, v.tanque.litros);
+    },
+  };
+
+  /** Motor e lataria de cada um. */
+  readonly desgaste = {
+    guarda: (): Dados => Object.fromEntries(this.list.filter((v) => v.dano || v.risco).map((v) => [v.id, [v.dano, v.risco].map((q) => Math.round(q * 1e4) / 1e4)])),
+    volta: (d: Dados): void => {
+      for (const v of this.list) {
+        const [a, b] = lista(d[v.id]);
+        v.dano = num(a, 0, 0, 1);
+        v.risco = num(b, 0, 0, 1);
+        v.visto = null;
+      }
+    },
+  };
+  /** Quem já foi pintado. */
+  readonly cores = {
+    guarda: (): Dados => Object.fromEntries(this.list.filter((v) => v.cor !== v.corDeFabrica).map((v) => [v.id, v.cor])),
+    volta: (d: Dados): void => {
+      for (const v of this.list) {
+        const cor = d[v.id];
+        v.pinta(typeof cor === 'string' && /^#[0-9a-f]{6}$/.test(cor) ? cor : v.corDeFabrica);
+      }
     },
   };
 

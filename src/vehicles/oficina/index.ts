@@ -175,6 +175,9 @@ const D = new THREE.Vector3();
 export class Feito {
   readonly ficha: Ficha;
   readonly pecas: THREE.Matrix4[];
+  readonly pintura: Pintura;
+  /** De onde até onde ele vai (z). */
+  readonly pontas: [number, number];
   /** Brilho do letreiro (y) e das duas turmas da sirene (z, w). */
   readonly acesos: THREE.Vector4;
   private chapa: THREE.Mesh;
@@ -192,7 +195,7 @@ export class Feito {
     cor: string,
   ) {
     this.ficha = FICHAS[nome];
-    const pintura = new Pintura(cor);
+    const pintura = (this.pintura = new Pintura(cor));
     this.pecas = pintura.pecas.value;
     this.acesos = pintura.acesos.value;
     const longe = malha(nome, 3);
@@ -224,6 +227,7 @@ export class Feito {
     }
     longe.chapa.computeBoundingBox();
     const { min, max } = longe.chapa.boundingBox!;
+    this.pontas = [min.z, max.z];
     if (max.z - min.z > 5.5) this.meio = [min.z + 2.2, max.z - 2.2];
     this.mexe(FECHADO);
     todos.push(this);

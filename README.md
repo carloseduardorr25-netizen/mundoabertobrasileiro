@@ -148,6 +148,7 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
 - **Os serviços da cidade** abrem as portas: 110 interiores de 33 tipos, com horário, quem atende, o que comprar e o que fazer.
   Fichas em `src/data/servicos.json`, lugares em `src/world/city/servicos.json`, plantas em `src/world/servicos/plantas.ts`.
   O botão SERVIÇOS do mapa grande mostra onde ficam e o que está aberto.
+- **Desgaste, oficinas e pintura**: bater e rodar cansam o motor (puxa menos, solta fumaça, para). Três oficinas consertam pelo tamanho do estrago, e a Funilaria e Pintura Arco-Íris muda a cor, que aparece no veículo antes de pagar.
 - **Feira** aos sábados de manhã na Praça da Matriz, **racha** nas quadras e nos campos, postos com frentista, terminal e mirante.
 - **Bicos e entregas**: carregar, servir, repor, levar pão, pizza, gás, água e frete, e dirigir o **táxi**. Peça no balcão.
 - **Restaurante da ilha** e **barcos** para alugar ou comprar com o Seu Zequinha, no cais da lagoa.

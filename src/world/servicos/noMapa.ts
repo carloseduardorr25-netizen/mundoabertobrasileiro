@@ -15,13 +15,13 @@ const COR: Record<string, string> = {
   farmacia: SAUDE, hospital: SAUDE, ubs: SAUDE,
   lanhouse: LAZER, locadora: LAZER, shows: LAZER, campo: LAZER, quadra: LAZER, praca: LAZER, mirante: LAZER, pedalinho: LAZER, salao: LAZER, hotel: LAZER,
   terminal: PUBLICO, delegacia: PUBLICO, bombeiros: PUBLICO, escola: PUBLICO, igreja: PUBLICO, evangelica: PUBLICO, loterica: PUBLICO, cemiterio: PUBLICO,
-  posto: OFICIO, borracharia: OFICIO, oficina: OFICIO, deposito: OFICIO, fabrica: OFICIO, casa_farinha: OFICIO,
+  posto: OFICIO, borracharia: OFICIO, oficina: OFICIO, pintura: OFICIO, deposito: OFICIO, fabrica: OFICIO, casa_farinha: OFICIO,
 };
 
 /** Os serviços para o botão SERVIÇOS do mapa grande (os que já funcionam). */
 export function noMapaGrande(lista: Servico[], clock: GameClock): MapServico[] {
   return lista
-    .filter((s) => COR[s.tipo] && (s.portas.length || !s.dados || s.tipo === 'posto' || s.tipo === 'feira'))
+    .filter((s) => COR[s.tipo] && (s.portas.length || !s.dados || s.tipo === 'posto' || s.tipo === 'pintura' || s.tipo === 'feira'))
     .map((s) => ({
       x: s.portas[0]?.x ?? s.x,
       z: s.portas[0]?.z ?? s.z,

@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { brl } from '../../economy/Wallet';
-import { CAMERA_VE } from '../../core/Physics';
 import type { LoopSound } from '../../core/Audio';
 import type { Cinema } from '../../ui/Cinema';
 import { PORTINHOLA, giroDaBoca, raioDaBoca } from '../../vehicles/oficina/tanque';
@@ -8,6 +7,7 @@ import { twoWheels } from '../../vehicles/catalogo';
 import type { Vehicle } from '../../vehicles/Vehicle';
 import { sorteia } from '../comercio/util';
 import type { CtxServico } from '../servicos/Planta';
+import { Filmadora } from '../oficinas/Filmadora';
 import type { Frentista } from './Frentista';
 import type { Bico } from './mangueira';
 import { CABO, MangueiraEmUso, giroDoBico, lugarDoBico } from './mangueira';
@@ -37,16 +37,6 @@ const NA_BOMBA = ['Zerou a bomba, pode conferir!', 'Olha aí: tudo zerado.', 'Ze
 const ENCHENDO = ['Quer que olhe a água e o óleo?', 'Esse aí tá bem cuidado, viu?', 'Calor da peste hoje...', 'O preço subiu de novo, mas fazer o quê.', 'Vou dar uma olhada nesse pneu.'];
 const TCHAU = ['Valeu! Vai com Deus.', 'Prontinho! Volte sempre.', 'Tá abastecido. Boa viagem!'];
 
-/** Uma tomada: para onde olha e onde a câmera fica. */
-interface Tomada {
-  alvo: () => V;
-  de: V;
-  /** A câmera chega mais perto devagar. */
-  avanca: number;
-  t: number;
-  fov: number;
-}
-
 /**
  * A cena de abastecer, do começo ao fim: o frentista pega o bico, leva até o tanque deste veículo,
  * abre a tampa, encaixa, enche, guarda e recebe. O dinheiro e a gasolina já foram acertados quando a
@@ -69,9 +59,8 @@ export class Abastecer {
   private painel: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private mostrado = -1;
   private enchendo: number;
-  private tomada: Tomada | null = null;
+  private fita: Filmadora;
   private fala = '';
-  private olho = v3();
   private montado: boolean;
   private corte = 0;
   acabou = false;
@@ -84,6 +73,7 @@ export class Abastecer {
   ) {
     const { posto, bico, v } = p;
     this.bico = lugarDoBico(posto, bico, m.ilhaY);
+    this.fita = new Filmadora(ctx, m.camera, v, f);
     this.uso = new MangueiraEmUso(bico.lado > 0 ? '#c8281e' : '#2f8f3a');
     this.uso.poe(ctx.b.scene);
     m.usaBico(bico);
@@ -243,11 +233,11 @@ export class Abastecer {
       this.pegou = false;
       this.m.usaBico(null);
       this.uso.tira();
-      const [onde] = this.quemPaga();
+      const [onde] = f.quemPaga(p.v, ctx.player.root.position);
       f.vai(onde);
       this.filma(peito, [this.bico.fora, lado, p.v.forward(), p.v.forward().negate()], 3.6, 1.45, 0.04);
     } else if (e === 'paga') {
-      const [, cara] = this.quemPaga();
+      const [, cara] = f.quemPaga(p.v, ctx.player.root.position);
       f.olha(rumoDe(f.pos, cara));
       this.filma(() => cara.clone().lerp(peito(), 0.5), [p.v.forward().addScaledVector(p.v.left(), 0.5), p.v.forward().addScaledVector(p.v.left(), 0.2), p.v.forward().addScaledVector(p.v.left(), -0.5), p.v.forward().negate()], 2.4, 0.4, 0.08, 50);
       this.diz(`${f.nome}: "${sorteia(TCHAU)}"`);
@@ -265,17 +255,6 @@ export class Abastecer {
 
   private fora(): V {
     return this.peDoTanque.clone().sub(this.boca).setY(0).normalize();
-  }
-
-  /** Onde ele recebe (pés) e o rosto de quem paga: na janela, ou ao lado de quem está a pé. */
-  private quemPaga(): [V, V] {
-    const { v } = this.p;
-    const pl = this.ctx.player;
-    if (v.driven) return [this.f.naJanela(v), v.position.addScaledVector(v.left(), v.spec.seat.x).addScaledVector(v.forward(), v.spec.seat.z).setY(v.position.y + v.spec.seat.y + 0.6)];
-    const q = pl.root.position.clone();
-    const d = this.f.pos.clone().sub(q).setY(0);
-    if (d.lengthSq() < 0.01) d.set(1, 0, 0);
-    return [this.f.chao(q.x + d.normalize().x * 0.85, q.z + d.z * 0.85), q.setY(q.y + 1.5)];
   }
 
   update(dt: number): void {
@@ -399,37 +378,8 @@ export class Abastecer {
 
   // ------------------------------------------------------------ a câmera
 
-  /** Escolhe, entre as direções, a primeira de onde se vê o alvo sem nada na frente. */
   private filma(alvo: () => V, de: V[], dist: number, alto: number, avanca: number, fov = 42): void {
-    const a = alvo();
-    const { physics } = this.ctx.b;
-    const R = physics.R;
-    let melhor: V | null = null;
-    let quanto = 0;
-    const dentro = twoWheels(this.p.v.kind) ? this.p.v.collider.handle : -1;
-    for (const giro of [0, 0.45, -0.45, 0.95, -0.95]) for (const q of de) {
-      const d = q.clone().setY(0).normalize().applyAxisAngle(CIMA, giro).multiplyScalar(dist).setY(alto - 0.2);
-      const len = d.length();
-      d.divideScalar(len);
-      const o = a.clone().addScaledVector(d, 0.2);
-      const bate = physics.world.castRay(new R.Ray(o, d), len, false, R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, undefined, (c) => c.isEnabled() && c.handle !== dentro);
-      const ve = physics.world.castRay(new R.Ray(o, d), len, false, undefined, CAMERA_VE);
-      let livre = Math.min(bate ? bate.timeOfImpact : len, ve ? ve.timeOfImpact : len);
-      // nada grande tapando um dos lados do quadro
-      if (livre >= len) for (const s of [-1, 1]) {
-        const fim = o.clone().addScaledVector(d, len);
-        const w = a.clone().add(v3(-d.z, 0, d.x).multiplyScalar(s * len * 0.3)).sub(fim);
-        const l = w.length() * 0.85;
-        if (physics.world.castRay(new R.Ray(fim, w.normalize()), l, false, R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, undefined, (c) => c.isEnabled() && c.handle !== dentro && c.handle !== this.p.v.collider.handle)) livre -= 0.4;
-      }
-      if (livre <= quanto + 0.05) continue;
-      quanto = livre;
-      melhor = o.addScaledVector(d, livre >= len ? len : Math.max(0.1, livre - 0.25));
-      if (livre >= len) break;
-    }
-    const g = this.f.chao(melhor!.x, melhor!.z).y + 0.35;
-    melhor!.y = Math.max(melhor!.y, g);
-    this.tomada = { alvo, de: melhor!, avanca, t: 0, fov };
+    this.fita.filma(alvo, de, dist, alto, avanca, fov);
   }
   /** Bem perto da boca do tanque. */
   private perto(dist: number): void {
@@ -455,26 +405,8 @@ export class Abastecer {
     this.diz(`${this.f.nome}: "${sorteia(ENCHENDO)}"`);
   }
 
-  /** Põe a câmera do jogo no lugar desta tomada (depois que ela já andou com o jogador). */
   camera(dt: number): void {
-    const q = this.tomada;
-    if (!q || this.acabou) return;
-    const c = this.m.camera;
-    const nova = q.t === 0;
-    q.t += dt;
-    const a = q.alvo();
-    if (nova) this.olho.copy(a);
-    else this.olho.lerp(a, Math.min(1, dt * 5));
-    c.position.copy(q.de).lerp(this.olho, Math.min(0.3, q.avanca * q.t * 0.35));
-    c.lookAt(this.olho);
-    // (na tela em pé do celular a vista abre um pouco para caber a mesma cena)
-    const fov = q.fov * (c.aspect < 1 ? 1.35 : 1);
-    if (Math.abs(c.fov - fov) > 0.01 || c.near !== 0.08) {
-      c.fov = fov;
-      c.near = 0.08;
-      c.updateProjectionMatrix();
-    }
-    c.updateMatrixWorld();
+    if (!this.acabou) this.fita.camera(dt);
   }
 
   // ------------------------------------------------------------ o fim

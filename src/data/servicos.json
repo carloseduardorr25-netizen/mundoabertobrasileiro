@@ -140,6 +140,10 @@
       "horarios": [{ "dias": [1, 2, 3, 4, 5], "faixas": [[7.5, 18]] }, { "dias": [6], "faixas": [[7.5, 12]] }],
       "falas": ["Esse barulho aí é a correia.", "Fusquete eu desmonto de olho fechado.", "Fica pronto amanhã. Amanhã mesmo!"]
     },
+    "pintura": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5], "faixas": [[8, 18]] }, { "dias": [6], "faixas": [[8, 15]] }],
+      "falas": ["Azul calcinha tá saindo que é uma beleza."]
+    },
     "posto": {
       "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[5, 24]] }],
       "falas": ["Completa? É só brincadeira, aqui ninguém completa.", "A gasolina tá pela hora da morte!", "Quer que olhe a água e o óleo?"],
@@ -167,6 +171,7 @@
   },
   "mudam": {
     "48": { "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[0, 24]] }] },
+    "89": { "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[0, 24]] }] },
     "81": { "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[0, 24]] }], "dono": "Seu Jorge" },
     "90": { "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[5, 23]] }] },
     "73": { "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[8, 22]] }], "dono": "Chico da Barraca" },

@@ -41,7 +41,7 @@ import { buildSocorro } from './world/Neighbors';
 import { seat } from './interaction/props';
 import { Places } from './world/Places';
 import { MODELOS } from './vehicles/catalogo';
-import { Garage, RESERVA, type Vehicle } from './vehicles/Vehicle';
+import { Garage, FRACO, FUMACA, RESERVA, type Vehicle } from './vehicles/Vehicle';
 import { novoVeiculo } from './vehicles/novo';
 import { Transito } from './vehicles/Transito';
 import { Onibus } from './vehicles/Onibus';
@@ -58,6 +58,8 @@ import { Cachoeiras } from './world/natureza/Cachoeiras';
 import { luzesDosMarcos, marcoEm } from './world/marcos';
 import { luzesDosPostos } from './world/postos/desenho';
 import { Postos } from './world/postos/Postos';
+import { luzesDasOficinas } from './world/oficinas/desenho';
+import { Oficinas } from './world/oficinas/Oficinas';
 import { Cinema } from './ui/Cinema';
 import { Marcos } from './world/marcos/Uso';
 import { Serra } from './world/natureza/Serra';
@@ -184,7 +186,7 @@ async function start(): Promise<void> {
   const lagoa = new Lagoa(builder, city);
   const heliponto = new Heliponto(builder, city);
   const serra = new Serra(builder, city);
-  const outrasLuzes = [...lagoa.lampadas, ...heliponto.lampadas, ...serra.lampadas, ...luzesDosMarcos(cityData), ...luzesDosPostos(cityData)];
+  const outrasLuzes = [...lagoa.lampadas, ...heliponto.lampadas, ...serra.lampadas, ...luzesDosMarcos(cityData), ...luzesDosPostos(cityData), ...luzesDasOficinas(cityData)];
   city.iluminar(outrasLuzes);
   const luzinhas = new Luzinhas(scene, cityData, outrasLuzes, serra.vermelhas);
   const longe = new Longe(scene, cityData);
@@ -393,14 +395,16 @@ async function start(): Promise<void> {
       openMap();
     },
   });
-  const postos = new Postos(ctx, {
+  const mundoDaRua = {
     data: cityData, scene, garage, lista: servicos.lista, cinema: new Cinema(touch), camera,
-    chega: (x, z) => {
+    chega: (x: number, z: number) => {
       city.prime(x, z);
       physics.step();
       cam.snap();
     },
-  });
+  };
+  const postos = new Postos(ctx, mundoDaRua);
+  const oficinas = new Oficinas(ctx, mundoDaRua);
   const marcos = new Marcos(ctx, { data: cityData, scene, ficha: servicos.ficha });
   bigMap.servicos = [...noMapaGrande(servicos.lista, clock), ...marcos.noMapa];
   const moradores = new Moradores(ctx, {
@@ -530,6 +534,8 @@ async function start(): Promise<void> {
   salvo.parte('medidor', { guarda: () => ({ ligado: medidor.ligado }), volta: (d) => medidor.liga(d.ligado === true) });
   salvo.parte('veiculos', garage, { lugar: true });
   salvo.parte('combustivel', garage.tanques);
+  salvo.parte('desgaste', garage.desgaste);
+  salvo.parte('pintura', garage.cores);
   salvo.parte(
     'jogador',
     {
@@ -541,6 +547,7 @@ async function start(): Promise<void> {
       volta: (d) => {
         interiores.larga();
         postos.larga();
+        oficinas.larga();
         if (player.flying) player.endFlight();
         player.standUp();
         const salvoEm = new THREE.Vector3(num(d.x, NaN), num(d.y, NaN), num(d.z, NaN));
@@ -763,7 +770,7 @@ async function start(): Promise<void> {
     } else if (now - pausouEm > 400 && (input.justPressed('Escape') || (input.justPressed('Enter') && document.activeElement === document.body))) menu.confirma();
     const dt = parado ? 0 : real;
     // (numa cena de cinema os botões e o andar não valem)
-    input.mudo = postos.filmando;
+    input.mudo = postos.filmando || oficinas.filmando;
 
     // ações (E / R ou botões de toque)
     // (com o painel de compra aberto o jogo não anda)
@@ -828,7 +835,7 @@ async function start(): Promise<void> {
     ix.update(dt, player.feet(), player.facing, mirando ? { de: camera.position, dir: camera.getWorldDirection(new THREE.Vector3()) } : null);
     const alvo = player.cameraTarget();
     cam.update(real, input, drv ? drv.miraDaCamera(alvo.clone(), real) : alvo);
-    if (postos.camera(dt) && !postos.filmando) cam.snap();
+    if ([postos, oficinas].some((q) => q.camera(dt) && !q.filmando)) cam.snap();
     city.mostra(alvo, !drv ? 1.3 : drv.kind === 'car' ? 2.4 : drv.kind === 'heli' ? 3 : 1.6);
     nivelaFeitos(camera.position, touch);
     // câmera colada no personagem (parede atrás): esconde o boneco para não tapar a visão
@@ -894,6 +901,7 @@ async function start(): Promise<void> {
     servicos.update(dt, hours);
     aoAr.update(dt);
     postos.update(anyPanel() ? 0 : dt, input);
+    oficinas.update(anyPanel() ? 0 : dt, input, dayNight.daylight);
     moradores.update(anyPanel() ? 0 : dt, !interiores.dentro);
     // pedalar cansa e dá sede; dar uma volta de carro distrai
     if (drv && Math.abs(drv.speed) > 1) {
@@ -904,7 +912,7 @@ async function start(): Promise<void> {
       } else needs.add('diversao', (drv.kind === 'car' ? 6 : 8) * hours);
     }
     if (drv) {
-      hud.setVehicle(drv.kmh(), drv.kind === 'heli' ? { cor: '', texto: `${Math.round(alt)} m de altura` } : drv.kind === 'barco' ? null : traffic.ahead(), drv.tanque && { cheio: drv.cheio, reserva: drv.cheio <= RESERVA });
+      hud.setVehicle(drv.kmh(), drv.kind === 'heli' ? { cor: '', texto: `${Math.round(alt)} m de altura` } : drv.kind === 'barco' ? null : traffic.ahead(), drv.tanque && { cheio: drv.cheio, reserva: drv.cheio <= RESERVA, motor: drv.quebrado ? 'parou' : drv.dano > FUMACA ? 'ruim' : drv.dano > FRACO ? 'fraco' : '' });
     } else if (bus) hud.setVehicle(onibus.kmh);
     else if (player.flying) hud.setVehicle(player.speed * 3.6, { cor: '', texto: `${Math.round(alt)} m de altura` });
     else hud.setVehicle(null);
@@ -1020,7 +1028,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, postos, moradores, cachoeiras, serra, praia, mar, poeMira: ligaMira };
+  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, postos, oficinas, moradores, cachoeiras, serra, praia, mar, poeMira: ligaMira };
 }
 
 start().catch((err) => {

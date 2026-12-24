@@ -41,13 +41,18 @@
 - Escola, cursos e carteira de motorista, para quem quiser. Empregos melhores com estudo; frentista entre eles.
 
 ### Parte 14. Gasolina, desgaste, oficina e pintura
-**Feito (14a, esperando aprovação): postos, gasolina e a cena do frentista.**
+**Feito e aprovado (14a): postos, gasolina e a cena do frentista.**
 - Cinco postos: Oeste (o principal, 24 horas), Leste, Lagoa e dois pequenos novos (Posto Caju, entre a casa e o Centro, e Posto Palmeiras, no sul).
 - Cada veículo tem o seu tanque, gasta diferente e avisa na reserva. Se acabar na rua: empurrar, pedir um galão (R$ 12) ou chamar o guincho (R$ 25). O veículo nunca some.
 - O frentista vem até a janela, a pessoa escolhe R$ 5, 10, 20 ou completar e passa a cena de cinema (dá para pular). O dinheiro e a gasolina são acertados na escolha.
 - Bicicleta comum, barcos e helicóptero não gastam por enquanto.
 
-**Falta (14b, depois da aprovação):** desgaste aos poucos (fraqueza, fumaça, parar), as três oficinas consertando (preço pelo estrago) e a oficina de pintura com cartela de cores e ver antes de pagar.
+**Feito (14b, esperando aprovação): desgaste, oficinas e pintura.**
+- Rodar gasta o motor devagar (uns cinco tanques até parar) e batida gasta mais depressa. Primeiro ele puxa menos, depois solta fumaça e falha, até parar. A lataria fica suja, riscada e amassada.
+- Quebrou na rua: empurrar, remendo na hora (R$ 20, só para chegar na oficina) ou guincho (R$ 30). O veículo nunca some.
+- As três oficinas têm mecânico na porta: orçamento pelo estrago (tudo ou só o motor) e a cena dele abrindo o capô e consertando. A Pesadão, no sul, abre 24 horas. A Motor Forte ganhou pátio e portão largo.
+- Funilaria e Pintura Arco-Íris, na Rua da Oficina: 24 cores, a cor aparece no veículo antes de pagar, cena do pintor, e a cor fica salva. Pintar também tira os riscos. Táxi, viatura, ambulância, bombeiros e escolar não se pintam.
+- Barcos, helicóptero e bicicleta comum não estragam por enquanto.
 
 ### Parte 15. História
 - Gira em torno da guerra da facção **A contra a B**. O protagonista entra na A.

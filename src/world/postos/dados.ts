@@ -117,42 +117,45 @@ export function aplicaPostos(blocos: Record<string, BlocoDoMapa>, bloco: number,
     cs[k + 7] = Math.round((TETO.alto + TETO.testeira) * 100);
     cs[k + 8] = T_COBERTURA;
     cs[k + 14] = F_POSTO;
-    // o que estava em cima do piso
     const [u0, u1, v0, v1] = p.piso;
-    const dentro = (x: number, z: number, folga = 0.4) => {
+    limpaPiso(blocos, bloco, ox, oz, [bx, bz], (x, z, folga) => {
       const [u, v] = doMundo(p, x, z);
       return u > u0 - folga && u < u1 + folga && v > v0 - folga && v < v1 + folga;
-    };
-    for (let i = bx - 1; i <= bx + 1; i++) for (let j = bz - 1; j <= bz + 1; j++) {
-      const q = blocos[`${i},${j}`];
-      if (!q) continue;
-      const X = (n: number) => n / 10 + i * bloco - ox;
-      const Z = (n: number) => n / 10 + j * bloco - oz;
-      if (q.arvores) {
-        const fica: number[] = [];
-        for (let a = 0; a + 4 <= q.arvores.length; a += 4) if (!dentro(X(q.arvores[a]), Z(q.arvores[a + 1]), 1)) fica.push(...q.arvores.slice(a, a + 4));
-        q.arvores = fica;
-      }
-      if (q.muros) {
-        const fica: number[] = [];
-        for (let m = 0; m + 7 <= q.muros.length; m += 7) {
-          const [ax, az, cx, cz] = q.muros.slice(m, m + 4);
-          const resto = q.muros.slice(m + 4, m + 7);
-          // anda pelo muro de 25 em 25 cm e guarda só os pedaços de fora do piso
-          const n = Math.max(1, Math.ceil(Math.hypot(cx - ax, cz - az) / 2.5));
-          const em = (t: number): [number, number] => [Math.round(ax + (cx - ax) * t), Math.round(az + (cz - az) * t)];
-          const livre = Array.from({ length: n }, (_, t) => { const [x, z] = em((t + 0.5) / n); return !dentro(X(x), Z(z)); });
-          if (livre.every(Boolean)) { fica.push(ax, az, cx, cz, ...resto); continue; }
-          for (let t = 0; t < n; t++) {
-            if (!livre[t]) continue;
-            let ate = t;
-            while (ate + 1 < n && livre[ate + 1]) ate++;
-            if (ate - t >= 1) fica.push(...em(t / n), ...em((ate + 1) / n), ...resto);
-            t = ate;
-          }
+    });
+  }
+}
+
+/** Tira muro e árvore do que está `dentro` (medidas do jogo), no bloco dado e nos vizinhos. */
+export function limpaPiso(blocos: Record<string, BlocoDoMapa>, bloco: number, ox: number, oz: number, [bx, bz]: number[], dentro: (x: number, z: number, folga: number) => boolean): void {
+  for (let i = bx - 1; i <= bx + 1; i++) for (let j = bz - 1; j <= bz + 1; j++) {
+    const q = blocos[`${i},${j}`];
+    if (!q) continue;
+    const X = (n: number) => n / 10 + i * bloco - ox;
+    const Z = (n: number) => n / 10 + j * bloco - oz;
+    if (q.arvores) {
+      const fica: number[] = [];
+      for (let a = 0; a + 4 <= q.arvores.length; a += 4) if (!dentro(X(q.arvores[a]), Z(q.arvores[a + 1]), 1)) fica.push(...q.arvores.slice(a, a + 4));
+      q.arvores = fica;
+    }
+    if (q.muros) {
+      const fica: number[] = [];
+      for (let m = 0; m + 7 <= q.muros.length; m += 7) {
+        const [ax, az, cx, cz] = q.muros.slice(m, m + 4);
+        const resto = q.muros.slice(m + 4, m + 7);
+        // anda pelo muro de 25 em 25 cm e guarda só os pedaços de fora do piso
+        const n = Math.max(1, Math.ceil(Math.hypot(cx - ax, cz - az) / 2.5));
+        const em = (t: number): [number, number] => [Math.round(ax + (cx - ax) * t), Math.round(az + (cz - az) * t)];
+        const livre = Array.from({ length: n }, (_, t) => { const [x, z] = em((t + 0.5) / n); return !dentro(X(x), Z(z), 0.4); });
+        if (livre.every(Boolean)) { fica.push(ax, az, cx, cz, ...resto); continue; }
+        for (let t = 0; t < n; t++) {
+          if (!livre[t]) continue;
+          let ate = t;
+          while (ate + 1 < n && livre[ate + 1]) ate++;
+          if (ate - t >= 1) fica.push(...em(t / n), ...em((ate + 1) / n), ...resto);
+          t = ate;
         }
-        q.muros = fica;
       }
+      q.muros = fica;
     }
   }
 }

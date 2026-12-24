@@ -39,6 +39,9 @@ const RISCOS = {
   energia: '<path d="M13 3L6 13.5h5.2L10.5 21 18 10.5h-5.3z"/>',
   banho: '<path d="M4.5 20.5V7.5a4 4 0 0 1 8 0M8.5 8.5h8M10 12.5v.1M13 12.5v.1M16 12.5v.1M10 16v.1M13 16v.1M16 16v.1M11.5 19.5v.1M14.5 19.5v.1"/>',
   calor: '<path d="M10 14V5.5a2 2 0 0 1 4 0V14a4 4 0 1 1-4 0zM12 9v8"/>',
+  chave: '<path d="M14.6 6.2a4.2 4.2 0 0 0-5.5 5.3L3.6 17a1.9 1.9 0 0 0 0 2.7l.7.7a1.9 1.9 0 0 0 2.7 0l5.5-5.5a4.2 4.2 0 0 0 5.3-5.5l-2.6 2.6-2.6-.6-.6-2.6z"/>',
+  pincel: '<path d="M4 4h13v5H4zM17 6.5h3V12h-9v3M9.5 15h3v6h-3z"/>',
+  motor: '<path d="M7 9h3V6.5M7.5 6.5h5M10 9h4l2 2h2.5v6H16l-1.5 2H8l-2-2.5H4.5V11H6zM2.5 11v5M21 10.5v6.5"/>',
   bomba: '<path d="M5 21V5a1.5 1.5 0 0 1 1.5-1.5h6A1.5 1.5 0 0 1 14 5v16M3.5 21h12M7.5 7h4v3.5h-4zM14 12h1.8a1.7 1.7 0 0 1 1.7 1.7v3.1a1.6 1.6 0 0 0 3.2 0V9L17.5 6"/>',
   empurrar: '<path d="M3 12h11M10 7.5l4.5 4.5-4.5 4.5M19.5 4v16"/>',
   rir: '<circle cx="12" cy="12" r="8.5"/><path d="M8.3 14a4.2 4.2 0 0 0 7.4 0M9 9.5v.1M15 9.5v.1"/>',
@@ -52,6 +55,8 @@ export const desenho = (nome: Icone): string =>
 /** Qual desenho combina com uma ação (a primeira regra que serve ganha). */
 const REGRAS: [RegExp, Icone][] = [
   [/^(Abastecer|Sem gasolina|Tanque cheio|Posto fechado)/, 'bomba'],
+  [/^(Consertar|Oficina fechada|Veículo quebrado)/, 'chave'],
+  [/^(Pintar|Pintura fechada)/, 'pincel'],
   [/^Parar de empurrar/, 'empurrar'],
   [/^(Sair d[ao]|Descer d)/, 'sair'],
   [/^Pousar/, 'pousar'],

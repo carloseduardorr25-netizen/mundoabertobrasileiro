@@ -56,6 +56,7 @@ const { chromium } = require('playwright');
       if (v.id === 'av_sete') continue;
       g.city.prime(p0.x, p0.z);
       car.litros = car.tanque.litros;
+      car.dano = car.risco = 0;
       car.place({ x: p0.x, y: d.heightAt(p0.x, p0.z) + 0.3, z: p0.z }, p0.h);
       g.physics.step();
       let s = s0;

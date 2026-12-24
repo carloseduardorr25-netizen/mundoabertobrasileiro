@@ -9,6 +9,7 @@ import { Geo, Mason, Solid, type P3 } from './geo';
 import { Agua } from './agua';
 import type { CoresDoCeu } from '../Ceu';
 import { marcosDoBloco } from '../marcos';
+import { oficinasDoBloco } from '../oficinas/desenho';
 import { postosDoBloco } from '../postos/desenho';
 import { LUZ, lampadasDaCidade, mapaDeLuz, type Lampada } from './luz';
 import { materialDasPlacas } from './placas';
@@ -953,6 +954,7 @@ export class City {
       pontosDoBloco(this.rede, dentro, chao, onde);
       marcosDoBloco(d, key, dentro, onde);
       postosDoBloco(d, key, onde);
+      oficinasDoBloco(d, key, onde);
     }) : null;
 
     let tris = 0;

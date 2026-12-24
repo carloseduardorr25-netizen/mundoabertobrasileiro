@@ -2,6 +2,7 @@ import { gunzipSync } from 'three/examples/jsm/libs/fflate.module.js';
 import type { PropSource, PropTable } from './Buildings';
 import { plantaMata } from '../natureza/mata';
 import { aplicaMarcos } from '../marcos/dados';
+import { aplicaOficinas } from '../oficinas/dados';
 import { aplicaPostos } from '../postos/dados';
 import { encurtaTrilhas, esculpe, type Cachoeira } from '../natureza/relevo';
 
@@ -484,6 +485,7 @@ export class CityData {
     abrePortoes(raw);
     aplicaMarcos(raw.blocos, raw.bloco, raw.origem[0], raw.origem[1], raw.y0);
     aplicaPostos(raw.blocos, raw.bloco, raw.origem[0], raw.origem[1], raw.y0);
+    aplicaOficinas(raw.blocos, raw.bloco, raw.origem[0], raw.origem[1]);
     encurtaTrilhas(raw);
     return new CityData(raw, chao, assinatura(text));
   }

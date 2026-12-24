@@ -1,3 +1,4 @@
+import { PINTURA } from '../oficinas/dados';
 import type { GameClock } from '../../core/GameClock';
 import { hoursText, isOpenNow, nextOpening, type PlaceHours } from '../../economy/Schedule';
 import type { CityData } from '../city/CityData';
@@ -129,9 +130,10 @@ function vaos(r: number[], k: number, placas: number[], vira: boolean): [number,
 /** O restaurante da ilha da lagoa: só se chega de barco ou de helicóptero. */
 export const ILHA = 140;
 
-/** Os 143 serviços da cidade (dois postos entraram depois do mapa), com a porta de cada um. */
+/** Os 144 serviços da cidade (dois postos e a oficina de pintura entraram depois do mapa), com a porta de cada um. */
 export function servicosDaCidade(data: CityData): Servico[] {
   const novos = POSTOS.filter((p) => p.id > ILHA).map((p): [number, string, string, string, number, number] => [p.id, 'posto', p.nome, p.regiao, 0, 0]);
+  novos.push([PINTURA.id, 'pintura', PINTURA.nome, PINTURA.regiao, PINTURA.x + PINTURA.piso[1] + data.ox, PINTURA.z + data.oz]);
   return [...(casas as [number, string, string, string, number, number, string?, number?][]), ...novos].map(([id, tipo, nome, regiao, X0, Z0, bloco0, indice0]) => {
     // (a igreja do morro subiu para o alto: ver marcos/dados.ts)
     const marco = servicoNoMarco(id, data.ox, data.oz);
