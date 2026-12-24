@@ -11,6 +11,8 @@ export class Input {
   private wheel = 0;
   private virtualMove = { x: 0, y: 0, run: false };
   pointerLocked = false;
+  /** Numa cena de cinema os comandos não mexem em nada (só o de pular). */
+  mudo = false;
 
   constructor(canvas: HTMLElement) {
     window.addEventListener('keydown', (e) => {
@@ -62,11 +64,16 @@ export class Input {
   }
 
   isDown(code: string): boolean {
-    return this.keys.has(code);
+    return !this.mudo && this.keys.has(code);
   }
 
   /** Verdadeiro só no quadro em que a tecla foi apertada. */
   justPressed(code: string): boolean {
+    return !this.mudo && this.pressed.has(code);
+  }
+
+  /** O mesmo, valendo também durante uma cena. */
+  apertou(code: string): boolean {
     return this.pressed.has(code);
   }
 
@@ -104,6 +111,7 @@ export class Input {
 
   /** Movimento desejado: x = lado (direita +), y = frente (+), de -1 a 1. */
   move(): { x: number; y: number; run: boolean } {
+    if (this.mudo) return { x: 0, y: 0, run: false };
     let x = this.axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']) + this.virtualMove.x;
     let y = this.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']) + this.virtualMove.y;
     const len = Math.hypot(x, y);

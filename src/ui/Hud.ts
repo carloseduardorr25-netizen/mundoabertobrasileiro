@@ -6,6 +6,7 @@ const MOSTRA_NECESSIDADE = 5;
 /** Abaixo disto (0 = péssimo, 100 = ótimo) a necessidade fica na tela até melhorar. */
 const ATENCAO = 45;
 const URGENTE = 20;
+const BOMBA = desenho('bomba');
 
 export interface Necessidade {
   id: string;
@@ -197,14 +198,17 @@ export class Hud {
     }
   }
 
-  /** Velocidade e o sinal à frente (ou a altura, voando); null a pé. */
-  setVehicle(speed: number | null, sinal: { cor: string; texto: string } | null = null): void {
+  /** Gasolina, velocidade e o sinal à frente (ou a altura, voando); null a pé. */
+  setVehicle(speed: number | null, sinal: { cor: string; texto: string } | null = null, gasolina: { cheio: number; reserva: boolean } | null = null): void {
     const el = this.el.vehicle;
     document.body.classList.toggle('driving', speed !== null);
+    const g = gasolina && Math.ceil(gasolina.cheio * 50) * 2;
+    const gas = gasolina ? `<span class="veh-gas${g ? (gasolina.reserva ? ' reserva' : '') : ' vazio'}" title="Gasolina">${BOMBA}<i style="--g: ${g}"></i></span>` : '';
     const html =
-      speed === null ? '' : `<b>${Math.round(speed)}</b><small>km/h</small>${sinal ? `<span class="veh-sinal${sinal.cor ? ` ${sinal.cor}` : ''}">${sinal.texto}</span>` : ''}`;
-    if (el.innerHTML !== html) el.innerHTML = html;
+      speed === null ? '' : `${gas}<b>${Math.round(speed)}</b><small>km/h</small>${sinal ? `<span class="veh-sinal${sinal.cor ? ` ${sinal.cor}` : ''}">${sinal.texto}</span>` : ''}`;
+    if (this.vehHtml !== html) el.innerHTML = this.vehHtml = html;
   }
+  private vehHtml = '';
 
   /** Escurece a tela, mostra um texto e volta. `espera`: quanto tempo até trocar de cena (ms). */
   fade(text: string, after: () => void, espera = 1800): void {

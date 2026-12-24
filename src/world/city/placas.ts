@@ -7,7 +7,7 @@ import { COL, Frame, LE_COR, Lista, PB, cor, type HeightFn, type PropColliders, 
 
 /**
  * Letreiros da cidade (entrega 4): as placas pintadas dos serviços e das lojas, as bandeirinhas de
- * lado, os toldos, as placas em pé e o totem dos postos. O que vai em cada prédio é decidido no
+ * lado, os toldos e as placas em pé. O que vai em cada prédio é decidido no
  * gerador (ferramentas/mapa/letreiros.py) e a pintura é uma imagem só (letreiros.cjs), então os
  * letreiros de um bloco inteiro saem numa chamada de desenho.
  */
@@ -20,7 +20,7 @@ interface Dados {
   muros: Record<string, Record<string, number[][]>>;
   tam: [number, number];
   artes: [number, number, number, number, string][];
-  extras: { bandeiras: Ret[]; toldos: Ret[]; hotel: Ret; pousada: Ret; precos: Ret; branco: Ret };
+  extras: { bandeiras: Ret[]; toldos: Ret[]; hotel: Ret; pousada: Ret; branco: Ret };
 }
 const D = dados as unknown as Dados;
 
@@ -214,32 +214,26 @@ export function poePintura(lt: LT, f: Frame, u: number, vc: number, y: number, w
   lt.frente(f, u, vc - w / 2, vc + w / 2, y, y + w / LARGA, [a[0], a[1], a[2], a[3]], 0);
 }
 
-/** As placas em pé do bloco (praças, campos, cachoeiras) e o totem de preços dos postos. */
+/** As placas em pé do bloco (praças, campos, cachoeiras). O totem dos postos é de world/postos. */
 export function placasEmPe(key: string, ox: number, oz: number, lt: LT, heightAt: HeightFn, onde: (x: number, z: number) => { d: PB; coll: PropColliders }): void {
   const a = D.placas[key] ?? [];
   for (let i = 0; i + 5 <= a.length; i += 5) {
+    if (a[i + 4] === 1) continue;
     const x = ox + a[i] / 10;
     const z = oz + a[i + 1] / 10;
     const f = new Frame(x, z, a[i + 2] / 1000);
     const { d, coll } = onde(x, z);
     const y = heightAt(x, z);
-    const totem = a[i + 4] === 1;
-    const vp = totem ? 0.75 : 1.35;
-    const alto = totem ? 5.6 : 2.75;
+    const alto = 2.75;
     d.mat('liso');
     d.origin(x, y, z, f.vx, f.vz);
     for (const s of [-1, 1]) {
-      const [px, , pz] = f.P(-0.08, s * vp, 0);
-      const [hx, , hz] = f.P(-0.08, s * vp, 0);
+      const [px, , pz] = f.P(-0.08, s * 1.35, 0);
       const fp = new Frame(px, pz, a[i + 2] / 1000);
       fp.box(d, -0.05, 0.05, -0.05, 0.05, y - 0.3, y + alto, COL.trafo, COL.trafo);
-      coll.cyl.push(hx, y + alto / 2, hz, 0.07, alto / 2);
+      coll.cyl.push(px, y + alto / 2, pz, 0.07, alto / 2);
     }
-    if (totem) {
-      lt.frente(f, 0.06, -1, 1, y + 1.9, y + 4.9, D.extras.precos, 0.9, 0.2, true);
-      poePlaca(lt, f, 0.06, -1.6, 1.6, y + 5, y + 5.62, a[i + 3], { solta: true });
-      f.box(d, -0.35, 0.35, -1.1, 1.1, y - 0.3, y + 0.25, COL.concreto, COL.concreto);
-    } else poePlaca(lt, f, 0.0, -1.7, 1.7, y + 2.0, y + 2.65, a[i + 3], { solta: true });
+    poePlaca(lt, f, 0.0, -1.7, 1.7, y + 2.0, y + 2.65, a[i + 3], { solta: true });
   }
 }
 

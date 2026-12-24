@@ -13,6 +13,8 @@ import { MODELOS, twoWheels, type Modelo, type Spec, type VehicleKind } from './
 import { Cena, LUGAR, abreDeLado, abreTampa, entraNoBarco, entraNoCarro, entraNoOnibus, lugarDaPorta, lugarDoOnibus, montaNaBicicleta, montaNaMoto, montaNoJet, montaPorCima, sobeNaCabine, type Palco, type Roteiro } from './embarque';
 import { Feito, type NomeFeito } from './oficina';
 import { FECHADO, type Abre, type Estado } from './oficina/ficha';
+import { TANQUES, type Tanque } from './oficina/tanque';
+import { Empurrao } from './Empurrao';
 import { Reboque } from './Reboque';
 import { lista, num, type Dados } from '../core/Salvo';
 
@@ -32,6 +34,10 @@ export const RAY_DOWN_Y = 1 / Math.hypot(RAY_DOWN.x, RAY_DOWN.y, RAY_DOWN.z);
 const PONTOS_MOTO: [number, number][] = [[1, 0], [0, 0], [-1, 0]];
 const PONTOS_CARRO: [number, number][] = [...PONTOS_MOTO, [0, 1], [0, -1]];
 export const KMH = 3.6;
+/** Abaixo desta parte do tanque o marcador fica na reserva. */
+export const RESERVA = 0.12;
+/** O máximo que se empurra um carro ou uma moto (m/s). */
+const EMPURRANDO = 1.7;
 
 // ------------------------------------------------------------------ veículo
 
@@ -103,6 +109,15 @@ export class Vehicle {
   /** Tampas e portas de trás: quanto cada uma está aberta agora e para onde vai. */
   readonly tampas: Record<Abre['qual'], { abre: number; alvo: number }> = { capo: { abre: 0, alvo: 0 }, tampa: { abre: 0, alvo: 0 }, atrasE: { abre: 0, alvo: 0 }, atrasD: { abre: 0, alvo: 0 } };
   protected daCena: Abre['qual'] | null = null;
+  readonly cor: string;
+  /** Tanque de gasolina (quem não gasta não tem) e quantos litros há nele. */
+  readonly tanque: Tanque | null;
+  litros = 0;
+  /** Uma ação a mais, conforme o lugar: abastecer no posto, pedir ajuda sem gasolina. */
+  extra: ((v: Vehicle) => Action | null) | null = null;
+  /** Parado no posto, no meio do abastecimento: não obedece. */
+  preso = false;
+  protected empurrao: Empurrao | null = null;
   /** Avisado quando o jogador entra ou sai. */
   onDrive: ((v: Vehicle, driving: boolean) => void) | null = null;
 
@@ -112,6 +127,8 @@ export class Vehicle {
   ) {
     this.id = o.id;
     this.modelo = MODELOS[o.modelo];
+    this.cor = o.color;
+    this.tanque = TANQUES[o.modelo] ?? null;
     const { kind } = this.modelo;
     this.kind = kind;
     this.name = o.name;
@@ -165,7 +182,9 @@ export class Vehicle {
         if (ctx.player.anchor) return [];
         const preso = this.tranca?.();
         if (preso) return preso;
-        return this.parado() ? [{ label: verb, run: () => this.entra() }] : [];
+        if (!this.parado() || this.preso) return [];
+        const mais = this.extra?.(this);
+        return [{ label: verb, run: () => this.entra() }, ...(mais ? [mais] : [])];
       },
     });
     // tampas no mesmo lugar (motor e porta-malas da Kombosa) dividem um aviso só
@@ -200,6 +219,10 @@ export class Vehicle {
 
   /** O que dá para fazer dirigindo (`sai` = palavras do botão de sair). */
   protected acoesDirigindo(sai: string): Action[] {
+    if (this.preso) return [];
+    const mais = this.extra?.(this);
+    if (this.empurrao) return [{ label: 'Parar de empurrar', run: () => this.paraDeEmpurrar() }, ...(mais ? [mais] : [])];
+    if (mais) return [{ label: sai, run: () => this.sai() }, mais];
     return [
       { label: sai, run: () => this.sai() },
       this.somDaSirene
@@ -230,9 +253,35 @@ export class Vehicle {
     return this.speed > 0.5;
   }
 
-  /** Anda na força da perna (cansa e fica mais lento com fome e sono)? */
+  /** Anda na força da perna (cansa e fica mais lento com fome e sono)? A bicicleta a motor sem gasolina também. */
   get pedala(): boolean {
-    return !this.modelo.motor;
+    return !this.modelo.motor || (this.kind === 'bike' && this.seco);
+  }
+
+  /** Acabou a gasolina? */
+  get seco(): boolean {
+    return !!this.tanque && this.litros <= 0;
+  }
+  /** Parte do tanque que está cheia (0 a 1). */
+  get cheio(): number {
+    return this.tanque ? this.litros / this.tanque.litros : 1;
+  }
+  /** O motor está ligado? */
+  get ligado(): boolean {
+    return this.driven && !this.cena && !this.empurrao && !this.preso && !this.seco;
+  }
+
+  /** Gasta o que andou, e avisa quando entra na reserva e quando acaba. */
+  private gasta(dt: number, acelera: number): void {
+    const { tanque: t } = this;
+    if (!t || !this.ligado) return;
+    const antes = this.cheio;
+    const andou = (Math.abs(this.speed) * dt) / 1000;
+    this.litros = Math.max(0, this.litros - (andou * t.litros * (acelera > 0.05 ? 1.1 : 0.7)) / t.km - 0.00015 * dt);
+    const { hud } = this.ctx;
+    const nome = t.diesel ? 'O diesel' : 'A gasolina';
+    if (this.seco) hud.toast(this.kind === 'bike' ? 'A gasolina acabou: agora é no pedal!' : `${nome} acabou! Encoste e veja o que fazer.`, 6);
+    else if (antes > RESERVA && this.cheio <= RESERVA) hud.toast(`${nome} entrou na reserva. Procure um posto (no mapa, em SERVIÇOS).`, 6);
   }
 
   protected quat(): { x: number; y: number; z: number; w: number } {
@@ -344,6 +393,66 @@ export class Vehicle {
     this.ctx.audio.oneShot(this.modelo.buzina ?? (this.spec.eixos ? 'horn3' : this.kind === 'car' ? 'horn' : this.kind === 'moto' ? 'horn2' : 'bell'), this.position);
   }
 
+  // ------------------------------------------------------------- sem gasolina: empurrar
+
+  /** Dá para empurrar este veículo? (os pesados, não) */
+  get empurravel(): boolean {
+    return !!this.tanque && !this.spec.eixos;
+  }
+  get empurrando(): boolean {
+    return !!this.empurrao;
+  }
+
+  /** Desce (se estiver dentro), dá a volta e começa a empurrar. */
+  empurra(): void {
+    const { player, hud } = this.ctx;
+    if (this.cena || this.empurrao || !this.empurravel) return;
+    if (this.driven) {
+      this.sai();
+      const fim = this.acabou as (() => void) | null;
+      if (fim) this.acabou = () => {
+        fim();
+        this.empurra();
+      };
+      return;
+    }
+    if (player.anchor) return;
+    const moto = twoWheels(this.kind);
+    const tras = (this.spec.centro ?? 0) - this.spec.half[2];
+    const lado = moto ? 0.5 : 0;
+    const z = moto ? -0.1 : tras - 0.46;
+    if (!this.cabe(moto ? 0.66 : lado, z)) {
+      hud.toast('Não tem espaço para empurrar aqui.', 3);
+      return;
+    }
+    const pes = player.root.position.clone();
+    const deLado = pes.clone().sub(this.position).dot(this.left()) >= 0 ? 1 : -1;
+    const corpo = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyQuaternion(this.group.quaternion).add(this.group.position);
+    const { seat } = this.spec;
+    this.empurrao = new Empurrao({
+      de: pes,
+      olhava: player.facing,
+      volta: () => (moto && deLado > 0 ? pes : this.piso(deLado * (this.spec.half[0] + 0.6), tras - 0.5)),
+      pes: () => this.piso(lado, z),
+      maos: () => {
+        if (!moto) return [corpo(0.3, 0.93, tras + 0.05), corpo(-0.3, 0.93, tras + 0.05)];
+        const [x, y, q] = this.feito.apoio(seat).maos[0];
+        return [corpo(seat.x + x, seat.y + y, seat.z + q), corpo(0.1, seat.y + 0.03, seat.z - 0.3)];
+      },
+      rumo: () => this.heading,
+      tronco: moto ? 0.22 : 0.5,
+    });
+    this.speed = 0;
+    this.senta();
+  }
+
+  paraDeEmpurrar(): void {
+    if (!this.empurrao) return;
+    this.speed = 0;
+    this.vel.set(0, 0, 0);
+    this.levanta(this.ctx.player.root.position.clone(), this.heading);
+  }
+
   // ------------------------------------------------------------- entrar, sair e abrir
 
   /** Chão do mundo (metros à esquerda e à frente do veículo). */
@@ -450,6 +559,7 @@ export class Vehicle {
 
   /** Sai (ou desce) com a cena completa: pela esquerda, ou pela direita se não couber. */
   sai(): void {
+    if (this.empurrao) return this.paraDeEmpurrar();
     if (!this.driven || !this.anchor || this.cena || !this.devagar()) return;
     const s = this.ladoDeSair();
     if (!s) {
@@ -535,9 +645,9 @@ export class Vehicle {
       exit: this.position,
       locked: true,
       veiculo: { corpo: this.group, assento: this.spec.seat, apoio: () => this.feito.apoio(this.spec.seat) },
-      cena: () => this.cena,
+      cena: () => this.cena ?? this.empurrao,
       onExit: () => {
-        this.cena = this.acabou = null;
+        this.cena = this.acabou = this.empurrao = null;
         this.driven = this.sirene = false;
         this.anchor = null;
         ctx.ix.locked = null;
@@ -610,29 +720,34 @@ export class Vehicle {
     let throttle = 0;
     let steerIn = 0;
     let hand = false;
-    if (input && this.driven && !this.cena) {
+    const { empurrao } = this;
+    if (input && this.driven && !this.cena && !this.preso && (!empurrao || empurrao.firme)) {
       const mv = input.move();
       throttle = mv.y;
       steerIn = mv.x;
       hand = input.isDown('Space');
+      // sem gasolina o motor não puxa: só dá para frear (ou alguém empurra)
+      if (this.seco && !empurrao && !this.pedala) throttle = throttle > 0 ? (this.speed < -0.2 ? throttle : 0) : this.speed > 0.2 ? throttle : 0;
     }
     const idle = !this.driven && Math.abs(this.speed) < 0.01 && this.grounded && this.vel.lengthSq() < 1e-4;
     if (idle) return;
 
     // velocidade ao longo da frente
     // a moto sofre na areia e no calçamento como a bicicleta, mas não cansa
-    const top = sp.max * (this.kind === 'car' ? t.car : t.bike) * (this.pedala ? strength : 1);
+    const top = empurrao ? EMPURRANDO : sp.max * (this.kind === 'car' ? t.car : t.bike) * (this.pedala ? strength : 1) * (this.kind === 'bike' && this.seco ? 0.4 : 1);
+    const forca = empurrao ? 1.6 : sp.accel;
+    const re = empurrao ? 0.5 : sp.reverse;
     this.braking = false;
     if (throttle > 0.05) {
       if (this.speed < -0.2) {
         this.speed = Math.min(0, this.speed + sp.brake * throttle * dt);
         this.braking = true;
-      } else this.speed += sp.accel * throttle * dt * Math.max(0.12, 1 - this.speed / top);
+      } else this.speed += forca * throttle * dt * Math.max(0.12, 1 - this.speed / top);
     } else if (throttle < -0.05) {
       if (this.speed > 0.2) {
         this.speed = Math.max(0, this.speed + sp.brake * throttle * dt);
         this.braking = true;
-      } else this.speed = Math.max(-sp.reverse, this.speed + sp.accel * 0.7 * throttle * dt);
+      } else this.speed = Math.max(-re, this.speed + forca * 0.7 * throttle * dt);
     } else {
       // rodando solto: o atrito segura (mais na areia)
       const coast = (this.kind === 'car' ? 0.9 : 0.5) + t.drag * 4;
@@ -644,6 +759,7 @@ export class Vehicle {
     }
     // ladeira: subindo perde força, descendo embala
     if (this.grounded) this.speed -= 7.5 * Math.sin(this.pitch) * dt;
+    this.gasta(dt, throttle);
     // entrou num chão mais lento: perde velocidade aos poucos
     if (this.speed > top) this.speed = Math.max(top, this.speed - (2 + t.drag * 8) * dt);
 
@@ -906,6 +1022,7 @@ export class Vehicle {
     const jig = rough * 0.025 * Math.sin(now * 47) + (this.shakeT > 0 ? Math.sin(now * 60) * 0.04 * this.shakeT : 0);
     this.poeDesenho(dt, now, jig);
     this.passaCena(dt);
+    this.empurrao?.passa(dt);
     const { cena, tampas } = this;
     // no pezinho a moto fica tombada; subindo nela, ela levanta junto com a pessoa
     const parked = twoWheels(this.kind) ? (cena ? cena.apoiado : !this.driven && Math.abs(this.speed) < 0.1 ? 1 : 0) : 0;
@@ -941,7 +1058,7 @@ export class Vehicle {
       this.somDaFesta.pos.copy(p).addScaledVector(this.forward(), -3).setY(p.y + 2);
     }
     if (this.engine) {
-      this.engine.on = this.driven && !this.cena;
+      this.engine.on = this.ligado;
       this.engine.pos.copy(p);
       this.engine.rpm = this.rotacao();
     }
@@ -986,14 +1103,26 @@ export class Vehicle {
 
 // ------------------------------------------------------------------ garagem
 
+/** Quanto há em cada tanque num jogo novo: uns mais cheios, outros menos. O do Joca vem quase vazio. */
+function deFabrica(v: Vehicle): number {
+  if (!v.tanque) return 0;
+  let h = 7;
+  for (const c of v.id) h = (h * 31 + c.charCodeAt(0)) % 9973;
+  return v.tanque.litros * (v.id === 'fusca' ? 0.3 : 0.4 + (h % 40) / 100);
+}
+
 /** Todos os veículos do jogador. */
 export class Garage {
   list: Vehicle[] = [];
   driving: Vehicle | null = null;
+  /** O que o posto (ou a falta de gasolina) deixa fazer com um veículo agora. */
+  extra: ((v: Vehicle) => Action | null) | null = null;
 
   add(v: Vehicle): Vehicle {
     this.list.push(v);
     v.pronto();
+    v.extra = (q) => this.extra?.(q) ?? null;
+    v.litros = deFabrica(v);
     v.onDrive = (veh, on) => {
       this.driving = on ? veh : this.driving === veh ? null : this.driving;
     };
@@ -1019,6 +1148,14 @@ export class Garage {
       }),
     );
   }
+
+  /** Litros de cada tanque (parte à parte: vale mesmo quando o lugar salvo não serve mais). */
+  readonly tanques = {
+    guarda: (): Dados => Object.fromEntries(this.list.filter((v) => v.tanque).map((v) => [v.id, Math.round(v.litros * 1000) / 1000])),
+    volta: (d: Dados): void => {
+      for (const v of this.list) if (v.tanque) v.litros = num(d[v.id], deFabrica(v), 0, v.tanque.litros);
+    },
+  };
 
   volta(d: Dados): void {
     for (const v of this.list) {

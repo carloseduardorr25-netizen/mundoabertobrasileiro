@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Physics } from '../core/Physics';
 import type { Input } from '../core/Input';
-import type { Cena } from '../vehicles/embarque';
+import type { CenaDoCorpo } from '../vehicles/embarque';
 import { CharacterModel, OUTFITS, SENTADO, type Apoio } from './CharacterModel';
 import { groundHeight } from '../world/Terrain';
 
@@ -40,7 +40,7 @@ export interface PoseAnchor {
   /** No veículo o corpo acompanha a carroceria (ladeira e curva): lugar do assento nela, pés e mãos. */
   veiculo?: { corpo: THREE.Object3D; assento: THREE.Vector3; apoio: () => Apoio };
   /** Cena em andamento (entrar, sair, abrir uma tampa): é ela que põe o corpo no lugar. */
-  cena?: () => Cena | null;
+  cena?: () => CenaDoCorpo | null;
 }
 
 /**

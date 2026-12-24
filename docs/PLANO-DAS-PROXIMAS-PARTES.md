@@ -41,8 +41,13 @@
 - Escola, cursos e carteira de motorista, para quem quiser. Empregos melhores com estudo; frentista entre eles.
 
 ### Parte 14. Gasolina, desgaste, oficina e pintura
-- O veículo gasta gasolina e se desgasta. O posto abastece, a oficina conserta e a **oficina de pintura** muda a cor.
-- A decidir: o que acontece quando a gasolina acaba ou o carro quebra na rua.
+**Feito (14a, esperando aprovação): postos, gasolina e a cena do frentista.**
+- Cinco postos: Oeste (o principal, 24 horas), Leste, Lagoa e dois pequenos novos (Posto Caju, entre a casa e o Centro, e Posto Palmeiras, no sul).
+- Cada veículo tem o seu tanque, gasta diferente e avisa na reserva. Se acabar na rua: empurrar, pedir um galão (R$ 12) ou chamar o guincho (R$ 25). O veículo nunca some.
+- O frentista vem até a janela, a pessoa escolhe R$ 5, 10, 20 ou completar e passa a cena de cinema (dá para pular). O dinheiro e a gasolina são acertados na escolha.
+- Bicicleta comum, barcos e helicóptero não gastam por enquanto.
+
+**Falta (14b, depois da aprovação):** desgaste aos poucos (fraqueza, fumaça, parar), as três oficinas consertando (preço pelo estrago) e a oficina de pintura com cartela de cores e ver antes de pagar.
 
 ### Parte 15. História
 - Gira em torno da guerra da facção **A contra a B**. O protagonista entra na A.

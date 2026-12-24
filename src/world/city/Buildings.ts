@@ -9,6 +9,7 @@ import { EIXO_ESCALA, COL, Frame, LE_COR, cor, LF, PB, UV_ESCALA, UV_FOLHA, rng,
 import { MURO_REC, muro, pontasDosMuros, type MurosDoBloco } from './muros';
 import { LARGA, LT, fachadasDoBloco, grande, placasEmPe, poeBandeira, poePintura, poePlaca, murosAbertos, type NaFachada } from './placas';
 import { marcoDaCasa } from '../marcos/dados';
+import { casaDePosto } from '../postos/dados';
 import type { Onde } from '../marcos/pecas';
 import { MURETA, alpendre, escada, sacada, varanda, type Obra } from './varandas';
 
@@ -96,7 +97,6 @@ const F_PREDIO = 5;
 const F_CEGA = 6;
 const F_VITRINE = 7;
 const F_IGREJA = 8;
-const F_POSTO = 9;
 // bits
 const B_CAIXA = 1;
 const B_LOJA = 2;
@@ -247,7 +247,7 @@ function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: nu
   const plinth = bits & B_PEDRA ? COL.pedra : c1.clone().multiplyScalar(0.72);
 
   if (roof === T_COBERTURA) {
-    // posto/terminal: cobertura sobre quatro pilares (e as bombas embaixo)
+    // terminal: cobertura sobre quatro pilares (a dos postos é de world/postos)
     const pu = Math.max(0.6, hu - 1.2);
     const pv = Math.max(0.6, hv - 1.2);
     b.mat('liso');
@@ -260,19 +260,6 @@ function casa(alvo: Alvo, r: number[], k: number, ox: number, oz: number, y0: nu
     }
     f.box(b, -hu, hu, -hv, hv, top - 0.6, top, cd, c1);
     b.quad(P(hu, -hv, top - 0.6), P(hu, hv, top - 0.6), P(-hu, hv, top - 0.6), P(-hu, -hv, top - 0.6), c1, 1, [0, -1, 0], 0.9);
-    if (fach === F_POSTO && w > 6 && d < 20) {
-      // (o terminal de ônibus também é uma cobertura, mas não tem bomba)
-      for (const sv of [-0.25, 0.25]) {
-        const v = sv * w;
-        f.box(b, -0.55, 0.55, v - 1.5, v + 1.5, piso - 0.3, piso + 0.14, COL.concreto, COL.concreto);
-        for (const q of [-0.55, 0.55]) {
-          f.box(b, -0.26, 0.26, v + q - 0.36, v + q + 0.36, piso + 0.14, piso + 1.0, COL.bomba, COL.bomba);
-          f.box(b, -0.26, 0.26, v + q - 0.36, v + q + 0.36, piso + 1.0, piso + 1.62, c1, c1);
-          f.box(b, -0.28, 0.28, v + q - 0.26, v + q + 0.26, piso + 1.12, piso + 1.42, COL.trafo, COL.trafo);
-          f.box(b, -0.29, 0.29, v + q + 0.3, v + q + 0.4, piso + 0.7, piso + 0.95, COL.trafo, COL.trafo);
-        }
-      }
-    }
     sombra.caixas.push(x, top - 0.55, top - 0.05, z, hu, hv, ang);
     if (tem?.placas.length) {
       // letreiro na testeira da cobertura, na frente e atrás
@@ -925,8 +912,8 @@ export function* montaBloco(src: PropSource, tab: PropTable, cols: THREE.Color[]
     const x = ox + cs[k] / 10;
     const z = oz + cs[k + 1] / 10;
     centros.push(x, z);
-    // (os marcos são desenhados à mão, no lugar da casa)
-    if (!marcoDaCasa(key, k / REC)) casa(ped(x, z), cs, k, ox, oz, y0, cols, heightAt, livre, naFachada.get(k / REC), noite(x, z));
+    // (os marcos e os postos são desenhados à mão, no lugar da casa)
+    if (!marcoDaCasa(key, k / REC) && !casaDePosto(key, k / REC)) casa(ped(x, z), cs, k, ox, oz, y0, cols, heightAt, livre, naFachada.get(k / REC), noite(x, z));
     if ((k / REC) % PAUSA_CASAS === PAUSA_CASAS - 1) yield;
   }
   placasEmPe(key, ox, oz, lt, heightAt, ped);

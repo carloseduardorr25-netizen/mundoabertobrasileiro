@@ -25,6 +25,7 @@ import { OPALINO } from './opalino';
 import { PEDALINHO } from './pedalinho';
 import { Pintura } from './pintura';
 import { SANTINO } from './santino';
+import { TANQUES, poeTampa } from './tanque';
 import { UNICO } from './unico';
 import { VIATURA } from './viatura';
 
@@ -120,6 +121,7 @@ export function malha(nome: NomeFeito, nivel: Nivel): Malha {
   let m = malhas.get(ch);
   if (!m) {
     const { chapa, vidro, aberto } = (FICHAS[nome] as Ficha).faz(nivel);
+    if (nivel < 3 && TANQUES[nome]) poeTampa(chapa, TANQUES[nome]);
     m = { chapa: chapa.pronta(), vidro: vidro?.pronta() ?? null, aberto: aberto?.pronta() ?? null };
     for (const g of [m.chapa, m.vidro, m.aberto]) if (g) folga(nome, g);
     malhas.set(ch, m);

@@ -14,6 +14,8 @@ import { Montagem } from './Montagem';
 import { atende, type JeitoDeGente, type ProdutoCurto, type Servico } from './dados';
 import type { CtxServico } from './Planta';
 import { FARDA } from './usos';
+import { noPosto, postoDoServico } from '../postos/dados';
+import { pisoDaLoja } from '../postos/desenho';
 
 const PI = Math.PI;
 /** Até que distância cada lugar é desenhado. */
@@ -165,15 +167,20 @@ export class AoAr {
   // ------------------------------------------------------------ cada lugar
 
   private posto(s: Servico): void {
-    const c = this.cobertura(s);
-    if (!c) return;
-    // o frentista ao lado da primeira bomba
-    const { x, z, ang, w, piso } = c;
-    const P = (u: number, v: number, y: number) => new THREE.Vector3(x + Math.cos(ang) * u - Math.sin(ang) * v, y, z + Math.sin(ang) * u + Math.cos(ang) * v);
-    const pe = P(1.05, 0.25 * w + 0.5, 0);
-    pe.y = Math.max(piso, this.chao(pe.x, pe.z));
-    const yaw = Math.atan2(Math.cos(ang), Math.sin(ang));
-    this.vendedor(s, s.dono, 'moço', pe, yaw, pe.clone().setY(pe.y + 1.3), s.nome, s.dados?.produtos ?? [], s.dados?.falas ?? [], { ...FARDA('#f2c12e', '#1d3f8f'), cap: '#1d3f8f' });
+    const p = postoDoServico(s.id);
+    if (!p) return;
+    // quem vende o lanche: atrás do balcão da lojinha, ou no guichê do escritório (as bombas são de world/postos)
+    const { loja, ang } = p;
+    const y = pisoDaLoja(this.m.data, p);
+    const P = (u: number, v: number) => {
+      const [x, z] = noPosto(p, u, v);
+      return new THREE.Vector3(x, y, z);
+    };
+    const v = loja.grande ? loja.v + loja.w / 2 - 1.05 : loja.v - loja.w / 2 + 1.2;
+    const pe = P(loja.u + (loja.grande ? 0 : 0.55), v);
+    const ponto = P(loja.grande ? loja.u : loja.u + loja.d / 2 + 0.3, loja.grande ? v - 0.9 : v);
+    const yaw = Math.atan2(Math.cos(ang), Math.sin(ang)) + (loja.grande ? Math.PI / 2 : 0);
+    this.vendedor(s, 'Balconista', 'moço', pe, yaw, ponto.setY(y + 1.2), s.nome, s.dados?.produtos ?? [], s.dados?.falas ?? [], { ...FARDA(p.faixa, p.cor), cap: null });
   }
 
   /** A cobertura (posto ou terminal) deste serviço. */

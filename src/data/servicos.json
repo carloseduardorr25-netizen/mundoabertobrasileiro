@@ -166,6 +166,7 @@
     }
   },
   "mudam": {
+    "48": { "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[0, 24]] }] },
     "81": { "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[0, 24]] }], "dono": "Seu Jorge" },
     "90": { "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[5, 23]] }] },
     "73": { "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[8, 22]] }], "dono": "Chico da Barraca" },

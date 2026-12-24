@@ -5,6 +5,7 @@ import { fachadasDoBloco, grande } from '../city/placas';
 import { sorteio } from '../dentro/texturas';
 import { SAI_DA_ENTRADA, servicoNoMarco } from '../marcos/dados';
 import casas from '../city/servicos.json';
+import { POSTOS, postoDoServico } from '../postos/dados';
 import textos from '../../data/servicos.json';
 
 /** Jeito de quem atende (ver `freguesLook`). */
@@ -128,9 +129,10 @@ function vaos(r: number[], k: number, placas: number[], vira: boolean): [number,
 /** O restaurante da ilha da lagoa: só se chega de barco ou de helicóptero. */
 export const ILHA = 140;
 
-/** Os 141 serviços da cidade, com a porta de cada um. */
+/** Os 143 serviços da cidade (dois postos entraram depois do mapa), com a porta de cada um. */
 export function servicosDaCidade(data: CityData): Servico[] {
-  return (casas as [number, string, string, string, number, number, string?, number?][]).map(([id, tipo, nome, regiao, X0, Z0, bloco0, indice0]) => {
+  const novos = POSTOS.filter((p) => p.id > ILHA).map((p): [number, string, string, string, number, number] => [p.id, 'posto', p.nome, p.regiao, 0, 0]);
+  return [...(casas as [number, string, string, string, number, number, string?, number?][]), ...novos].map(([id, tipo, nome, regiao, X0, Z0, bloco0, indice0]) => {
     // (a igreja do morro subiu para o alto: ver marcos/dados.ts)
     const marco = servicoNoMarco(id, data.ox, data.oz);
     const [X, Z, bloco, indice] = marco ? [marco.x, marco.z, marco.bloco, marco.casa] : [X0, Z0, bloco0, indice0];
@@ -163,8 +165,8 @@ export function servicosDaCidade(data: CityData): Servico[] {
     const jeito = muda.jeito ?? (muda.dono ? (/^Dona/.test(muda.dono) ? 'senhora' : /^Seu/.test(muda.dono) ? 'senhor' : 'moço') : jeitos[Math.floor(r() * jeitos.length)]);
     return {
       id, tipo, nome, regiao,
-      x: X - data.ox,
-      z: Z - data.oz,
+      x: postoDoServico(id)?.x ?? X - data.ox,
+      z: postoDoServico(id)?.z ?? Z - data.oz,
       portas,
       predio,
       horario: dados ? { nome, horarios: muda.horarios ?? dados.horarios } : null,

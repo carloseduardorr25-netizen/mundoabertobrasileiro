@@ -87,7 +87,14 @@ function lugar(l: Trilha, t: number, solta: Onde): THREE.Vector3 {
 const CIMA = new THREE.Vector3(0, 1, 0);
 const VELOCIDADE = 2.3;
 
-export class Cena {
+/** Quem põe o corpo do jogador no lugar em vez do andar normal. */
+export interface CenaDoCorpo {
+  poe(root: THREE.Object3D, modelo: THREE.Object3D, look: CharacterModel, dt: number): void;
+  /** Ponto que a câmera acompanha. */
+  mira(): THREE.Vector3;
+}
+
+export class Cena implements CenaDoCorpo {
   /** Hora do roteiro. */
   private t: number;
   private anda: { de: THREE.Vector3; meio: THREE.Vector3; dura: number; t: number; rumo: number } | null = null;

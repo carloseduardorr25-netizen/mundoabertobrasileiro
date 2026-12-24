@@ -435,6 +435,29 @@ export class CharacterModel {
     this.head.rotation.x = -0.75 * f;
   }
 
+  /**
+   * Leva as mãos a um lugar por cima da pose que já está feita (andando, parado). Medidas a partir dos
+   * pés: x para a esquerda da pessoa, y para cima, z para a frente. `null` deixa o braço como está.
+   */
+  pega(esquerda: Ponto | null, direita: Ponto | null, k = 1): void {
+    this.hips.updateMatrix();
+    this.spine.updateMatrix();
+    const volta = TRONCO.multiplyMatrices(this.hips.matrix, this.spine.matrix).invert();
+    for (const [c, j, p] of [[this.armR, this.elbowR, esquerda], [this.armL, this.elbowL, direita]] as const) {
+      if (!p || k <= 0) continue;
+      const [q, e] = [c.quaternion.clone(), j.rotation.x];
+      MAO.set(...p).applyMatrix4(volta).sub(c.position);
+      alcanca(c, j, BRACO, ANTEBRACO, MAO.x, MAO.y, MAO.z, -1);
+      if (k >= 1) continue;
+      c.quaternion.slerpQuaternions(q, Q.copy(c.quaternion), k);
+      j.rotation.x = e + (j.rotation.x - e) * k;
+    }
+  }
+  /** Meio da palma da mão, no mundo. */
+  palma(lado: 'esquerda' | 'direita'): THREE.Vector3 {
+    return (lado === 'esquerda' ? this.elbowR : this.elbowL).localToWorld(new THREE.Vector3(0, -ANTEBRACO, 0));
+  }
+
   /** Montado num veículo: pés e mãos alcançam os apoios (o quadril está `SENTADO` mais baixo). */
   monta(a: Apoio): void {
     this.solta();
@@ -462,6 +485,7 @@ export class CharacterModel {
   }
 }
 
+const TRONCO = new THREE.Matrix4();
 const MAO = new THREE.Vector3();
 const RETO = new THREE.Vector3();
 const ALVO = new THREE.Vector3();
