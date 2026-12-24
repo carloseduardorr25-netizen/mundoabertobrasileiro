@@ -1,6 +1,6 @@
 # Mundo Aberto Brasileiro: pesquisa e plano inicial
 
-> Documento de planejamento: aqui ficam a pesquisa, as decisões e a ordem de construção. O mapa e as próximas entregas estão em [PLANO-DO-MAPA.md](PLANO-DO-MAPA.md).
+> Documento de planejamento: aqui ficam a pesquisa, as decisões e a ordem de construção. O mapa e as próximas entregas estão em [PLANO-DO-MAPA.md](PLANO-DO-MAPA.md), e o que vem agora em [PLANO-DAS-PROXIMAS-PARTES.md](PLANO-DAS-PROXIMAS-PARTES.md).
 > Versão 0.3, dezembro de 2026. A pesquisa foi feita a partir de conhecimento geral, sem consulta à internet: datas e preços são aproximados e devem ser conferidos.
 
 ---
