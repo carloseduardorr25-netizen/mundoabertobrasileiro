@@ -114,7 +114,7 @@ export class EmpregoMercado {
   volta(d: Dados): void {
     this.larga();
     this.contratado = d.contratado === true;
-    this.xp = inteiro(d.xp, 0, 0, 99999);
+    this.xpAntes = this.xp = inteiro(d.xp, 0, 0, 99999);
     this.ultimo = inteiro(d.ultimo, -1, -1);
     this.turnos = inteiro(d.turnos, 0, 0);
     this.aula = d.aula === true;
@@ -169,7 +169,7 @@ export class EmpregoMercado {
         const c = caixaNaMao();
         if (c) return c.i === i ? [{ label: 'Guardar a caixa', run: () => this.devolve() }] : [];
         if (this.mao) return [];
-        if (this.licao && this.licao.n <= 3 && i !== 0) return [];
+        if (this.licao && (this.licao.n > 3 || i !== 0)) return [];
         return [{ label: `Pegar caixa de ${PRODUTOS[i].nome.toLowerCase()}`, run: () => this.pega(i) }];
       });
     }
@@ -683,7 +683,7 @@ export class EmpregoMercado {
         if (f.paciencia <= 0 && f.estado === 'fila') {
           t.perdidos++;
           this.despede(f, 'desistiu');
-          if (!this.caixa?.ativo) this.ctx.hud.toast(`${f.nome}: "${sorteia(['Cansei de esperar!', 'Vou comprar em outro lugar!', 'Cadê o rapaz desse caixa?'])}"`, 3.5);
+          if (!this.caixa?.ativo) this.ctx.hud.toast(`${f.nome}: "${sorteia(['Cansei de esperar!', 'Vou comprar em outro lugar!', 'Cadê quem atende nesse caixa?'])}"`, 3.5);
         }
       }
     }
