@@ -1,7 +1,7 @@
 # Bairro Real: plano do mapa
 
 > Documento de planejamento do mapa novo, feito a partir da imagem de referência "Bairro 2000 – Mapa Completo – Versão 2.0".
-> Versão 2.0, dezembro de 2026. **Plano aprovado. Entregas 1 a 5 prontas e aprovadas. A entrega 6 (serviços e moradores) está pronta e espera aprovação.**
+> Versão 2.0, dezembro de 2026. **Plano aprovado. As 8 entregas estão prontas e aprovadas.**
 
 O plano tem duas partes:
 
@@ -338,7 +338,7 @@ O teste `limite.cjs` mede mais 40 ruas espalhadas pela cidade, e nenhuma passa d
 | 5 | Trânsito e ônibus | Pronta e aprovada |
 | 6 | Serviços e moradores | Pronta e aprovada |
 | 7 | Natureza | Pronta e aprovada |
-| 8 | Marcos e acabamento | Pronta, esperando aprovação |
+| 8 | Marcos e acabamento | Pronta e aprovada |
 
 ### 1. Terreno e ruas (pronta)
 
@@ -690,7 +690,7 @@ As portas, os horários e os trabalhos dos serviços entram na entrega 6. As pla
 - Cada bairro tem a cor e a força da própria luz: laranja forte nos bairros populares, branca no Centro e na praia, amarela e fraca no sítio. Na mata não há poste aceso.
 - As janelas mudam de casa para casa: lâmpada amarela, luz branca ou o azul da TV piscando. As portas têm lâmpada, e as barracas de palha, um varal de luzes coloridas.
 
-### 8. Marcos e acabamento (pronta, esperando aprovação)
+### 8. Marcos e acabamento (pronta e aprovada)
 
 Quatro lugares feitos à mão, em código, com gente e coisas para fazer. A antena ficou pronta na entrega 7. O nome do lugar aparece na tela, e a torre da igreja e a grua do shopping se veem de longe.
 
