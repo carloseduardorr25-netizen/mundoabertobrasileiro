@@ -13,6 +13,7 @@ import type { Garage } from '../../vehicles/Vehicle';
 import type { BigMap } from '../../ui/BigMap';
 import type { Minimap } from '../../ui/Minimap';
 import type { Input } from '../../core/Input';
+import { EmpregoEntregas } from '../../trabalhos/entregas/Entregas';
 import { EmpregoMercado } from '../../trabalhos/mercado/Mercado';
 import { armario } from '../../economy/Armario';
 import { servicosDaCidade, type Servico } from './dados';
@@ -32,6 +33,8 @@ export class Servicos {
   readonly barcos: AluguelDeBarcos;
   /** O emprego do supermercado. */
   readonly mercado: EmpregoMercado;
+  /** Os empregos de entregador: pizza, gás, água e frete. */
+  readonly entregas: EmpregoEntregas;
 
   constructor(ctx: CtxServico & { salvo: Salvo }, household: Household, private c: Cenario, m: { garage: Garage; minimap: Minimap; bigMap: BigMap; trabalhando: () => boolean; touch: boolean; input: Input }) {
     this.lista = servicosDaCidade(c.city.data);
@@ -50,10 +53,19 @@ export class Servicos {
     );
     const { data } = c.city;
     this.guia = new Guia(c.scene, m);
-    this.bicos = ctx.bicos = new Bicos(ctx, { data, garage: m.garage, guia: this.guia, ficha: this.ficha, lista: this.lista });
+    this.bicos = ctx.bicos = new Bicos(ctx, { data, guia: this.guia, ficha: this.ficha, lista: this.lista });
     this.mercado = ctx.mercado = new EmpregoMercado(ctx, { touch: m.touch, input: m.input, canvas: c.renderer.domElement, extra: () => (this.ficha.diploma ? 0.1 : 0) });
     ctx.salvo.parte('mercado', this.mercado, { importante: true });
-    this.taxi = new Taxi(ctx, { data, garage: m.garage, guia: this.guia, lista: this.lista, livre: () => !this.bicos.atual && !this.mercado.trabalhando && !m.trabalhando() });
+    this.entregas = ctx.entregas = new EmpregoEntregas(
+      ctx,
+      {
+        city: c.city, garage: m.garage, guia: this.guia, minimap: m.minimap, bigMap: m.bigMap, lista: this.lista, dentro: () => this.interiores.dentro,
+        outro: () => (this.bicos.atual ? 'Termina primeiro o bico que tu já pegou.' : m.trabalhando() ? 'Tu tá no turno da padaria! Um emprego de cada vez.' : this.mercado.trabalhando ? 'Tu tá no turno do supermercado! Um emprego de cada vez.' : ''),
+      },
+      { touch: m.touch, input: m.input, canvas: c.renderer.domElement, extra: () => (this.ficha.diploma ? 0.1 : 0) },
+    );
+    ctx.salvo.parte('entregas', this.entregas, { importante: true });
+    this.taxi = new Taxi(ctx, { data, garage: m.garage, guia: this.guia, lista: this.lista, livre: () => !this.bicos.atual && !this.mercado.trabalhando && !this.entregas.trabalhando && !m.trabalhando() });
     ctx.salvo.parte('taxi', this.taxi);
     this.barcos = new AluguelDeBarcos(ctx, data, m.garage);
     ctx.salvo.parte('barcos', this.barcos);

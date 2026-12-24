@@ -47,8 +47,8 @@ Todo emprego novo tem três coisas:
 
 | Ordem | Grupo | Situação |
 |---|---|---|
-| 1 | Supermercado (o modelo dos outros) | **Feito, esperando aprovação** |
-| 2 | Entregas: pizza, gás, água e fretes (arrumar a carga, rota, não estragar, prazo) | Depois da aprovação do 1 |
+| 1 | Supermercado (o modelo dos outros) | **Feito e aprovado** |
+| 2 | Entregas: pizza, gás, água e fretes (arrumar a carga, rota, não estragar, prazo) | Pronto, esperando aprovação |
 | 3 | Cozinha e balcão: padaria melhorada, pizzaria, restaurante e bar | |
 | 4 | Rua e mão na massa: táxi, frentista, mecânico, pintor, fábrica e construção | |
 
@@ -59,6 +59,15 @@ Os bicos pequenos que sobrarem usam o sistema do emprego mais parecido.
 - Tarefas: bater o ponto, buscar caixa no estoque, repor a prateleira certa, passar as compras no leitor, pesar fruta, dar o troco, conferir a entrega (devolver vencido, estragado e o que não foi pedido), limpar o chão e ajudar freguês a achar o produto.
 - As prateleiras esvaziam de verdade. Os fregueses andam, escolhem, entram na fila, perdem a paciência e podem ir embora.
 - Cargos: Novato, Repositor, Caixa, Fiscal de loja e Encarregado. A diária vai de R$ 12 a R$ 28, mais fregueses atendidos, gorjetas e prêmio pelas estrelas. Troco a mais é descontado.
+
+**Entregas, como ficou** (quatro empregos, cada um com os seus cargos e o seu turno por dia):
+- Peça a vaga ao dono ou no quadro ao lado da porta: pizza nas duas pizzarias, gás e água no depósito, frete nas duas lojas de construção. As fábricas só aceitam motorista de frete do nível 3 para cima, com o caminhão grande.
+- O veículo é da firma: aparece na porta de tanque cheio e volta para o lugar dele no fim. Batida é descontada.
+- Quem despacha fica na calçada. A pessoa escolhe a ordem das paradas no mapa e vê se chega no prazo. A partir do nível 2 aparecem pedidos urgentes.
+- Pizza e frete: arrumar o baú ou a carroceria (pesado embaixo, frágil em cima, o que sai primeiro à mão). Gás e água: conferir cada um e deixar o ruim de lado.
+- O caminho fica pintado na rua, no minimapa e no mapa grande. Freada forte, curva fechada e batida estragam a carga, mais ainda se ela ficou solta.
+- Na porta: tocar a campainha, entregar, dar o troco e, no gás e na água, levar o vazio de volta. Carga destruída é recusada.
+- Os bicos antigos de pizza, gás, água e frete saíram, porque viraram estes empregos.
 
 **Escola (depois dos empregos).** O personagem tem 18 anos e termina o 3º ano do ensino médio.
 - Rotina: sino, chamada, matérias diferentes por dia, recreio, merenda e saída.

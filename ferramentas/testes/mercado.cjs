@@ -74,10 +74,10 @@ const so = process.argv[2];
       /** Monta o valor na gaveta com os botões da tela. */
       troco(valor) {
         for (const v of [2000, 1000, 500, 200, 100, 50, 25, 10, 5]) while (valor >= v) {
-          document.querySelector(`.caixa-gaveta [data-valor="${v}"]`).click();
+          document.querySelector(`.caixa:not(.na-porta) .caixa-gaveta [data-valor="${v}"]`).click();
           valor -= v;
         }
-        document.querySelector('.caixa-entrega').click();
+        document.querySelector('.caixa:not(.na-porta) .caixa-entrega').click();
       },
       /** Um passo do caixa jogado direito. */
       caixa(erra = 0) {
@@ -107,7 +107,7 @@ const so = process.argv[2];
     const data = (t) => t.split('/').reverse().join('');
     let n = 0;
     while (M.nota.aberta && n < 9) {
-      const q = document.querySelector('.nota');
+      const q = document.querySelector('.nota:not(.hidden)');
       const hoje = data(q.querySelector('.nota-hoje').textContent.replace('Hoje: ', ''));
       const [val, est] = [...q.querySelectorAll('strong')].map((e) => e.textContent);
       const nome = q.querySelector('.nota-dados b').textContent;
@@ -126,7 +126,7 @@ const so = process.argv[2];
       const M = __game.mercado;
       const out = { antes: T.acoes(6, -3.1).map((a) => a.label), cheias: M.loja === null };
       T.faz(6, -3.1, 'Pedir emprego');
-      out.quadro = M.placar.aberto && document.querySelector('.placar .panel-title').textContent;
+      out.quadro = M.placar.aberto && document.querySelector('.placar:not(.hidden) .panel-title').textContent;
       T.clica('.placar-ok');
       out.contratado = M.contratado && !!M.licao;
       out.passos = [];
@@ -141,7 +141,7 @@ const so = process.argv[2];
       const passo = () => (T.anda(0.3), n.push(M.licao?.n ?? 0));
       const no = (qual) => T.faz(...T.alvo(), qual);
       passo();
-      const cartao = document.querySelector('.licao').textContent;
+      const cartao = document.querySelector('.licao.show').textContent;
       // antes da hora, o ponto e o estoque de outro produto não atrapalham
       const seta = M.seta.grupo.visible;
       const ok = [no('Bater o ponto')];
@@ -159,7 +159,7 @@ const so = process.argv[2];
       const chegou = T.ate(() => M.caixa.fregues, 60);
       for (let i = 0; i < 40 && M.caixa.etapa !== 'troco'; i++) T.caixa(), T.anda(0.4);
       passo();
-      const certo = document.querySelector('.caixa-conta .certo b')?.textContent;
+      const certo = document.querySelector('.caixa:not(.na-porta) .caixa-conta .certo b')?.textContent;
       T.caixa();
       passo();
       M.caixa.sai();
@@ -332,7 +332,7 @@ const so = process.argv[2];
       if (M.caixa.recebido > M.caixa.total) {
         T.troco(0);
         out.faltou = M.caixa.etapa === 'troco' && f.humor < h;
-        for (let i = 0; i < 3; i++) document.querySelector('.caixa-desfaz').click();
+        for (let i = 0; i < 3; i++) document.querySelector('.caixa:not(.na-porta) .caixa-desfaz').click();
       } else out.faltou = true;
       T.troco(M.caixa.recebido - M.caixa.total + 100);
       out.aMais = t.faltou === 100 && t.atendidos === 1;

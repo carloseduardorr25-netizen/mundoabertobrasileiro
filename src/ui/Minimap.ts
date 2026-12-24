@@ -31,6 +31,42 @@ const GROUND = [
 ];
 const WATER = '#4f8fb3';
 
+/** Uma parada das entregas nos mapas. */
+export interface Parada {
+  x: number;
+  z: number;
+  n: string;
+  cor: string;
+}
+
+/** A linha do caminho, com beirada escura para aparecer em cima de qualquer rua. */
+export function riscaRota(g: CanvasRenderingContext2D, pts: { x: number; z: number }[], X: (x: number) => number, Y: (z: number) => number, grossa: number, cor = '#ffc72e'): void {
+  g.lineJoin = g.lineCap = 'round';
+  for (const [c, w] of [['rgba(60,38,0,.75)', grossa * 1.55], [cor, grossa]] as const) {
+    g.beginPath();
+    pts.forEach((p, i) => (i ? g.lineTo(X(p.x), Y(p.z)) : g.moveTo(X(p.x), Y(p.z))));
+    g.strokeStyle = c;
+    g.lineWidth = w;
+    g.stroke();
+  }
+}
+
+/** Bolinha numerada de uma parada. */
+export function numeroNoMapa(g: CanvasRenderingContext2D, x: number, y: number, r: number, p: { n: string; cor: string }): void {
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fillStyle = p.cor;
+  g.fill();
+  g.lineWidth = r * 0.22;
+  g.strokeStyle = '#ffffff';
+  g.stroke();
+  g.fillStyle = '#ffffff';
+  g.font = `bold ${Math.round(r * 1.35)}px sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(p.n, x, y + r * 0.06);
+}
+
 export class Minimap {
   private el: HTMLCanvasElement;
   private g: CanvasRenderingContext2D;
@@ -42,6 +78,9 @@ export class Minimap {
   mark: { x: number; z: number } | null = null;
   /** Ponto amarelo do trabalho de agora. */
   guia: { x: number; z: number } | null = null;
+  /** Caminho das entregas pelas ruas, e as paradas numeradas dele. */
+  rota: { x: number; z: number }[] | null = null;
+  paradas: Parada[] = [];
   /** Tocar ou clicar no minimapa abre o mapa grande. */
   onOpen: (() => void) | null = null;
   private size = 0;
@@ -223,6 +262,7 @@ export class Minimap {
     g.translate(-(x + d.ox) / MPP, -(z + d.oz) / MPP);
     g.imageSmoothingEnabled = true;
     g.drawImage(this.base, 0, 0);
+    if (this.rota) riscaRota(g, this.rota, (q) => (q + d.ox) / MPP, (q) => (q + d.oz) / MPP, (4.5 * this.dpr) / k);
     g.restore();
 
     // ponto marcado: alfinete vermelho (na borda, apontando, se estiver fora do círculo)
@@ -247,6 +287,14 @@ export class Minimap {
       g.lineWidth = 2 * s;
       g.strokeStyle = '#ffffff';
       g.stroke();
+    }
+
+    for (const p of this.paradas) {
+      const u = ((p.x - x) * half) / this.radius;
+      const v = ((p.z - z) * half) / this.radius;
+      const px = u * Math.cos(yaw) - v * Math.sin(yaw);
+      const py = u * Math.sin(yaw) + v * Math.cos(yaw);
+      if (Math.hypot(px, py) < half - 9 * s) numeroNoMapa(g, half + px, half + py, 7.5 * s, p);
     }
 
     // seta do jogador

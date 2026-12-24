@@ -1,14 +1,16 @@
 // Passa por todas as telas do jogo num tamanho de celular, tira um print de cada uma e confere se
 // algum botão, cartão ou texto cobre outro, sai da tela ou não cabe.
-// uso: node telas.cjs [largura altura] [escala] [servicos | mercado]
+// uso: node telas.cjs [largura altura] [escala] [servicos | mercado | entregas]
 //      sem nada: 809 317, a área que sobra para o jogo dentro do aplicativo num celular deitado
 //      com "servicos" no fim: só as telas dos serviços da cidade (interior, bico, barco, informação, mapa)
+//      com "entregas" no fim: só as dos empregos de entregador (aula, rota, carga, dirigindo, troco, conferência, resumo)
 //      com "mercado" no fim: só as do emprego no supermercado (aula, turno, caixa, balança, troco, entrega, resumo)
 const { chromium } = require('playwright');
 const SAIDA = process.env.SAIDA || require('os').tmpdir(); // onde ficam os prints
 const args = process.argv.slice(2);
 const servicos = args.at(-1) === 'servicos' && !!args.pop();
 const mercado = args.at(-1) === 'mercado' && !!args.pop();
+const entregas = args.at(-1) === 'entregas' && !!args.pop();
 const [w = '809', h = '317', escala = '1'] = args;
 const NO_JOGO = ['.minimap', '.hud-top-left', '.hud-top-right', '.tbtn', '.hud-needs', '.hud-vehicle', '.hud-work', '.hud-toast.show', '.medidor', '.hud-ponto'];
 const NO_MAPA = ['.bm-title', '.bm-hint', '.so-serv', '.bm-close', '.bm-tools button', '.bm-info.show'];
@@ -139,6 +141,58 @@ const NO_MAPA = ['.bm-title', '.bm-hint', '.so-serv', '.bm-close', '.bm-tools bu
     await E(() => { const M = window.__game.mercado, t = M.turno; M.nota.fecha(); t.passou = 240; t.notas = [5, 4, 5]; t.atendidos = 14; t.gorjetas = 85; t.faltou = 100; t.repostos = 96; t.certos = 5; M.xp = 330; M.encerra('fim'); });
     await espera(1800);
     await cabe('mercado-resumo', '.placar .panel-box', ['.placar-ok']);
+    await fim();
+  }
+  if (entregas) {
+    const TRABALHO = [...NO_JOGO, '.licao.show', '.turno.show'];
+    await page.tap('#hud-overlay');
+    await espera(800);
+    await E(() => {
+      const g = window.__game, X = g.entregas, V = g.player.position.constructor;
+      g.needs.update = () => {};
+      g.clock.minutes = (2 * 24 + 18.2) * 60;
+      window.L = {
+        vai: (id, linha) => { const s = g.servicos.lista.find((q) => q.id === id), p = s.portas[0]; const x = p.x + Math.cos(p.ang) * 3, z = p.z + Math.sin(p.ang) * 3; g.player.teleport(new V(x, g.cityData.pisoEm(x, z) + 1.1, z)); g.cam.yaw = Math.atan2(Math.cos(p.ang), Math.sin(p.ang)); g.cam.snap(); X.relogio = g.clock.minutes; X.opcoes(s).find((o) => o.nome.startsWith(linha)).faz(); },
+        faz: (i, q) => X.itens[i].actions().find((a) => a.label.startsWith(q)).run(),
+        perto: () => { const p = X.pedido; X.turno.v.place(new V(p.rua.x, g.cityData.heightAt(p.rua.x, p.rua.z) + 0.1, p.rua.z), 0); },
+      };
+      L.vai(68, 'Entregador de pizza');
+    });
+    await espera(500);
+    await cabe('entregas-emprego', '.placar .panel-box', ['.placar-ok']);
+    await E(() => { const X = window.__game.entregas; X.carreiras.pizza.xp = 900; X.placar.fecha(); });
+    await espera(4500);
+    await confere('entregas-aula', TRABALHO);
+    await E(() => { const X = window.__game.entregas; X.licao.pula(); });
+    await espera(5500);
+    await E(() => L.faz('despacho', 'Pegar'));
+    await espera(500);
+    await cabe('entregas-rota', '.rota .panel-box', ['.rota-vai', '.leave']);
+    await E(() => { const r = window.__game.entregas.rota; r.o.paradas.forEach((_, k) => r.toca(k)); });
+    await espera(300);
+    await cabe('entregas-rota-pronta', '.rota .panel-box', ['.rota-vai', '.leave']);
+    await E(() => window.__game.entregas.rota.vai());
+    await espera(500);
+    await cabe('entregas-carga', '.carga .panel-box', ['.carga-pronto', '.carga-ajuda']);
+    await E(() => { document.querySelector('.carga-ajuda').click(); });
+    await espera(300);
+    await cabe('entregas-carga-pronta', '.carga .panel-box', ['.carga-pronto', '.carga-ajuda']);
+    await E(() => { const X = window.__game.entregas; X.carga.pronto(); X.turno.v.enter(); });
+    await espera(2500);
+    await confere('entregas-dirigindo', TRABALHO);
+    await E(() => { const X = window.__game.entregas; X.turno.v.leave(); L.perto(); });
+    await espera(1500);
+    await E(() => { const g = window.__game, X = g.entregas, p = X.pedido; g.player.teleport(p.porta.clone().setY(p.porta.y + 1.1)); X.mao = 'cheio'; X.ergue(); p.recebe = 2000; p.total = 1650; X.atende(p); });
+    await espera(600);
+    await confere('entregas-troco', ['.licao.show', '.caixa-fala', '.caixa-troco.show']);
+    await E(() => { const X = window.__game.entregas, t = X.turno; X.troco.dado = 350; X.troco.entrega(); t.notas = [5, 4.6, 5]; t.feitas = 11; t.gorjetas = 230; t.faltou = 100; t.rotas = 3; t.v.dano += 0.1; X.carreiras.pizza.xp = 990; X.encerra('fim'); });
+    await espera(1800);
+    await cabe('entregas-resumo', '.placar .panel-box', ['.placar-ok']);
+    await E(() => { const g = window.__game, X = g.entregas; X.placar.fecha(); g.clock.minutes = (3 * 24 + 9) * 60; Object.assign(X.carreiras.gas, { contratado: true, aula: true }); L.vai(80, 'Entregador de gás'); });
+    await espera(2500);
+    await E(() => { const g = window.__game, X = g.entregas; X.relogio = g.clock.minutes; L.faz('despacho', 'Pegar'); X.rota.o.paradas.forEach((_, k) => X.rota.toca(k)); X.rota.vai(); });
+    await espera(500);
+    await cabe('entregas-conferencia', '.nota .panel-box', ['.nota-sim', '.nota-nao']);
     await fim();
   }
   if (servicos) {

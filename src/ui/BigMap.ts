@@ -1,7 +1,7 @@
 import type { CityData, Rings, Via } from '../world/city/CityData';
 import { nomeDaVia, pointInRings } from '../world/city/CityData';
 import type { Input } from '../core/Input';
-import { AVENUES, MPP, viaStyle } from './Minimap';
+import { AVENUES, MPP, numeroNoMapa, riscaRota, viaStyle, type Parada } from './Minimap';
 
 /** Ponto de interesse desenhado no mapa (casa, lojas, veículos). */
 export interface MapPoi {
@@ -134,6 +134,8 @@ export class BigMap {
   mark: MapMark | null = null;
   /** Ponto amarelo do trabalho de agora. */
   guia: MapMark | null = null;
+  rota: MapMark[] | null = null;
+  paradas: Parada[] = [];
   /** "Voar até aqui". */
   onFlyTo: ((x: number, z: number) => void) | null = null;
   /** A marca mudou (o minimapa e o farol no mundo acompanham). */
@@ -559,6 +561,8 @@ export class BigMap {
       }
     }
 
+    if (this.rota) riscaRota(g, this.rota, X, Y, Math.max(4, 3 * s));
+
     // nomes: primeiro o que não pode sumir (jogador, marca, casa...), depois bairros e ruas;
     // nada embaixo dos botões e das caixas da tela
     this.boxes.length = 0;
@@ -582,6 +586,7 @@ export class BigMap {
       this.drawStreetNames(vis, X, Y);
       this.drawAreaNames(X, Y);
     }
+    for (const p of this.paradas) numeroNoMapa(g, X(p.x), Y(p.z), 11, p);
     if (this.guia) this.drawPin(X(this.guia.x), Y(this.guia.z), '#ffc72e');
     if (this.mark) this.drawPin(X(this.mark.x), Y(this.mark.z));
     this.drawPlayer(mx, my);

@@ -531,12 +531,58 @@ body.na-licao .caixa .caixa-paciencia { display: none; }
 .nota .panel-foot button { min-height: 46px; padding: 6px 22px; font: 700 18px var(--letra); }
 .nota .nota-nao { background: #a3271b; border-color: #a3271b; }
 
+/* ---------- entregas: a rota e a carga ---------- */
+.turno-carga { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.turno-carga small { font-size: 14px; line-height: 1; opacity: .85; }
+.turno-carga .turno-barra { flex: 1; margin: 0; }
+.turno-carga .turno-barra i { background: #6fc3ff; }
+.turno-carga .turno-barra.baixa i { background: var(--ruim); }
+.rota .panel-box, .carga .panel-box { width: min(860px, 100%); height: min(560px, 100%); font-family: var(--letra); font-weight: 500; }
+.rota .panel-title, .carga .panel-title { font-size: 20px; }
+.rota-total { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rota-corpo, .carga-corpo { flex: 1; min-height: 0; display: flex; }
+.rota-corpo > canvas, .carga-corpo > canvas { flex: 1; min-width: 0; min-height: 0; width: 100%; height: 100%; touch-action: none; cursor: pointer; }
+.rota aside, .carga aside { flex: none; width: 290px; display: flex; flex-direction: column; min-height: 0; padding: 8px 10px 10px; }
+.rota-dica, .carga-dica { margin: 0 0 6px; font-size: 16px; line-height: 1.2; }
+.carga-dica { min-height: 38px; }
+.carga-dica.ruim { color: #a3271b; font-weight: 700; }
+.rota ol { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; }
+.rota .rota-parada { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 0 8px; width: 100%; margin-bottom: 6px; padding: 5px 8px; text-align: left; background: #fff; color: #2a2418; border: 2px solid #d9cda4; font: 500 16px var(--letra); cursor: pointer; }
+.rota .rota-parada.posta { border-color: #2b5d12; }
+.rota-parada i { grid-row: 1 / span 2; align-self: center; width: 28px; height: 28px; border-radius: 50%; color: #fff; font: 700 17px/28px var(--letra); text-align: center; }
+.rota-parada b { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.15; }
+.rota-parada small { display: block; font-size: 14px; line-height: 1.15; color: #6b5a35; }
+.rota-parada em { grid-column: 2; font-style: normal; font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; }
+.rota-parada .bom { color: #1d7a2b; }
+.rota-parada .ruim { color: #b3261e; }
+.rota-botoes, .carga-botoes { display: flex; gap: 8px; padding-top: 8px; }
+.rota .rota-botoes button, .carga .carga-botoes button { min-height: 44px; padding: 4px 12px; font: 700 17px var(--letra); }
+.rota .rota-botoes button:last-child, .carga .carga-botoes button:last-child { flex: 1; }
+.carga-firmeza { display: flex; align-items: center; gap: 8px; }
+.carga-firmeza small { font-size: 16px; }
+.carga-firmeza span { width: 150px; height: 12px; border-radius: 6px; background: rgba(255,255,255,.25); overflow: hidden; }
+.carga-firmeza i { display: block; height: 100%; background: #6ddb5a; transition: width .2s; }
+.carga-firmeza i.media { background: #ffc72e; }
+.carga-firmeza i.baixa { background: #ff6a4d; }
+.carga-fila { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: min-content; gap: 6px; overflow-y: auto; }
+.carga .carga-coisa { position: relative; display: flex; flex-direction: column; align-items: center; padding: 3px 4px 5px; background: #fff; color: #2a2418; border: 2px solid #d9cda4; font: 500 14px/1.1 var(--letra); cursor: pointer; }
+.carga-coisa canvas { width: 72px; height: 54px; }
+.carga-coisa i { position: absolute; right: 4px; top: 4px; width: 20px; height: 20px; border-radius: 50%; color: #fff; font: 700 13px/20px var(--letra); }
+.carga .carga-coisa.escolhida { border-color: #c46a00; background: #fff0c4; }
+.carga .carga-coisa.posta { opacity: .42; }
+.caixa.na-porta { background: linear-gradient(rgba(0,0,0,.05), rgba(0,0,0,.45)); }
+.na-porta .caixa-visor, .na-porta .caixa-sai, .na-porta .caixa-cena, .na-porta .caixa-dica { display: none !important; }
+.na-porta .caixa-fala { display: block !important; top: 14% !important; left: 50% !important; transform: translateX(-50%) !important; max-width: 84vw !important; text-align: center !important; }
+
 body.touch .licao { width: min(92vw, 400px); padding: 5px 12px 7px; }
 body.touch .licao b { font-size: 18px; }
 body.touch .licao p { font-size: 15px; }
 body.touch .turno { width: min(92vw, 330px); padding: 5px 10px 6px; top: 8px; }
 body.touch .turno-topo, body.touch .turno-tarefa { font-size: 15px; }
 body.touch .turno .ic { width: 15px; height: 15px; }
+/* a velocidade sai de trás do painel do turno */
+body.touch.em-turno .hud-vehicle, body.touch.na-licao .hud-vehicle { left: auto; right: var(--borda-d); transform: none; top: 62px; }
+body.touch.em-turno .veh-gas, body.touch.na-licao .veh-gas { left: auto; right: 2px; transform: none; }
 @media (orientation: landscape) {
   body.touch:not(.no-caixa) .licao, body.touch .turno { left: calc(var(--borda-e) + 204px); right: calc(var(--borda-d) + 118px); width: auto; max-width: 400px; margin: 0 auto; transform: none; }
   body.touch.no-caixa .licao { left: calc(150px + env(safe-area-inset-left)); right: calc(222px + env(safe-area-inset-right)); width: auto; max-width: 420px; margin: 0 auto; transform: none; }
@@ -547,6 +593,7 @@ body.touch .turno .ic { width: 15px; height: 15px; }
   body.touch .licao, body.touch .turno { top: 176px; }
   body.touch.em-turno .hud-toast, body.touch.na-licao .hud-toast { top: 292px; }
   body.no-caixa .licao { top: 10px !important; }
+  body.na-licao .na-porta .caixa-fala { top: 23% !important; }
   body.na-licao .caixa { --desce: 136px; }
   .caixa-visor { top: calc(12px + var(--desce, 0px)); width: 180px; }
   .caixa-sai { top: calc(12px + var(--desce, 0px)); }
@@ -587,4 +634,30 @@ body.touch .turno .ic { width: 15px; height: 15px; }
   .placar-corpo dl { grid-column: 2; grid-row: 1 / span 3; }
   .placar-estrelas, .placar-fala, .placar-nivel { grid-column: 1; }
   .placar-nivel div { flex-wrap: wrap; }
+}
+
+@media (orientation: portrait) {
+  .rota .panel-box, .carga .panel-box { height: min(760px, 100%); }
+  .rota-corpo, .carga-corpo { flex-direction: column; }
+  .rota aside, .carga aside { width: auto; }
+  .rota-corpo > canvas { flex: 1 1 46%; }
+  .carga-corpo > canvas { flex: 1 1 44%; }
+  .rota aside { flex: 0 1 auto; max-height: 56%; }
+  .carga aside { flex: 0 1 auto; max-height: 56%; }
+  .carga-fila { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-height: 420px) and (orientation: landscape) {
+  .panel.rota, .panel.carga { padding: 4px; }
+  .rota .panel-head, .carga .panel-head { padding: 3px 12px; }
+  .rota .panel-title, .carga .panel-title, .rota-total { font-size: 17px; }
+  .rota aside, .carga aside { width: 300px; padding: 5px 8px 6px; }
+  .rota-dica, .carga-dica { font-size: 14px; margin-bottom: 4px; }
+  .carga-dica { min-height: 34px; }
+  .rota .rota-parada { padding: 2px 8px; margin-bottom: 4px; font-size: 15px; }
+  .rota-parada small { font-size: 13px; }
+  .carga-fila { grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .carga-coisa canvas { width: 52px; height: 39px; }
+  .carga .carga-coisa { font-size: 12px; padding: 1px 2px 3px; }
+  .rota .rota-botoes button, .carga .carga-botoes button { min-height: 40px; font-size: 15px; }
+  .rota-botoes, .carga-botoes { padding-top: 5px; }
 }

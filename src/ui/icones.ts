@@ -59,6 +59,10 @@ export const desenho = (nome: Icone): string =>
 const REGRAS: [RegExp, Icone][] = [
   [/^(Pegar caixa|Repor|Guardar a caixa|Conferir)/, 'caixote'],
   [/^(Pegar o rodo|Limpar|Devolver o rodo)/, 'limpar'],
+  [/^(Pegar (os|mais) pedidos|Pegar o |Guardar o |Entregar$)/, 'caixote'],
+  [/^(Prestar contas|O que eu faço)/, 'falar'],
+  [/^Encerrar o turno/, 'relogio'],
+  [/^Ver o trabalho/, 'olhar'],
   [/^Assumir o caixa/, 'dinheiro'],
   [/^Ajudar/, 'falar'],
   [/^(Abastecer|Sem gasolina|Tanque cheio|Posto fechado)/, 'bomba'],

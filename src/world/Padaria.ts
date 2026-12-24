@@ -624,7 +624,8 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
             label: 'Bater o ponto (entrada)',
             run: () => {
               const dirty = ctx.needs && ctx.needs.higiene < 25 ? 'Dona Fátima: "Assim não, meu filho! Vai tomar um banho primeiro, padaria tem que ser limpinha."' : null;
-              const no = job.canClockIn(ctx.clock) ?? dirty;
+              const outro = (ctx as { entregas?: { trabalhando: boolean } }).entregas?.trabalhando ? 'Termine primeiro as entregas que você já pegou.' : null;
+              const no = outro ?? job.canClockIn(ctx.clock) ?? dirty;
               if (no) ctx.hud.toast(no);
               else startShift();
             },

@@ -60,6 +60,9 @@ export interface EstadoDoTurno {
   urgente: boolean;
   /** Barra embaixo da tarefa (a paciência de quem espera), ou nulo. */
   barra: number | null;
+  /** Nas entregas: quantas já foram feitas, no lugar da fila, e como está a carga (0 a 1). */
+  feitas?: string;
+  carga?: number | null;
 }
 
 /** Faixa do turno no alto da tela: tempo, satisfação, fila, ganho e a tarefa de agora. */
@@ -73,17 +76,17 @@ export class PainelDoTurno {
   }
 
   mostra(e: EstadoDoTurno | null): void {
-    const chave = e ? [Math.round(e.f * 200), e.resta, e.nota?.toFixed(1), e.fila, e.ganho, e.tarefa, e.urgente, e.barra === null ? '' : Math.round(e.barra * 40)].join('|') : '';
+    const chave = e ? [Math.round(e.f * 200), e.resta, e.nota?.toFixed(1), e.fila, e.ganho, e.tarefa, e.urgente, e.barra === null ? '' : Math.round(e.barra * 40), e.feitas, e.carga == null ? '' : Math.round(e.carga * 40)].join('|') : '';
     if (chave === this.chave) return;
     this.chave = chave;
     this.root.classList.toggle('show', !!e);
     document.body.classList.toggle('em-turno', !!e);
     if (!e) return;
-    this.root.innerHTML = `<div class="turno-topo"><span title="Quanto falta do turno">${desenho('relogio')}<em></em></span><span title="Satisfação dos fregueses">${desenho('rir')}<em></em></span><span title="Fila no seu caixa">${desenho('gente')}<em></em></span><span title="Ganho até agora">${desenho('dinheiro')}<em></em></span></div>
+    this.root.innerHTML = `<div class="turno-topo"><span title="Quanto falta do turno">${desenho('relogio')}<em></em></span><span title="Satisfação dos fregueses">${desenho('rir')}<em></em></span><span title="${e.feitas === undefined ? 'Fila no seu caixa' : 'Entregas feitas'}">${desenho(e.feitas === undefined ? 'gente' : 'caixote')}<em></em></span><span title="Ganho até agora">${desenho('dinheiro')}<em></em></span></div>
       <div class="turno-tempo"><i style="width:${Math.min(100, e.f * 100)}%"></i></div>
-      <div class="turno-tarefa${e.urgente ? ' urgente' : ''}">${desenho(e.icone)}<span></span></div>${e.barra === null ? '' : `<div class="turno-barra${e.barra < 0.3 ? ' baixa' : ''}"><i style="width:${Math.max(0, e.barra * 100)}%"></i></div>`}`;
+      <div class="turno-tarefa${e.urgente ? ' urgente' : ''}">${desenho(e.icone)}<span></span></div>${e.barra === null ? '' : `<div class="turno-barra${e.barra < 0.3 ? ' baixa' : ''}"><i style="width:${Math.max(0, e.barra * 100)}%"></i></div>`}${e.carga == null ? '' : `<div class="turno-carga"><small>Carga</small><div class="turno-barra${e.carga < 0.5 ? ' baixa' : ''}"><i style="width:${Math.max(0, e.carga * 100)}%"></i></div></div>`}`;
     const em = this.root.querySelectorAll('em');
-    [e.resta, e.nota === null ? '–' : e.nota.toFixed(1).replace('.', ','), String(e.fila), e.ganho].forEach((t, i) => (em[i].textContent = t));
+    [e.resta, e.nota === null ? '–' : e.nota.toFixed(1).replace('.', ','), e.feitas ?? String(e.fila), e.ganho].forEach((t, i) => (em[i].textContent = t));
     this.root.querySelector('.turno-tarefa span')!.textContent = e.tarefa;
   }
 }

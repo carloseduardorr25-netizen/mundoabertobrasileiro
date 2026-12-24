@@ -204,6 +204,7 @@ export class EmpregoMercado {
     const { clock } = this.ctx;
     if (this.ultimo === clock.day) return 'Por hoje tu já trabalhou. Descansa e volta amanhã!';
     if (this.ctx.bicos?.atual) return 'Termina primeiro o bico que tu já pegou.';
+    if (this.ctx.entregas?.trabalhando) return 'Termina primeiro as entregas que tu já pegou.';
     if ((this.ctx as { job?: { onDuty: boolean } }).job?.onDuty) return 'Tu tá no turno da padaria! Um emprego de cada vez.';
     const h = p.s.horario;
     if (h && (clock.hour + 4.7 >= 24 || !isOpen(h, clock.weekday, clock.hour + 4.7))) return 'Já tá tarde pra começar: o turno leva 4 horas. Vem amanhã mais cedo!';

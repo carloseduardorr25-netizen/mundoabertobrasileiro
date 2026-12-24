@@ -12,6 +12,8 @@ export interface CasaComPorta {
   /** Altura do piso (y do jogo). */
   piso: number;
   porta: { x: number; z: number };
+  /** O tipo da frente ('casa', 'garagem', 'portao', 'comercio'...). */
+  fachada: string;
 }
 
 const REC = 18;
@@ -38,7 +40,7 @@ export function casasComPorta(data: CityData, x0: number, z0: number, x1: number
       const v = vaoDaPorta(nomes[cs[k + 14]], w, lado);
       const c = Math.cos(ang);
       const s = Math.sin(ang);
-      out.push({ x, z, ang, largura: w, fundo: d, piso: cs[k + 5] / 100 - data.y0, porta: { x: x + (c * d) / 2 - s * v, z: z + (s * d) / 2 + c * v } });
+      out.push({ x, z, ang, fachada: nomes[cs[k + 14]] ?? '', largura: w, fundo: d, piso: cs[k + 5] / 100 - data.y0, porta: { x: x + (c * d) / 2 - s * v, z: z + (s * d) / 2 + c * v } });
     }
   }
   return out;

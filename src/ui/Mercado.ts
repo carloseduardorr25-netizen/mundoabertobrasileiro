@@ -39,8 +39,9 @@ export class TelaDoCaixa {
   private mao: number[] = [];
   aberta = false;
 
-  constructor(private ouve: OuveCaixa, touch: boolean) {
-    this.root.className = 'caixa hidden';
+  /** `porta`: só a gaveta do troco, para receber na porta do freguês. */
+  constructor(private ouve: OuveCaixa, touch: boolean, porta = false) {
+    this.root.className = `caixa hidden${porta ? ' na-porta' : ''}`;
     this.root.innerHTML = `<div class="caixa-cena"></div>
       <section class="caixa-visor"><header>CAIXA 2</header><ol></ol><footer><span>TOTAL</span><b></b></footer></section>
       <p class="caixa-fala"></p>
@@ -189,6 +190,8 @@ export interface CaixaDaNota {
   figura: HTMLCanvasElement;
   validade: string;
   estado: string;
+  /** Outros nomes para as duas linhas (Validade e Caixa). */
+  campos?: [string, string];
 }
 
 /** Conferência da entrega: cada caixa que chegou, com a validade e o estado, para aceitar ou devolver. */
@@ -202,26 +205,29 @@ export class TelaDaNota {
     segura(this.root);
   }
 
-  abre(o: { hoje: string; pedido: string; caixas: CaixaDaNota[]; decide: (i: number, aceita: boolean) => { certo: boolean; porque: string }; fim: () => void }): void {
+  abre(o: { titulo?: string; conta?: string; explica?: string; botoes?: [string, string]; hoje: string; pedido?: string; caixas: CaixaDaNota[]; decide: (i: number, aceita: boolean) => { certo: boolean; porque: string }; fim: () => void }): void {
     this.aberta = true;
     this.root.innerHTML = `<div class="panel-box"><div class="panel-head"><div class="panel-title">ENTREGA DE MERCADORIA</div><div class="nota-hoje"></div></div>
       <div class="nota-pedido"></div><div class="nota-meio"></div><div class="panel-foot"><span class="nota-conta"></span><button class="nota-nao">Devolver</button><button class="nota-sim">Aceitar</button></div></div>`;
     const q = <T extends HTMLElement>(s: string) => this.root.querySelector<T>(s)!;
     q('.nota-hoje').textContent = `Hoje: ${o.hoje}`;
-    q('.nota-pedido').textContent = `Pedido da loja: ${o.pedido}. Devolva o que venceu, o que está estragado e o que não está no pedido.`;
+    if (o.titulo) q('.panel-title').textContent = o.titulo;
+    q('.nota-pedido').textContent = o.explica ?? `Pedido da loja: ${o.pedido}. Devolva o que venceu, o que está estragado e o que não está no pedido.`;
+    if (o.botoes) [q('.nota-nao').textContent, q('.nota-sim').textContent] = o.botoes;
     let i = 0;
     let trava = false;
     const mostra = () => {
       const c = o.caixas[i];
       const m = q('.nota-meio');
       m.className = 'nota-meio';
-      m.innerHTML = '<div class="nota-figura"></div><div class="nota-dados"><b></b><p>Validade: <strong></strong></p><p>Caixa: <strong></strong></p><em></em></div>';
+      m.innerHTML = '<div class="nota-figura"></div><div class="nota-dados"><b></b><p><span></span>: <strong></strong></p><p><span></span>: <strong></strong></p><em></em></div>';
+      m.querySelectorAll('.nota-dados span').forEach((e, k) => (e.textContent = (c.campos ?? ['Validade', 'Caixa'])[k]));
       m.querySelector('.nota-figura')!.append(c.figura);
       m.querySelector('b')!.textContent = c.nome;
       const s = m.querySelectorAll('strong');
       s[0].textContent = c.validade;
       s[1].textContent = c.estado;
-      q('.nota-conta').textContent = `Caixa ${i + 1} de ${o.caixas.length}`;
+      q('.nota-conta').textContent = `${o.conta ?? 'Caixa'} ${i + 1} de ${o.caixas.length}`;
     };
     const decide = (aceita: boolean) => {
       if (trava) return;

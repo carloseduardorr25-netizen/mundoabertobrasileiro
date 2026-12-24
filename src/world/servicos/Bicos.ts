@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { brl } from '../../economy/Wallet';
-import type { Garage } from '../../vehicles/Vehicle';
 import type { BigMap } from '../../ui/BigMap';
 import type { Minimap } from '../../ui/Minimap';
 import type { CityData } from '../city/CityData';
@@ -52,29 +51,18 @@ interface TipoDeEntrega {
   /** O que se leva ("a pizza"). */
   oque: string;
   paradas: number;
-  /** Precisa ir neste veículo (id na garagem). */
-  veiculo?: string;
-  /** Entrega em outros comércios, e não nas casas. */
-  comercio?: boolean;
   /** Quanto paga por parada, fora a distância (centavos). */
   paga: number;
 }
 const ENTREGA: Record<string, TipoDeEntrega[]> = {
   padaria: [{ nome: 'Entregar pão', oque: 'o pão', paradas: 4, paga: 120 }],
   farmacia: [{ nome: 'Entregar remédio', oque: 'o remédio', paradas: 3, paga: 160 }],
-  pizzaria: [{ nome: 'Entregar pizza', oque: 'a pizza', paradas: 3, paga: 200 }],
   restaurante: [{ nome: 'Entregar marmita', oque: 'a marmita', paradas: 4, paga: 140 }],
   supermercado: [{ nome: 'Entregar compras', oque: 'as compras', paradas: 3, paga: 180 }],
   bodega: [{ nome: 'Entregar compras', oque: 'as compras', paradas: 3, paga: 130 }],
-  material: [{ nome: 'Frete de material', oque: 'o material', paradas: 2, paga: 700, veiculo: 'ht100', comercio: true }],
-  fabrica: [{ nome: 'Frete da fábrica', oque: 'a carga', paradas: 2, paga: 1100, veiculo: 'ht1600', comercio: true }],
-  deposito: [
-    { nome: 'Entregar gás', oque: 'o botijão', paradas: 3, paga: 280, veiculo: 'motoGas' },
-    { nome: 'Entregar água', oque: 'o garrafão', paradas: 4, paga: 200, veiculo: 'motoAgua' },
-  ],
 };
-/** O atacado não entrega nas casas, e da ilha não se vai a pé. */
-const SEM_ENTREGA = new Set([92, ILHA]);
+/** Da ilha não se vai a pé. */
+const SEM_ENTREGA = new Set([ILHA]);
 /** Minutos do jogo por parada para ganhar gorjeta, e até quando a entrega vale. */
 const RAPIDO = 40;
 const VALE = 6 * 60;
@@ -164,7 +152,6 @@ type Trabalho =
 
 export interface MundoDosBicos {
   data: CityData;
-  garage: Garage;
   guia: Guia;
   ficha: Ficha;
   lista: Servico[];
@@ -192,6 +179,7 @@ export class Bicos {
   /** O que o dono oferece agora. */
   opcoes(s: Servico, planta: Planta): Opcao[] {
     const { ctx } = this;
+    if (ctx.entregas?.trabalhando) return [];
     const { ficha } = this.m;
     const hoje = ctx.clock.day;
     const out: Opcao[] = [];
@@ -214,10 +202,9 @@ export class Bicos {
       if (SEM_ENTREGA.has(s.id)) break;
       const chave = `e${s.id}${k || ''}`;
       const feito = ficha.bicos[chave] === hoje;
-      const v = def.veiculo ? this.m.garage.list.find((q) => q.id === def.veiculo) : null;
       out.push({
         nome: def.nome,
-        detalhe: feito ? 'Hoje já saiu tudo. Volta amanhã!' : `${def.paradas} paradas${v ? ` com ${v.name}` : ', a pé ou do jeito que quiser'} · uns ${brl(this.valor(def.paradas * (def.paga + (def.comercio ? 400 : 120))))}`,
+        detalhe: feito ? 'Hoje já saiu tudo. Volta amanhã!' : `${def.paradas} paradas, a pé ou do jeito que quiser · uns ${brl(this.valor(def.paradas * (def.paga + 120)))}`,
         cor: '#3aa6a0',
         botao: feito ? 'Feito' : 'Topar',
         faz: () => (feito ? undefined : this.entrega(s, def, chave)),
@@ -283,32 +270,22 @@ export class Bicos {
     const { data, ficha } = this.m;
     const de = s.portas[0] ?? s;
     const paradas: Parada[] = [];
-    if (def.comercio) {
-      const longe = this.m.lista.filter((q) => q.portas.length && q !== s && ['material', 'deposito', 'supermercado', 'oficina', 'bodega', 'fabrica', 'variedades'].includes(q.tipo));
-      longe.sort((a, b) => Math.hypot(a.x - de.x, a.z - de.z) - Math.hypot(b.x - de.x, b.z - de.z));
-      const perto = longe.slice(0, 10).sort(() => Math.random() - 0.5);
-      for (const q of perto.slice(0, def.paradas)) {
-        const p = q.portas[0];
-        paradas.push({ pos: new THREE.Vector3(p.x + Math.cos(p.ang) * 1.2, p.y, p.z + Math.sin(p.ang) * 1.2), nome: q.nome });
-      }
-    } else {
-      const R = def.veiculo ? 520 : 330;
-      const casas = casasComPorta(data, de.x - R, de.z - R, de.x + R, de.z + R).filter((c) => {
-        const d = Math.hypot(c.x - de.x, c.z - de.z);
-        return d > 60 && d < R && c.largura < 14;
-      });
-      let ali = new THREE.Vector3(de.x, 0, de.z);
-      for (let q = 0; q < 160 && paradas.length < def.paradas && casas.length; q++) {
-        const c = casas.splice(Math.floor(Math.random() * casas.length), 1)[0];
-        const d = Math.hypot(c.x - ali.x, c.z - ali.z);
-        // paradas em roda, sem cruzar o bairro a cada uma
-        if (d < 45 || d > (def.veiculo ? 340 : 210) * (1 + q / 90)) continue;
-        const f = frenteDaCasa(data, c);
-        if (!f) continue;
-        const pos = new THREE.Vector3(f.x, f.y, f.z);
-        paradas.push({ pos, nome: 'a casa marcada' });
-        ali = pos;
-      }
+    const R = 330;
+    const casas = casasComPorta(data, de.x - R, de.z - R, de.x + R, de.z + R).filter((c) => {
+      const d = Math.hypot(c.x - de.x, c.z - de.z);
+      return d > 60 && d < R && c.largura < 14;
+    });
+    let ali = new THREE.Vector3(de.x, 0, de.z);
+    for (let q = 0; q < 160 && paradas.length < def.paradas && casas.length; q++) {
+      const c = casas.splice(Math.floor(Math.random() * casas.length), 1)[0];
+      const d = Math.hypot(c.x - ali.x, c.z - ali.z);
+      // paradas em roda, sem cruzar o bairro a cada uma
+      if (d < 45 || d > 210 * (1 + q / 90)) continue;
+      const f = frenteDaCasa(data, c);
+      if (!f) continue;
+      const pos = new THREE.Vector3(f.x, f.y, f.z);
+      paradas.push({ pos, nome: 'a casa marcada' });
+      ali = pos;
     }
     if (!paradas.length) return ctx.hud.toast(`${s.dono}: "Hoje não tem pedido de entrega, não."`);
     const item: Interactable = {
@@ -323,43 +300,27 @@ export class Bicos {
     this.apontaEntrega();
     // (mesmo desistindo no meio, a leva do dia já saiu)
     ficha.bicos[chave] = ctx.clock.day;
-    const v = def.veiculo ? this.m.garage.list.find((q) => q.id === def.veiculo) : null;
-    ctx.hud.toast(`${s.dono}: "${v ? `A carga já tá na ${v.name}. É só ir buscar ela no ponto amarelo.` : `Aqui, ${def.paradas} pedidos. Segue o ponto amarelo.`} Quem chega rápido ganha gorjeta!"`, 7);
-  }
-
-  private veiculoDaVez(): { x: number; z: number; y: number; name: string } | null {
-    const t = this.atual;
-    if (t?.tipo !== 'entrega' || !t.def.veiculo) return null;
-    const { garage } = this.m;
-    const v = garage.list.find((q) => q.id === t.def.veiculo);
-    if (!v || garage.driving === v) return null;
-    const alvo = t.paradas[t.i].pos;
-    // já parou perto da entrega: o resto é a pé
-    return Math.hypot(v.position.x - alvo.x, v.position.z - alvo.z) < 32 ? null : { x: v.position.x, y: v.position.y, z: v.position.z, name: v.name };
+    ctx.hud.toast(`${s.dono}: "Aqui, ${def.paradas} pedidos. Segue o ponto amarelo. Quem chega rápido ganha gorjeta!"`, 7);
   }
 
   private apontaEntrega(): void {
     const t = this.atual;
     if (t?.tipo !== 'entrega') return;
-    const v = this.veiculoDaVez();
     const { pos } = t.paradas[t.i];
     t.item.pos.set(pos.x, pos.y + 1, pos.z);
-    this.m.guia.aponta(v ? new THREE.Vector3(v.x, this.m.data.heightAt(v.x, v.z), v.z) : pos, v ? 1.8 : 1);
+    this.m.guia.aponta(pos);
   }
 
   private chegou(chave: string): void {
     const t = this.atual;
     const { ctx } = this;
     if (t?.tipo !== 'entrega') return;
-    const v = this.veiculoDaVez();
-    if (v) return ctx.hud.toast(`Cadê ${t.def.oque}? Ficou na ${v.name}. Traga ela até aqui perto.`, 4);
-    const { pos, nome } = t.paradas[t.i];
+    const { pos } = t.paradas[t.i];
     const antes = t.i ? t.paradas[t.i - 1].pos : new THREE.Vector3(t.s.portas[0]?.x ?? t.s.x, 0, t.s.portas[0]?.z ?? t.s.z);
     const d = Math.hypot(pos.x - antes.x, pos.z - antes.z);
     const levou = ctx.clock.minutes - t.desde;
-    const folga = RAPIDO * (t.def.comercio ? 1.6 : 1);
-    const paga = this.valor(t.def.paga + d * (t.def.comercio ? 0.9 : 0.8));
-    const gorjeta = levou < folga ? this.valor((1 - levou / folga) * (t.def.comercio ? 300 : 120)) : 0;
+    const paga = this.valor(t.def.paga + d * 0.8);
+    const gorjeta = levou < RAPIDO ? this.valor((1 - levou / RAPIDO) * 120) : 0;
     ctx.wallet.earn(paga + gorjeta);
     t.ganho += paga + gorjeta;
     ctx.audio.oneShot('door', pos);
@@ -370,7 +331,7 @@ export class Bicos {
     if (t.i >= t.paradas.length) {
       const { ganho, s } = t;
       this.larga();
-      ctx.hud.toast(`${t.def.comercio ? `${nome}: ` : ''}${texto} Entregas de ${s.nome} feitas: ${brl(ganho)} no bolso!`, 7);
+      ctx.hud.toast(`${texto} Entregas de ${s.nome} feitas: ${brl(ganho)} no bolso!`, 7);
       return;
     }
     this.apontaEntrega();
@@ -422,16 +383,14 @@ export class Bicos {
       this.larga('Demorou demais, os pedidos esfriaram. Fica pra próxima.');
       return;
     }
-    const v = this.veiculoDaVez();
     const alvo = this.m.guia.alvo;
-    const quer = v ?? t.paradas[t.i].pos;
+    const quer = t.paradas[t.i].pos;
     if (!dentro && (!alvo || Math.hypot(alvo.x - quer.x, alvo.z - quer.z) > 2)) this.apontaEntrega();
     const p = ctx.player.position;
     const d = Math.hypot(quer.x - p.x, quer.z - p.z);
-    const folga = RAPIDO * (t.def.comercio ? 1.6 : 1);
     ctx.hud.setWork(
-      [`ENTREGA ${t.i + 1} de ${t.paradas.length} · ${t.s.nome}`, v ? `Pegue a ${v.name} · ${metros(d)}` : `Leve ${t.def.oque} até ${t.paradas[t.i].nome} · ${metros(d)}`],
-      Math.max(0, 1 - (ctx.clock.minutes - t.desde) / folga),
+      [`ENTREGA ${t.i + 1} de ${t.paradas.length} · ${t.s.nome}`, `Leve ${t.def.oque} até ${t.paradas[t.i].nome} · ${metros(d)}`],
+      Math.max(0, 1 - (ctx.clock.minutes - t.desde) / RAPIDO),
       'bico',
     );
   }

@@ -216,6 +216,7 @@ void main() {
       new THREE.Vector3(porta.x, porta.y - FUNDURA, porta.z),
     );
     tipo.monta(planta, this.jogo);
+    this.ctx.entregas?.quadro(planta);
     planta.ponto('Porta da rua', 0, 1.1, -0.1, Math.max(1.1, planta.o.porta[0] / 2), () => [{ label: 'Sair', run: () => this.sai() }]);
     planta.fecha();
     physics.coleta = null;

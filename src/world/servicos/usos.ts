@@ -46,11 +46,11 @@ export function vende(p: Planta, onde: THREE.Vector3): () => void {
 export function fala(p: Planta, x: number, z: number, principal: () => Action[], raio = 1.9): void {
   const papo = conversa(p.ctx, p.s.dono, p.s.dados?.falas ?? ['Opa!']);
   const converso = () => {
-    const bicos = p.ctx.bicos?.opcoes(p.s, p) ?? [];
+    const bicos = [...(p.ctx.entregas?.opcoes(p.s) ?? []), ...(p.ctx.bicos?.opcoes(p.s, p) ?? [])];
     if (!bicos.length) return papo();
     p.ctx.escolha.open(p.s.nome, `${p.s.dono}: "${sorteia(p.s.dados?.falas ?? ['Opa!'])}"`, [...bicos, { nome: 'Jogar conversa fora', detalhe: 'Uns minutos de prosa', cor: '#8a5a8a', botao: 'Prosear', faz: papo }]);
   };
-  p.ponto(p.s.dono, x, 1.3, z, raio, () => (ocupado() ? [] : [...principal(), { label: p.ctx.bicos?.tem(p.s) ? 'Conversar / bicos' : 'Conversar', run: converso }].slice(0, 2)));
+  p.ponto(p.s.dono, x, 1.3, z, raio, () => (ocupado() ? [] : [...principal(), { label: p.ctx.entregas?.tem(p.s) ? 'Conversar / trabalho' : p.ctx.bicos?.tem(p.s) ? 'Conversar / bicos' : 'Conversar', run: converso }].slice(0, 2)));
 }
 
 /** Comer sentado: pede-se no balcão (ou na mesa) e senta-se em qualquer cadeira. */
