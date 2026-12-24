@@ -705,11 +705,11 @@ async function start(): Promise<void> {
     if (input.pointerLocked) {
       wasLocked = true;
       // (o clique que prendeu o mouse também abriu um painel: solta, para dar para usar o painel)
-      if (anyPanel()) document.exitPointerLock();
-    } else if (wasLocked && !anyPanel()) pausa();
+      if (anyPanel() || oficinas.escolhendo) document.exitPointerLock();
+    } else if (wasLocked && !anyPanel() && !oficinas.escolhendo) pausa();
   });
   renderer.domElement.addEventListener('click', () => {
-    if (!parado && !touch && !input.pointerLocked && !anyPanel()) input.lockPointer(renderer.domElement);
+    if (!parado && !touch && !input.pointerLocked && !anyPanel() && !oficinas.escolhendo) input.lockPointer(renderer.domElement);
   });
 
   // a internet demorou e o jogo abriu sem ela: se lá tem um jogo mais novo, continua dele

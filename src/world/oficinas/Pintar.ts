@@ -57,7 +57,8 @@ export class Pintar {
     this.mascara.visible = false;
     f.modelo!.head.add(this.mascara);
     v.preso = true;
-    f.vai(m.espera);
+    // (a câmera corta para a volta no veículo: ele já aparece no canto dele)
+    f.arrasta(m.espera.x, m.espera.z);
     m.cartela.abre({
       veiculo: v.name,
       preco: brl(this.preco),

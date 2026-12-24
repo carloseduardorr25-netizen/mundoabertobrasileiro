@@ -121,6 +121,11 @@ export class Oficinas {
     return !!this.cena;
   }
 
+  /** Cartela de cores aberta (o mouse fica solto para escolher). */
+  get escolhendo(): boolean {
+    return this.cartela.aberta;
+  }
+
   private quem(l: Lugar, p: { x: number; z: number; ang: number }): Atendente {
     const [c, s] = [Math.cos(p.ang), Math.sin(p.ang)];
     const no = (u: number, v: number): [number, number] => [p.x + c * u - s * v, p.z + s * u + c * v];

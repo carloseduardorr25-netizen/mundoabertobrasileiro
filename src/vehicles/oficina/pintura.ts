@@ -122,7 +122,7 @@ if (uGasto > 0.01) {
   float fino = mancha(q * 23.0);
   // poucos lugares com a tinta arrancada: fundo cinza na beira, ferrugem no meio
   float buraco = onde * 0.78 + fino * 0.22 + (1.0 - smoothstep(0.25, 0.75, vLugar.y)) * 0.05;
-  float corte = 0.92 - uGasto * 0.31;
+  float corte = 0.92 - uGasto * 0.27;
   float lasca = smoothstep(corte, corte + 0.02, buraco) * vAcab.z;
   // riscos compridos, de encostar em muro
   float r1 = mancha(vec3(q.x * 2.0, q.y * 46.0 + q.z * 3.0, q.z * 1.7));

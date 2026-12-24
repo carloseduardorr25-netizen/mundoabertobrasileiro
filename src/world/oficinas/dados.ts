@@ -26,7 +26,8 @@ const REC = 7;
 export function aplicaOficinas(blocos: Record<string, BlocoDoMapa>, bloco: number, ox: number, oz: number): void {
   const b = PINTURA.bloco.split(',').map(Number);
   const [u0, u1, v0, v1] = PINTURA.piso;
-  limpaPiso(blocos, bloco, ox, oz, b, (x, z, f) => x - PINTURA.x > u0 - f && x - PINTURA.x < u1 + f && z - PINTURA.z > v0 - f && z - PINTURA.z < v1 + f);
+  // (a calçada na frente também: ali entram os carros)
+  limpaPiso(blocos, bloco, ox, oz, b, (x, z, f) => x - PINTURA.x > u0 - f && x - PINTURA.x < u1 + 4 + f && z - PINTURA.z > v0 - f && z - PINTURA.z < v1 + f);
   const [x0, x1, z0, z1] = PATIO.portao;
   limpaPiso(blocos, bloco, ox, oz, PATIO.bloco.split(',').map(Number), (x, z) => x > x0 && x < x1 && z > z0 && z < z1);
 }
