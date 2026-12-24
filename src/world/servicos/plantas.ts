@@ -24,6 +24,8 @@ import {
   altar, arara, armarios, arquivo, balcaoRefrigerado, bancadaDeOficina, bancoDeIgreja, biombo, caixas, caixoteDeFruta, canos, carnes, carteira, compressor, cruzDeMadeira, escrivaninha, esteira, estanteDeDeposito,
   estanteDeSapatos, fornoALenha, fornoDeFarinha, ganchos, guiche, longarina, lousa, maca, manequim, maquina, palco, palete, pizza, pneuEmPe, pneus, pulpito, quadroDeChaves, refletores, sorvetes, tambor, tijolos,
 } from '../dentro/servicos';
+import { DIVISA, LOJA } from '../../trabalhos/mercado/dados';
+import { Loja } from '../../trabalhos/mercado/Loja';
 import type { MedidaDaPlanta, Planta } from './Planta';
 import type { Servico } from './dados';
 import { AVENTAL, FARDA, JALECO, Mesas, PRATOS, atividade, deGraca, dono, fala, vende } from './usos';
@@ -198,53 +200,10 @@ const bodega: Tipo = {
 };
 
 const supermercado: Tipo = {
-  medida: () => ({ W: 14, D: 13, H: 3.7, piso: ['ceramica', '#f0efe8'], paredes: [{ ate: 2.3, mat: 'tinta', cor: '#ffffff' }, { ate: 2.75, mat: 'tinta', cor: '#d6322a' }, { mat: 'tinta', cor: '#f7f6f0' }], teto: ['forro', '#ffffff'], luzes: luzes(14, 13, 3, 3), lampada: '#f6faff', forca: 5, fresco: true }),
+  medida: () => ({ ...LOJA, piso: ['ceramica', '#f0efe8'], paredes: [{ ate: 2.3, mat: 'tinta', cor: '#ffffff' }, { ate: 2.75, mat: 'tinta', cor: '#d6322a' }, { mat: 'tinta', cor: '#f7f6f0' }], teto: ['forro', '#ffffff'], luzes: [...luzes(LOJA.W, -DIVISA.z, 3, 3), [-4.4, -15.9], [0, -15.9], [4.6, -15.9]], lampada: '#f6faff', forca: 5, fresco: true }),
   monta: (p) => {
-    const { m, vidro } = p;
-    const { W, D } = p.o;
-    const abre = vende(p, p.em(-2, 1, -2.6));
-    // caixas na frente
-    for (const [i, x] of [-3.4, 3.4].entries()) {
-      p.movel(x, -2.7, PI / 2, [2.2, 0.92, 0.75], () => {
-        balcao(m, 2.2, 0.75, 0.88, ['compensado', '#e8e4da'], ['liso', '#3a3d42'], { friso: '#d6322a' });
-        m.em(-0.7, 0.88, 0, PI, () => caixaRegistradora(m));
-        enche(m, SORTIMENTO.mercearia, 0.1, 0.8, 0.885, 0.05, 71 + i, 0.3);
-      });
-      p.placa([`CAIXA ${i + 1}`], 0.62, 0.3, x, 2.35, -2.68, 0, '#d6322a', '#ffffff');
-    }
-    const moca = dono(p, -4.15, -2.4, FARDA('#ffffff', '#d6322a'), PI / 2);
-    p.fregues(3.4 - 0.85, -2.7, PI / 2, 'olha');
-    fala(p, -3.1, -2.5, () => (moca.aqui ? [{ label: 'Comprar', run: abre }] : []), 1.7);
-    // gôndolas
-    const filas: (keyof typeof SORTIMENTO)[] = ['graos', 'mercearia', 'limpeza', 'perfumaria', 'bebidas', 'refris'];
-    for (const [i, x] of [-4.2, -1.4, 1.4, 4.2].entries()) {
-      const z = -7.4;
-      p.movel(x, z, PI / 2, [4.8, 1.6, 0.72], () =>
-        gondola(m, 4.8, 1.6, (l) => {
-          const ys = [0.14, 0.5, 0.86, 1.22];
-          estante(m, 4.8, 0.34, 1.58, ys, 'liso', '#eef0ee', { divisorias: 1 });
-          ys.forEach((y, k) => {
-            enche(m, SORTIMENTO[filas[(i + l * 2 + (k >> 1)) % 6]], -2.32, 2.32, y + 0.026, 0.04, 90 + i * 11 + l * 5 + k, 0.05);
-            if (k % 2 === 0) etiquetas(m, -2.3, 2.3, y + 0.012, 0.163, 9);
-          });
-        }),
-      );
-      p.placa([['MERCEARIA', 'LIMPEZA', 'HIGIENE', 'BEBIDAS'][i]], 1.5, 0.36, x, 2.75, z + 2.2, 0, '#1f4f94', '#ffffff');
-      p.ponto('Prateleira', x + 0.75, 1, z, 1.2, () => [{ label: 'Pegar e passar no caixa', run: abre }]);
-    }
-    // frios no fundo e horta do lado
-    for (let i = 0; i < 6; i++) bebidas(p, -5.2 + i * 1.3, -D + 0.36, 0, 1.2);
-    p.movel(W / 2 - 1.6, -D + 0.45, 0, [2.6, 1.2, 0.8], () => balcaoRefrigerado(m, vidro, 2.6, () => carnes(m, 2.4)), true);
-    for (const [i, f] of ([['#e8a02a', '#d9742a'], ['#c0281f', '#d94a2a'], ['#5a9a3a', '#7ab04a'], ['#f2d03a', '#e8c22a']] as Cor[][]).entries()) {
-      p.movel(-W / 2 + 0.5, -4.6 - i * 1.25, PI / 2, [1.1, 0.85, 0.8], () => m.em(0, 0.35, 0, 0, () => caixoteDeFruta(m, 1.1, 0.8, 0.42, f, 0.055)));
-      p.poe(-W / 2 + 0.5, -4.6 - i * 1.25, PI / 2, () => { m.mat('madeira'); m.bloco([1.0, 0.35, 0.7], [0, 0, 0], '#8a6238', { faces: 'ftde' }); });
-    }
-    p.placa(['HORTIFRUTI'], 2.2, 0.5, -W / 2 + 0.02, 2.5, -6.4, PI / 2, '#2f8f3a', '#ffffff');
-    p.placa(['AÇOUGUE'], 1.8, 0.45, W / 2 - 1.6, 2.5, -D + 0.02, 0, '#a3271b', '#ffffff');
-    for (let i = 0; i < 3; i++) p.fregues([-2.8, 0.1, 5.5][i], [-6.3, -8.4, -6.9][i], [PI / 2, -PI / 2, PI / 2][i], 'olha');
-    p.pega.push(p.em(5.9, 0, -4.2));
-    p.entrega.push(p.em(-2.8, 0, -8.2), p.em(0, 0, -6.6), p.em(2.8, 0, -8.6));
-    p.movel(5.9, -3.2, 0, [1.1, 1.1, 0.95], () => palete(m, 3, '#b98a52', false));
+    const loja = new Loja(p);
+    p.ctx.mercado?.liga(loja);
   },
 };
 

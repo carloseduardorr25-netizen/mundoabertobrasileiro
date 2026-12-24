@@ -150,6 +150,7 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
   O botão SERVIÇOS do mapa grande mostra onde ficam e o que está aberto.
 - **Desgaste, oficinas e pintura**: bater e rodar cansam o motor (puxa menos, solta fumaça, para). Três oficinas consertam pelo tamanho do estrago, e a Funilaria e Pintura Arco-Íris muda a cor, que aparece no veículo antes de pagar.
 - **Feira** aos sábados de manhã na Praça da Matriz, **racha** nas quadras e nos campos, postos com frentista, terminal e mirante.
+- **Emprego no supermercado**: peça a vaga na gerência. Tem aula no primeiro dia, turno com estoque, prateleiras, caixa, troco e entrega, estrelas e cinco cargos.
 - **Bicos e entregas**: carregar, servir, repor, levar pão, pizza, gás, água e frete, e dirigir o **táxi**. Peça no balcão.
 - **Restaurante da ilha** e **barcos** para alugar ou comprar com o Seu Zequinha, no cais da lagoa.
 - **Moradores** na cidade inteira, com a rotina de cada região e hora. Dá para conversar e pedir informação, que fica marcada no mapa.
@@ -171,6 +172,7 @@ src/world/city   a cidade: lê o mapa, monta chão, ruas, casas, muros, árvores
 src/world/natureza  o mar, a praia, as cachoeiras, a mata, a serra e a cidade vista de longe
 src/player       personagem (corpo, roupa e poses) e câmera
 src/interaction  sistema de interação e objetos usáveis da casa
+src/trabalhos    os empregos novos: aula passo a passo, seta e o supermercado (loja, fregueses, caixa, entrega)
 src/economy      carteira, fiado, contas, emprego, necessidades e horários
 src/data         dados editáveis (horários, produtos, itens e efeitos, receitas, empregos, contas, falas)
 src/vehicles     os 29 veículos, o trânsito e as linhas de ônibus

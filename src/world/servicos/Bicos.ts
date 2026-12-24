@@ -15,7 +15,6 @@ import { ILHA, type Servico } from './dados';
 /** Carregar coisas dentro do serviço: [o que se faz, o que se leva, viagens, diária em centavos, jeito do volume]. */
 const CARGA: Record<string, [string, string, number, number, Volume]> = {
   bodega: ['Repor as prateleiras', 'a caixa', 4, 500, 'caixa'],
-  supermercado: ['Repor as gôndolas', 'a caixa', 6, 800, 'caixa'],
   padaria: ['Guardar os sacos de trigo', 'o saco de trigo', 4, 600, 'saco'],
   bar: ['Levar bebida às mesas', 'o engradado', 4, 500, 'engradado'],
   salao: ['Trocar as toalhas', 'as toalhas', 3, 400, 'pano'],
@@ -106,6 +105,8 @@ export class Guia {
     this.anel.position.y = 0.06;
     this.grupo.add(this.coluna, this.anel);
     this.grupo.name = 'ponto do trabalho';
+    // (aparece também dentro dos serviços, onde a rua não é desenhada)
+    this.grupo.userData.dentro = true;
     this.grupo.visible = false;
     cena.add(this.grupo);
   }

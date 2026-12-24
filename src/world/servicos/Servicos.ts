@@ -12,6 +12,8 @@ import { Taxi } from './Taxi';
 import type { Garage } from '../../vehicles/Vehicle';
 import type { BigMap } from '../../ui/BigMap';
 import type { Minimap } from '../../ui/Minimap';
+import type { Input } from '../../core/Input';
+import { EmpregoMercado } from '../../trabalhos/mercado/Mercado';
 import { armario } from '../../economy/Armario';
 import { servicosDaCidade, type Servico } from './dados';
 
@@ -28,8 +30,10 @@ export class Servicos {
   readonly bicos: Bicos;
   readonly taxi: Taxi;
   readonly barcos: AluguelDeBarcos;
+  /** O emprego do supermercado. */
+  readonly mercado: EmpregoMercado;
 
-  constructor(ctx: CtxServico & { salvo: Salvo }, household: Household, private c: Cenario, m: { garage: Garage; minimap: Minimap; bigMap: BigMap; trabalhando: () => boolean }) {
+  constructor(ctx: CtxServico & { salvo: Salvo }, household: Household, private c: Cenario, m: { garage: Garage; minimap: Minimap; bigMap: BigMap; trabalhando: () => boolean; touch: boolean; input: Input }) {
     this.lista = servicosDaCidade(c.city.data);
     ctx.salvo.parte('servicos', this.ficha, { importante: true });
     // as roupas compradas e o calçado que está usando
@@ -47,7 +51,9 @@ export class Servicos {
     const { data } = c.city;
     this.guia = new Guia(c.scene, m);
     this.bicos = ctx.bicos = new Bicos(ctx, { data, garage: m.garage, guia: this.guia, ficha: this.ficha, lista: this.lista });
-    this.taxi = new Taxi(ctx, { data, garage: m.garage, guia: this.guia, lista: this.lista, livre: () => !this.bicos.atual && !m.trabalhando() });
+    this.mercado = ctx.mercado = new EmpregoMercado(ctx, { touch: m.touch, input: m.input, canvas: c.renderer.domElement, extra: () => (this.ficha.diploma ? 0.1 : 0) });
+    ctx.salvo.parte('mercado', this.mercado, { importante: true });
+    this.taxi = new Taxi(ctx, { data, garage: m.garage, guia: this.guia, lista: this.lista, livre: () => !this.bicos.atual && !this.mercado.trabalhando && !m.trabalhando() });
     ctx.salvo.parte('taxi', this.taxi);
     this.barcos = new AluguelDeBarcos(ctx, data, m.garage);
     ctx.salvo.parte('barcos', this.barcos);

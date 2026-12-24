@@ -44,6 +44,9 @@ const RISCOS = {
   motor: '<path d="M7 9h3V6.5M7.5 6.5h5M10 9h4l2 2h2.5v6H16l-1.5 2H8l-2-2.5H4.5V11H6zM2.5 11v5M21 10.5v6.5"/>',
   bomba: '<path d="M5 21V5a1.5 1.5 0 0 1 1.5-1.5h6A1.5 1.5 0 0 1 14 5v16M3.5 21h12M7.5 7h4v3.5h-4zM14 12h1.8a1.7 1.7 0 0 1 1.7 1.7v3.1a1.6 1.6 0 0 0 3.2 0V9L17.5 6"/>',
   empurrar: '<path d="M3 12h11M10 7.5l4.5 4.5-4.5 4.5M19.5 4v16"/>',
+  gente: '<circle cx="9" cy="8" r="3.4"/><path d="M2.8 20c0-4 2.6-6.4 6.2-6.4s6.2 2.4 6.2 6.4M16 5.2a3.2 3.2 0 0 1 0 5.8M18 14c2 .8 3.2 2.8 3.2 6"/>',
+  caixote: '<path d="M4 8l8-4.5L20 8v8.5l-8 4.5-8-4.5zM4 8l8 4.5L20 8M12 12.5V21M8 5.8l8 4.4"/>',
+  limpar: '<path d="M14.5 3L10 14M5.5 14h9.5l1.5 6.5H4zM8 17.5V20.5M12 17.5V20.5"/>',
   rir: '<circle cx="12" cy="12" r="8.5"/><path d="M8.3 14a4.2 4.2 0 0 0 7.4 0M9 9.5v.1M15 9.5v.1"/>',
 } as const;
 
@@ -54,6 +57,10 @@ export const desenho = (nome: Icone): string =>
 
 /** Qual desenho combina com uma ação (a primeira regra que serve ganha). */
 const REGRAS: [RegExp, Icone][] = [
+  [/^(Pegar caixa|Repor|Guardar a caixa|Conferir)/, 'caixote'],
+  [/^(Pegar o rodo|Limpar|Devolver o rodo)/, 'limpar'],
+  [/^Assumir o caixa/, 'dinheiro'],
+  [/^Ajudar/, 'falar'],
   [/^(Abastecer|Sem gasolina|Tanque cheio|Posto fechado)/, 'bomba'],
   [/^(Consertar|Oficina fechada|Veículo quebrado)/, 'chave'],
   [/^(Pintar|Pintura fechada)/, 'pincel'],

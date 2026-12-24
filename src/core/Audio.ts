@@ -51,6 +51,15 @@ export class SomDeSirene {
 /** Volume geral. */
 const VOLUME = 0.8;
 
+/** Sons de trabalho feitos de notas: [frequência, começo, duração, volume, timbre]. */
+const NOTAS: Record<string, [number, number, number, number, OscillatorType][]> = {
+  bip: [[1760, 0, 0.09, 0.13, 'square']],
+  moeda: [[2300, 0, 0.12, 0.1, 'triangle'], [3100, 0.03, 0.16, 0.07, 'triangle']],
+  gaveta: [[1320, 0, 0.35, 0.12, 'triangle'], [1980, 0.07, 0.5, 0.12, 'triangle'], [120, 0, 0.12, 0.2, 'sine']],
+  erro: [[220, 0, 0.16, 0.12, 'square'], [165, 0.15, 0.24, 0.12, 'square']],
+  estrela: [[660, 0, 0.22, 0.12, 'triangle'], [880, 0.11, 0.22, 0.12, 'triangle'], [1320, 0.22, 0.5, 0.13, 'triangle']],
+};
+
 export class AudioManager {
   ctx: AudioContext | null = null;
   private master!: GainNode;
@@ -170,7 +179,7 @@ export class AudioManager {
   }
 
   /** Som curto. */
-  oneShot(kind: 'click' | 'flush' | 'door' | 'ignite' | 'drink' | 'horn' | 'horn2' | 'horn3' | 'bell' | 'bump' | 'sino', pos: THREE.Vector3): void {
+  oneShot(kind: 'click' | 'flush' | 'door' | 'ignite' | 'drink' | 'horn' | 'horn2' | 'horn3' | 'bell' | 'bump' | 'sino' | 'bip' | 'moeda' | 'gaveta' | 'erro' | 'estrela', pos: THREE.Vector3): void {
     if (!this.ctx) return;
     const ctx = this.ctx;
     const att = this.attenuation(pos, kind === 'sino' ? 170 : kind.startsWith('horn') ? 45 : 14);
@@ -198,6 +207,22 @@ export class AudioManager {
       g.gain.exponentialRampToValueAtTime(0.22 * att, t + 0.02);
       g.gain.setValueAtTime(0.22 * att, t + 0.4);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
+      return;
+    }
+    const notas = NOTAS[kind];
+    if (notas) {
+      for (const [f, quando, dura, v, tipo] of notas) {
+        const o = ctx.createOscillator();
+        const gg = ctx.createGain();
+        o.type = tipo;
+        o.frequency.value = f;
+        gg.gain.setValueAtTime(0.0001, t + quando);
+        gg.gain.linearRampToValueAtTime(v * att, t + quando + 0.005);
+        gg.gain.exponentialRampToValueAtTime(0.0008, t + quando + dura);
+        o.connect(gg).connect(this.master);
+        o.start(t + quando);
+        o.stop(t + quando + dura + 0.03);
+      }
       return;
     }
     if (kind === 'sino') {

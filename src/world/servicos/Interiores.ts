@@ -156,6 +156,7 @@ void main() {
     const { ctx } = this;
     const porta = this.porta;
     if (!this.dentro || !porta || ocupado()) return;
+    if (!texto && this.ctx.mercado && !this.ctx.mercado.podeSair()) return;
     ocupa();
     ctx.audio.oneShot('door', this.dentro.em(0, 1, 0));
     ctx.hud.fade(texto, () => this.volta(), 600);
@@ -187,6 +188,7 @@ void main() {
     this.toca(false);
     p.raiz.removeFromParent();
     this.ctx.bicos?.update(null);
+    this.ctx.mercado?.saiu();
     for (const c of p.colisores) c.setEnabled(false);
     this.ctx.ix.cena = null;
     this.ctx.ix.locked = null;
@@ -307,7 +309,7 @@ void main() {
     const { scene, renderer, camera, player, dayNight } = this.c;
     const escondidos: THREE.Object3D[] = [];
     for (const o of scene.children) {
-      if (!o.visible || o === p.raiz || o === player.root || (o as THREE.Light).isLight) continue;
+      if (!o.visible || o === p.raiz || o === player.root || o.userData.dentro || (o as THREE.Light).isLight) continue;
       o.visible = false;
       escondidos.push(o);
     }

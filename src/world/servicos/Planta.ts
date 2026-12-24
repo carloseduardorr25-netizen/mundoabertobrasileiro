@@ -3,6 +3,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { Cena, type Action, type Interactable, type Interactions } from '../../interaction/Interaction';
 import { seat } from '../../interaction/props';
 import type { Bicos } from './Bicos';
+import type { EmpregoMercado } from '../../trabalhos/mercado/Mercado';
 import type { Escolha } from '../../ui/Escolha';
 import type { LoopKind } from '../../core/Audio';
 import type { Look } from '../../player/CharacterModel';
@@ -21,6 +22,8 @@ export interface CtxServico extends LojaCtx {
   escolha: Escolha;
   /** Os bicos que os donos oferecem na conversa. */
   bicos?: Bicos;
+  /** O emprego do supermercado. */
+  mercado?: EmpregoMercado;
 }
 
 type Faixas = { ate?: number; mat: Material; cor: Cor }[];

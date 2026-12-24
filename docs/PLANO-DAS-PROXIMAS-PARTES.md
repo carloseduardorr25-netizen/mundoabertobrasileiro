@@ -2,7 +2,7 @@
 
 > Dezembro de 2026. O mapa está completo ([PLANO-DO-MAPA.md](PLANO-DO-MAPA.md)). Aqui fica o que vamos **ajeitar** e o que vamos **adicionar**.
 > **Regra:** antes de começar cada parte, a ideia principal dela é conversada e fechada com o dono do jogo. Os itens "a decidir" são o assunto dessa conversa.
-> A ordem é uma proposta, ainda não aprovada.
+> Ordem combinada: primeiro os **empregos**, um grupo de cada vez, depois a **escola**. As outras partes ainda vão ser conversadas.
 
 ## 1. O que vamos ajeitar
 
@@ -38,7 +38,34 @@
 - A decidir: nomes, cores, chefes e até onde vai cada território. Sugestão: A na Vila do Morro e B no Conjunto Esperança.
 
 ### Parte 13. Estudo e empregos
-- Escola, cursos e carteira de motorista, para quem quiser. Empregos melhores com estudo; frentista entre eles.
+**Empregos (em andamento).** O personagem tem 18 anos e começa sempre como funcionário. Comprar lojas e prédios fica para mais tarde.
+
+Todo emprego novo tem três coisas:
+- **Aula no primeiro dia:** o chefe ensina uma coisa de cada vez, com seta no lugar certo. Só avança quando a pessoa faz. Dá para pular e para rever.
+- **Turno:** começo calmo, movimento crescendo, hora do aperto e resumo com o dinheiro e até 3 estrelas.
+- **Evolução:** sobe de nível, ganha mais e recebe tarefas novas.
+
+| Ordem | Grupo | Situação |
+|---|---|---|
+| 1 | Supermercado (o modelo dos outros) | **Feito, esperando aprovação** |
+| 2 | Entregas: pizza, gás, água e fretes (arrumar a carga, rota, não estragar, prazo) | Depois da aprovação do 1 |
+| 3 | Cozinha e balcão: padaria melhorada, pizzaria, restaurante e bar | |
+| 4 | Rua e mão na massa: táxi, frentista, mecânico, pintor, fábrica e construção | |
+
+Os bicos pequenos que sobrarem usam o sistema do emprego mais parecido.
+
+**Supermercado, como ficou** (vale para os dois da cidade):
+- Peça a vaga na gerência, ao Seu Arnaldo. O turno dura 8 minutos de verdade e o relógio para nas telas de escolher.
+- Tarefas: bater o ponto, buscar caixa no estoque, repor a prateleira certa, passar as compras no leitor, pesar fruta, dar o troco, conferir a entrega (devolver vencido, estragado e o que não foi pedido), limpar o chão e ajudar freguês a achar o produto.
+- As prateleiras esvaziam de verdade. Os fregueses andam, escolhem, entram na fila, perdem a paciência e podem ir embora.
+- Cargos: Novato, Repositor, Caixa, Fiscal de loja e Encarregado. A diária vai de R$ 12 a R$ 28, mais fregueses atendidos, gorjetas e prêmio pelas estrelas. Troco a mais é descontado.
+
+**Escola (depois dos empregos).** O personagem tem 18 anos e termina o 3º ano do ensino médio.
+- Rotina: sino, chamada, matérias diferentes por dia, recreio, merenda e saída.
+- As matérias são minijogos que dão vantagem fora dela (matemática ajuda no troco, educação física no fôlego).
+- Aprontar: bombinha, matar aula, pular o muro, fugir do inspetor e parar na diretoria.
+- Missões só da escola por enquanto, com grupos de alunos, professores e rivais. Tudo com nomes inventados.
+- Cursos e carteira de motorista vêm depois, para quem quiser.
 
 ### Parte 14. Gasolina, desgaste, oficina e pintura
 **Feito e aprovado (14a): postos, gasolina e a cena do frentista.**
@@ -47,7 +74,7 @@
 - O frentista vem até a janela, a pessoa escolhe R$ 5, 10, 20 ou completar e passa a cena de cinema (dá para pular). O dinheiro e a gasolina são acertados na escolha.
 - Bicicleta comum, barcos e helicóptero não gastam por enquanto.
 
-**Feito (14b, esperando aprovação): desgaste, oficinas e pintura.**
+**Feito e aprovado (14b): desgaste, oficinas e pintura.**
 - Rodar gasta o motor devagar (uns cinco tanques até parar) e batida gasta mais depressa. Primeiro ele puxa menos, depois solta fumaça e falha, até parar. A lataria fica suja, riscada e amassada.
 - Quebrou na rua: empurrar, remendo na hora (R$ 20, só para chegar na oficina) ou guincho (R$ 30). O veículo nunca some.
 - As três oficinas têm mecânico na porta: orçamento pelo estrago (tudo ou só o motor) e a cena dele abrindo o capô e consertando. A Pesadão, no sul, abre 24 horas. A Motor Forte ganhou pátio e portão largo.

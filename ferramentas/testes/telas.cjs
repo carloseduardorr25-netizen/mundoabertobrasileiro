@@ -1,12 +1,14 @@
 // Passa por todas as telas do jogo num tamanho de celular, tira um print de cada uma e confere se
 // algum botão, cartão ou texto cobre outro, sai da tela ou não cabe.
-// uso: node telas.cjs [largura altura] [escala] [servicos]
+// uso: node telas.cjs [largura altura] [escala] [servicos | mercado]
 //      sem nada: 809 317, a área que sobra para o jogo dentro do aplicativo num celular deitado
 //      com "servicos" no fim: só as telas dos serviços da cidade (interior, bico, barco, informação, mapa)
+//      com "mercado" no fim: só as do emprego no supermercado (aula, turno, caixa, balança, troco, entrega, resumo)
 const { chromium } = require('playwright');
 const SAIDA = process.env.SAIDA || require('os').tmpdir(); // onde ficam os prints
 const args = process.argv.slice(2);
 const servicos = args.at(-1) === 'servicos' && !!args.pop();
+const mercado = args.at(-1) === 'mercado' && !!args.pop();
 const [w = '809', h = '317', escala = '1'] = args;
 const NO_JOGO = ['.minimap', '.hud-top-left', '.hud-top-right', '.tbtn', '.hud-needs', '.hud-vehicle', '.hud-work', '.hud-toast.show', '.medidor', '.hud-ponto'];
 const NO_MAPA = ['.bm-title', '.bm-hint', '.so-serv', '.bm-close', '.bm-tools button', '.bm-info.show'];
@@ -90,6 +92,55 @@ const NO_MAPA = ['.bm-title', '.bm-hint', '.so-serv', '.bm-close', '.bm-tools bu
   const vai = (x, z) => E(([a, b]) => { const g = window.__game, V = g.player.position.constructor; g.player.teleport(new V(a, g.cityData.pisoEm(a, b) + 1.2, b)); g.cam.yaw = 0; g.cam.snap(); }, [x, z]);
   const fecha = () => E(() => [...document.querySelectorAll('.panel .leave, .panel .panel-close')].find((b) => b.getClientRects().length)?.click());
 
+  if (mercado) {
+    const TRABALHO = [...NO_JOGO, '.licao.show', '.turno.show'];
+    const CAIXA = ['.licao.show', '.caixa-visor', '.caixa-fala', '.caixa-paciencia.show', '.caixa-frutas.show', '.caixa-troco.show', '.caixa-dica', '.caixa-sai'];
+    await page.tap('#hud-overlay');
+    await espera(800);
+    await E(() => {
+      const g = window.__game, M = g.mercado;
+      g.needs.update = () => {};
+      g.clock.minutes = 8.5 * 60;
+      const s = g.servicos.lista.find((q) => q.id === 15);
+      g.servicos.interiores.poe(s, s.portas[0]);
+      const p = g.servicos.interiores.dentro;
+      window.L = { anda: (s) => { for (let i = 0; i < s * 20; i++) M.update(0.05, g.servicos.interiores.c.camera); }, vai: (x, z) => g.player.teleport(p.em(x, 1, z)), loja: M.lojas.get(p) };
+      M.pede(L.loja);
+    });
+    await espera(500);
+    await cabe('mercado-emprego', '.placar .panel-box', ['.placar-ok']);
+    await E(() => document.querySelector('.placar-ok').click());
+    await espera(4500);
+    await confere('mercado-aula', TRABALHO);
+    await E(() => { const M = window.__game.mercado; M.turno.ponto = true; L.vai(-3.3, -7.1); });
+    await espera(500);
+    await E(() => { const M = window.__game.mercado; M.pega(0); L.anda(0.2); M.repoe(0); L.anda(4); M.assume(); L.anda(35); });
+    await espera(500);
+    await confere('mercado-aula-caixa', CAIXA);
+    const passa = (ate) => E((ate) => { const c = window.__game.mercado.caixa; for (let i = 0; i < 40 && c.etapa !== ate; i++) { if (c.etapa === 'pesa') c.escolheFruta(c.itens.find((q) => q.fase === 'balanca').c.i); else c.passa(); L.anda(0.3); } return c.etapa; }, ate);
+    await passa('troco');
+    await espera(400);
+    await confere('mercado-aula-troco', CAIXA);
+    await E(() => { const M = window.__game.mercado; M.licao.pula(); M.caixa.daTroco(M.caixa.recebido - M.caixa.total); L.anda(2); M.caixa.sai(); L.vai(0, -1.2); M.xp = 500; M.turno.nivel = 3; M.turno.proximo = 99; M.chega([{ i: 0, n: 2 }, { i: 4, n: 2 }, { i: 6, n: 2 }], 1, 1); });
+    await espera(5500);
+    await confere('mercado-turno', TRABALHO);
+    await E(() => { L.anda(35); window.__game.mercado.assume(); L.anda(1); });
+    await espera(400);
+    await confere('mercado-caixa', CAIXA);
+    await passa('pesa');
+    await espera(400);
+    await confere('mercado-balanca', CAIXA);
+    await passa('troco');
+    await espera(400);
+    await confere('mercado-troco', CAIXA);
+    await E(() => { const M = window.__game.mercado; M.caixa.sai(); M.confere(); });
+    await espera(400);
+    await cabe('mercado-entrega', '.nota .panel-box', ['.nota-sim', '.nota-nao']);
+    await E(() => { const M = window.__game.mercado, t = M.turno; M.nota.fecha(); t.passou = 240; t.notas = [5, 4, 5]; t.atendidos = 14; t.gorjetas = 85; t.faltou = 100; t.repostos = 96; t.certos = 5; M.xp = 330; M.encerra('fim'); });
+    await espera(1800);
+    await cabe('mercado-resumo', '.placar .panel-box', ['.placar-ok']);
+    await fim();
+  }
   if (servicos) {
     await page.tap('#hud-overlay');
     await espera(1200);

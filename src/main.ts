@@ -380,7 +380,8 @@ async function start(): Promise<void> {
   ring.visible = false;
   scene.add(ring);
   // os serviços da cidade: portas, interiores e o que se faz lá dentro
-  const servicos = new Servicos(ctx, household, { scene, renderer, camera, city, dayNight, cam, player }, { garage, minimap, bigMap, trabalhando: () => job.onDuty });
+  const servicos = new Servicos(ctx, household, { scene, renderer, camera, city, dayNight, cam, player }, { garage, minimap, bigMap, trabalhando: () => job.onDuty, touch, input });
+  const { mercado } = servicos;
   const { interiores } = servicos;
 
   const praia = city.agua.costa ? new Praia(ctx, city, scene, city.agua.costa) : null;
@@ -700,16 +701,18 @@ async function start(): Promise<void> {
     else pausa();
   });
   window.addEventListener('pagehide', () => salva(true));
+  /** Numa tela em que se escolhe com o mouse solto (tinta, caixa do supermercado). */
+  const escolhendo = () => oficinas.escolhendo || mercado.escolhendo;
   let wasLocked = false;
   document.addEventListener('pointerlockchange', () => {
     if (input.pointerLocked) {
       wasLocked = true;
       // (o clique que prendeu o mouse também abriu um painel: solta, para dar para usar o painel)
-      if (anyPanel() || oficinas.escolhendo) document.exitPointerLock();
-    } else if (wasLocked && !anyPanel() && !oficinas.escolhendo) pausa();
+      if (anyPanel() || escolhendo()) document.exitPointerLock();
+    } else if (wasLocked && !anyPanel() && !escolhendo()) pausa();
   });
   renderer.domElement.addEventListener('click', () => {
-    if (!parado && !touch && !input.pointerLocked && !anyPanel() && !oficinas.escolhendo) input.lockPointer(renderer.domElement);
+    if (!parado && !touch && !input.pointerLocked && !anyPanel() && !escolhendo()) input.lockPointer(renderer.domElement);
   });
 
   // a internet demorou e o jogo abriu sem ela: se lá tem um jogo mais novo, continua dele
@@ -770,7 +773,7 @@ async function start(): Promise<void> {
     } else if (now - pausouEm > 400 && (input.justPressed('Escape') || (input.justPressed('Enter') && document.activeElement === document.body))) menu.confirma();
     const dt = parado ? 0 : real;
     // (numa cena de cinema os botões e o andar não valem)
-    input.mudo = postos.filmando || oficinas.filmando;
+    input.mudo = postos.filmando || oficinas.filmando || mercado.escolhendo;
 
     // ações (E / R ou botões de toque)
     // (com o painel de compra aberto o jogo não anda)
@@ -836,6 +839,7 @@ async function start(): Promise<void> {
     const alvo = player.cameraTarget();
     cam.update(real, input, drv ? drv.miraDaCamera(alvo.clone(), real) : alvo);
     if ([postos, oficinas].some((q) => q.camera(dt) && !q.filmando)) cam.snap();
+    if (mercado.camera(camera) && !mercado.escolhendo) cam.snap();
     city.mostra(alvo, !drv ? 1.3 : drv.kind === 'car' ? 2.4 : drv.kind === 'heli' ? 3 : 1.6);
     nivelaFeitos(camera.position, touch);
     // câmera colada no personagem (parede atrás): esconde o boneco para não tapar a visão
@@ -893,12 +897,13 @@ async function start(): Promise<void> {
       sombra: naSombra,
       radinho: wallet.count('radinho') > 0,
       sun: Math.max(0, Math.sin((Math.PI * (clock.hour - 5.5)) / 12)),
-      working: job.onDuty,
+      working: job.onDuty || mercado.trabalhando,
     });
     meter.update(hours);
     household.update(clock);
     player.speedMul = needs.speedFactor() * (interiores.dentro ? 1 : terrainAt(p.x, p.z).walk);
     servicos.update(dt, hours);
+    mercado.update(anyPanel() ? 0 : dt, camera);
     aoAr.update(dt);
     postos.update(anyPanel() ? 0 : dt, input);
     oficinas.update(anyPanel() ? 0 : dt, input, dayNight.daylight);
@@ -1028,7 +1033,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, postos, oficinas, moradores, cachoeiras, serra, praia, mar, poeMira: ligaMira };
+  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, postos, oficinas, moradores, cachoeiras, serra, praia, mar, poeMira: ligaMira };
 }
 
 start().catch((err) => {
