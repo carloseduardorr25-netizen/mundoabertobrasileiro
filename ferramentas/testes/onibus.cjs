@@ -60,7 +60,8 @@ const { chromium } = require('playwright');
       bus.d = (inicio.d - 60 + rota.total) % rota.total;
       poe();
       t.povoa();
-      { bus.naRua(); const [x, z] = o.ponto(bus); o.abreEspaco(x, z, 16); bus.aparece(); }
+      // (com um carro bem ali ele não cabe: tenta um pouco antes, como o jogo faz)
+      for (let n = 0; n < 12 && !bus.carro; n++) { bus.d = (inicio.d - 60 - n * 9 + rota.total) % rota.total; poe(); bus.naRua(); const [x, z] = o.ponto(bus); o.abreEspaco(x, z, 16); bus.aparece(); }
       const R = { linha: rota.linha.codigo, metros: 0, paradas: 0, longe: 0, travou: 0, sumiu: 0 };
       let [ant, fase, parado] = [null, 'anda', 0];
       for (let i = 0; i < seg * 30; i++) {

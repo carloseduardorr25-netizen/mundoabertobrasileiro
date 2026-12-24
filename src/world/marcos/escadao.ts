@@ -39,7 +39,14 @@ export function escadao(data: CityData, dentro: (x: number, z: number) => boolea
 }
 
 /** O perfil de um beco: por onde passa, para que lado sobe e onde fica cada degrau. */
-function perfil(data: CityData, v: Via) {
+type Perfil = ReturnType<typeof calculaPerfil>;
+const perfis = new WeakMap<Via, Perfil>();
+function perfil(data: CityData, v: Via): Perfil {
+  let p = perfis.get(v);
+  if (!p) perfis.set(v, (p = calculaPerfil(data, v)));
+  return p;
+}
+function calculaPerfil(data: CityData, v: Via) {
   const total = v.s[v.s.length - 1];
   const meia = v.largura / 2 - 0.06;
   /** Altura do beco em `s`: a maior da largura toda, para o degrau não afundar de um lado. */
@@ -49,17 +56,36 @@ function perfil(data: CityData, v: Via) {
     return Math.max(...[-meia, 0, meia].map((o) => data.heightAt(x - dz * o, z + dx * o)));
   };
   // as pontas ficam livres para o encontro com a rua
-  const [s0, s1] = [2.9, total - 2.9];
+  // (nas curvas a rua entra mais na boca do beco: a escada começa depois dela)
+  const livre = (de: number, para: number) => {
+    let s = de;
+    for (let i = 0; i < 16; i++, s += para * 0.2) {
+      data.viaPoint(v, s, PT);
+      const [x, z, dx, dz] = [PT.x, PT.z, PT.dx, PT.dz];
+      if (![-meia, meia].some((o) => naRua(data, x - dz * o, z + dx * o, 0.1))) break;
+    }
+    return s;
+  };
+  const [s0, s1] = [livre(2.9, 1), livre(total - 2.9, -1)];
   const sobe = H(s1) > H(s0) ? 1 : -1;
   const N = Math.round((s1 - s0) / 0.1);
   /** Onde a ladeira passa de um degrau para o outro (sempre subindo). */
   const marcas: { s: number; y: number }[] = [];
-  let alto = H(sobe > 0 ? s0 : s1);
-  const y0 = alto;
+  const pe = sobe > 0 ? s0 : s1;
+  const y0 = H(pe);
+  // o pé da escada pode estar atravessado na ladeira: os primeiros degraus partem do lado mais baixo
+  data.viaPoint(v, pe, PT);
+  let alto = Math.min(y0, ...[-meia, meia].map((o) => data.heightAt(PT.x - PT.dz * o, PT.z + PT.dx * o)));
+  let falta = y0 - alto > 0.05;
   marcas.push({ s: sobe > 0 ? s0 : s1, y: alto });
   for (let i = 1; i <= N; i++) {
     const s = sobe > 0 ? s0 + i * 0.1 : s1 - i * 0.1;
-    const y = H(s);
+    let y = H(s);
+    if (falta && y >= alto + DEGRAU) {
+      if (Math.abs(s - marcas[marcas.length - 1].s) < 0.28) continue;
+      falta = y > alto + DEGRAU + 0.04;
+      y = Math.min(y, alto + DEGRAU + 0.02);
+    }
     if (y >= alto + DEGRAU) {
       alto = y;
       marcas.push({ s, y });
@@ -88,13 +114,45 @@ export function contaDegraus(data: CityData): number {
   return n;
 }
 
+/** O ponto fica na pista (ou a menos de um palmo) de alguma rua de carro? */
+function naRua(data: CityData, x: number, z: number, folga = 0.35): boolean {
+  return data.vias.some((v) => {
+    if (v.pedestre) return false;
+    const r = v.largura / 2 + folga;
+    for (let s = 0; s <= v.s[v.s.length - 1]; s += 1) {
+      data.viaPoint(v, s, PT);
+      const d = Math.abs(PT.x - x) + Math.abs(PT.z - z);
+      if (d < r * 1.5 && Math.hypot(PT.x - x, PT.z - z) < r) return true;
+      // (longe: pula para perto)
+      if (d > 40) s += d / 2 - 10;
+    }
+    return false;
+  });
+}
+
+const arcos = new WeakMap<CityData, Arco[]>();
+interface Arco {
+  x: number;
+  y: number;
+  z: number;
+  ang: number;
+  larg: number;
+}
 /** Os arcos no pé de cada beco, onde vai a placa: o meio dela e para onde ela olha. */
-export function arcosDoEscadao(data: CityData): { x: number; y: number; z: number; ang: number; larg: number }[] {
+export function arcosDoEscadao(data: CityData): Arco[] {
+  let lista = arcos.get(data);
+  if (!lista) arcos.set(data, (lista = calculaArcos(data)));
+  return lista;
+}
+function calculaArcos(data: CityData): Arco[] {
   return BECOS.flatMap((id) => {
     const v = data.vias.find((q) => q.id === id);
     if (!v) return [];
     const p = perfil(data, v);
-    const s = p.doPe(0.6);
+    // sobe o beco até os dois pés do arco saírem da rua (nas curvas ela entra na boca do beco)
+    let e = 0.6;
+    while (e < 6 && [-1, 1].some((l) => naRua(data, ...p.ponto(p.doPe(e), l * (p.meia + 0.16))))) e += 0.2;
+    const s = p.doPe(e);
     const y = p.H(s) + 3.15;
     data.viaPoint(v, s, PT);
     return [{ x: PT.x, y, z: PT.z, ang: Math.atan2(-PT.dz * p.sobe, -PT.dx * p.sobe), larg: p.meia * 2 }];
@@ -137,8 +195,9 @@ function beco(data: CityData, v: Via, conta: number, dentro: (x: number, z: numb
   if (inclina > 0.12) {
     const passo = 2.4;
     for (let s = s0 + 1; s + passo < s1 - 1; s += passo) {
-      const [p, r] = [ponto(s, meia - 0.2), ponto(s + passo, meia - 0.2)];
-      if (!dentro(p[0], p[1])) continue;
+      const [p, r] = [ponto(s, meia - 0.06), ponto(s + passo, meia - 0.06)];
+      // (nas curvas a rua entra na boca do beco: ali não vai cano)
+      if (!dentro(p[0], p[1]) || naRua(data, ...p)) continue;
       const q = new Obra(onde(p[0], p[1]), p[0], p[1], 0);
       const [ya, yb] = [H(s), H(s + passo)];
       const de: U3 = [0, 0, ya + 0.95];

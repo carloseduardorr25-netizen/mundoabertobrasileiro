@@ -360,6 +360,6 @@ body.no-cinema .hud, body.no-cinema .minimap, body.no-cinema .touch-ui { visibil
 .veh-gas.reserva i::after { background: #ffb020; min-width: 4px; }
 .veh-gas.vazio { color: #ff5a45; }
 @keyframes gas { from { opacity: 1; } to { opacity: .55; } }
-body.touch .veh-gas { margin-right: 8px; gap: 4px; }
+body.touch .veh-gas { position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%); margin: 0; gap: 5px; }
 body.touch .veh-gas svg { width: 16px; height: 16px; }
-body.touch .veh-gas i { width: 40px; height: 7px; }
+body.touch .veh-gas i { width: 54px; height: 8px; }
