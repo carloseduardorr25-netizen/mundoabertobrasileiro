@@ -5,12 +5,13 @@ import type { Garage } from '../../vehicles/Vehicle';
 import type { Transito } from '../../vehicles/Transito';
 import { RAY_DOWN, RAY_DOWN_Y } from '../../vehicles/Vehicle';
 import type { City } from '../city/City';
-import type { Via } from '../city/CityData';
+import type { Roundabout, Via } from '../city/CityData';
 import { casasComPorta, frenteDaCasa } from '../city/portas';
 import { terrainAt } from '../Terrain';
 import { ocupado, sorteia } from '../comercio/util';
 import type { CtxServico } from '../servicos/Planta';
 import { atende, type Servico } from '../servicos/dados';
+import { contornos, pega, type Contorno } from './contorno';
 import { Multidao, PASSADA, type Movimento } from './Multidao';
 import { Racha, type Campo } from './Racha';
 import { cadeiraNaCalcada, lugarDe, movimento, pesos, VISUAIS } from './rotina';
@@ -33,6 +34,8 @@ interface Pessoa {
   dir: 1 | -1;
   fora: number;
   foraAlvo: number;
+  /** Contornando uma rotatória pela calçada: o caminho, para qual ponto dele vai e em que sentido. */
+  roda: { c: Contorno; k: number; dir: 1 | -1 } | null;
   v: number;
   x: number;
   y: number;
@@ -264,6 +267,82 @@ export class Moradores {
     return 'anda';
   }
 
+  /** A rotatória que está até `folga` metros da borda deste ponto. */
+  private rotatoria(x: number, z: number, folga: number): Roundabout | null {
+    return this.m.city.data.roundabouts.find((r) => Math.hypot(x - r.x, z - r.z) < r.ro + folga) ?? null;
+  }
+
+  /** Vai pela calçada em volta da rotatória até a rua seguinte e continua por ela. */
+  private contorna(p: Pessoa, dt: number): Movimento {
+    const { data } = this.m.city;
+    const q = p.roda!;
+    const { x, z, rot } = q.c;
+    p.naPista = false;
+    const visual = VISUAIS[p.visual];
+    if (p.atento <= 0) {
+      p.atento = 0.3;
+      if (p.longe < 38 && this.bloqueado(p, Math.sin(p.rumo), Math.cos(p.rumo))) {
+        p.travado++;
+        if (p.travado > 7) {
+          q.dir = q.dir === 1 ? -1 : 1;
+          q.k = THREE.MathUtils.clamp(q.k + q.dir, 0, x.length - 1);
+          p.travado = 0;
+        }
+      } else p.travado = Math.max(0, p.travado - 0.5);
+    }
+    const vel = p.travado > 3 ? 0.35 : p.v;
+    const [dx, dz] = [x[q.k] - p.x, z[q.k] - p.z];
+    const l = Math.hypot(dx, dz);
+    const anda = Math.min(l, vel * dt);
+    if (l > 1e-4) {
+      p.x += (dx / l) * anda;
+      p.z += (dz / l) * anda;
+      this.vira(p, Math.atan2(dx, dz), dt * 6);
+    }
+    if (l - anda < 0.3) {
+      q.k += q.dir;
+      if (q.k < 0 || q.k >= x.length) {
+        // chegou no outro braço: segue pela calçada dele, para longe da rotatória
+        const n = data.viaAt(p.x, p.z, 1);
+        const Q = { x: 0, z: 0, dx: 0, dz: 0 };
+        if (n && n.via.calcada && !n.via.pedestre && n.via.tipo !== 'anel' && !this.naPonte(n.via, n.s)) {
+          this.em(n.via, n.s, 0, Q);
+          p.via = n.via;
+          p.s = n.s;
+          p.dir = (p.x - rot.x) * Q.dx + (p.z - rot.z) * Q.dz > 0 ? 1 : -1;
+          p.fora = -(p.x - Q.x) * Q.dz + (p.z - Q.z) * Q.dx;
+          const [f0, f1] = this.faixa(n.via);
+          p.foraAlvo = Math.sign(p.fora) * (f0 + Math.random() * (f1 - f0));
+          p.roda = null;
+        } else {
+          q.dir = q.dir === 1 ? -1 : 1;
+          q.k = THREE.MathUtils.clamp(q.k, 0, x.length - 1);
+        }
+      }
+    }
+    const corre = visual.quem === 'corrida' && vel > 2;
+    p.fase += (vel * dt) / (PASSADA[corre ? 'corre' : 'anda'] * visual.tamanho);
+    return corre ? 'corre' : 'anda';
+  }
+
+  /** Chegando numa rotatória: pega a calçada em volta dela; sem calçada, dá meia-volta. */
+  private chegaNaRoda(p: Pessoa): void {
+    // (caminho sem calçada só para na beira da roda)
+    const temCalcada = p.via.calcada && !p.via.pedestre;
+    const r = this.rotatoria(p.x, p.z, temCalcada ? 13 : 2);
+    if (!r) return;
+    const Q = { x: 0, z: 0, dx: 0, dz: 0 };
+    this.em(p.via, p.s, 0, Q);
+    if (((p.x - r.x) * Q.dx + (p.z - r.z) * Q.dz) * p.dir > 0) return;
+    const { data } = this.m.city;
+    // (atravessando uma rua na esquina: primeiro termina de atravessar)
+    if (temCalcada && data.onCarriageway(p.x, p.z) && Math.hypot(p.x - r.x, p.z - r.z) > r.ro + 2) return;
+    const q = temCalcada ? pega(contornos(data, r), p.x, p.z, 5) : null;
+    const livre = q && [0, 0.25, 0.5, 0.75].every((t) => !data.onCarriageway(p.x + (q.c.x[q.k] - p.x) * t, p.z + (q.c.z[q.k] - p.z) * t));
+    if (livre) p.roda = { ...q, dir: q.k < q.c.x.length / 2 ? 1 : -1 };
+    else p.dir = p.dir === 1 ? -1 : 1;
+  }
+
   private naPonte(v: Via, s: number): boolean {
     return v.bridges.some((b) => s > b.s0 - 1.5 && s < b.s1 + 1.5);
   }
@@ -273,7 +352,7 @@ export class Moradores {
     if (vaga === null) return null;
     const y = this.m.city.data.pisoEm(p.x, p.z);
     const q: Pessoa = {
-      vaga, visual, dir: 1, fora: 0, foraAlvo: 0, v: 1.2, y, fase: Math.random(), espera: 0, travado: 0, paciencia: 0, atento: Math.random(), naPista: false, chaoEm: 0, chao: y, conversou: 0, cadeira: null, longe: 1e9, tx: p.x, tz: p.z, ...p,
+      vaga, visual, dir: 1, fora: 0, foraAlvo: 0, roda: null, v: 1.2, y, fase: Math.random(), espera: 0, travado: 0, paciencia: 0, atento: Math.random(), naPista: false, chaoEm: 0, chao: y, conversou: 0, cadeira: null, longe: 1e9, tx: p.x, tz: p.z, ...p,
     };
     this.gente.push(q);
     return q;
@@ -304,7 +383,7 @@ export class Moradores {
         this.poe({ via: data.vias[0], s: 0, x: ax, z: az, rumo: Math.random() * 6.28, modo: 'solto', v: 0.8 + Math.random() * 0.5 }, visual);
         return true;
       }
-      if (!n || n.via.tipo === 'estrada_serra' || n.via.tipo === 'anel' || this.naPonte(n.via, n.s)) continue;
+      if (!n || n.via.tipo === 'estrada_serra' || n.via.tipo === 'anel' || this.naPonte(n.via, n.s) || this.rotatoria(ax, az, 14)) continue;
       const [f0, f1] = this.faixa(n.via);
       const lado = Math.random() < 0.5 ? 1 : -1;
       const fora = lado * (f0 + Math.random() * (f1 - f0));
@@ -318,7 +397,9 @@ export class Moradores {
       const visual = this.sorteiaVisual(Q.x, Q.z);
       const quem = VISUAIS[visual].quem;
       const largo = n.via.calcada && (n.via.largura - n.via.pista) / 2 > 1.6;
-      if (quem !== 'corrida' && largo && Math.random() < 0.16 && this.gente.length + 2 <= this.max) {
+      // (na esquina, nenhum dos dois pode ficar com o pé no asfalto)
+      const papo = [-0.7, 0.7].every((t) => !data.onCarriageway(Q.x + Q.dx * t, Q.z + Q.dz * t));
+      if (quem !== 'corrida' && largo && papo && Math.random() < 0.16 && this.gente.length + 2 <= this.max) {
         // dupla de papo, um de frente para o outro
         const u = { x: Q.dx * 0.42, z: Q.dz * 0.42 };
         this.poe({ via: n.via, s: n.s, x: Q.x - u.x, z: Q.z - u.z, rumo: Math.atan2(u.x, u.z), modo: 'conversa', fora, foraAlvo: fora }, visual);
@@ -429,6 +510,7 @@ export class Moradores {
       p.espera -= dt;
       return 'parado';
     }
+    if (p.roda) return this.contorna(p, dt);
     const [f0, f1] = this.faixa(v);
     this.em(v, p.s, p.fora, Q);
     const [ux, uz] = [Q.dx * p.dir, Q.dz * p.dir];
@@ -470,6 +552,7 @@ export class Moradores {
     p.x = Q.x;
     p.z = Q.z;
     this.vira(p, Math.atan2(Q.dx * p.dir, Q.dz * p.dir), dt * 6);
+    this.chegaNaRoda(p);
     const corre = visual.quem === 'corrida' && vel > 2;
     p.fase += (vel * dt) / (PASSADA[corre ? 'corre' : 'anda'] * visual.tamanho);
     return corre ? 'corre' : 'anda';
@@ -518,7 +601,8 @@ export class Moradores {
 
   /** Saiu do caminho: a volta para ele começa de onde está agora. */
   private solta(p: Pessoa): void {
-    if (p.modo !== 'anda') return;
+    // (no contorno da rotatória basta seguir para o próximo ponto)
+    if (p.modo !== 'anda' || p.roda) return;
     const Q = { x: 0, z: 0, dx: 0, dz: 0 };
     this.em(p.via, p.s, 0, Q);
     const [ex, ez] = [p.x - Q.x, p.z - Q.z];

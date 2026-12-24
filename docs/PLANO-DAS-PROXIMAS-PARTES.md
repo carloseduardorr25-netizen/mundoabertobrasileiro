@@ -12,7 +12,7 @@
 | A2 | Carros sobem na calçada do meio da rua, antes da rotatória | De 133 caminhos em cima dela para nenhum, nas 13 rotatórias. As calçadas que avançavam para dentro da roda foram para a borda, e as ruas pequenas que encostam ao lado ganharam conversão certa | Pronto |
 | A3 | Barreiras invisíveis | O próprio chão e quem encosta por trás ou de lado não seguram mais o veículo; parede, muro e degrau alto continuam segurando. O caminhão passou nos cruzamentos do morro que travavam, e a moto e o caminhão passaram com trânsito ligado perto de onde foram as fotos | Pronto, falta confirmar jogando |
 | A4 | Risco preto no encaixe das ruas | Era a beirada em pé da peça do cruzamento. Virou uma emenda inclinada da cor da rua | Pronto |
-| A5 | Gente a pé atravessa a rotatória pelo meio | Visto nas fotos do teste, em duas rotatórias | Aberto |
+| A5 | Gente a pé atravessa a rotatória pelo meio | Quem anda na calçada seguia a rua em linha reta, por dentro da roda. Agora contorna pela calçada e segue pela rua seguinte; onde não há calçada, dá meia-volta | Pronto |
 | A6 | Outros defeitos que aparecerem no teste do jogo | O dono do jogo está testando | Aberto |
 
 ## 2. O que vamos adicionar
