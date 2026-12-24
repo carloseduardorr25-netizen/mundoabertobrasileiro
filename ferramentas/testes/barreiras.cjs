@@ -1,6 +1,7 @@
 // Barreiras invisíveis: dirige um veículo de verdade por todos os caminhos dos cruzamentos dados e mostra onde ele
 // parou e em que encostou. Muro, poste e carro estacionado são de verdade; "chao" ou tipo 6 (calçada) não deviam segurar.
 // uso: SEG=60 C=0,0,18,21,44 node barreiras.cjs bombeiros [primeiro]   (C = x,z e os cruzamentos; sem eles, todos)
+// TRANSITO=1: com os carros da rua andando; só conta como erro parar por causa de um carro que não está na frente.
 const { chromium } = require('playwright');
 const [, , id = 'bombeiros', ini = '0'] = process.argv;
 (async () => {
@@ -9,22 +10,28 @@ const [, , id = 'bombeiros', ini = '0'] = process.argv;
   await page.goto(process.env.URL_JOGO || 'http://localhost:4173/');
   await page.waitForFunction(() => window.__game && document.getElementById('hud-overlay'), null, { timeout: 90000 });
   await page.click('#hud-overlay', { timeout: 60000 });
-  const total = await page.evaluate((c) => {
+  const total = await page.evaluate(([c, transito]) => {
     window.requestAnimationFrame = () => 0;
     const g = window.__game;
     const { nos } = g.city.rede;
-    for (const k of g.traffic.cars) k.corpo.setEnabled(false);
+    if (!transito) for (const k of g.traffic.cars) k.corpo.setEnabled(false);
     const [x, z, ...ids] = c.length ? c : [0, 0];
     window.NOS = (ids.length ? ids.map((i) => nos[i]) : nos.filter((n) => n.bracos.length > 1)).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
     return window.NOS.length;
-  }, (process.env.C ?? '').split(',').filter(Boolean).map(Number));
+  }, [(process.env.C ?? '').split(',').filter(Boolean).map(Number), !!process.env.TRANSITO]);
   const t0 = Date.now();
   let [i, passos, noChao] = [+ini, 0, 0];
   for (; i < total && Date.now() - t0 < +(process.env.SEG ?? 60) * 1000; i++) {
-    const r = await page.evaluate(([i, id]) => {
+    const r = await page.evaluate(([i, id, transito]) => {
       const g = window.__game, rede = g.city.rede, no = window.NOS[i], W = g.physics.world, V = g.player.position.constructor;
       g.city.update(no.x, no.z, 2);
       g.city.prime(no.x, no.z, 10);
+      if (transito) {
+        const cam = g.traffic.camera;
+        cam.position.set(no.x, g.cityData.heightAt(no.x, no.z) + 3, no.z);
+        cam.updateMatrixWorld();
+        for (let k = 0; k < 60; k++) g.traffic.update(1 / 30);
+      }
       W.step();
       const v = g.garage.list.find((q) => q.id === id);
       const nada = { move: () => ({ x: 0, y: 0 }), isDown: () => false, wasPressed: () => false };
@@ -50,6 +57,17 @@ const [, , id = 'bombeiros', ini = '0'] = process.argv;
           if (k >= pts.length - 3) break;
           const h = Math.atan2(pts[k][0] - q.x, pts[k][1] - q.z) - v.heading;
           v.heading += Math.max(-0.06, Math.min(0.06, Math.atan2(Math.sin(h), Math.cos(h))));
+          // (com trânsito, segue a fila: só anda quando não há ninguém na frente)
+          const h0 = v.heading;
+          const livre = !transito || !g.traffic.corpos.some((b) => {
+            if (b.dono === v) return false;
+            const [dx, dz] = [b.x - q.x, b.z - q.z];
+            const s = dx * Math.sin(h0) + dz * Math.cos(h0);
+            return s > 0 && s < v.spec.half[2] + b.r + 3 && Math.abs(dx * Math.cos(h0) - dz * Math.sin(h0)) < v.spec.half[0] + b.r + 0.3;
+          });
+          v.driven = transito;
+          if (transito) g.traffic.update(1 / 60);
+          if (!livre) { v.speed = 0; continue; }
           v.speed = vel;
           v.step(1 / 60, nada, 1);
           v.body.setTranslation(v.body.nextTranslation(), true);
@@ -60,22 +78,22 @@ const [, , id = 'bombeiros', ini = '0'] = process.argv;
           const em = [];
           for (let m = 0; m < v.controller.numComputedCollisions(); m++) {
             const { collider } = v.controller.computedCollision(m);
-            em.push(collider.handle === g.city.heightfield.handle ? 'chao' : collider.shape.type);
+            em.push(collider.handle === g.city.heightfield.handle ? 'chao' : collider.parent()?.isKinematic() ? 'transito' : collider.shape.type);
           }
           R.presos.push({ no: no.id, de: T.via.id, para: U.via.id, x: +q.x.toFixed(1), z: +q.z.toFixed(1), em });
           break;
         }
       }
       return R;
-    }, [i, id]);
+    }, [i, id, !!process.env.TRANSITO]);
     passos += r.passos;
     for (const q of r.presos) {
       console.log(JSON.stringify(q));
-      if (q.em.length && q.em.every((t) => t === 'chao' || t === 6)) noChao++;
+      if (q.em.length && q.em.every((t) => t === 'chao' || t === 6 || t === 'transito')) noChao++;
     }
   }
   console.log(`${id}: cruzamentos ${ini} a ${i - 1} de ${total}, ${passos} passos`);
-  console.log(noChao ? `FALHOU: ${noChao} presos no próprio chão` : 'tudo certo');
+  console.log(noChao ? `FALHOU: ${noChao} presos sem obstáculo` : 'tudo certo');
   await browser.close();
   process.exit(noChao ? 1 : 0);
 })().catch((e) => { console.log('FALHOU', e.message); process.exit(1); });
