@@ -377,7 +377,7 @@ P.update(DT, { move: () => ({ x: 0, y: 1, run: true }), justPressed: () => false
       const calma = () => { N.paz = 1e9; N.rita.dia = g.clock.day; };
       const poe = (x, z) => { P.standUp(); P.teleport(T.p.em(x, 0.97, z)); T.anda(0.3); };
       // um dia novo, numa hora boa para este passo
-      const dia = (h = 12.1) => { if (E.planta) T.sai(); T.hora(1 + ((g.clock.weekday ?? 0) % 5), h); T.entra(); g.physics.step(); calma(); E.desde = g.clock.minutes; T.anda(0.4); };
+      const dia = (h = 12.1) => { if (E.planta) T.sai(); T.hora(1 + ((g.clock.weekday ?? 0) % 5), h); T.entra(); g.physics.step(); calma(); E.desde = g.clock.minutes; T.anda(2.4); }; // (a porta segura uns 2 segundos)
       dia();
       const roda = (quer) => {
         const seg = [];
@@ -396,7 +396,7 @@ P.update(DT, { move: () => ({ x: 0, y: 1, run: true }), justPressed: () => false
           if (!/Hist/.test(document.querySelector('.da-escola')?.textContent)) o.erro ||= `faixa não avisa ${c + 1}.${H.passo}`;
           const antes = `${H.cap}.${H.passo}.${H.pontos.size}`;
           const nome = T.usa(p.t === 'cena' ? 'Ver o que' : p.t === 'faz' ? p.acao : p.pontos[H.maisPerto(p)].acao, 2.3);
-          if (!nome) { o.erro ||= `sem botão em ${c + 1}.${H.passo}`; break; }
+          if (!nome) { o.erro ||= `sem botão em ${c + 1}.${H.passo} (${[!!H.valendo, H.jogando, g.escolha.isOpen, !!N.jogando, !!N.fugindo, !!E.daTarde.jogando, E.placar.aberto, E.lousa.aberta, !!P.anchor, H.noPortao.length, H.lugar.pos.y > -400, g.clock.timeText(), E.ala]})`; break; }
           const m0 = g.clock.minutes;
           if (p.t === 'cena') { const q = T.conversa(quer); seg.push(`${c + 1}:${q.falas.length}f${q.perguntas}p`); if (!q.acabou) { o.erro ||= `cena ${c + 1}.${H.passo} não acabou`; break; } } else if (p.t === 'faz') { T.responde(true); T.anda(1); }
           if (c + 1 < 12 && g.clock.minutes - m0 > 1) o.erro ||= `o tempo andou na cena ${c + 1}`;
@@ -722,7 +722,7 @@ P.update(DT, { move: () => ({ x: 0, y: 1, run: true }), justPressed: () => false
       roda(() => E.planta, 40);
       o.chegou = !!E.planta; o.as = g.clock.timeText(); T.p = E.planta;
       o.ala = E.ala; o.turma = [...E.turma.gente.values()].filter((f) => f.g.turma && Math.hypot(f.x + 10.6, f.z - 8) < 4).length;
-      T.anda(1); B.update(0.05); o.noPatio = !!B.noPatio; o.sala = T.senta('sala2');
+      T.ate(() => E.historia.tela.aberta, 6); o.conversa = T.conversa(); T.anda(0.3); B.update(0.05); o.noPatio = !!B.noPatio; o.sala = T.senta('sala2');
       T.ate(() => E.hoje[0], 60); o.presente = E.hoje[0];
       T.hora(1, 16.1); T.anda(0.3); B.update(0.05); B.noPatio.grupo.visible = true;
       o.volta = B.noPatioFaz()[0]?.label; B.noPatioFaz()[0]?.run();
@@ -735,6 +735,7 @@ P.update(DT, { move: () => ({ x: 0, y: 1, run: true }), justPressed: () => false
     confere('sobe e o jogo sabe onde guardar', r.dentro && r.salva);
     confere('chega na escola às 8:00, no pátio da frente', r.chegou && r.as === '08:00' && r.ala === 'frente', `${r.as} ${r.ala}`);
     confere('desce com outros alunos', r.turma >= 4, String(r.turma));
+    confere('conversa no banco do ônibus, com o relógio parado', r.conversa.falas.length > 3 && r.conversa.acabou, `${r.conversa.falas.length} falas`);
     confere('dá tempo de chegar na aula', r.presente === 'p', r.presente);
     confere('de tarde leva para casa', r.volta === 'Voltar para casa no ônibus' && r.emCasa, r.volta);
   }
