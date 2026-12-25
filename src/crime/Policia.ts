@@ -594,23 +594,32 @@ export class Policia {
       else {
         o.some = 0;
         let onde: { x: number; z: number } = this.visto ? eu : ultimo;
-        let chega = 0.75;
+        let chega = 0.95;
         const c = eu.dirige;
+        // o mais perto vai direto; os outros cercam pelos lados, sem ficar um dentro do outro
+        const i = this.oficiais.filter((w) => !w.volta && w !== o && (w.q.longe(onde) < q.longe(onde) || (w.q.longe(onde) === q.longe(onde) && w.q.x < q.x))).length;
+        if (i && !c && q.longe(onde) < 6) {
+          const p = this.oficiais.find((w) => !w.volta && w !== o)!.q;
+          const a = Math.atan2(p.x - onde.x, p.z - onde.z) + (i % 2 ? 1.9 : -1.9);
+          onde = { x: onde.x + Math.sin(a) * 1.15, z: onde.z + Math.cos(a) * 1.15 };
+          chega = 0.25;
+        }
         if (c && this.visto) {
           // a porta do motorista (a pé ele não atravessa o carro)
           const l = c.left();
           const f = c.forward();
           const s = (q.x - eu.x) * l.x + (q.z - eu.z) * l.z >= 0 ? 1 : -1;
           const k = c.spec.half[0] + 0.55;
-          onde = { x: eu.x + l.x * k * s + f.x * c.spec.seat.z, z: eu.z + l.z * k * s + f.z * c.spec.seat.z };
+          const g = c.spec.seat.z + i * 0.85;
+          onde = { x: eu.x + l.x * k * s + f.x * g, z: eu.z + l.z * k * s + f.z * g };
           chega = 0.4;
         }
         // (corre quase tanto quanto quem joga; quem se cansa é pego)
         const d = q.vai(onde, d3(q, onde) > 4 ? 5.55 : 4.9, chega);
         if (d < chega + 0.1) q.olhaPara(eu);
-        const alcanca = this.visto && !eu.some && Math.abs(q.y - eu.y) < 1.3 && (c ? d < 0.75 && vEu < 2.2 : longe < 1.15);
+        const alcanca = this.visto && !eu.some && Math.abs(q.y - eu.y) < 1.3 && (c ? d < 0.75 && vEu < 2.2 : longe < 1.35);
         o.segura = alcanca ? o.segura + dt : Math.max(0, o.segura - dt * 2);
-        q.a.base = d < 1.6 ? 'aponta' : 'parado';
+        q.a.base = longe < 2 ? 'aponta' : 'parado';
         if (o.segura > (c ? 0.9 : 0.45)) pegou = o;
       }
       q.update(dt);
