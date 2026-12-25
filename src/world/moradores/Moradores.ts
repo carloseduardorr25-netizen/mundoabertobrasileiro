@@ -51,6 +51,8 @@ interface Pessoa {
   chaoEm: number;
   chao: number;
   conversou: number;
+  /** Segundos de susto que faltam: corre para longe. */
+  medo: number;
   cadeira: number | null;
   longe: number;
 }
@@ -155,6 +157,19 @@ export class Moradores {
   /** Para os testes: quem está na rua. */
   get lista(): readonly Pessoa[] {
     return this.gente;
+  }
+
+  /** Confusão neste lugar: quem está em pé por perto corre para longe. */
+  assusta(x: number, z: number, raio: number): void {
+    const Q = { x: 0, z: 0, dx: 0, dz: 0 };
+    for (const p of this.gente) {
+      if (p.modo === 'sentado' || p.modo === 'solto' || p.roda || Math.hypot(p.x - x, p.z - z) > raio) continue;
+      p.modo = 'anda';
+      p.medo = 5 + Math.random() * 4;
+      p.espera = 0;
+      this.em(p.via, p.s, 0, Q);
+      p.dir = (p.x - x) * Q.dx + (p.z - z) * Q.dz > 0 ? 1 : -1;
+    }
   }
 
   // ------------------------------------------------------------ quem aparece
@@ -352,7 +367,7 @@ export class Moradores {
     if (vaga === null) return null;
     const y = this.m.city.data.pisoEm(p.x, p.z);
     const q: Pessoa = {
-      vaga, visual, dir: 1, fora: 0, foraAlvo: 0, roda: null, v: 1.2, y, fase: Math.random(), espera: 0, travado: 0, paciencia: 0, atento: Math.random(), naPista: false, chaoEm: 0, chao: y, conversou: 0, cadeira: null, longe: 1e9, tx: p.x, tz: p.z, ...p,
+      vaga, visual, dir: 1, fora: 0, foraAlvo: 0, roda: null, v: 1.2, y, fase: Math.random(), espera: 0, travado: 0, paciencia: 0, atento: Math.random(), naPista: false, chaoEm: 0, chao: y, conversou: 0, medo: 0, cadeira: null, longe: 1e9, tx: p.x, tz: p.z, ...p,
     };
     this.gente.push(q);
     return q;
@@ -539,7 +554,7 @@ export class Moradores {
         }
       } else if (p.travado) p.travado = Math.max(0, p.travado - 0.5);
     }
-    let vel = p.travado > 3 ? 0.35 : p.v;
+    let vel = p.medo > 0 ? 4.3 : p.travado > 3 ? 0.35 : p.v;
     if (p.naPista) vel = Math.max(vel, 1.5);
     const s = p.s + p.dir * vel * dt;
     if (s < 0.6 || s > fim - 0.6 || this.naPonte(v, s)) {
@@ -553,7 +568,7 @@ export class Moradores {
     p.z = Q.z;
     this.vira(p, Math.atan2(Q.dx * p.dir, Q.dz * p.dir), dt * 6);
     this.chegaNaRoda(p);
-    const corre = visual.quem === 'corrida' && vel > 2;
+    const corre = (visual.quem === 'corrida' || p.medo > 0) && vel > 2;
     p.fase += (vel * dt) / (PASSADA[corre ? 'corre' : 'anda'] * visual.tamanho);
     return corre ? 'corre' : 'anda';
   }
@@ -702,6 +717,7 @@ export class Moradores {
     ordem.forEach(({ p, d }, i) => {
       let mov: Movimento = 'parado';
       const visual = VISUAIS[p.visual];
+      p.medo = Math.max(0, p.medo - dt);
       const de = Math.hypot(p.x - eu.x, p.z - eu.z);
       if (p.modo === 'anda' || p.modo === 'solto') {
         mov = p.modo === 'anda' ? this.anda(p, dt) : this.passeia(p, dt);

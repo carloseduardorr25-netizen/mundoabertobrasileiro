@@ -924,7 +924,7 @@ const delegacia: Tipo = {
     const { W, D } = p.o;
     p.movel(-1.2, -4.2, 0, [4.0, 1.1, 0.6], () => { recepcao(m, 4.0, '#3a4a5a', '#d9dde2'); m.em(-1.0, 0, 0, PI, () => computador(m, TELA.mesa, 0.77, null)); });
     const quem = dono(p, -0.8, -4.95, FARDA('#5a6a7a', '#1d1d1f'));
-    fala(p, -0.9, -3.7, () => (quem.aqui ? [{ label: 'Pedir informação', run: () => p.ctx.hud.toast(`${p.s.dono}: "${sorteia(['De noite, prefere a avenida: tem luz e tem viatura.', 'Se te levarem alguma coisa, vem aqui e faz o BO.', 'No morro tá tranquilo. Mas anda ligado.', 'Achou documento na rua? Entrega aqui.'])}"`, 5) }] : []));
+    fala(p, -0.9, -3.7, () => (quem.aqui ? [{ label: 'Pedir informação', run: () => p.ctx.hud.toast(`${p.s.dono}: "${sorteia(['De noite, prefere a avenida: tem luz e tem viatura.', 'Se te levarem alguma coisa, vem aqui e faz o BO.', 'No morro tá tranquilo. Mas anda ligado.', 'Achou documento na rua? Entrega aqui.'])}"`, 5) }, ...(p.ctx.crime?.noBalcao() ?? [])] : []));
     for (const [x, z] of [[-3.0, -7.0], [0.2, -7.0]]) { p.movel(x, z, 0, [1.4, 0.76, 0.7], () => { escrivaninha(m, 1.4, '#a8875a'); m.em(0.3, 0, 0, PI, () => computador(m, TELA.mesa, 0.755, null)); }); p.poe(x, z - 0.75, 0, () => cadeiraGiratoria(m, '#2a2d33')); }
     p.pessoa(() => ({ skin: '#8a5a3b', hair: '#1a1410', mustache: true, outfit: { name: 'escrivão', shirt: '#cfd8e0', stripe: '#3a4a5a', shorts: '#2a2f38', cap: null, estampa: 'botoes', sandal: '#1d1d1d', calca: true } }), -3.0, -7.75, 0, 'digita', 0.47);
     // cela vazia no canto

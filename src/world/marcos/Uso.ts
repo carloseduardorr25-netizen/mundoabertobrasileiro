@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Crime } from '../../crime/Crime';
 import { seat, type PropCtx } from '../../interaction/props';
 import type { Action } from '../../interaction/Interaction';
 import type { MapServico } from '../../ui/BigMap';
@@ -47,7 +48,7 @@ export class Marcos {
   private sino: THREE.Vector3;
 
   constructor(
-    private ctx: PropCtx,
+    private ctx: PropCtx & { crime?: Crime },
     private m: MundoDosMarcos,
   ) {
     const mat = new THREE.MeshLambertMaterial({ map: folha(contaDegraus(m.data)) });
@@ -190,7 +191,7 @@ export class Marcos {
       'Quem compra peça nova é rico. Pobre compra de mim.',
       'Se achar um rádio que preste no monte, é meu!',
       'Cuidado com os ferros, menino. E com o cachorro... quando ele acordar.',
-    ]);
+    ], () => ctx.crime?.doBiu() ?? []);
     const [mu, mv] = DO_FERRO.monte;
     this.ponto('Monte de sucata', V3(C.x + mu - 5.2, y + 1, C.z + mv - 1.8), 2.4, () => {
       if (!this.biuTa()) return [];

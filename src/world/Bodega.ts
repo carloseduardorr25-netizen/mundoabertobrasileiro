@@ -306,7 +306,8 @@ export function buildBodega(ctx: ShopCtx, cx: number): Storefront {
   };
   const fiadoBlock = () => {
     const since = overdue();
-    if (since === null) return null;
+    const fama = (ctx as { crime?: { semFiado: string } }).crime?.semFiado;
+    if (since === null) return fama ? `Seu Zé: ${fama}` : null;
     return `Seu Zé: "Macho, tu tá devendo desde ${ctx.clock.dateOf(since)}. Paga primeiro, visse?"`;
   };
   const hello = () => {

@@ -30,7 +30,7 @@ export interface Aviso {
  * vencer. A lista completa está na tela de pausa.
  */
 export class Hud {
-  private el: Record<'zone' | 'debug' | 'prompt' | 'toast' | 'fade' | 'clock' | 'money' | 'avisos' | 'work' | 'needs' | 'vehicle' | 'ponto', HTMLElement>;
+  private el: Record<'zone' | 'debug' | 'prompt' | 'toast' | 'fade' | 'clock' | 'money' | 'avisos' | 'work' | 'needs' | 'vehicle' | 'ponto' | 'procurado', HTMLElement>;
   private toastTimer = 0;
   private lastPrompt = '';
 
@@ -44,6 +44,7 @@ export class Hud {
       <div class="hud hud-top-right">
         <div class="clock" id="hud-clock"></div>
         <div class="money" id="hud-money"></div>
+        <div class="procurado" id="hud-procurado" hidden></div>
         <div class="avisos" id="hud-avisos"></div>
       </div>
       <div class="hud hud-ponto" id="hud-ponto"><i></i><span></span></div>
@@ -57,13 +58,25 @@ export class Hud {
     const e = (id: string) => document.getElementById(`hud-${id}`)!;
     this.el = {
       zone: e('zone'), debug: e('debug'), prompt: e('prompt'), toast: e('toast'), fade: e('fade'), clock: e('clock'), money: e('money'), avisos: e('avisos'), work: e('work'),
-      needs: e('needs'), vehicle: e('vehicle'), ponto: e('ponto'),
+      needs: e('needs'), vehicle: e('vehicle'), ponto: e('ponto'), procurado: e('procurado'),
     };
   }
 
   setClock(time: string, fast: boolean): void {
     const t = fast ? `${time} »` : time;
     if (this.el.clock.textContent !== t) this.el.clock.textContent = t;
+  }
+
+  /** Estrelas de procurado (0 esconde); `some`: a polícia perdeu de vista, elas piscam. */
+  setProcurado(n: number, some: boolean): void {
+    const q = this.el.procurado;
+    const chave = `${n}${some}`;
+    if (q.dataset.n === chave) return;
+    q.dataset.n = chave;
+    q.hidden = !n;
+    q.classList.toggle('some', some);
+    q.setAttribute('aria-label', `Procurado pela polícia: ${n} de 5 estrelas`);
+    q.innerHTML = [1, 2, 3, 4, 5].map((i) => `<svg viewBox="0 0 24 24" class="${i <= n ? 'cheia' : ''}"><path d="M12 2.6l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.4l-5.9 3.3 1.3-6.6L2.5 9.5l6.6-.8z"/></svg>`).join('');
   }
 
   /** Dinheiro no bolso. */

@@ -214,6 +214,8 @@ export class EmpregoMercado {
   }
 
   private pede(loja: Loja): void {
+    const naoDa = this.ctx.crime?.semEmprego;
+    if (naoDa) return this.ctx.hud.toast(`${loja.gerente.nome}: ${naoDa}`, 6);
     this.loja = loja;
     this.abreMouse();
     this.placar.abre(

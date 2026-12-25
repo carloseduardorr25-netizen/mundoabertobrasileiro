@@ -30,7 +30,7 @@ export class Atleta {
   gesto: Gesto = '';
   gt = 0;
   /** Posição de espera: jogo de bola, guarda de luta, bola nas mãos, nado... */
-  base: 'pronto' | 'guarda' | 'bola' | 'bate' | 'nada' | 'mergulha' | 'boia' | 'senta' | 'parado' | 'tonto' | 'puxa' | 'pendura' | 'aponta' | 'mexe' | 'carteira' | 'agachado' | 'fala' | 'cruza' | 'cabisbaixo' | 'maos' | 'abraca' | 'le' | 'banco' = 'pronto';
+  base: 'pronto' | 'guarda' | 'bola' | 'bate' | 'nada' | 'mergulha' | 'boia' | 'senta' | 'parado' | 'tonto' | 'puxa' | 'pendura' | 'aponta' | 'mexe' | 'carteira' | 'agachado' | 'fala' | 'cruza' | 'cabisbaixo' | 'maos' | 'abraca' | 'le' | 'banco' | 'rende' = 'pronto';
   inclina = 0;
   /** Altura de onde pisa (bloco de saída, água, arquibancada). */
   chao = 0;
@@ -66,9 +66,10 @@ export class Atleta {
   longe(b: { u: number; w: number }): number {
     return Math.hypot(b.u - this.u, b.w - this.w);
   }
-  faz(g: Gesto): void {
+  /** Começa um gesto (`desde`: já com este tempo passado). */
+  faz(g: Gesto, desde = 0): void {
     this.gesto = g;
-    this.gt = 0;
+    this.gt = desde;
   }
   get livre(): boolean {
     return !this.gesto;
@@ -87,7 +88,7 @@ export class Atleta {
     this.w += this.vw * dt;
     const v = Math.hypot(this.vu, this.vw);
     this.andou += v * dt;
-    const alvo = v > 0.5 && this.base !== 'guarda' ? Math.atan2(this.vu, this.vw) : this.olha;
+    const alvo = v > 0.5 && this.base !== 'guarda' && this.base !== 'rende' ? Math.atan2(this.vu, this.vw) : this.olha;
     if (alvo !== null) this.yaw += vira(alvo - this.yaw) * Math.min(1, dt * 11);
     this.y = this.chao + (PULO[this.gesto] ?? 0) * onda(this.gt / DURA[this.gesto] || 0) * (this.gesto === 'festeja' ? Math.abs(Math.sin(this.gt * 9)) : 1);
   }
@@ -151,6 +152,15 @@ export class Atleta {
         m.legR.rotation.x = r;
         m.kneeR.rotation.x = jr;
       };
+      if (!g && this.base === 'rende') {
+        // mãos para cima, tremendo (parado ou andando de costas)
+        const f = Math.sin(t * 17) * 0.03;
+        bracos(-2.5 + f, -2.5 - f, -0.75);
+        m.armL.rotation.z = 0.35;
+        m.armR.rotation.z = -0.35;
+        if (!correndo) pernas(-0.1, 0.22, -0.1, 0.22);
+        m.head.rotation.x = 0.12;
+      }
       if (!g && !correndo) {
         if (this.base === 'pronto') {
           bracos(-0.45, -0.45, -0.85);

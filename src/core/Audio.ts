@@ -58,6 +58,11 @@ const NOTAS: Record<string, [number, number, number, number, OscillatorType][]> 
   gaveta: [[1320, 0, 0.35, 0.12, 'triangle'], [1980, 0.07, 0.5, 0.12, 'triangle'], [120, 0, 0.12, 0.2, 'sine']],
   erro: [[220, 0, 0.16, 0.12, 'square'], [165, 0.15, 0.24, 0.12, 'square']],
   estrela: [[660, 0, 0.22, 0.12, 'triangle'], [880, 0.11, 0.22, 0.12, 'triangle'], [1320, 0.22, 0.5, 0.13, 'triangle']],
+  // a pancada e os cacos caindo; o cotovelo no vidro que não quebrou; duas notas do alarme; o apito do guarda
+  vidro: [[95, 0, 0.12, 0.35, 'sine'], [4100, 0, 0.09, 0.13, 'sawtooth'], [5300, 0.02, 0.12, 0.1, 'square'], [3700, 0.05, 0.2, 0.09, 'triangle'], [6200, 0.1, 0.16, 0.06, 'square'], [4700, 0.17, 0.2, 0.06, 'triangle'], [5600, 0.27, 0.16, 0.04, 'triangle'], [6900, 0.36, 0.14, 0.03, 'triangle']],
+  pancada: [[110, 0, 0.13, 0.35, 'sine'], [260, 0, 0.05, 0.1, 'square'], [1900, 0, 0.05, 0.04, 'triangle']],
+  alarme: [[880, 0, 0.24, 0.13, 'square'], [660, 0.25, 0.24, 0.13, 'square']],
+  apito: [[2350, 0, 0.14, 0.14, 'square'], [2450, 0.16, 0.5, 0.14, 'square']],
 };
 
 export class AudioManager {
@@ -107,6 +112,19 @@ export class AudioManager {
     this.engines.push(e);
     if (this.ctx) this.startEngine(e);
     return e;
+  }
+
+  /** O veículo deixou de existir: o som dele também. */
+  cala(...sons: (EngineSound | SomDeSirene | null)[]): void {
+    for (const s of sons) {
+      if (!s) continue;
+      s.on = false;
+      s.gain?.disconnect();
+      if (s instanceof EngineSound) {
+        for (const o of [s.osc, s.osc2]) o?.stop();
+        this.engines.splice(this.engines.indexOf(s), 1);
+      } else this.sirenes.splice(this.sirenes.indexOf(s), 1);
+    }
   }
 
   /** Sirene que acompanha um veículo. */
@@ -179,10 +197,10 @@ export class AudioManager {
   }
 
   /** Som curto. */
-  oneShot(kind: 'click' | 'flush' | 'door' | 'ignite' | 'drink' | 'horn' | 'horn2' | 'horn3' | 'bell' | 'sirene' | 'bump' | 'sino' | 'bip' | 'moeda' | 'gaveta' | 'erro' | 'estrela', pos: THREE.Vector3): void {
+  oneShot(kind: 'click' | 'flush' | 'door' | 'ignite' | 'drink' | 'horn' | 'horn2' | 'horn3' | 'bell' | 'sirene' | 'bump' | 'sino' | 'bip' | 'moeda' | 'gaveta' | 'erro' | 'estrela' | 'vidro' | 'pancada' | 'alarme' | 'apito', pos: THREE.Vector3): void {
     if (!this.ctx) return;
     const ctx = this.ctx;
-    const att = this.attenuation(pos, kind === 'sino' || kind === 'sirene' ? 170 : kind.startsWith('horn') ? 45 : 14);
+    const att = this.attenuation(pos, kind === 'sino' || kind === 'sirene' ? 170 : kind === 'alarme' ? 70 : kind === 'vidro' || kind === 'apito' || kind.startsWith('horn') ? 45 : 14);
     if (att <= 0) return;
     const t = ctx.currentTime;
     const g = ctx.createGain();

@@ -1,3 +1,4 @@
+import type { Crime } from '../../crime/Crime';
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Cena, type Action, type Interactable, type Interactions } from '../../interaction/Interaction';
@@ -39,6 +40,8 @@ export interface CtxServico extends LojaCtx {
   sair?: (texto: string) => void;
   /** A vida de estudante no Liceu. */
   escola?: Escola;
+  /** Polícia, ficha e fama no bairro. */
+  crime?: Crime;
 }
 
 type Faixas = { ate?: number; mat: Material; cor: Cor }[];

@@ -13,6 +13,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 .hud-top-right { top: 12px; right: var(--borda-d); text-align: right; line-height: 1.1; }
 .clock { font-size: 20px; font-variant-numeric: tabular-nums; opacity: .9; }
 .money { font-size: 27px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.procurado { display: flex; justify-content: flex-end; gap: 1px; margin-top: 5px; }
+.procurado[hidden] { display: none; }
+.procurado svg { width: 21px; height: 21px; fill: rgba(0, 0, 0, .42); stroke: rgba(255, 255, 255, .5); stroke-width: 1.2; }
+.procurado .cheia { fill: #ffc72e; stroke: #5c3c00; }
+.procurado.some .cheia { animation: procurado 1s steps(2, jump-none) infinite; }
+@keyframes procurado { from { opacity: 1; } to { opacity: .25; } }
 .avisos { display: grid; justify-items: end; gap: 4px; margin-top: 6px; }
 .aviso { padding: 2px 8px 3px; border-radius: 6px; background: rgba(12,14,16,.5); font-size: 15px; }
 .aviso.grave { background: rgba(150,28,18,.72); }

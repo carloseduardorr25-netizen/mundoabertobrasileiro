@@ -111,8 +111,10 @@ export class Cena implements CenaDoCorpo {
     readonly volta: boolean,
     /** Onde o jogador está agora (pés) e para onde olha: ele vai andando até o começo do roteiro. */
     vindo: { pes: THREE.Vector3; rumo: number } | null = null,
+    /** Começa o roteiro já nesta hora (a porta já estava aberta). */
+    desde = 0,
   ) {
-    this.t = volta ? r.dura : 0;
+    this.t = volta ? r.dura : desde;
     this.fim = r.de;
     if (vindo) {
       const d = vindo.pes.distanceTo(r.de);
@@ -140,6 +142,17 @@ export class Cena implements CenaDoCorpo {
     return { sons: sons.filter((q) => q !== null), acabou: volta ? this.t <= 0 : this.t >= r.dura };
   }
 
+  /** Hora do roteiro agora (só anda depois de chegar ao lado do veículo). */
+  get hora(): number {
+    return this.anda ? -1 : this.t;
+  }
+  /** Chão embaixo do quadril e para onde o corpo olha agora. */
+  chao(): THREE.Vector3 {
+    return this.quadril.clone().setY(this.quadril.y - SENTADO);
+  }
+  get olhaAgora(): number {
+    return this.palco.rumo + valor(this.r.rumo, this.t);
+  }
   get porta(): number {
     return valor(this.r.porta, this.t);
   }
@@ -281,6 +294,85 @@ export function entraNoCarro(p: Palco, s: 1 | -1, q: Portas): Roteiro {
     porta: [[0.26, 0], [0.86, 1], [1.72, 1], [2.12, 0]],
     sons: [[0.26, 'click', 'door'], [2.1, 'door', 'click']],
     de: p.piso(ax * s, az),
+  };
+}
+
+/** Hora em que a porta já está aberta e a pessoa, do lado do banco (nas motos ela já chega assim). */
+export const PORTA_ABERTA = { porta: 0.98, cabine: 1.05, moto: 0.02 } as const;
+/** Quanto dura o puxão. */
+export const PUXAO = 1.25;
+
+/**
+ * Tirar o motorista: o mesmo roteiro de entrar, com um puxão no meio. Com a porta aberta, a pessoa se estica,
+ * agarra quem está no banco, puxa para fora e só depois entra.
+ */
+export function comPuxao(p: Palco, r: Roteiro, t0: number): Roteiro {
+  const { x, y, z } = p.assento;
+  const t1 = t0 + PUXAO;
+  const no = (l: Trilha): Trilha => {
+    const fixo = lugar(l, t0, () => r.quadril[0][1]!());
+    const f: Onde = () => fixo.clone();
+    return [...l.filter(([t]) => t < t0 - 0.01), [t0, f], [t1, f], ...l.filter(([t]) => t > t0 + 0.01).map(([t, o]) => [t + PUXAO, o] as [number, Onde | null])];
+  };
+  const mao = (l: Trilha, dy: number, dz: number): Trilha => [
+    ...l.filter(([t]) => t < t0 - 0.25), [t0, null],
+    [t0 + 0.32, () => p.corpo(x + 0.17, y + 0.36 + dy, z + 0.1 + dz)], [t0 + 0.55, () => p.corpo(x + 0.17, y + 0.36 + dy, z + 0.1 + dz)],
+    [t0 + 0.95, () => p.corpo(x + 0.95, y + 0.12 + dy, z - 0.02 + dz)], [t1, null],
+    ...l.filter(([t]) => t > t0 + 0.3).map(([t, o]) => [t + PUXAO, o] as [number, Onde | null]),
+  ];
+  const num = (l: Valores | undefined, meio: Valores): Valores | undefined => {
+    if (!l) return undefined;
+    const v = valor(l, t0);
+    return [...l.filter(([t]) => t < t0 - 0.01), [t0, v], ...meio.map(([t, q]) => [t0 + t, v + q] as [number, number]), [t1, v], ...l.filter(([t]) => t > t0 + 0.01).map(([t, q]) => [t + PUXAO, q] as [number, number])];
+  };
+  // (o corpo vai para trás com o peso de quem é puxado)
+  const quadril = no(r.quadril);
+  const q0 = lugar(r.quadril, t0, () => r.quadril[0][1]!());
+  const atras = p.corpo(1, 0, 0).sub(p.corpo(0, 0, 0)).setY(0).normalize();
+  quadril.splice(quadril.findIndex(([t]) => t === t1), 0, [t0 + 0.4, () => q0.clone()], [t0 + 0.95, () => q0.clone().addScaledVector(atras, 0.22)]);
+  return {
+    ...r,
+    dura: r.dura + PUXAO,
+    quadril,
+    rumo: num(r.rumo, [[0.3, -1.3 - valor(r.rumo, t0)], [0.95, -1.3 - valor(r.rumo, t0)]])!,
+    junto: num(r.junto, [])!,
+    tronco: num(r.tronco, [[0.32, 0.5], [0.55, 0.42], [0.95, -0.2]])!,
+    lado: num(r.lado, []),
+    pes: [no(r.pes[0]), no(r.pes[1])],
+    pontas: r.pontas && [num(r.pontas[0], [])!, num(r.pontas[1], [])!],
+    maos: [mao(r.maos[0], 0.05, 0.1), mao(r.maos[1], 0.0, -0.1)],
+    porta: num(r.porta, []),
+    apoiado: num(r.apoiado, []),
+    sons: r.sons.map(([t, a, b]) => [t > t0 ? t + PUXAO : t, a, b]),
+  };
+}
+
+/** Quem estava dirigindo é arrancado do banco pelo lado esquerdo e cai sentado na rua, de frente para o veículo. */
+export function arrancado(p: Palco, meia: number, alto: number): Roteiro {
+  const f = dirigindo(p);
+  const { x, y, z } = p.assento;
+  const longe = Math.max(meia + 1.3, x + 1.45);
+  const chao = p.piso(longe, z - 0.12);
+  const c = (x: number, y: number, z: number): Onde => () => p.corpo(x, y, z);
+  const noChao = (dx: number, dy: number, dz: number): Onde => () => p.piso(longe + dx, z - 0.12 + dz).setY(chao.y + dy);
+  const cai: Onde = () => chao.clone().setY(chao.y + SENTADO - 0.69);
+  return {
+    dura: 1.2,
+    quadril: [[0, f.q], [0.12, c(x + 0.06, y + 0.04, z)], [0.4, c(Math.max(meia * 0.75, x + 0.35), y + 0.12, z - 0.02)], [0.7, c(meia + 0.6, y + 0.02 - alto * 0.3, z - 0.08)], [1.0, cai], [1.2, cai]],
+    rumo: [[0, 0], [0.2, -0.2], [0.7, -1.2], [1.0, -1.5]],
+    junto: [[0.2, 1], [0.75, 0]],
+    tronco: [[0, f.tronco], [0.35, 0.35], [0.75, -0.1], [1.05, -0.28]],
+    lado: [[0, 0], [0.35, -0.5], [0.8, 0]],
+    pes: [
+      [[0, f.pes[0]], [0.3, c(x + 0.1, y - 0.18, z + 0.5)], [0.62, c(meia + 0.1, y - 0.2, z + 0.35)], [1.0, noChao(-0.72, 0.1, 0.16)], [1.2, noChao(-0.74, 0.03, 0.16)]],
+      [[0, f.pes[1]], [0.42, c(x, y - 0.12, z + 0.5)], [0.74, c(meia + 0.02, y - 0.15, z + 0.25)], [1.05, noChao(-0.7, 0.14, -0.14)], [1.2, noChao(-0.74, 0.03, -0.14)]],
+    ],
+    maos: [
+      [[0, f.maos[0]], [0.25, f.maos[0]], [0.6, c(meia + 0.3, y + 0.35, z + 0.3)], [1.0, noChao(0.32, 0.06, 0.3)], [1.2, noChao(0.34, 0.04, 0.3)]],
+      [[0, f.maos[1]], [0.4, f.maos[1]], [0.72, c(meia, y + 0.3, z + 0.05)], [1.05, noChao(0.3, 0.06, -0.3)], [1.2, noChao(0.34, 0.04, -0.3)]],
+    ],
+    sons: [],
+    de: chao,
   };
 }
 

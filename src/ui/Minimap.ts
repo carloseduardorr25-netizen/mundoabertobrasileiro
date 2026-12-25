@@ -81,6 +81,8 @@ export class Minimap {
   /** Caminho das entregas pelas ruas, e as paradas numeradas dele. */
   rota: { x: number; z: number }[] | null = null;
   paradas: Parada[] = [];
+  /** Viaturas e policiais atrás de quem joga. */
+  policia: { x: number; z: number }[] = [];
   /** Tocar ou clicar no minimapa abre o mapa grande. */
   onOpen: (() => void) | null = null;
   private size = 0;
@@ -286,6 +288,21 @@ export class Minimap {
       g.fill();
       g.lineWidth = 2 * s;
       g.strokeStyle = '#ffffff';
+      g.stroke();
+    }
+
+    for (const p of this.policia) {
+      const u = ((p.x - x) * half) / this.radius;
+      const v = ((p.z - z) * half) / this.radius;
+      const [px, py] = [u * Math.cos(yaw) - v * Math.sin(yaw), u * Math.sin(yaw) + v * Math.cos(yaw)];
+      // (longe demais: fica na beirada, para mostrar de que lado vem)
+      const k = Math.min(1, (half - 8 * s) / Math.max(1, Math.hypot(px, py)));
+      g.beginPath();
+      g.arc(half + px * k, half + py * k, (k < 1 ? 3.6 : 5) * s, 0, Math.PI * 2);
+      g.fillStyle = Math.floor(performance.now() / 260) % 2 ? '#2f6bff' : '#8fb4ff';
+      g.fill();
+      g.lineWidth = 1.5 * s;
+      g.strokeStyle = '#0a1a3a';
       g.stroke();
     }
 

@@ -233,6 +233,8 @@ export class EmpregoCozinha {
   }
 
   private pede(p: Planta, coz: Cozinha): void {
+    const naoDa = this.ctx.crime?.semEmprego;
+    if (naoDa) return this.ctx.hud.toast(`${coz.chefe}: ${naoDa}`, 6);
     const def = CASA[coz.casa];
     this.coz = coz;
     this.abreMouse();

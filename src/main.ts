@@ -72,6 +72,7 @@ import { Luzinhas } from './world/natureza/Luzinhas';
 import { Longe } from './world/natureza/Longe';
 import { Mar } from './world/natureza/Mar';
 import { Praia } from './world/natureza/Praia';
+import { Crime } from './crime/Crime';
 import { Moradores } from './world/moradores/Moradores';
 import { AoAr } from './world/servicos/AoAr';
 import { noMapaGrande } from './world/servicos/noMapa';
@@ -232,7 +233,8 @@ async function start(): Promise<void> {
   salvo.parte('casa', household, { importante: true });
   const fita = new Locacao();
   salvo.parte('locadora', fita, { importante: true });
-  const anyPanel = () => panel.isOpen || bag.isOpen || escolha.isOpen || bigMap.isOpen;
+  let crime: Crime | undefined;
+  const anyPanel = () => panel.isOpen || bag.isOpen || escolha.isOpen || bigMap.isOpen || !!crime?.lendo;
   const ctx = {
     wallet,
     panel,
@@ -249,6 +251,10 @@ async function start(): Promise<void> {
     hud,
     clock,
     escolha,
+    /** (só existe depois que a cidade está montada) */
+    get crime() {
+      return crime;
+    },
     get player() {
       return player;
     },
@@ -479,6 +485,12 @@ async function start(): Promise<void> {
     },
   });
 
+  crime = new Crime(ctx, {
+    city, garage, transito: traffic, rotas: entregas.rotas, celular: touch, moradores, servicos: servicos.lista, interiores,
+    ocupado: () => !!onibus.carona || !!escolar.dentro || postos.filmando || oficinas.filmando || job.onDuty || mercado.trabalhando || entregas.trabalhando || cozinha.trabalhando || oficios.trabalhando,
+    pulou: () => (lastNeedMin = clock.minutes),
+  });
+
   bigMap.onibus = onibus.noMapa();
   bigMap.onMark = (m) => {
     minimap.mark = m;
@@ -544,6 +556,10 @@ async function start(): Promise<void> {
       hud.toast('Saia do veículo para voar.', 3);
       return;
     }
+    if (crime!.nivel) {
+      hud.toast('Com a polícia atrás de você não dá pra voar.', 3);
+      return;
+    }
     if (player.flying) {
       if (player.landing) {
         player.keepFlying();
@@ -560,6 +576,10 @@ async function start(): Promise<void> {
   // "Voar até aqui" no mapa: aparece voando lá em cima do ponto
   bigMap.onFlyTo = (x, z) => {
     bigMap.close();
+    if (crime!.nivel || crime!.preso) {
+      hud.toast(crime!.preso ? 'Preso não voa.' : 'Com a polícia atrás de você não dá pra voar.', 3);
+      return;
+    }
     if (garage.driving) {
       hud.toast('Saia do veículo para voar até lá.', 3);
       return;
@@ -595,6 +615,7 @@ async function start(): Promise<void> {
   };
   salvo.parte('mira', { guarda: () => ({ ligada: miraLigada }), volta: (d) => ligaMira(d.ligada === true) });
   salvo.parte('medidor', { guarda: () => ({ ligado: medidor.ligado }), volta: (d) => medidor.liga(d.ligado === true) });
+  salvo.parte('roubados', crime.carros, { lugar: true });
   salvo.parte('veiculos', garage, { lugar: true });
   salvo.parte('combustivel', garage.tanques);
   salvo.parte('desgaste', garage.desgaste);
@@ -645,6 +666,7 @@ async function start(): Promise<void> {
     },
     { lugar: true },
   );
+  salvo.parte('crime', crime, { importante: true });
   salvo.marcaInicio();
 
   /** Depois de mudar tudo de lugar: assenta no chão, com a pose certa. */
@@ -683,6 +705,7 @@ async function start(): Promise<void> {
       ...(luz ? [{ texto: maiuscula(luz), grave: /CORTADA|atrasada/.test(luz) }] : []),
       ...(fiado > 0 ? [{ texto: `Fiado: ${brl(fiado)}`, grave: false }] : []),
       ...(job.hired ? [{ texto: `Padaria: ${job.nextShiftText(clock).toLowerCase()}`, grave: false }] : []),
+      ...crime!.contas(),
     ];
   };
   const opcoes = () => ({ medidor: medidor.ligado, mira: miraLigada });
@@ -764,7 +787,7 @@ async function start(): Promise<void> {
   });
   window.addEventListener('pagehide', () => salva(true));
   /** Numa tela em que se escolhe com o mouse solto (tinta, caixa do supermercado). */
-  const escolhendo = () => oficinas.escolhendo || mercado.escolhendo || entregas.escolhendo || cozinha.escolhendo || oficios.escolhendo || escola.escolhendo;
+  const escolhendo = () => oficinas.escolhendo || mercado.escolhendo || entregas.escolhendo || cozinha.escolhendo || oficios.escolhendo || escola.escolhendo || crime!.escolhendo;
   let wasLocked = false;
   document.addEventListener('pointerlockchange', () => {
     if (input.pointerLocked) {
@@ -835,7 +858,7 @@ async function start(): Promise<void> {
     } else if (now - pausouEm > 400 && (input.justPressed('Escape') || (input.justPressed('Enter') && document.activeElement === document.body))) menu.confirma();
     const dt = parado ? 0 : real;
     // (numa cena de cinema os botões e o andar não valem)
-    input.mudo = postos.filmando || oficinas.filmando || mercado.escolhendo || entregas.escolhendo || cozinha.escolhendo || oficios.escolhendo || escola.escolhendo;
+    input.mudo = postos.filmando || oficinas.filmando || mercado.escolhendo || entregas.escolhendo || cozinha.escolhendo || oficios.escolhendo || escola.escolhendo || crime!.escolhendo;
 
     // ações (E / R ou botões de toque)
     // (com o painel de compra aberto o jogo não anda)
@@ -852,6 +875,8 @@ async function start(): Promise<void> {
       if (input.justPressed('KeyV')) toggleFly();
       if (input.justPressed('KeyM')) openMap();
       if (wasPanel && !touch && !anyPanel()) input.lockPointer(renderer.domElement);
+    } else if (crime!.lendo) {
+      if (['Escape', 'Enter', 'Space', 'KeyE'].some((k) => input.justPressed(k))) crime!.placar.tecla();
     } else if (input.justPressed('Escape') || (bag.isOpen && input.justPressed('KeyI')) || (bigMap.isOpen && input.justPressed('KeyM'))) {
       panel.close();
       bag.close();
@@ -976,6 +1001,9 @@ async function start(): Promise<void> {
     postos.update(anyPanel() ? 0 : dt, input);
     oficinas.update(anyPanel() ? 0 : dt, input, dayNight.daylight);
     moradores.update(anyPanel() ? 0 : dt, !interiores.dentro);
+    crime!.update(anyPanel() ? 0 : dt);
+    hud.setProcurado(crime!.estrelas.n, crime!.estrelas.some);
+    minimap.policia = crime!.nivel ? crime!.policia.noMapa : [];
     // pedalar cansa e dá sede; dar uma volta de carro distrai
     if (drv && Math.abs(drv.speed) > 1) {
       if (drv.pedala) {
@@ -1101,7 +1129,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, cachoeiras, serra, praia, mar, poeMira: ligaMira };
+  (window as unknown as { __game: unknown }).__game = { crime, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, cachoeiras, serra, praia, mar, poeMira: ligaMira };
 }
 
 start().catch((err) => {

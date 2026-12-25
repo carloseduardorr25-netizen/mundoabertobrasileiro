@@ -269,6 +269,8 @@ export class EmpregoOficios {
   }
 
   private pede(o: Oficio, l: Local): void {
+    const naoDa = this.ctx.crime?.semEmprego;
+    if (naoDa) return this.ctx.hud.toast(`${l.chefe}: ${naoDa}`, 6);
     const def = OFICIOS[o];
     this.placar.abre(
       {

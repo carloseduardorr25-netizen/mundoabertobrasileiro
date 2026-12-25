@@ -104,6 +104,12 @@ void main() {
   entra(s: Servico, porta: PortaDaRua): void {
     const { ctx } = this;
     if (ocupado() || this.dentro) return;
+    const nao = ctx.crime?.barra();
+    if (nao) {
+      ctx.audio.oneShot('door', new THREE.Vector3(porta.x, porta.y + 1, porta.z));
+      ctx.hud.toast(nao, 4);
+      return;
+    }
     if (!atende(s, ctx.clock)) {
       ctx.audio.oneShot('door', new THREE.Vector3(porta.x, porta.y + 1, porta.z));
       ctx.hud.toast(quandoAbre(s, ctx.clock), 4);
@@ -154,6 +160,14 @@ void main() {
     cam.snap();
     this.ctx.escola?.entrou(planta);
     this.tempo = performance.now() - t0;
+  }
+
+  /** Quem joga passa a olhar para `rumo` (0 = para a rua), com a câmera atrás. */
+  vira(rumo: number): void {
+    const { cam, player } = this.c;
+    player.facing = rumo;
+    cam.yaw = rumo + Math.PI;
+    cam.snap();
   }
 
   /** Sai pela porta por onde entrou. */

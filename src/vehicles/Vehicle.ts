@@ -12,7 +12,7 @@ import type { LuzesDosVeiculos } from './luzes';
 import { MODELOS, twoWheels, type Modelo, type Spec, type VehicleKind } from './catalogo';
 import { Cena, LUGAR, abreDeLado, abreTampa, entraNoBarco, entraNoCarro, entraNoOnibus, lugarDaPorta, lugarDoOnibus, montaNaBicicleta, montaNaMoto, montaNoJet, montaPorCima, sobeNaCabine, type Palco, type Roteiro } from './embarque';
 import { Feito, type NomeFeito } from './oficina';
-import { FECHADO, type Abre, type Estado } from './oficina/ficha';
+import { FECHADO, type Abre, type Estado, type Portas } from './oficina/ficha';
 import { TANQUES, type Tanque } from './oficina/tanque';
 import { Empurrao } from './Empurrao';
 import { Reboque } from './Reboque';
@@ -58,6 +58,7 @@ export interface VehicleOpts {
 export class Vehicle {
   readonly id: string;
   readonly modelo: Modelo;
+  readonly modeloId: NomeFeito;
   readonly kind: VehicleKind;
   readonly name: string;
   readonly spec: Spec;
@@ -139,6 +140,7 @@ export class Vehicle {
   ) {
     this.id = o.id;
     this.modelo = MODELOS[o.modelo];
+    this.modeloId = o.modelo;
     this.cor = this.corDeFabrica = o.color;
     this.tanque = TANQUES[o.modelo] ?? null;
     const { kind } = this.modelo;
@@ -227,6 +229,18 @@ export class Vehicle {
   /** Já no mundo: tudo no lugar. (Fora do construtor, porque barcos e helicóptero ainda completam o deles.) */
   pronto(): void {
     this.syncVisual(0);
+  }
+
+  /** Deixa de existir (foi vendido, apreendido): sai da rua, do som e da lista do que se usa. */
+  fim(): void {
+    const { ix, b, audio } = this.ctx;
+    for (const it of [this.item, ...this.itensDasTampas.map((q) => q.it)]) ix.tira(it);
+    this.group.removeFromParent();
+    this.feito.descarta();
+    audio.cala(this.engine, this.somDaSirene);
+    this.engine = this.somDaSirene = null;
+    b.physics.world.removeCharacterController(this.controller);
+    b.physics.world.removeRigidBody(this.body);
   }
 
   /** O que dá para fazer dirigindo (`sai` = palavras do botão de sair). */
@@ -675,6 +689,29 @@ export class Vehicle {
     fim?.();
   }
 
+  /** Senta ao volante com uma cena já pronta (tirar o motorista e assumir o lugar dele). */
+  entraCom(cena: Cena, porta: 'portaE' | 'portaD' = 'portaE'): void {
+    if (this.driven || this.cena || this.ctx.player.anchor) return;
+    this.senta();
+    this.ladoDaPorta = porta;
+    this.speed = 0;
+    this.cena = cena;
+    this.acabou = null;
+  }
+  /** Interrompe a cena de entrar: quem joga fica de pé onde está, e a porta, aberta. */
+  largaACena(): void {
+    if (!this.cena || !this.anchor) return;
+    const { cena } = this;
+    this.portaAberta = cena.porta;
+    this.levanta(cena.chao(), cena.olhaAgora);
+  }
+  /** Porta largada aberta (0 a 1): fecha sozinha quando ele anda. */
+  portaAberta = 0;
+  /** O roteiro de entrar pela porta do motorista, para quem monta uma cena maior. */
+  roteiroDeEntrar(): { palco: Palco; roteiro: Roteiro; portas: Portas | null } {
+    return { palco: this.palco(), roteiro: this.roteiro(1), portas: this.feito.ficha.portas ?? null };
+  }
+
   /** Vai para o volante (ou o selim) na hora, sem a cena: jogo salvo, lugar apertado. */
   enter(): void {
     if (this.driven || this.ctx.player.anchor) return;
@@ -1082,7 +1119,12 @@ export class Vehicle {
       q.abre = THREE.MathUtils.clamp(q.abre + Math.sign(q.alvo - q.abre) * dt * 2.2, 0, 1);
       if (q.abre === 0) this.ctx.audio.oneShot('door', p);
     }
-    const porta = cena && !this.daCena ? cena.porta : 0;
+    if (cena && !this.daCena) this.portaAberta = 0;
+    else if (this.portaAberta && (this.driven || Math.abs(this.speed) > 0.5)) {
+      this.portaAberta = 0;
+      this.ctx.audio.oneShot('door', p);
+    }
+    const porta = cena && !this.daCena ? cena.porta : this.portaAberta;
     const dobra = this.reboque?.dobra(this.heading) ?? 0;
     this.roda = (this.roda + (this.speed * dt) / this.feito.ficha.raio) % (Math.PI * 2);
     this.feito.mexe({ ...FECHADO, ...this.estado(), vira: this.steer, roda: this.roda, pedal: this.pedal, parado: parked, tomba: twoWheels(this.kind) ? this.group.rotation.z : 0, portaE: this.ladoDaPorta === 'portaE' ? porta : 0, portaD: this.ladoDaPorta === 'portaD' ? porta : 0, capo: tampas.capo.abre, tampa: tampas.tampa.abre, atrasE: tampas.atrasE.abre, atrasD: tampas.atrasD.abre, ...(this.reboque && { dobra, empina: this.reboque.pitch - this.pitch * Math.cos(dobra) }) });
@@ -1171,6 +1213,14 @@ function deFabrica(v: Vehicle): number {
 export class Garage {
   list: Vehicle[] = [];
   driving: Vehicle | null = null;
+  /** Tira de vez um veículo que não é da casa (os do começo do jogo ficam sempre). */
+  tira(v: Vehicle): void {
+    const i = this.list.indexOf(v);
+    if (i < 0) return;
+    if (v.driven) this.driving = null;
+    this.list.splice(i, 1);
+    v.fim();
+  }
   /** O que o posto (ou a falta de gasolina) deixa fazer com um veículo agora. */
   extra: ((v: Vehicle) => Action | null) | null = null;
 

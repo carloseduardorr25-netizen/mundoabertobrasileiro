@@ -475,7 +475,10 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
       list.push(
         job.hired
           ? { label: 'Conversar', run: () => (ctx.hud.toast(fatimaTalk(), 5), ctx.needs?.add('diversao', 4)) }
-          : { label: 'Pedir emprego', run: () => ctx.hud.toast(job.hire(ctx.clock), 8) },
+          : { label: 'Pedir emprego', run: () => {
+              const nao = (ctx as { crime?: { semEmprego: string } }).crime?.semEmprego;
+              ctx.hud.toast(nao ? `Dona Fátima: ${nao}` : job.hire(ctx.clock), 8);
+            } },
       );
       return list;
     },

@@ -288,6 +288,8 @@ export class EmpregoEntregas {
   }
 
   private pede(f: Firma, s: Servico): void {
+    const naoDa = this.ctx.crime?.semEmprego;
+    if (naoDa) return this.ctx.hud.toast(`${s.dono}: ${naoDa}`, 6);
     const def = LINHAS[f.linha];
     this.abreMouse();
     this.placar.abre(

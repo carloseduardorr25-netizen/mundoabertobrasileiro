@@ -125,6 +125,20 @@ interface Corpo {
   fixo: boolean;
 }
 
+/** Veículo parado na rua, com dono que não aparece. */
+export interface Parado {
+  vaga: number;
+  nome: NomeFeito;
+  cor: string;
+  onde: THREE.Vector3;
+  rumo: number;
+  m: THREE.Matrix4;
+  corpo: Corpo[];
+  solido: RAPIER.RigidBody;
+  /** O alarme disparou: as luzes piscam. */
+  pisca: boolean;
+}
+
 export class Carro {
   readonly ficha: Ficha;
   readonly porte: Porte;
@@ -338,9 +352,11 @@ export interface OpcoesDoTransito {
 
 /** Distâncias (m): `longe` = nasce à vista; `escondido` = nasce fora da vista; `some` = vai embora. */
 const DISTANCIA = {
-  celular: { longe: 165, escondido: 62, some: 205, quantos: 16 },
-  computador: { longe: 235, escondido: 70, some: 285, quantos: 28 },
+  celular: { longe: 165, escondido: 62, some: 205, quantos: 16, parados: 6 },
+  computador: { longe: 235, escondido: 70, some: 285, quantos: 28, parados: 14 },
 };
+/** Vagas do desenho guardadas para a polícia em serviço. */
+export const VIATURAS = 4;
 
 export class Transito {
   readonly rede: Rede;
@@ -348,7 +364,7 @@ export class Transito {
   readonly cars: Carro[] = [];
   private luzes: LuzesDosVeiculos;
   /** Carros parados na calçada e no meio-fio, com dono que não aparece. */
-  private estacionados: { vaga: number; onde: THREE.Vector3; corpo: Corpo[] }[] = [];
+  readonly estacionados: Parado[] = [];
   private corpos: Corpo[] = [];
   private motores: EngineSound[];
   private dis: (typeof DISTANCIA)['celular'];
@@ -381,26 +397,48 @@ export class Transito {
     this.rede = city.rede;
     this.dis = DISTANCIA[op.celular ? 'celular' : 'computador'];
     const nomes = [...TIPOS.map((t) => t.nome), 'circular' as const];
-    this.frota = new Frota(ctx.b.scene, op.celular, nomes, bonecos(TIPOS.filter((t) => t.porte === 'moto').map((t) => t.nome)), this.dis.quantos + 8 + ESTACIONADOS.length, ['circular']);
+    this.frota = new Frota(ctx.b.scene, op.celular, nomes, bonecos(TIPOS.filter((t) => t.porte === 'moto').map((t) => t.nome)), this.dis.quantos + 8 + ESTACIONADOS.length + this.dis.parados + VIATURAS, ['circular']);
     this.luzes = new LuzesDosVeiculos(ctx.b.scene);
-    for (const e of ESTACIONADOS) this.estaciona(...e);
+    for (const e of ESTACIONADOS) this.poeParado(...e);
     this.motores = [0, 1, 2].map(() => ctx.audio.engine(0.12, 24, 44));
   }
 
-  /** Deixa um veículo parado de vez na rua. */
-  private estaciona(nome: NomeFeito, cor: string, x: number, z: number, rumo: number): void {
+  /** Deixa um veículo parado na rua (com duas rodas na calçada, se for o caso). */
+  poeParado(nome: NomeFeito, cor: string, x: number, z: number, rumo: number): Parado | null {
     const vaga = this.frota.pega(nome, cor);
-    if (vaga === null) return;
+    if (vaga === null) return null;
     const { half } = MODELOS[nome].spec;
-    const v = this.city.data.viaAt(x, z, 1);
-    const y = v ? this.city.data.heightAt(x, z) + 0.06 : this.city.data.heightAt(x, z);
-    this.frota.poe(vaga, new THREE.Matrix4().makeRotationY(rumo).setPosition(x, y, z));
-    this.frota.mexe(vaga, { ...FECHADO, parado: 1 });
-    this.ctx.b.physics.addStaticBox([half[0] * 2, half[1] * 2, half[2] * 2], [x, y + half[1] + 0.06, z], rumo);
+    const { data } = this.city;
     const [sx, sz] = [Math.sin(rumo), Math.cos(rumo)];
+    const chao = (l: number, f: number) => {
+      const [a, b] = [x + sz * l + sx * f, z - sx * l + sz * f];
+      return data.viaAt(a, b, 1) ? data.pisoEm(a, b) + 0.01 : data.heightAt(a, b);
+    };
+    const [hx, hz] = [half[0] * 0.8, half[2] * 0.7];
+    const [e, d, f, t] = [chao(hx, 0), chao(-hx, 0), chao(0, hz), chao(0, -hz)];
+    const y = (e + d) / 2;
+    EIXO_Z.set(sx * 2 * hz, f - t, sz * 2 * hz).normalize();
+    EIXO_X.set(sz * 2 * hx, e - d, -sx * 2 * hx).normalize();
+    EIXO_Y.crossVectors(EIXO_Z, EIXO_X).normalize();
+    EIXO_X.crossVectors(EIXO_Y, EIXO_Z);
+    const m = new THREE.Matrix4().makeBasis(EIXO_X, EIXO_Y, EIXO_Z).setPosition(x, y, z);
+    this.frota.poe(vaga, m);
+    this.frota.mexe(vaga, { ...FECHADO, parado: 1 });
+    const { world, R: Ra } = this.ctx.b.physics;
+    const solido = world.createRigidBody(Ra.RigidBodyDesc.fixed().setTranslation(x, y, z).setRotation(new THREE.Quaternion().setFromRotationMatrix(m)));
+    world.createCollider(Ra.ColliderDesc.cuboid(...half).setTranslation(0, half[1] + 0.06, 0).setCollisionGroups(GRUPO_FINO), solido);
     const corpo = [-1, 0, 1].map((k) => ({ x: x + sx * k * (half[2] - half[0]), z: z + sz * k * (half[2] - half[0]), r: half[0], hx: sx, hz: sz, v: 0, jogador: false, fixo: true, dono: this as object }));
     for (const c of corpo) c.dono = corpo;
-    this.estacionados.push({ vaga, onde: new THREE.Vector3(x, y, z), corpo });
+    const p: Parado = { vaga, nome, cor, onde: new THREE.Vector3(x, y, z), rumo, m, corpo, solido, pisca: false };
+    this.estacionados.push(p);
+    return p;
+  }
+  tiraParado(p: Parado): void {
+    const i = this.estacionados.indexOf(p);
+    if (i < 0) return;
+    this.estacionados.splice(i, 1);
+    this.frota.solta(p.vaga);
+    this.ctx.b.physics.world.removeRigidBody(p.solido);
   }
 
   // ---------------------------------------------------------------- caminho
@@ -479,6 +517,12 @@ export class Transito {
   get camera(): THREE.PerspectiveCamera {
     return this.op.camera;
   }
+  /** Quantos veículos ficam parados no meio-fio em volta de quem joga. */
+  get parados(): number {
+    return this.dis.parados;
+  }
+  /** Quem mais precisa ser desenhado junto com a frota (a polícia em serviço). */
+  outros: { vaga: number; dist: number; desenha(noite: boolean, luzes: LuzesDosVeiculos): void }[] = [];
   /** Daqui para fora os veículos somem (m). */
   get some(): number {
     return this.dis.some;
@@ -1129,7 +1173,10 @@ export class Transito {
     // (nos compridos conta a ponta mais perto)
     const perto = fila.map((c) => [c.vaga, c === this.mirado ? 0 : Math.max(0, c.dist - (c.porte === 'grande' ? 3 : 0))] as [number, number]);
     for (const e of this.estacionados) perto.push([e.vaga, e.onde.distanceTo(pc)]);
+    for (const o of this.outros) perto.push([o.vaga, o.dist]);
     this.frota.nivela(perto.sort((a, b) => a[1] - b[1]));
+    for (const o of this.outros) o.desenha(noite, this.luzes);
+    for (const e of this.estacionados) if (e.pisca && Math.sin(performance.now() / 80) > 0) this.luzes.acende(e.m, FICHAS[e.nome] as Ficha, '#ffb21a', '#ffb21a');
     for (const c of fila) {
       const p = c.group.position;
       c.bate(Math.hypot(p.x - jog.x, p.z - jog.z) < 45);

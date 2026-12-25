@@ -623,6 +623,11 @@
         "diversao": 45
       }
     },
+    "chave_mestra": {
+      "nome": "Chave mestra",
+      "tipo": "outro",
+      "dica": "Abre carro parado sem fazer barulho. Chegue na porta e use. Às vezes quebra."
+    },
     "radinho": {
       "nome": "Radinho de pilha",
       "tipo": "outro",
