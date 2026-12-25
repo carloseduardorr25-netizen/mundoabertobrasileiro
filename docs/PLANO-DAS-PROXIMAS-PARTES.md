@@ -24,6 +24,7 @@
 - A decidir: se os moradores também usam a base nova ou uma versão mais leve dela.
 
 ### Parte 10. Crime, polícia e prisão
+**Plano combinado e entregas em `PROPOSTA-CRIME.md`. Entrega 1 (polícia, estrelas, prisão, fiança, reputação e roubo de veículos) feita, esperando aprovação.** As decisões de lá valem no lugar do que está aberto abaixo e nas partes 11 e 12.
 - Crimes, testemunhas, nível de procurado e viaturas.
 - Preso, o personagem fica **na cela até pagar a fiança**, ou **pula a prisão e o tempo passa junto**.
 - Trocar tiro com a polícia pode matar. Aí vem a **cena da ambulância**: ela chega, leva ao hospital, e ele **acorda preso depois de se recuperar**. Dali, paga a fiança ou pula o tempo.
@@ -36,7 +37,7 @@
 
 ### Parte 12. Facções
 - Duas facções inventadas, em guerra. A **A** fica no morro, na favela mais perto da casa do personagem. A **B** fica em outra parte pobre da cidade.
-- A decidir: nomes, cores, chefes e até onde vai cada território. Sugestão: A na Vila do Morro e B no Conjunto Esperança.
+- A decidir: nomes, cores, chefes e até onde vai cada território. Decidido: o jogador é sempre do Bonde do Mirante, da Vila do Morro; a rival é a Turma do Trilho.
 
 ### Parte 13. Estudo e empregos
 **Empregos (em andamento).** O personagem tem 18 anos e começa sempre como funcionário. Comprar lojas e prédios fica para mais tarde.

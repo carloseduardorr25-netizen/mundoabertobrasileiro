@@ -147,17 +147,18 @@ export class Crime {
     this.explicou = true;
     this.placar.abre(
       {
+        explica: true,
         titulo: 'ROUBAR UM VEÍCULO',
         estrelas: null,
         fala: 'Antes de começar, saiba como funciona. Quem rouba ganha rápido e perde rápido.',
         linhas: [
-          ['Carro com gente', 'Chegue na porta do motorista quando ele estiver parado. Ele pode correr, se render ou brigar'],
-          ['Carro parado', 'Quebrar o vidro faz barulho e pode soar o alarme. A chave mestra é silenciosa: o Seu Biu, do ferro-velho, vende'],
-          ['Quem viu liga', 'Alguém por perto chama a polícia. Saia dali antes de ela chegar'],
-          ['Estrelas', 'De 1 a 5: quanto mais, mais viaturas atrás de você'],
-          ['Fugir', 'Suma da vista da polícia até as estrelas pararem de piscar e se apagarem'],
-          ['Se for preso', 'Paga a fiança ou cumpre a pena. O veículo é apreendido e a ficha fica suja'],
-          ['Depois', 'Fique com o carro, mude a cor na oficina de pintura ou venda no ferro-velho'],
+          ['Com gente', 'Chegue na porta com o carro parado. O dono corre, se rende ou briga'],
+          ['Estacionado', 'Vidro faz barulho. Chave mestra não faz: o Seu Biu vende'],
+          ['Quem viu', 'Liga pra polícia. Saia dali logo'],
+          ['Estrelas', 'De 1 a 5: mais estrelas, mais viaturas'],
+          ['Fugir', 'Suma da vista até as estrelas apagarem'],
+          ['Se for preso', 'Fiança ou pena, e perde o veículo'],
+          ['Depois', 'Fique com ele, pinte ou venda no ferro-velho'],
         ],
         botao: 'Entendi',
       },

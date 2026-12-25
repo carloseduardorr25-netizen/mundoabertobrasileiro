@@ -460,6 +460,10 @@ body.em-turno .zone, body.na-licao .zone { opacity: 0; }
 .placar-nivel span { display: block; height: 9px; margin: 3px 0; border-radius: 5px; background: #e4dabb; overflow: hidden; }
 .placar-nivel i { display: block; height: 100%; background: #2b7dc4; transition: width .9s ease-out; }
 .placar-nivel em { font-style: normal; font-weight: 700; font-size: 16px; color: #1f5f9a; }
+/* (explicação: o texto é maior que o nome) */
+.placar.explica dl { grid-template-columns: auto 1fr; }
+.placar.explica dd { font-weight: 500; line-height: 1.2; }
+.placar.explica dt { font-weight: 700; }
 .placar .placar-ok { min-height: 44px; padding: 6px 26px; font: 700 18px var(--letra); }
 
 /* ---------- supermercado: o caixa ---------- */
@@ -637,6 +641,7 @@ body.touch.em-turno .veh-gas, body.touch.na-licao .veh-gas { left: auto; right: 
   /* o resumo lado a lado: estrelas e cargo de um lado, contas do outro */
   .placar .panel-box { width: min(700px, 100%); }
   .placar-corpo { display: grid; grid-template-columns: 0.8fr 1.2fr; gap: 0 20px; align-items: center; }
+  .placar.explica .placar-corpo { display: block; }
   .placar-corpo dl { grid-column: 2; grid-row: 1 / span 3; }
   .placar-estrelas, .placar-fala, .placar-nivel { grid-column: 1; }
   .placar-nivel div { flex-wrap: wrap; }

@@ -1,6 +1,6 @@
 // Crime: roubo de veículos, polícia, fuga, prisão, ficha e fama. O jogo anda sem desenhar, para ser rápido.
 // uso: node crime.cjs [celular] <roubo|parados|policia|fuga|prisao|salvo> ...   (sem nomes: todos)
-// pedaços, para rodar ao mesmo tempo: roubo:1 a roubo:5, parados:lugar, parados:vidro, parados:chave, policia:centro, policia:casa, policia:avenida, policia:morro
+// pedaços, para rodar ao mesmo tempo: roubo:1 a roubo:5, parados:lugar, parados:vidro, parados:chave, parados:errar, fuga:carro, fuga:pe, policia:centro, policia:casa, policia:avenida, policia:morro
 const { chromium } = require('playwright');
 
 const PARTES = {
@@ -122,8 +122,12 @@ const PARTES = {
     confere(!C.tela.aberta, 'a fechadura abre acertando os pinos');
     await anda(3.6);
     confere(g.garage.driving && C.roubados.has(g.garage.driving) && C.sabeAChave, 'entrou sem quebrar nada', q.nome);
-    // e errar três vezes gasta a chave
     g.garage.driving.leave();
+    C.solta();
+    }
+    if (quer('errar')) {
+    // errar três vezes gasta a chave
+    vai(579, -60);
     await anda(10);
     const s = await chega();
     g.wallet.addItem('chave_mestra');
@@ -174,6 +178,7 @@ const PARTES = {
   /** Fugir: dirigindo pela rede de ruas com três estrelas, e escondido até as estrelas apagarem. */
   async fuga() {
     const r = {};
+    if (parte !== 'pe') {
     const v = g.garage.list.find((q) => q.id === 'unico');
     vai(579, -60);
     await anda(2);
@@ -186,7 +191,7 @@ const PARTES = {
     // quem joga anda pelas ruas a 13 m/s, como um bom motorista
     const c = rot.entre(a, rot.perto(1450, 900), null);
     let s = 0, k = 0, maxV = 0, perto = 1e9, parou = 0, dentro = 0;
-    await anda(70, () => {
+    await anda(40, () => {
       if (C.rendido || C.preso) return true;
       s += 13 / 30;
       while (k < c.pts.length - 2 && c.l[k + 1] < s) k++;
@@ -202,8 +207,10 @@ const PARTES = {
     r.perseguido = { viaturas: maxV, perto: +perto.toFixed(1), segundosNaCola: Math.round(dentro / 30), nivel: C.nivel, preso: !!C.preso };
     confere(maxV >= 2 && maxV <= 4 && perto < 20 && parou > 100, 'as viaturas perseguem o carro', r.perseguido);
     confere(!C.preso && !C.rendido, 'correndo, não é pego');
-    // escondido: longe de todo mundo
     v.speed = 0; v.leave();
+    }
+    if (parte === 'carro') return r;
+    // escondido: longe de todo mundo
     C.nivel = 2; C.sumido = 0; P.limpa();
     vai(-300, 330);
     C.ultimo.set(1076, 0, 40);
@@ -330,12 +337,15 @@ const PARTES = {
     const [nome, parte = ''] = q.split(':');
     const page = await (await browser.newContext({ viewport: { width: 640, height: 300 }, isMobile: cel, hasTouch: cel })).newPage();
     const erros = [];
+    // PASSOS=1 mostra cada conferência com o tempo
+    let t0 = Date.now();
+    if (process.env.PASSOS) page.on('console', (m) => m.text().startsWith('PASSO') && console.log(((Date.now() - t0) / 1000).toFixed(1), m.text()));
     page.on('pageerror', (e) => erros.push(`${e.message} ${(e.stack || '').split('\n').slice(1, 4).join(' | ')}`.slice(0, 400)));
     await page.goto(process.env.URL_JOGO || 'http://localhost:4173/');
     await page.waitForFunction(() => window.__game, null, { timeout: 90000 });
     await page.click('#hud-overlay');
     await page.waitForTimeout(400);
-    const t0 = Date.now();
+    t0 = Date.now();
     await page.evaluate(() => {
       const g = (window.g = window.__game);
       Object.assign(window, { C: g.crime, R: g.crime.roubo, P: g.crime.policia, falhas: [] });
@@ -363,7 +373,7 @@ const PARTES = {
         g.player.teleport(g.player.position.clone().set(x, g.cityData.pisoEm(x, z) + 1, z));
         g.player.facing = yaw;
       };
-      window.confere = (ok, que, mais) => { if (!ok) falhas.push(`${que}${mais === undefined ? '' : ` ${JSON.stringify(mais)}`}`); };
+      window.confere = (ok, que, mais) => { console.log('PASSO', ok ? 'ok' : 'RUIM', que); if (!ok) falhas.push(`${que}${mais === undefined ? '' : ` ${JSON.stringify(mais)}`}`); };
       window.tecla = (code, desce) => window.dispatchEvent(new KeyboardEvent(desce ? 'keydown' : 'keyup', { code, bubbles: true }));
       window.clica = (t) => { const b = [...document.querySelectorAll('.opcao button')].find((q) => q.textContent === t); confere(b, `botão ${t}`); b?.click(); };
     });

@@ -92,6 +92,8 @@ export class PainelDoTurno {
 }
 
 export interface Resumo {
+  /** É um quadro de explicação (texto corrido), não um resultado. */
+  explica?: boolean;
   titulo: string;
   estrelas: number | null;
   fala: string;
@@ -124,6 +126,7 @@ export class Placar {
     this.aberto = true;
     this.desde = performance.now();
     this.fim = fim;
+    this.root.classList.toggle('explica', !!r.explica);
     this.root.innerHTML = `<div class="panel-box"><div class="panel-head"><div class="panel-title"></div></div><div class="placar-corpo">
       ${r.estrelas === null ? '' : `<div class="placar-estrelas" aria-label="${r.estrelas} de 3 estrelas">${[0, 1, 2].map((i) => `<svg viewBox="0 0 24 24" class="${i < r.estrelas! ? 'cheia' : ''}" style="--i:${i}"><path d="M12 2.6l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.4l-5.9 3.3 1.3-6.6L2.5 9.5l6.6-.8z"/></svg>`).join('')}</div>`}
       <p class="placar-fala"></p><dl></dl>${r.nivel ? '<div class="placar-nivel"><div><b></b><small></small></div><span><i></i></span><em></em></div>' : ''}</div>
