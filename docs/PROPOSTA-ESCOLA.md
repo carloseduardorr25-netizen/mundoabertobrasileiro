@@ -48,11 +48,13 @@ Sem arma e sem sangue: empurrão, soco, golpe de luta e o famoso cuecão, sempre
 Sugestão mantida: trabalho depois das 16h e no sábado; trabalhar no horário da aula dá falta.
 
 ## Entregas
-1. Escola por dentro, horário, sino, chamada, almoço e gente. **Pronta, esperando aprovação.**
-2. As aulas da manhã.
+1. Escola por dentro, horário, sino, chamada, almoço e gente. **Pronta: "gostei no geral", com correções já feitas (abaixo).**
+2. As aulas da manhã. **Pronta, esperando aprovação.**
 3. Esportes e clubes.
 4. Aprontar, fugir, brigas de escola e grupos.
+   - Pedido depois da entrega 1: se for **visto entrando no banheiro feminino**, chama suspeita; ele tem que **fugir e se esconder**. As lixeiras e caçambas do pátio de trás já estão no lugar para servir de esconderijo. Por enquanto só leva bronca. Lá dentro só há pias e cabines fechadas; a graça é a fuga.
 5. Relacionamentos e missões, do primeiro dia à formatura.
+   - Pedido depois da entrega 1: **história mais funda**. Cada personagem com passado, motivo e escolhas; cenas no ônibus, no pátio antes da aula e no pátio de trás.
 
 ## Entrega 1: como ficou
 - 19 lugares no mesmo andar: entrada, 4 corredores, pátio aberto, 4 salas, laboratório, biblioteca, diretoria, professores, banheiro, cantina, quadra coberta, piscina e sala de luta.
@@ -61,3 +63,27 @@ Sugestão mantida: trabalho depois das 16h e no sábado; trabalhar no horário d
 - Chamada: sentou em até 10 minutos, presença; depois disso, atraso; não foi, falta. No minuto 20 vem uma pergunta de múltipla escolha, que vale nota (a entrega 2 troca pelos minijogos).
 - Escolhas feitas para o jogo andar bem: o relógio anda mais devagar no intervalo e mais depressa quando se está sentado na aula; a tarde não dá falta; o dia completo (seis aulas e três atividades) paga R$ 8,00 de auxílio.
 - Seu Osvaldo, o inspetor, só chama a atenção por enquanto. Fugir dele é da entrega 4.
+
+## Correções da entrega 1: como ficou
+- Cantina com duas fileiras de mesas em vez de três: dá para andar entre elas.
+- Quadra e piscina: a paisagem falsa das janelas invadia as salas vizinhas e aparecia como um muro com plantas; agora cada janela só mostra o que está do lado de fora dela.
+- Dois banheiros, masculino e feminino, um em cada ponta do corredor do fundo.
+- Pátio da frente maior (portão da rua, bicicletário, vaga do ônibus) e pátio de trás (muro grafitado, bancos, lixeiras, caçambas), onde a turma fica antes da aula. São 22 lugares ao todo.
+- Ônibus escolar: encosta na frente de casa às 7:55 (a placa deixa esperar por ele), leva com outros alunos (dá para pular) e chega às 8:00 no pátio da frente. Às 16:00 leva de volta.
+
+## Entrega 2: como ficou
+- No minuto 8 da aula o professor vai para a lousa: **explica a matéria em duas folhas com desenho** e só depois vêm **três rodadas de brincadeira** sobre o que ele explicou. Cada acerto vale nota; o botão "Dica" lembra a explicação, e cada rodada diz o porquê da resposta.
+- O relógio espera enquanto a lousa está aberta. "Parar" conta os acertos até ali.
+- São 3 lições por matéria (27 ao todo); cada dia traz a próxima, e as rodadas são sorteadas.
+
+| Matéria | Brincadeira |
+|---|---|
+| Matemática | Balança: tirar, somar e dividir dos dois lados até o x ficar sozinho |
+| Português | Caçar a palavra errada na frase e trocar pela certa |
+| Inglês | Entregar o que o turista pede |
+| História | Pôr os acontecimentos em ordem na linha do tempo |
+| Geografia | Andar no mapa pelos pontos cardeais e pelas coordenadas |
+| Artes | Misturar tintas até dar a cor pedida |
+| Química | Montar a molécula contando as "mãos" de cada átomo |
+| Física | Arremessar na cesta com ângulo e força (até na Lua) |
+| Biologia | Tocar no órgão, na parte da planta ou no foco do mosquito da dengue |

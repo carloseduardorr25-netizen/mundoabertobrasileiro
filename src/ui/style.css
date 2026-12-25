@@ -868,3 +868,88 @@ body.na-escola .zone { opacity: 0; }
 @media (max-width: 700px) { .cad-corpo { grid-template-columns: 1fr; } }
 @media (orientation: landscape) { body.touch.na-escola .hud-toast { top: 108px; } }
 @media (orientation: portrait) { body.touch.na-escola .hud-toast { top: 292px; } }
+
+/* ---------- escola: a lousa da aula ---------- */
+.modo-aula .bancada-caixa { width: min(760px, 100%); gap: 8px; padding: 10px 14px 12px; background: linear-gradient(160deg, #24493d, #1b3930); color: #f7f4e3; border: 9px solid #9a6b3c; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.55), inset 0 0 0 2px #6e4723; }
+.modo-aula .bancada-caixa > header { font-size: 22px; border-bottom: 3px solid var(--cor); padding-bottom: 6px; padding-right: 0; }
+.modo-aula .bancada-volta { background: rgba(255,255,255,.14); min-height: 40px; font-size: 16px; }
+.modo-aula .aula-notas { position: absolute; display: flex; gap: 6px; }
+.modo-aula .bancada-caixa { position: relative; }
+.modo-aula .aula-notas { right: 108px; top: 21px; }
+.aula-notas i { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 3px rgba(255,255,255,.4); }
+.aula-notas i.agora { box-shadow: inset 0 0 0 3px #ffd866; }
+.aula-notas i.certo { background: #5fd07a; box-shadow: none; }
+.aula-notas i.errado { background: #ff7a6a; box-shadow: none; }
+.modo-aula header b { padding-right: 90px; }
+.aula-texto { margin: 0; font-size: 20px; line-height: 1.25; font-weight: 600; }
+.aula-texto.certo { color: #a9f0a0; } .aula-texto.errado { color: #ffc0a8; }
+.aula-lousa { display: block; align-self: center; width: 100%; min-height: 0; flex: 0 1 auto; max-height: 44vh; object-fit: contain; touch-action: none; }
+.aula-jogo { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
+.aula-jogo:empty { display: none; }
+.aula-jogo small { font-size: 17px; color: #9ad4ff; }
+.modo-aula .aula-jogo button, .modo-aula .aula-pe button { min-height: 46px; padding: 5px 16px; border-radius: 10px; background: rgba(255,255,255,.16); color: #fff; font-size: 18px; }
+.aula-pe { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; min-height: 46px; }
+.modo-aula .aula-pe .aula-vai { background: #ffcf3a; color: #2a2010; padding: 5px 26px; }
+.modo-aula .aula-pe button:disabled { opacity: .45; cursor: default; }
+.modo-aula .aula-pe .aula-opcao { flex: 1; background: #f7f4e3; color: #1d3f33; font-size: 22px; }
+.aula-pe .aula-pula { opacity: .75; }
+.aula-dica { flex: 1 1 200px; margin: 0; font-size: 17px; line-height: 1.2; color: #ffe9a0; }
+.aula-frase { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.modo-aula .aula-frase button { min-height: 54px; padding: 4px 13px; background: #f7f4e3; color: #1d2f29; font-size: 27px; border-radius: 8px; }
+.modo-aula .aula-frase .errou { background: #e8a89a; animation: mau .25s; }
+.modo-aula .aula-frase .achou { background: #ffcf3a; text-decoration: line-through; }
+.modo-aula .aula-frase .certa { background: #a9f0a0; }
+.modo-aula[data-jogo=caca].curta .aula-lousa { max-height: 24vh; }
+.aula-coisas { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; width: 100%; }
+.modo-aula .aula-coisas button { position: relative; padding: 4px; background: #f7f4e3; }
+.aula-coisas canvas { display: block; width: min(74px, 100%); margin: auto; }
+.aula-coisas b { position: absolute; right: 5px; top: 3px; min-width: 25px; line-height: 25px; border-radius: 13px; background: #c8501e; color: #fff; font-size: 18px; }
+.aula-coisas b:empty { display: none; }
+.modo-aula .aula-coisas .posto { background: #ffe28a; }
+.aula-fatos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; width: 100%; }
+.modo-aula .aula-fatos button { position: relative; min-height: 60px; padding: 6px 12px 6px 48px; background: #f7f4e3; color: #1d2f29; text-align: left; line-height: 1.12; }
+.modo-aula .aula-fatos button::before { content: attr(data-n); position: absolute; left: 6px; top: 50%; transform: translateY(-50%); min-width: 34px; height: 30px; border-radius: 8px; background: #d8d2b8; line-height: 30px; text-align: center; font-size: 16px; }
+.modo-aula .aula-fatos .posto { background: #ffe28a; }
+.modo-aula .aula-fatos .posto::before { background: #c8501e; color: #fff; }
+.aula-setas { display: grid; grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(3, 44px); gap: 4px; }
+.modo-aula .aula-setas button { padding: 0; min-height: 0; background: #f7f4e3; color: #1d3f33; font-size: 22px; }
+.aula-setas .s0 { grid-area: 1 / 2; } .aula-setas .s1 { grid-area: 2 / 1; } .aula-setas .s2 { grid-area: 2 / 3; } .aula-setas .s3 { grid-area: 3 / 2; }
+.aula-potes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.modo-aula .aula-potes button { display: flex; align-items: center; gap: 9px; min-width: 104px; justify-content: center; background: #f7f4e3; color: #1d2f29; }
+.aula-potes i { width: 32px; height: 32px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(0,0,0,.35); }
+.aula-potes small { font-size: 15px; color: #54645d; }
+.aula-potes b { font-size: 22px; }
+.modo-aula .aula-potes .posto { background: #ffcf3a; }
+@media (max-height: 430px) {
+  .modo-aula { padding: 4px; }
+  .modo-aula .bancada-caixa { width: min(800px, 100%); gap: 4px; padding: 5px 12px 6px; border-width: 6px; }
+  .modo-aula .bancada-caixa > header { font-size: 18px; padding-bottom: 3px; }
+  .modo-aula .bancada-volta { min-height: 32px; }
+  .modo-aula .aula-notas { top: 13px; }
+  .aula-texto { font-size: 16px; line-height: 1.18; }
+  .modo-aula .aula-jogo button, .modo-aula .aula-pe button { min-height: 40px; font-size: 16px; padding: 3px 13px; }
+  .aula-pe { min-height: 40px; }
+  /* deitado: o desenho de um lado e os botões do outro */
+  .modo-aula .bancada-caixa:has(.aula-jogo:not(:empty)) { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; column-gap: 12px; }
+  .modo-aula .bancada-caixa:has(.aula-jogo:not(:empty)) > header, .modo-aula .bancada-caixa:has(.aula-jogo:not(:empty)) > .aula-texto { grid-column: 1 / 3; }
+  .modo-aula .bancada-caixa:has(.aula-jogo:not(:empty)) .aula-lousa { grid-area: 3 / 1 / 5 / 2; max-height: 58vh; align-self: center; }
+  .aula-jogo { gap: 6px; align-content: center; }
+  .aula-coisas { grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  .aula-coisas canvas { width: 46px; }
+  .aula-fatos { grid-template-columns: 1fr; gap: 5px; }
+  .modo-aula .aula-fatos button { min-height: 40px; padding: 3px 10px 3px 46px; }
+  .modo-aula .aula-frase button { min-height: 44px; font-size: 21px; padding: 2px 10px; }
+  .modo-aula .bancada-caixa:has(.aula-jogo .aula-frase) { display: flex; }
+  .modo-aula .bancada-caixa:has(.aula-jogo .aula-frase) .aula-lousa { max-height: 26vh; }
+  .modo-aula[data-jogo=lanca] .aula-lousa, .modo-aula[data-jogo=aponta] .aula-lousa { max-height: 57vh; }
+  .aula-setas { grid-template-rows: repeat(3, 42px); }
+  .modo-aula .aula-pe .aula-opcao { font-size: 19px; }
+  .aula-dica { font-size: 15px; }
+}
+@media (orientation: portrait) {
+  .modo-aula .bancada-caixa > header { font-size: 19px; }
+  .modo-aula .aula-notas { position: static; justify-content: center; }
+  .modo-aula header b { padding-right: 0; }
+  .aula-coisas { grid-template-columns: repeat(3, 1fr); }
+  .aula-fatos { grid-template-columns: 1fr; }
+}

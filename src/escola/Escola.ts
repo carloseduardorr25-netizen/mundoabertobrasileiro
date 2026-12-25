@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Input } from '../core/Input';
 import { dados as objetoDe, inteiro, lista, type Dados } from '../core/Salvo';
-import dados from '../data/escola.json';
 import { brl } from '../economy/Wallet';
 import type { Action } from '../interaction/Interaction';
 import { OUTFITS, ROUPAS_DA_LOJA, type Outfit } from '../player/CharacterModel';
@@ -10,6 +9,7 @@ import { Licao, type Passo } from '../trabalhos/Licao';
 import { Seta } from '../trabalhos/Seta';
 import type { Aviso } from '../ui/Hud';
 import { Caderneta, FaixaDaEscola, type NaFaixa, type Presenca } from '../ui/Escola';
+import { TelaDaAula } from '../ui/Aula';
 import { CartaoDaLicao, Placar } from '../ui/Trabalho';
 import type { Icone } from '../ui/icones';
 import { ocupa, ocupado, sorteia } from '../world/comercio/util';
@@ -18,6 +18,7 @@ import { ALUNOS, FARDA, MESTRES } from './elenco';
 import {
   ATIVIDADES, GRADE, MANHA, MATERIAS, NOMES_DAS_MATERIAS, TARDE, TOLERANCIA, agora, hora, type Agora, type Atividade, type Materia,
 } from './horario';
+import { AULAS } from './aulas';
 import { VAGA_DO_ONIBUS, mobiliaDe, type Lugar, type Mobilia } from './liceu';
 import type { OnibusEscolar } from './OnibusEscolar';
 import { alaEm, nomeDaSala, type Id } from './planta';
@@ -30,8 +31,8 @@ interface Nota {
   atrasos: number;
   faltas: number;
 }
-/** Minuto da aula em que o professor faz a pergunta. */
-const PERGUNTA = 20;
+/** Minuto da aula em que o professor vai para a lousa. */
+const PERGUNTA = 8;
 /** Ajuda do governo para quem não falta (centavos por dia completo). */
 const AUXILIO = 800;
 /** No intervalo o relógio anda devagar: dá tempo de atravessar a escola. */
@@ -66,6 +67,8 @@ export class Escola {
   licao: Licao | null = null;
   readonly placar = new Placar();
   readonly caderneta = new Caderneta();
+  readonly lousa: TelaDaAula;
+  readonly aulas = AULAS;
   /** O ônibus escolar (posto pelo jogo). */
   onibus: OnibusEscolar | null = null;
   private turmas = new WeakMap<Planta, Turma>();
@@ -90,6 +93,8 @@ export class Escola {
     private ctx: CtxServico,
     private o: { touch: boolean; input: Input; canvas: HTMLElement },
   ) {
+    this.lousa = new TelaDaAula(o.touch);
+    this.lousa.som = (s) => this.som(s);
     this.cartao = new CartaoDaLicao(o.touch, () => this.licao?.pula());
   }
 
@@ -135,7 +140,7 @@ export class Escola {
 
   /** Está com uma tela da escola aberta (o mouse fica solto e o personagem parado)? */
   get escolhendo(): boolean {
-    return this.placar.aberto || this.caderneta.aberta;
+    return this.placar.aberto || this.caderneta.aberta || this.lousa.aberta;
   }
   get agora(): Agora {
     return agora(this.ctx.clock.weekday, this.ctx.clock.minuteOfDay);
@@ -199,6 +204,7 @@ export class Escola {
     if (this.roupa) this.ctx.player.look.setOutfit(this.roupa);
     this.roupa = null;
     this.respondendo = null;
+    this.lousa.fecha();
   }
 
   /** O prédio em que o jogador está agora. */
@@ -312,7 +318,7 @@ export class Escola {
       { titulo: 'Vá para a sala da aula', texto: () => { const q = na(); return q ? `${MATERIAS[q.m].nome} é ${q.sala === 'lab' ? 'no Laboratório' : `na ${nomeDaSala(q.sala)}`}. Siga as setas do chão: o nome fica em cima de cada porta.` : 'Siga as setas do chão até a sala.'; }, alvo: () => this.alvoDaSala(), feito: () => !!na() && this.ala === na()!.sala },
       { titulo: 'Escolha uma carteira e sente', texto: `Pode ser qualquer carteira vazia. Chegue perto e ${usa}. Depois que o sino toca, você tem ${TOLERANCIA} minutos para sentar sem levar atraso.`, alvo: () => this.alvoDaSala(), feito: () => !!na() && this.lugar?.ala === na()!.sala },
       { titulo: 'Espere a chamada', texto: 'O sino toca, o professor faz a chamada e a sua presença fica marcada na caderneta. Fique sentado!', feito: () => { const q = na(); return !!q && !!this.hoje[q.n]; } },
-      { titulo: 'Preste atenção na aula', texto: `Sentado, ${touch ? 'toque em' : 'aperte E em'} "Prestar atenção". No meio da aula o professor faz uma pergunta: a resposta vale nota.`, comeca: () => void (primeira = na()?.n ?? this.agora.n), feito: () => this.naAula.respondeu || this.agora.n !== primeira },
+      { titulo: 'Preste atenção na aula', texto: `Sentado, ${touch ? 'toque em' : 'aperte E em'} "Prestar atenção". O professor explica a matéria na lousa e depois vem uma brincadeira de três rodadas: cada acerto vale nota.`, comeca: () => void (primeira = na()?.n ?? this.agora.n), feito: () => this.naAula.respondeu || this.agora.n !== primeira },
       { titulo: 'Toque do sino, troca de sala', texto: 'São 5 minutos até a próxima aula. A seta mostra a sala nova. No intervalo o relógio anda devagar, para dar tempo.', alvo: () => (this.agora.fase === 'intervalo' ? this.alvoDaSala() : null), feito: () => this.naAula.trocou },
       { titulo: 'Pronto, é assim o dia todo!', texto: 'Às 12:00 tem almoço na cantina. Às 14:05 escolha um esporte ou um clube. Quem faz tudo ganha o auxílio do estudante.', comeca: () => void (this.avisouT = 9), feito: () => this.avisouT <= 0 },
     ];
@@ -408,7 +414,7 @@ export class Escola {
           const tinha = d === this.dia ? this.hoje[i] : null;
           if (tinha && this.perguntou) this.perguntou = false;
           else {
-            // faltou, ou levantou antes da pergunta
+            // faltou, ou levantou antes da lição
             if (tinha === 'p') nota.presencas--;
             else if (tinha === 'a') nota.atrasos--;
             nota.faltas++;
@@ -416,7 +422,7 @@ export class Escola {
             if (d === this.ctx.clock.day) {
               if (d !== this.dia) this.viraODia();
               this.hoje[i] = 'f';
-              if (this.p) this.ctx.hud.toast(tinha ? 'Você saiu antes da pergunta: ficou com falta.' : `Falta em ${MATERIAS[GRADE[semana][i]].nome}.`, 4);
+              if (this.p) this.ctx.hud.toast(tinha ? 'Você saiu antes da lição: ficou com falta.' : `Falta em ${MATERIAS[GRADE[semana][i]].nome}.`, 4);
             }
           }
         }
@@ -449,33 +455,32 @@ export class Escola {
     this.diz(prof, atraso ? 'Isso são horas? Vai ficar com atraso. Senta e presta atenção!' : sorteia([`Aluno novo? — Presente! — Muito bem. Hoje é ${MATERIAS[q.m].nome}.`, 'Chamada! — Presente! — Abram o caderno.', 'Todo mundo aqui? — Presente! — Então vamos começar.']), 5);
   }
 
-  private pergunta(): void {
+  /** O professor explica na lousa e a turma joga três rodadas: cada acerto vale nota. */
+  private daAula(): void {
     const q = this.sala;
     if (!q) return;
     this.perguntou = true;
-    const todas = dados.perguntas[q.m];
-    const [texto, certa, ...outras] = todas[(this.notas[q.m].feitas + this.ctx.clock.day) % todas.length];
-    const opcoes = [certa, ...outras].map((r) => ({ r, k: Math.random() })).sort((x, y) => x.k - y.k).map((x) => x.r);
+    const licoes = AULAS[q.m];
+    // (cada dia de aula traz outra lição, a partir da que já foi vista)
+    const licao = licoes[(this.notas[q.m].presencas + this.notas[q.m].atrasos + licoes.length - 1) % licoes.length];
     this.respondendo = { n: q.n, m: q.m };
-    const { prof, cor } = MATERIAS[q.m];
+    const { prof, cor, nome } = MATERIAS[q.m];
     this.som('bip');
     this.abreMouse();
-    this.ctx.escolha.open(`${MATERIAS[q.m].nome.toUpperCase()} · VALENDO NOTA`, `${prof}: "${texto}"`, opcoes.map((r) => ({ nome: r, cor, botao: 'Responder', faz: () => this.responde(r === certa, certa) })));
+    this.lousa.aula({ materia: nome, prof, cor, licao }, (acertos) => this.acabouAula(acertos));
   }
-  private responde(certo: boolean, certa: string | null): void {
+  private acabouAula(acertos: number): void {
     const q = this.respondendo;
     if (!q) return;
     this.respondendo = null;
     this.fechaMouse();
     const n = this.notas[q.m];
-    n.feitas++;
-    if (certo) n.certas++;
+    n.feitas += 3;
+    n.certas += acertos;
     this.naAula.respondeu = true;
-    this.som(certo ? 'estrela' : 'erro');
-    const { prof } = MATERIAS[q.m];
-    if (certo) this.diz(prof, sorteia(['Isso mesmo! Estudou, hein?', 'Certinho. Ponto para você!', 'Muito bem! É por aí.']), 4);
-    else this.diz(prof, certa ? `Não... a resposta é: ${certa}. Presta atenção na próxima.` : 'Ficou calado? Então fica sem ponto.', 6);
-    this.ctx.needs?.add('diversao', certo ? 4 : -2);
+    const { prof, nome } = MATERIAS[q.m];
+    this.diz(prof, [`Não desanime. Na próxima aula de ${nome} a gente tenta outra vez.`, 'Valeu o esforço. Reveja o caderno em casa!', 'Muito bem! Quase tudo certo.', sorteia(['Três de três! Estudou, hein?', 'Perfeito! Vou mostrar seu caderno para a turma.', 'Assim você se forma com honra!'])][acertos], 5);
+    this.ctx.needs?.add('diversao', [0, 3, 6, 10][acertos]);
   }
 
   // ------------------------------------------------------------------ merenda
@@ -599,7 +604,7 @@ export class Escola {
       if (a.fase === 'aula') {
         if (this.hoje[q.n] === 'f') return x(nome, 'Ficou com falta nesta aula', 'relogio');
         if (!this.hoje[q.n]) return x(nome, min - a.de > 30 ? 'Perdeu esta aula: espere a próxima' : `Corre para ${q.sala === 'lab' ? 'o' : 'a'} ${onde} e sente!`, 'sentar', true);
-        return x(nome, !la ? 'Volte para a carteira!' : this.perguntou ? 'Esperando o sino tocar...' : 'Preste atenção: vem pergunta', 'olhar', !la && !this.perguntou);
+        return x(nome, !la ? 'Volte para a carteira!' : this.perguntou ? 'Esperando o sino tocar...' : 'O professor já vai para a lousa', 'olhar', !la && !this.perguntou);
       }
       return x(nome, la ? 'Espere o sino e a chamada' : `Vá para ${q.sala === 'lab' ? 'o' : 'a'} ${onde} e sente`, la ? 'relogio' : 'sentar', !la && falta <= 2, `em ${falta + (a.fase === 'cedo' ? 5 : 0)} min`);
     }
@@ -616,14 +621,14 @@ export class Escola {
     const { clock, player } = this.ctx;
     if (this.placar.aberto && (input.apertou('Enter') || input.apertou('Space') || input.apertou('KeyE'))) this.placar.tecla();
     if (this.caderneta.aberta && (input.apertou('Escape') || input.apertou('Enter') || input.apertou('KeyH') || input.apertou('KeyE'))) this.caderneta.tecla();
-    if (this.respondendo && !this.ctx.escolha.isOpen) this.responde(false, null);
+    this.lousa.update(Math.min(0.05, dt));
     this.confere();
     if (this.matriculado && !this.p && clock.weekday >= 1 && clock.weekday <= 5 && clock.minuteOfDay >= 420 && clock.minuteOfDay < 470 && this.lembrou !== clock.day) {
       this.lembrou = clock.day;
       this.ctx.hud.toast('Hoje tem aula: o ônibus escolar passa na frente da sua casa às 7:55.', 7);
     }
     const { p, turma } = this;
-    // (o relógio espera a resposta da pergunta)
+    // (o relógio espera a brincadeira da aula)
     clock.ritmo = this.respondendo ? 0 : 1;
     if (!p || !turma) return;
     const a = this.agora;
@@ -645,6 +650,7 @@ export class Escola {
     turma.rotina(a, clock.weekday, clock.minuteOfDay, false);
     turma.update(dt, this.jogador);
     if (dt <= 0) return;
+    this.portaErrada();
     if (this.matriculado) {
       this.chamada();
       const l = this.lugar;
@@ -653,7 +659,7 @@ export class Escola {
       // devagar para dar tempo de trocar de sala; depressa para quem já está pronto
       if (turma.pressa) clock.ritmo = naSala ? 1.5 : DEVAGAR;
       else if (a.fase === 'aula' && naSala && this.perguntou && !this.respondendo) clock.ritmo = 6;
-      if (q && a.fase === 'aula' && naSala && this.hoje[q.n] && !this.perguntou && clock.minuteOfDay - a.de >= PERGUNTA && !ocupado() && !this.escolhendo && !this.ctx.escolha.isOpen) this.pergunta();
+      if (q && a.fase === 'aula' && naSala && this.hoje[q.n] && !this.perguntou && clock.minuteOfDay - a.de >= PERGUNTA && !ocupado() && !this.escolhendo && !this.ctx.escolha.isOpen) this.daAula();
       if (input.apertou('KeyH') && !this.escolhendo) this.abreCaderneta();
       if (this.licao && input.apertou('KeyP')) this.licao.pula();
       this.licao?.update();
@@ -664,6 +670,17 @@ export class Escola {
     this.seta.update(dt, camera);
     if (this.naMao && player.anchor) this.naMao.position.set(0, 0.8, 0.5);
     else this.naMao?.position.set(0, 1.0, 0.4);
+  }
+
+  /** Entrou no banheiro feminino: por enquanto só leva bronca (a correria vem com a parte de aprontar). */
+  private noFeminino = false;
+  private portaErrada(): void {
+    const la = this.ala === 'banheiroF';
+    if (la && !this.noFeminino) {
+      this.som('erro');
+      this.diz('Voz lá de dentro', sorteia(['Ei! Aqui é o FEMININO! O masculino é do outro lado do corredor!', 'Errou de porta, menino! Sai, sai, sai!', 'Vou chamar o Seu Osvaldo, hein! Fora daqui!']), 4);
+    }
+    this.noFeminino = la;
   }
 
   /** Seu Osvaldo encontra quem está fora da sala no meio da aula. */

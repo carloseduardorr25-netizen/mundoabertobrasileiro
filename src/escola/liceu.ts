@@ -261,10 +261,10 @@ function corredor(s: Sinal, id: Id): void {
 function patio({ p, assento, M, lugar }: Sinal): void {
   const { m } = p;
   // os beirais dos quatro corredores
-  p.poe(0, -10.1, PI, () => beiral(m, 22.6), 3.0);
-  p.poe(0, -25.9, 0, () => beiral(m, 22.6), 3.0);
-  p.poe(-10.9, -18, PI / 2, () => beiral(m, 15.8), 3.0);
-  p.poe(10.9, -18, -PI / 2, () => beiral(m, 15.8), 3.0);
+  p.poe(0, -10.1, PI, () => beiral(m, 21.9), 3.14);
+  p.poe(0, -25.9, 0, () => beiral(m, 21.9), 3.14);
+  p.poe(-10.9, -18, PI / 2, () => beiral(m, 15.1), 3.14);
+  p.poe(10.9, -18, -PI / 2, () => beiral(m, 15.1), 3.14);
   // canteiro redondo com a árvore e o banco em volta
   const canteiro = (x: number, z: number, r: number, alt: number, copa: number, s: number) => {
     p.poe(x, z, 0, () => {

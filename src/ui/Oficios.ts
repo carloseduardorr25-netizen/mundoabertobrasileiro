@@ -60,7 +60,7 @@ export class TelaDoOficio extends TelaDaCozinha {
     return () => (this.fecha(), fim(null));
   }
   /** Folha de desenho de `w` × `h`, nítida. */
-  private papel(q: HTMLCanvasElement, w: number, h: number): G {
+  protected papel(q: HTMLCanvasElement, w: number, h: number): G {
     const k = Math.min(2, devicePixelRatio || 1);
     q.width = w * k;
     q.height = h * k;
@@ -69,7 +69,7 @@ export class TelaDoOficio extends TelaDaCozinha {
     g.scale(k, k);
     return g;
   }
-  private no(q: HTMLElement, e: PointerEvent, w: number, h: number): [number, number] {
+  protected no(q: HTMLElement, e: PointerEvent, w: number, h: number): [number, number] {
     const r = q.getBoundingClientRect();
     return [((e.clientX - r.left) / r.width) * w, ((e.clientY - r.top) / r.height) * h];
   }
