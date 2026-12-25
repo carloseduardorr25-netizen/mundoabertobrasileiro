@@ -1,0 +1,113 @@
+{
+  "perguntas": {
+    "portugues": [
+      ["Qual frase está certa?", "Nós vamos à escola.", "Nós vai à escola.", "Nós ir à escola."],
+      ["Qual é o contrário de \"coragem\"?", "Medo", "Força", "Alegria"],
+      ["Quem escreveu \"Iracema\", o romance que se passa no Ceará?", "José de Alencar", "Machado de Assis", "Monteiro Lobato"],
+      ["Em \"A menina correu\", qual é o verbo?", "Correu", "Menina", "A"],
+      ["Qual palavra leva acento?", "Café", "Caju", "Urubu"],
+      ["\"Rachel de Queiroz\" escreveu qual livro?", "O Quinze", "Dom Casmurro", "O Guarani"]
+    ],
+    "ingles": [
+      ["Como se diz \"obrigado\" em inglês?", "Thank you", "Good night", "Please"],
+      ["\"School\" quer dizer...", "Escola", "Sapato", "Sorvete"],
+      ["Qual é a resposta para \"How are you?\"", "I'm fine!", "I'm a table.", "Monday."],
+      ["\"Water\" é...", "Água", "Vento", "Pão"],
+      ["O plural de \"book\" é...", "Books", "Bookes", "Bookies"]
+    ],
+    "matematica": [
+      ["Um lanche custa R$ 2,50. Quanto custam 4?", "R$ 10,00", "R$ 8,50", "R$ 12,00"],
+      ["Quanto é 7 × 8?", "56", "54", "63"],
+      ["Se x + 5 = 12, quanto vale x?", "7", "17", "5"],
+      ["20% de 150 é...", "30", "20", "35"],
+      ["Um terreno de 10 m por 20 m tem que área?", "200 m²", "60 m²", "30 m²"],
+      ["Pagou R$ 20,00 numa conta de R$ 13,40. O troco é...", "R$ 6,60", "R$ 7,40", "R$ 6,40"]
+    ],
+    "historia": [
+      ["Em que ano o Ceará acabou com a escravidão, antes do resto do Brasil?", "1884", "1822", "1930"],
+      ["Quem foi o Dragão do Mar?", "Um jangadeiro que lutou contra a escravidão", "Um navio holandês", "Um rei português"],
+      ["Em que ano o Brasil ficou independente?", "1822", "1500", "1889"],
+      ["A capital do Brasil antes de Brasília era...", "Rio de Janeiro", "Fortaleza", "Curitiba"],
+      ["Quem proclamou a República?", "Marechal Deodoro", "Dom Pedro I", "Tiradentes"]
+    ],
+    "geografia": [
+      ["Qual é a capital do Ceará?", "Fortaleza", "Natal", "Teresina"],
+      ["Que bioma cobre quase todo o sertão do Ceará?", "Caatinga", "Pampa", "Pantanal"],
+      ["Que oceano banha Fortaleza?", "Atlântico", "Pacífico", "Índico"],
+      ["Qual linha divide a Terra em norte e sul?", "Equador", "Greenwich", "Trópico de Câncer"],
+      ["Em Fortaleza, a estação das chuvas é mais ou menos...", "De fevereiro a maio", "De agosto a novembro", "Só em dezembro"]
+    ],
+    "quimica": [
+      ["A fórmula da água é...", "H₂O", "CO₂", "NaCl"],
+      ["O sal de cozinha é...", "Cloreto de sódio", "Gás oxigênio", "Ferro"],
+      ["Gelo virando água é uma...", "Fusão", "Explosão", "Ferrugem"],
+      ["Antes de mexer com vidro e fogo no laboratório, é preciso...", "Pôr os óculos de proteção", "Correr", "Provar o líquido"],
+      ["O símbolo do ferro é...", "Fe", "Fr", "F"]
+    ],
+    "fisica": [
+      ["Um ônibus anda 60 km em 1 hora. Em 2 horas anda...", "120 km", "62 km", "30 km"],
+      ["A força que puxa tudo para o chão é a...", "Gravidade", "Eletricidade", "Luz"],
+      ["O que chega primeiro na tempestade?", "O relâmpago", "O trovão", "Os dois juntos"],
+      ["A conta de luz mede a energia em...", "kWh", "Litros", "Metros"],
+      ["O cinto de segurança segura a gente por causa da...", "Inércia", "Cor do carro", "Temperatura"]
+    ],
+    "biologia": [
+      ["Que parte da planta faz a fotossíntese?", "A folha", "A raiz", "A casca do tronco"],
+      ["O mosquito da dengue põe os ovos em...", "Água parada", "Areia seca", "Fogo"],
+      ["Que órgão bombeia o sangue?", "O coração", "O pulmão", "O estômago"],
+      ["O mandacaru guarda água no...", "Caule", "Espinho", "Fruto"],
+      ["O soro caseiro leva água, sal e...", "Açúcar", "Café", "Vinagre"]
+    ],
+    "artes": [
+      ["Misturando azul e amarelo dá...", "Verde", "Roxo", "Laranja"],
+      ["As figuras da xilogravura de cordel são talhadas em...", "Madeira", "Vidro", "Gelo"],
+      ["Que instrumento não pode faltar no forró pé de serra?", "Sanfona", "Violino", "Harpa"],
+      ["Quais são as cores primárias da tinta?", "Azul, vermelho e amarelo", "Preto, branco e cinza", "Verde, roxo e laranja"],
+      ["A renda de bilro é feita com...", "Linha e bilros de madeira", "Barro", "Lata"]
+    ]
+  },
+  "falas": {
+    "livia": {
+      "cedo": ["Cheguei cedo pra correr antes do sino. E tu, dormiu na escola?", "Se atrasar, a Dona Marta fica na porta com aquela cara."],
+      "intervalo": ["Bora, que são só cinco minutos!", "Tu viu minha garrafinha? Deixei na quadra de novo."],
+      "almoco": ["Come direito, que à tarde tem treino.", "Hoje tem suco de caju. Corre!"],
+      "tarde": ["A quadra é o melhor lugar desta escola.", "Tu leva jeito. Falta só parar de ter medo da bola."],
+      "saida": ["Até amanhã! Vou a pé, que é pra não perder o ritmo."]
+    },
+    "beatriz": {
+      "cedo": ["Bom dia. Terminei um livro ontem de madrugada e tô com sono até agora.", "Tu também gosta do pátio vazio, é?"],
+      "intervalo": ["Tem um livro na biblioteca que é a tua cara.", "Cinco minutos dá pra ler três páginas. Já contei."],
+      "almoco": ["Guarda um lugar pra mim? Vou só devolver um livro.", "A merenda de hoje tá boa. Isso merecia um poema."],
+      "tarde": ["O clube é pequeno, mas é nosso.", "Aqui ninguém ri de pergunta. Pode perguntar."],
+      "saida": ["Tchau. Amanhã me conta o que achou do capítulo."]
+    },
+    "rita": {
+      "cedo": ["Ah... oi. Tu falou comigo mesmo?", "Gosto de chegar cedo. Não tem ninguém pra mexer comigo."],
+      "intervalo": ["Vou andando, que o Tonhão tá vindo ali.", "Obrigada por falar comigo. Quase ninguém fala."],
+      "almoco": ["Pode sentar, se quiser. Quase sempre sobra lugar aqui.", "Eles pegaram minha bandeja semana passada. Hoje deixaram quieto."],
+      "tarde": ["Eu queria entrar num clube, mas tenho vergonha."],
+      "saida": ["Até amanhã... se tu quiser conversar de novo."]
+    },
+    "tonhao": {
+      "cedo": ["Olha o novato! Quer um cuecão de boas-vindas?"],
+      "intervalo": ["Sai da frente, que o corredor é meu.", "Tá olhando o quê?"],
+      "almoco": ["Essa mesa é minha. E aquela também."],
+      "tarde": ["No tatame eu mando. Aparece lá, se tiver coragem."],
+      "saida": ["Vaza, novato."]
+    },
+    "dudu": {
+      "cedo": ["Tu é o novato? Eu sou o Dudu. Sei de tudo que acontece aqui.", "Cuidado com o inspetor Osvaldo. Ele aparece do nada!"],
+      "intervalo": ["Já fez a lição? Pergunta de amigo, viu.", "Um dia ainda pulo aquele muro dos fundos."],
+      "almoco": ["Fica na fila cedo, que o baião acaba!", "Trocar um suco por uma goiabada, tu topa?"],
+      "tarde": ["Vou no Clube de Ciência só pra ver se explode alguma coisa."],
+      "saida": ["Bora jogar bola lá na praça?"]
+    },
+    "alunos": {
+      "cedo": ["Que sono...", "Hoje tem prova, é?", "Tu é da nossa turma?"],
+      "intervalo": ["Corre, que o sino já vai tocar!", "Qual é a próxima mesmo?", "Me empresta uma caneta?"],
+      "almoco": ["Tô morrendo de fome.", "Hoje é baião com carne moída!", "Esse suco é de quê?"],
+      "tarde": ["Vai pro esporte ou pro clube?", "De tarde é bem melhor."],
+      "saida": ["Tchau, até amanhã!", "Finalmente!"]
+    }
+  }
+}

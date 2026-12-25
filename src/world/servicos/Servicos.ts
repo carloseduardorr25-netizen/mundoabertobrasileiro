@@ -16,6 +16,7 @@ import type { Input } from '../../core/Input';
 import { EmpregoEntregas } from '../../trabalhos/entregas/Entregas';
 import { EmpregoOficios } from '../../trabalhos/oficios/Oficios';
 import { EmpregoCozinha } from '../../trabalhos/cozinha/Emprego';
+import { Escola } from '../../escola/Escola';
 import { EmpregoMercado } from '../../trabalhos/mercado/Mercado';
 import { armario } from '../../economy/Armario';
 import { servicosDaCidade, type Servico } from './dados';
@@ -40,6 +41,8 @@ export class Servicos {
   readonly cozinha: EmpregoCozinha;
   /** Rua e mão na massa: táxi, posto, oficina, pintura, fábrica e obra. */
   readonly oficios: EmpregoOficios;
+  /** A vida de estudante no Liceu. */
+  readonly escola: Escola;
 
   constructor(ctx: CtxServico & { salvo: Salvo }, household: Household, private c: Cenario, m: { garage: Garage; minimap: Minimap; bigMap: BigMap; job: Job; touch: boolean; input: Input }) {
     this.lista = servicosDaCidade(c.city.data);
@@ -84,6 +87,8 @@ export class Servicos {
       { touch: m.touch, input: m.input, canvas: c.renderer.domElement, extra: () => (this.ficha.diploma ? 0.1 : 0) },
     );
     ctx.salvo.parte('oficios', this.oficios, { importante: true });
+    this.escola = ctx.escola = new Escola(ctx, { touch: m.touch, input: m.input, canvas: c.renderer.domElement });
+    ctx.salvo.parte('escola', this.escola, { importante: true });
     // (quem já fazia corrida por conta própria leva a experiência para a cooperativa)
     let corridas: Dados = {};
     ctx.salvo.parte('taxi', { guarda: () => corridas, volta: (d) => this.oficios.corridasAntigas((corridas = d)) });

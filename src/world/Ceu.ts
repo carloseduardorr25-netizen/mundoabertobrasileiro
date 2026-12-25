@@ -124,6 +124,7 @@ void main() {
     );
     this.cores = cores;
     this.frustumCulled = false;
+    this.userData.ceu = true;
     // depois das peças opacas: só pinta o que sobrou de céu
     this.renderOrder = 1;
     this.name = 'céu';

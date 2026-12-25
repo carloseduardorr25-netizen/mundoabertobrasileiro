@@ -33,14 +33,31 @@ Bombinha, bolinha de papel, trote, armário, pular o muro, matar aula. Barra de 
 ## Grupos
 Valentões, atletas, turma do fundão, estudiosos e pessoal do grêmio. O respeito com cada um muda as missões.
 
-## Relacionamentos
-- **Lívia (18):** uma personagem só, com duas histórias. Quem escolhe esporte conhece a atleta; quem escolhe clube conhece a leitora ou cientista. O primeiro caminho escolhido fica valendo no jogo salvo.
-- **Rita (18):** sofre bullying no almoço. O jogador pode defender. Depois ajuda Rita a se cuidar e a voltar a confiar em si: cabelo, óculos, roupa, esporte. As escolhas são dela; o que muda é a confiança. Pode virar amizade ou romance.
-- Romance leve: conversa, bilhete, presente, passeio, mão dada, baile de formatura.
+## Relacionamentos (decidido com quem joga)
+Três personagens, todas com 18 anos ou mais, cada uma com a sua história:
+- **Lívia:** do esporte que o jogador escolher.
+- **Beatriz:** do clube que ele escolher.
+- **Rita:** sofre bullying no almoço. O jogador defende, e depois ajuda ela a se cuidar e a voltar a confiar em si. As escolhas são dela.
+Dá para namorar as três, mas escondido: se uma descobrir, elas brigam entre si ou terminam.
+Romance leve: conversa, bilhete, presente, passeio, mão dada, baile de formatura.
+
+## Brigas (decidido)
+Sem arma e sem sangue: empurrão, soco, golpe de luta e o famoso cuecão, sempre em tom de comédia.
+
+## Emprego e escola
+Sugestão mantida: trabalho depois das 16h e no sábado; trabalhar no horário da aula dá falta.
 
 ## Entregas
-1. Escola por dentro, horário, sino, chamada, almoço e gente.
+1. Escola por dentro, horário, sino, chamada, almoço e gente. **Pronta, esperando aprovação.**
 2. As aulas da manhã.
 3. Esportes e clubes.
 4. Aprontar, fugir, brigas de escola e grupos.
 5. Relacionamentos e missões, do primeiro dia à formatura.
+
+## Entrega 1: como ficou
+- 19 lugares no mesmo andar: entrada, 4 corredores, pátio aberto, 4 salas, laboratório, biblioteca, diretoria, professores, banheiro, cantina, quadra coberta, piscina e sala de luta.
+- 19 alunos e 16 funcionários com rotina: aula, pátio, almoço, esporte ou clube, e vão embora às 16h.
+- Matrícula com a Dona Lúcia, farda, e um passo a passo no primeiro dia.
+- Chamada: sentou em até 10 minutos, presença; depois disso, atraso; não foi, falta. No minuto 20 vem uma pergunta de múltipla escolha, que vale nota (a entrega 2 troca pelos minijogos).
+- Escolhas feitas para o jogo andar bem: o relógio anda mais devagar no intervalo e mais depressa quando se está sentado na aula; a tarde não dá falta; o dia completo (seis aulas e três atividades) paga R$ 8,00 de auxílio.
+- Seu Osvaldo, o inspetor, só chama a atenção por enquanto. Fugir dele é da entrega 4.

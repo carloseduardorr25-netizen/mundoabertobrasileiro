@@ -837,3 +837,34 @@ body.touch.na-cozinha .tbtn-fly, body.na-cozinha .hud-top-left { display: none; 
 @media (orientation: portrait) {
   .modo-bomba .bancada-meio, .modo-cruz .bancada-meio { flex-direction: column; }
 }
+
+/* ---------- escola: a faixa da aula e a caderneta ---------- */
+.turno.da-escola { pointer-events: auto; cursor: pointer; }
+.da-escola .esc-aula { font-weight: 700; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+body.na-escola .hud-toast { top: 27%; }
+body.na-escola .zone { opacity: 0; }
+.caderneta .panel-box { width: min(900px, 100%); font-family: var(--letra); }
+.cad-corpo { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 8px 16px 4px; overflow-y: auto; font-size: 17px; }
+.cad-corpo h3 { margin: 0 0 4px; font-size: 19px; color: #1f5f3f; }
+.cad-corpo ol { list-style: none; margin: 0; padding: 0; }
+.cad-corpo li { display: flex; align-items: center; gap: 8px; min-height: 29px; padding: 2px 8px; border-bottom: 1px solid #ece3c2; }
+.cad-corpo li time { flex: 0 0 46px; font-variant-numeric: tabular-nums; }
+.cad-corpo li i, .cad-corpo th i { flex: none; width: 11px; height: 11px; border-radius: 3px; }
+.cad-corpo th i { display: inline-block; margin-right: 7px; }
+.cad-corpo li b { white-space: nowrap; }
+.cad-corpo li span { color: #5d4e2c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cad-corpo li em { margin-left: auto; font-style: normal; font-weight: 700; }
+.cad-corpo li.agora { background: #ffe58a; border-radius: 6px; }
+.cad-corpo li.foi time, .cad-corpo li.foi b { opacity: .62; }
+.cad-corpo table { width: 100%; border-collapse: collapse; }
+.cad-corpo th { text-align: left; font-weight: 700; }
+.cad-corpo thead th, .cad-corpo thead td { font-size: 15px; font-weight: 500; color: #5d4e2c; }
+.cad-corpo td { width: 15%; text-align: center; font-variant-numeric: tabular-nums; }
+.cad-corpo tr > * { padding: 3px 2px; border-bottom: 1px solid #ece3c2; }
+.cad-corpo tbody td:nth-child(2) { font-weight: 700; }
+.cad-corpo .bom { color: #1d7a2b; } .cad-corpo .medio { color: #9a5b00; } .cad-corpo .ruim { color: #b3261e; }
+.cad-corpo p { margin: 8px 0; line-height: 1.3; }
+.caderneta .cad-ok { min-height: 44px; padding: 6px 26px; font: 700 18px var(--letra); }
+@media (max-width: 700px) { .cad-corpo { grid-template-columns: 1fr; } }
+@media (orientation: landscape) { body.touch.na-escola .hud-toast { top: 108px; } }
+@media (orientation: portrait) { body.touch.na-escola .hud-toast { top: 292px; } }

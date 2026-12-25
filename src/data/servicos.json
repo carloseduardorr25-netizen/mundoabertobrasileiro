@@ -170,6 +170,7 @@
     }
   },
   "mudam": {
+    "36": { "horarios": [{ "dias": [1, 2, 3, 4, 5], "faixas": [[6.5, 17]] }], "dono": "Dona Lúcia" },
     "48": { "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[0, 24]] }] },
     "89": { "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[0, 24]] }] },
     "81": { "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[0, 24]] }], "dono": "Seu Jorge" },

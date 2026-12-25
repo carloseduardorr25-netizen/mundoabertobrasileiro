@@ -155,6 +155,7 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
 - **Empregos de cozinha e balcão** (padaria, pizzaria, restaurante e bar): peça a vaga ao dono. Tem aula, comandas, massa para abrir, pratos para montar pela receita, ponto certo no fogo, conta para fechar, fiado, identidade para conferir, mesas para limpar e cinco cargos em cada um.
 - **Bicos**: carregar, servir, repor, levar pão. Peça no balcão.
 - **Rua e mão na massa**: táxi (ponto do Seu Nonato, na rua de casa), frentista, mecânico, pintor, fábrica e construção. Fale com quem está no lugar; tem aula, turno, estrelas e cinco cargos. Na obra, a casa que você levanta fica de pé.
+- **Liceu do Bairro** (escola, 1 km a leste de casa): de segunda a sexta, das 6h30 às 17h. A Dona Lúcia, na secretaria, faz a matrícula e dá a farda. Seis aulas de 8:05 a 12:00, almoço até 14:00 e três horários de esporte ou clube até 16:00. A caderneta (tecla H ou toque na faixa da aula) mostra o horário, a presença e as notas.
 - **Restaurante da ilha** e **barcos** para alugar ou comprar com o Seu Zequinha, no cais da lagoa.
 - **Moradores** na cidade inteira, com a rotina de cada região e hora. Dá para conversar e pedir informação, que fica marcada no mapa.
 - **Dinheiro**: começa com R$ 37,50; fica sempre na tela, e o fiado aparece na pausa e na sacola.
@@ -176,6 +177,7 @@ src/world/natureza  o mar, a praia, as cachoeiras, a mata, a serra e a cidade vi
 src/player       personagem (corpo, roupa e poses) e câmera
 src/interaction  sistema de interação e objetos usáveis da casa
 src/trabalhos    os empregos novos: aula passo a passo, seta, o supermercado (loja, fregueses, caixa, entrega) e os entregadores (rota, carga, trilha, turno), a cozinha e o balcão (dados, comandas, fogo, aulas) e os ofícios de rua (`oficios`: fregueses de carro, táxi, posto, oficina, pintura, fábrica, obra)
+src/escola       o Liceu por dentro (planta, prédio, móveis, placas), o horário, os alunos e funcionários com rotina, e as regras de presença, notas e auxílio (perguntas e falas em src/data/escola.json)
 src/economy      carteira, fiado, contas, emprego, necessidades e horários
 src/data         dados editáveis (horários, produtos, itens e efeitos, receitas, empregos, contas, falas)
 src/vehicles     os 29 veículos, o trânsito e as linhas de ônibus

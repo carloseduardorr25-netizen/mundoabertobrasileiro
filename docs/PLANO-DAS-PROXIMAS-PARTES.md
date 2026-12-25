@@ -88,7 +88,7 @@ Os bicos pequenos que sobrarem usam o sistema do emprego mais parecido.
 - **Construção:** três lotes vazios (perto de casa, da Pau-Brasil e da Constrular). A casa sobe serviço por serviço, do alicerce à pintura, e fica de pé para sempre.
 - Os bicos de carregar na oficina, na fábrica e na loja de material saíram; no lugar entrou o emprego (a loja de material marca a obra no mapa).
 
-**Escola (em conversa: ver `PROPOSTA-ESCOLA.md`).** O personagem tem 18 anos e termina o 3º ano do ensino médio.
+**Escola (entrega 1 de 5 pronta, esperando aprovação: ver `PROPOSTA-ESCOLA.md`).** O personagem tem 18 anos e termina o 3º ano do ensino médio.
 - Rotina: sino, chamada, matérias diferentes por dia, recreio, merenda e saída.
 - As matérias são minijogos que dão vantagem fora dela (matemática ajuda no troco, educação física no fôlego).
 - Aprontar: bombinha, matar aula, pular o muro, fugir do inspetor e parar na diretoria.

@@ -30,7 +30,8 @@ import { cozinhaDaPizzaria, cozinhaDoBar, cozinhaDoRestaurante } from '../../tra
 import { cantoDosDrinques, chapa, chopeira, cubas, tabuaDePizza } from '../../trabalhos/cozinha/moveis';
 import { DIVISA, LOJA } from '../../trabalhos/mercado/dados';
 import { Loja } from '../../trabalhos/mercado/Loja';
-import type { MedidaDaPlanta, Planta } from './Planta';
+import { LICEU, type MedidaDaPlanta, type Planta } from './Planta';
+import { liceu } from '../../escola/liceu';
 import type { Servico } from './dados';
 import { AVENTAL, FARDA, JALECO, Mesas, PRATOS, atividade, deGraca, dono, fala, vende } from './usos';
 
@@ -68,7 +69,7 @@ export interface Jogo {
   household: Household;
 }
 
-interface Tipo {
+export interface Tipo {
   medida: (s: Servico, r: number) => Omit<MedidaDaPlanta, 'porta'>;
   monta: (p: Planta, j: Jogo) => void;
 }
@@ -1213,3 +1214,6 @@ export const PLANTAS: Record<string, Tipo> = {
   bodega, supermercado, padaria, bar, salao, farmacia, restaurante, pizzaria, lanhouse, hotel, roupas, calcados, variedades, papelaria, eletronicos, loterica, sorveteria, acougue, material, locadora, shows,
   hospital: saude(true), ubs: saude(false), delegacia, bombeiros, escola, igreja, evangelica, borracharia, oficina, deposito, fabrica, casa_farinha,
 };
+
+/** A planta de um serviço (o Liceu tem a dele, que é um prédio inteiro). */
+export const tipoDe = (s: Servico): Tipo => (s.id === LICEU ? liceu : PLANTAS[s.tipo]);

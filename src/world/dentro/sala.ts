@@ -5,9 +5,12 @@ import { materialDeDentro, type LuzDaSala } from './material';
 import { Molde, type Cor, type Tapa } from './molde';
 import type { Material } from './texturas';
 
-/** Abertura para a rua (porta, janela): plano `p` no eixo dado, de a0 a a1 na largura e de y0 a y1. */
+/**
+ * Abertura para a rua (porta, janela): plano `p` no eixo dado, de a0 a a1 na largura e de y0 a y1.
+ * No eixo y é o céu aberto: `p` é a altura, a0 a a1 vale no x e y0 a y1 no z.
+ */
 export interface Vao {
-  eixo: 'x' | 'z';
+  eixo: 'x' | 'z' | 'y';
   p: number;
   a0: number;
   a1: number;
@@ -82,7 +85,7 @@ export class Sala {
   ) {
     if (o.corDaLampada) this.luz.cor.value.set(o.corDaLampada);
     // a maior abertura é a que reflete no piso
-    const v = [...o.vaos].sort((a, b) => (b.a1 - b.a0) * (b.y1 - b.y0) - (a.a1 - a.a0) * (a.y1 - a.y0))[0];
+    const v = o.vaos.filter((q) => q.eixo !== 'y').sort((a, b) => (b.a1 - b.a0) * (b.y1 - b.y0) - (a.a1 - a.a0) * (a.y1 - a.y0))[0];
     if (v) {
       this.luz.vao.value.set(v.a0, v.a1, v.y0, v.y1);
       this.luz.vaoE.value.set(v.p, v.eixo === 'x' ? 1 : 0);
@@ -116,9 +119,12 @@ export class Sala {
   }
 
   /** Piso inteiro; `outro` troca o material em algum pedaço. */
-  piso(mat: Material, cor: Cor, outro?: (x: number, z: number) => [Material, Cor] | null, linhas: { x?: number[]; z?: number[] } = {}, passo = 0.36): void {
+  piso(mat: Material, cor: Cor, outro?: (x: number, z: number) => [Material, Cor] | 'buraco' | null, linhas: { x?: number[]; z?: number[] } = {}, passo = 0.36): void {
     const { x0, z0, x1, z1, y0 } = this.o;
-    this.m.grade(this.linhas(x0, x1, passo, linhas.x ?? []), this.linhas(-z1, -z0, passo, (linhas.z ?? []).map((q) => -q)), (u, v) => [u, y0, -v], [0, 1, 0], (u, v) => outro?.(u, -v) ?? [mat, cor], (u, v) => [u, v]);
+    this.m.grade(this.linhas(x0, x1, passo, linhas.x ?? []), this.linhas(-z1, -z0, passo, (linhas.z ?? []).map((q) => -q)), (u, v) => [u, y0, -v], [0, 1, 0], (u, v) => {
+      const q = outro?.(u, -v) ?? [mat, cor];
+      return q === 'buraco' ? null : q;
+    }, (u, v) => [u, v]);
   }
 
   teto(mat: Material, cor: Cor, passo = 0.9): void {
@@ -304,6 +310,7 @@ export class Sala {
     const ambLamp = (this.lampadas.length ? 0.07 : 0) + (2.0 * Math.PI * forca * L.length) / area;
     const A = vaos.flatMap((v) => {
       const da = ((v.a1 - v.a0) * (v.y1 - v.y0)) / 6;
+      if (v.eixo === 'y') return [0, 1, 2, 3, 4, 5].map((i) => ({ p: [v.a0 + ((v.a1 - v.a0) * ((i % 3) + 0.5)) / 3, v.p, v.y0 + ((v.y1 - v.y0) * (Math.floor(i / 3) + 0.5)) / 2] as V3, n: [0, -1, 0] as V3, da }));
       const meio = v.eixo === 'x' ? (x0 + x1) / 2 : (z0 + z1) / 2;
       const s = Math.sign(meio - v.p);
       return [0, 1, 2, 3, 4, 5].map((i) => {
@@ -313,9 +320,10 @@ export class Sala {
       });
     });
     const abertura = vaos.reduce((s, v) => s + (v.a1 - v.a0) * (v.y1 - v.y0), 0);
+    const semTeto = vaos.some((v) => v.eixo === 'y');
     const ambCeu = vaos.length ? 0.13 + (2.6 * abertura) / area : 0.1;
     const naRua = (x: number, y: number, z: number) =>
-      vaos.some((v) => (v.eixo === 'x' ? Math.abs(x - v.p) < 0.35 && z > v.a0 && z < v.a1 : Math.abs(z - v.p) < 0.35 && x > v.a0 && x < v.a1) && y > v.y0 - 0.1 && y < v.y1);
+      vaos.some((v) => v.eixo !== 'y' && (v.eixo === 'x' ? Math.abs(x - v.p) < 0.35 && z > v.a0 && z < v.a1 : Math.abs(z - v.p) < 0.35 && x > v.a0 && x < v.a1) && y > v.y0 - 0.1 && y < v.y1);
     return (am) => {
       const n = am.length / 6;
       const out = new Uint8Array(n * 3);
@@ -347,7 +355,7 @@ export class Sala {
           const d2 = dx * dx + dy * dy + dz * dz;
           const d = Math.sqrt(d2) || 1e-4;
           const co = (dx * nx + dy * ny + dz * nz) / d;
-          const ca = -(dx * q.n[0] + dz * q.n[2]) / d;
+          const ca = -(dx * q.n[0] + dy * q.n[1] + dz * q.n[2]) / d;
           if (co <= 0 || ca <= 0) continue;
           if (bate(px, py, pz, dx / d, dy / d, dz / d, d - 0.05, fora, nFora, true) < d - 0.05) continue;
           ceu += (co * ca * q.da) / (Math.PI * d2 + q.da);
@@ -361,7 +369,7 @@ export class Sala {
           soma += c;
           let t = nPerto ? bate(px, py, pz, e[0], e[1], e[2], ALCANCE, perto, nPerto, false) : ALCANCE;
           const sx = e[0] > 0 ? (x1 - px) / e[0] : e[0] < 0 ? (x0 - px) / e[0] : 9;
-          const sy = e[1] > 0 ? (y1 - py) / e[1] : e[1] < 0 ? (y0 - py) / e[1] : 9;
+          const sy = e[1] > 0 && semTeto ? 9 : e[1] > 0 ? (y1 - py) / e[1] : e[1] < 0 ? (y0 - py) / e[1] : 9;
           const sz = e[2] > 0 ? (z1 - pz) / e[2] : e[2] < 0 ? (z0 - pz) / e[2] : 9;
           const s = Math.max(0, Math.min(sx, sy, sz));
           if (s < t && !naRua(px + e[0] * s, py + e[1] * s, pz + e[2] * s)) t = s;

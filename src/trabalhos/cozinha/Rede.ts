@@ -20,14 +20,27 @@ export class Rede {
   private nz: number;
   private tapado: Uint8Array;
 
-  constructor(private W: number, D: number, moveis: Movel[]) {
+  /** `vale`: num prédio de várias salas, os pontos que são chão de verdade. */
+  constructor(private W: number, D: number, moveis: Movel[], vale?: (p: Pt) => boolean) {
     this.nx = Math.round(W / L);
     this.nz = Math.round(D / L);
     this.tapado = new Uint8Array(this.nx * this.nz);
     for (let i = 0; i < this.nx * this.nz; i++) {
       const p = this.ponto(i);
       const beira = Math.min(W / 2 - Math.abs(p.x), D + p.z) < 0.26;
-      if (beira || moveis.some((m) => Math.abs(p.x - m.x) < m.w / 2 + (m.leve ? 0.13 : 0.26) && Math.abs(p.z - m.z) < m.d / 2 + (m.leve ? 0.13 : 0.26))) this.tapado[i] = 1;
+      if (beira || (vale && !vale(p))) this.tapado[i] = 1;
+    }
+    for (const m of moveis) {
+      const fx = m.w / 2 + (m.leve ? 0.13 : 0.26);
+      const fz = m.d / 2 + (m.leve ? 0.13 : 0.26);
+      const x1 = Math.min(this.nx - 1, Math.ceil((m.x + fx + W / 2) / L));
+      const z1 = Math.min(this.nz - 1, Math.ceil((fz - m.z) / L));
+      for (let z = Math.max(0, Math.floor((-m.z - fz) / L)); z <= z1; z++) {
+        for (let x = Math.max(0, Math.floor((m.x - fx + W / 2) / L)); x <= x1; x++) {
+          const p = this.ponto(z * this.nx + x);
+          if (Math.abs(p.x - m.x) < fx && Math.abs(p.z - m.z) < fz) this.tapado[z * this.nx + x] = 1;
+        }
+      }
     }
   }
   private ponto(i: number): Pt {

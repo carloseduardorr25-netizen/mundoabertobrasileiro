@@ -179,10 +179,10 @@ export class AudioManager {
   }
 
   /** Som curto. */
-  oneShot(kind: 'click' | 'flush' | 'door' | 'ignite' | 'drink' | 'horn' | 'horn2' | 'horn3' | 'bell' | 'bump' | 'sino' | 'bip' | 'moeda' | 'gaveta' | 'erro' | 'estrela', pos: THREE.Vector3): void {
+  oneShot(kind: 'click' | 'flush' | 'door' | 'ignite' | 'drink' | 'horn' | 'horn2' | 'horn3' | 'bell' | 'sirene' | 'bump' | 'sino' | 'bip' | 'moeda' | 'gaveta' | 'erro' | 'estrela', pos: THREE.Vector3): void {
     if (!this.ctx) return;
     const ctx = this.ctx;
-    const att = this.attenuation(pos, kind === 'sino' ? 170 : kind.startsWith('horn') ? 45 : 14);
+    const att = this.attenuation(pos, kind === 'sino' || kind === 'sirene' ? 170 : kind.startsWith('horn') ? 45 : 14);
     if (att <= 0) return;
     const t = ctx.currentTime;
     const g = ctx.createGain();
@@ -238,6 +238,35 @@ export class AudioManager {
         o.start(t);
         o.stop(t + d + 0.05);
       }
+      return;
+    }
+    if (kind === 'sirene') {
+      // sinal da escola: a campainha elétrica, batida bem depressa
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 2100;
+      f.Q.value = 1.2;
+      const treme = ctx.createOscillator();
+      const quanto = ctx.createGain();
+      treme.type = 'square';
+      treme.frequency.value = 23;
+      quanto.gain.value = 0.05 * att;
+      treme.connect(quanto).connect(g.gain);
+      f.connect(g);
+      for (const fr of [1480, 2210, 2960]) {
+        const o = ctx.createOscillator();
+        o.type = 'triangle';
+        o.frequency.value = fr;
+        o.connect(f);
+        o.start(t);
+        o.stop(t + 1.7);
+      }
+      treme.start(t);
+      treme.stop(t + 1.7);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.055 * att, t + 0.02);
+      g.gain.setValueAtTime(0.055 * att, t + 1.45);
+      g.gain.linearRampToValueAtTime(0.0001, t + 1.65);
       return;
     }
     if (kind === 'bell') {

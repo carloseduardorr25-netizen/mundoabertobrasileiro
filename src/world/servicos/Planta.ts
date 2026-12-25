@@ -6,6 +6,7 @@ import type { Bicos } from './Bicos';
 import type { EmpregoEntregas } from '../../trabalhos/entregas/Entregas';
 import type { EmpregoOficios } from '../../trabalhos/oficios/Oficios';
 import type { EmpregoCozinha } from '../../trabalhos/cozinha/Emprego';
+import type { Escola } from '../../escola/Escola';
 import type { Movel } from '../../trabalhos/cozinha/Rede';
 import type { EmpregoMercado } from '../../trabalhos/mercado/Mercado';
 import type { Escolha } from '../../ui/Escolha';
@@ -34,6 +35,8 @@ export interface CtxServico extends LojaCtx {
   cozinha?: EmpregoCozinha;
   /** Os trabalhos de rua e de mão na massa. */
   oficios?: EmpregoOficios;
+  /** A vida de estudante no Liceu. */
+  escola?: Escola;
 }
 
 type Faixas = { ate?: number; mat: Material; cor: Cor }[];
@@ -55,8 +58,25 @@ export interface MedidaDaPlanta {
   luzes: [number, number][];
   /** Som de fundo (rádio, TV, ventilador). */
   som?: [tipo: LoopKind, volume: number, x: number, z: number];
+  /** Prédio de várias salas: as paredes e a luz são por conta dele. */
+  predio?: boolean;
   /** Tem ventilador ou ar: refresca. */
   fresco?: boolean;
+}
+
+/** O Liceu do Bairro: a escola grande, de várias salas. */
+export const LICEU = 36;
+
+/** O que cuida de um prédio de várias salas. */
+export interface CuidaDoPredio {
+  fecha(): void;
+  /** Deixa visível só o que a câmera alcança pelas portas. */
+  prepara(camera: THREE.PerspectiveCamera): void;
+  /** As salas acesas mais perto do jogador: onde fica a lâmpada, a força e o retângulo dela. */
+  acesas(x: number, z: number): { pos: THREE.Vector3; forca: number; q: [number, number, number, number] }[];
+  /** Coisa que se mexe: só aparece quando a sala onde está aparece. */
+  solto(obj: THREE.Object3D, x: number, z: number): void;
+  descarta(): void;
 }
 
 /** Espessura das paredes de fora (m). */
@@ -68,22 +88,24 @@ const E = 0.3;
  * z = -D) e a altura contada do piso. A frente dos móveis (+z) olha para a rua.
  */
 /** Para que lado a planta deste serviço fica (1 normal, −1 espelhada). */
-export const ladoDaPlanta = (s: Servico): 1 | -1 => (sorteio(s.semente)() < 0.5 ? 1 : -1);
+export const ladoDaPlanta = (s: Servico): 1 | -1 => (s.id === LICEU || sorteio(s.semente)() < 0.5 ? 1 : -1);
 
 export class Planta {
   readonly raiz = new THREE.Group();
   readonly cena = new Cena();
   readonly colisores: RAPIER.Collider[] = [];
-  readonly sala: Sala;
+  /** A sala que os móveis de agora mobíliam (num prédio de várias salas, ver `naSala`). */
+  sala: Sala;
   readonly ctx: CtxServico;
-  readonly m: Molde;
-  readonly vidro: Molde;
+  m: Molde;
+  vidro: Molde;
   readonly r: () => number;
   /** Espelha a planta (lojas iguais ficam diferentes). */
   readonly e: 1 | -1;
   /** As pessoas só aparecem com o lugar em uso. */
   open = true;
   readonly pessoas: Pessoa[] = [];
+  predio: CuidaDoPredio | null = null;
   /** Lugares por onde dá para andar, para os bicos: pegar e entregar. */
   readonly pega: THREE.Vector3[] = [];
   readonly entrega: THREE.Vector3[] = [];
@@ -114,7 +136,7 @@ export class Planta {
     this.raiz.name = 'interior';
 
     // o que os móveis e as pessoas criam vai para a cena daqui, e não para a da rua
-    const { cena, raiz, sala } = this;
+    const { cena, raiz } = this;
     const ix = {
       add: <T extends Interactable>(i: T): T => (cena.itens.push(i), i),
       onUpdate: (fn: (dt: number) => void) => void cena.cada.push(fn),
@@ -125,9 +147,10 @@ export class Planta {
         base.ix.locked = i;
       },
     } as unknown as Interactions;
-    const b = Object.create(base.b, { scene: { value: raiz }, salaEm: { value: () => sala } }) as Builder;
+    const b = Object.create(base.b, { scene: { value: raiz }, salaEm: { value: () => this.sala } }) as Builder;
     this.ctx = Object.create(base, { ix: { value: ix }, b: { value: b } }) as CtxServico;
 
+    if (o.predio) return;
     // casca
     const { sala: q } = this;
     q.piso(...o.piso);
@@ -160,6 +183,18 @@ export class Planta {
       this.m.em(p.x, p.y, p.z, 0, () => tubo(this.m));
     }
     q.luz.acesa.value = 1;
+  }
+
+  /** O que `fn` puser vai para esta sala do prédio. */
+  naSala(q: Sala, fn: () => void): void {
+    const antes = this.sala;
+    this.sala = q;
+    this.m = q.m;
+    this.vidro = q.vidro;
+    fn();
+    this.sala = antes;
+    this.m = antes.m;
+    this.vidro = antes.vidro;
   }
 
   /** Um ponto da planta nas medidas do jogo (já espelhado). */
@@ -196,11 +231,12 @@ export class Planta {
 
   /** Ventilador de teto girando. */
   ventilador(x: number, z: number): void {
-    const { m, sala, o } = this;
-    const p = this.em(x, o.H - 0.42, z);
+    const { m, sala } = this;
+    const p = this.em(x, sala.o.y1 - this.origem.y - 0.42, z);
     m.em(p.x, p.y, p.z, 0, () => hasteDeVentilador(m, 0.42));
     const pas = sala.movel([p.x, p.y, p.z], (t) => pasDeVentilador(t, '#a87b4e'));
     this.raiz.add(pas);
+    this.predio?.solto(pas, x, z);
     this.cena.cada.push((dt) => void (pas.rotation.y += 9 * dt));
   }
 
@@ -247,6 +283,7 @@ export class Planta {
 
   /** Acabou de montar: calcula a luz e entrega as malhas. */
   fecha(): void {
+    if (this.predio) return this.predio.fecha();
     for (const malha of this.sala.fecha()) {
       malha.visible = true;
       this.raiz.add(malha);
@@ -256,6 +293,7 @@ export class Planta {
 
   /** Joga fora o que só este lugar usa. */
   descarta(): void {
+    this.predio?.descarta();
     for (const c of this.colisores) this.ctx.b.physics.world.removeCollider(c, false);
     for (const malha of this.sala.malhas) malha.geometry.dispose();
     this.sala.material.dispose();

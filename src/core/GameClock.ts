@@ -20,9 +20,11 @@ export class GameClock {
   minutes = START.minutes;
   /** Multiplicador de velocidade (para testes: segurar T acelera). */
   speed = 1;
+  /** Passo do relógio na escola: devagar no intervalo, para dar tempo de trocar de sala. */
+  ritmo = 1;
 
   update(realDt: number): void {
-    this.minutes += realDt * GAME_MIN_PER_REAL_SEC * this.speed;
+    this.minutes += realDt * GAME_MIN_PER_REAL_SEC * this.speed * this.ritmo;
   }
 
   /** Avança o tempo (dormir, esperar). */

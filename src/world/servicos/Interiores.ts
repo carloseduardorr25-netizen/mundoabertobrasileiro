@@ -9,7 +9,7 @@ import type { ThirdPersonCamera } from '../../player/ThirdPersonCamera';
 import { LUZ, LuzDeDentro, lugarFechado, quartoComLuz } from '../city/luz';
 import { ocupa, ocupado } from '../comercio/util';
 import { Planta, type CtxServico } from './Planta';
-import { PLANTAS, type Jogo } from './plantas';
+import { tipoDe, type Jogo } from './plantas';
 import { atende, quandoAbre, type PortaDaRua, type Servico } from './dados';
 
 /** O interior fica embaixo da própria porta, tão fundo que nada da rua chega lá (m). */
@@ -42,6 +42,8 @@ export class Interiores {
   private prontos: Planta[] = [];
   private lampada = new LuzDeDentro('#fff4e0', 0, 16, 1.0);
   private quarto = quartoComLuz(1e6, 1e6, -1e6, -1e6);
+  /** Num prédio de várias salas, as salas vizinhas também têm a lâmpada delas. */
+  private mais = [0, 1].map(() => ({ l: new LuzDeDentro('#fff4e0', 0, 16, 1.0), q: quartoComLuz(1e6, 1e6, -1e6, -1e6) }));
   private fechado = lugarFechado(1e6, 1e6, -1e6, -1e6, -1e6);
   private sons = new Map<LoopKind, LoopSound>();
   private foto = document.createElement('canvas');
@@ -59,6 +61,7 @@ export class Interiores {
     private c: Cenario,
   ) {
     this.lampada.pronta = true;
+    for (const e of this.mais) e.l.pronta = true;
     this.foto.width = this.foto.height = LADO;
     this.rua = new THREE.CanvasTexture(this.foto);
     this.rua.generateMipmaps = false;
@@ -148,6 +151,7 @@ void main() {
     cam.yaw = 0;
     cam.pitch = -0.18;
     cam.snap();
+    this.ctx.escola?.entrou(planta);
     this.tempo = performance.now() - t0;
   }
 
@@ -156,7 +160,7 @@ void main() {
     const { ctx } = this;
     const porta = this.porta;
     if (!this.dentro || !porta || ocupado()) return;
-    if (!texto && ((this.ctx.mercado && !this.ctx.mercado.podeSair()) || (this.ctx.cozinha && !this.ctx.cozinha.podeSair()) || (this.ctx.oficios && !this.ctx.oficios.podeSair()))) return;
+    if (!texto && ((this.ctx.mercado && !this.ctx.mercado.podeSair()) || (this.ctx.cozinha && !this.ctx.cozinha.podeSair()) || (this.ctx.oficios && !this.ctx.oficios.podeSair()) || (this.ctx.escola && !this.ctx.escola.podeSair()))) return;
     ocupa();
     ctx.audio.oneShot('door', this.dentro.em(0, 1, 0));
     ctx.hud.fade(texto, () => this.volta(), 600);
@@ -191,10 +195,12 @@ void main() {
     this.ctx.mercado?.saiu();
     this.ctx.cozinha?.saiu();
     this.ctx.oficios?.saiu();
+    this.ctx.escola?.saiu();
     for (const c of p.colisores) c.setEnabled(false);
     this.ctx.ix.cena = null;
     this.ctx.ix.locked = null;
     this.lampada.intensity = 0;
+    for (const e of this.mais) e.l.intensity = 0;
     this.quarto.set(1e6, 1e6, -1e6, -1e6);
     this.fechado.q.set(1e6, 1e6, -1e6, -1e6);
     this.dentro = null;
@@ -207,7 +213,7 @@ void main() {
     if (pronto) return pronto;
     while (this.prontos.length >= GUARDA) this.prontos.shift()!.descarta();
     const { physics } = this.ctx.b;
-    const tipo = PLANTAS[s.tipo];
+    const tipo = tipoDe(s);
     const medida = tipo.medida(s, ((s.semente >> 3) % 97) / 97);
     const colisores: Planta['colisores'] = [];
     physics.coleta = colisores;
@@ -282,6 +288,7 @@ void main() {
       this.larga();
       return;
     }
+    if (p.predio) this.acende(p);
     if (p.o.fresco) ctx.needs?.add('calor', -22 * horas);
     if (ctx.clock.minutes - this.fotoEm > 25 && !ocupado()) this.refaz();
     // hora de fechar
@@ -297,6 +304,19 @@ void main() {
     }
   }
 
+  /** A lâmpada da sala onde o jogador está e as das duas vizinhas mais perto. */
+  private acende(p: Planta): void {
+    const pe = this.c.player.position;
+    const salas = p.predio!.acesas(pe.x, pe.z);
+    [{ l: this.lampada, q: this.quarto }, ...this.mais].forEach(({ l, q }, i) => {
+      const s = salas[i];
+      l.intensity = s?.forca ?? 0;
+      if (!s) return void q.set(1e6, 1e6, -1e6, -1e6);
+      l.position.copy(s.pos);
+      q.set(...s.q);
+    });
+  }
+
   private refaz(): void {
     const porta = this.porta!;
     const raiz = this.dentro!.raiz;
@@ -310,9 +330,10 @@ void main() {
     const p = this.dentro;
     if (!p) return false;
     const { scene, renderer, camera, player, dayNight } = this.c;
+    p.predio?.prepara(camera);
     const escondidos: THREE.Object3D[] = [];
     for (const o of scene.children) {
-      if (!o.visible || o === p.raiz || o === player.root || o.userData.dentro || (o as THREE.Light).isLight) continue;
+      if (!o.visible || o === p.raiz || o === player.root || o.userData.dentro || (p.predio && o.userData.ceu) || (o as THREE.Light).isLight) continue;
       o.visible = false;
       escondidos.push(o);
     }
