@@ -1,6 +1,6 @@
 // Crime: roubo de veículos, polícia, fuga, prisão, ficha e fama. O jogo anda sem desenhar, para ser rápido.
-// uso: node crime.cjs [celular] <roubo|parados|policia|fuga|prisao|salvo> ...   (sem nomes: todos)
-// pedaços, para rodar ao mesmo tempo: roubo:1 a roubo:5, parados:lugar, parados:vidro, parados:chave, parados:errar, fuga:carro, fuga:pe, policia:centro, policia:casa, policia:avenida, policia:morro
+// uso: node crime.cjs [celular] <roubo|parados|policia|fuga|prisao|salvo|armas|tiroteio|hospital> ...   (sem nomes: todos)
+// pedaços, para rodar ao mesmo tempo: roubo:1 a roubo:5, parados:lugar, parados:vidro, parados:chave, parados:errar, fuga:carro, fuga:pe, policia:centro, policia:casa, policia:avenida, policia:morro, armas:compra, armas:treino, armas:granada, armas:proibido, tiroteio:policia, tiroteio:arma, hospital:casa, hospital:centro, hospital:praia, hospital:morro
 const { chromium } = require('playwright');
 
 const PARTES = {
@@ -232,6 +232,235 @@ const PARTES = {
     C.solta();
     confere(!C.barra(), 'e depois abre');
     confere(!P.viaturas.length && !P.oficiais.length, 'a rua volta ao normal');
+    return r;
+  },
+
+  /** Comprar, sacar, mirar, atirar, trocar o pente, jogar granada, e onde não se puxa arma. */
+  async armas() {
+    const A = C.arsenal, r = {}, I = g.input;
+    const B = { x: 132.7, z: -505.7, dx: 0.56, dz: -0.83 };
+    const mira = (x, y, z) => { const c = g.traffic.camera.position; g.cam.yaw = Math.atan2(c.x - x, c.z - z); g.cam.pitch = Math.atan2(y - c.y, Math.hypot(x - c.x, z - c.z)); };
+    const naLinha = async () => { vai(B.x - B.dx * 0.9, B.z - B.dz * 0.9, 0); g.cam.yaw = Math.atan2(-B.dx, -B.dz); g.cam.pitch = -0.05; g.cam.snap(); await anda(0.6); };
+    const quer = (q) => !parte || parte === q;
+    if (quer('compra')) {
+      vai(B.x - B.dx * 3 + 0.83 * -1.2, B.z - B.dz * 3 + 0.56 * -1.2);
+      await anda(1);
+      A.vendedor.abre();
+      confere(document.querySelectorAll('.opcao').length === 7, 'o vendedor mostra as sete');
+      confere(document.querySelectorAll('.opcao.apagada').length >= 5, 'no começo quase tudo está fechado', document.querySelectorAll('.opcao.apagada').length);
+      g.wallet.cents = 100;
+      document.querySelectorAll('.opcao button')[0].click();
+      confere(!A.tem.size, 'sem dinheiro não leva');
+      A.vendedor.abre();
+      g.wallet.cents = 10000;
+      document.querySelectorAll('.opcao button')[0].click();
+      confere(A.tem.has('pistola') && g.wallet.cents === 1000 && C.lendo, 'comprou a pistola e veio a explicação', [g.wallet.cents, C.lendo]);
+      document.querySelector('.placar button, .resultado button, .panel:not(.hidden) .placar-ok')?.click();
+      if (C.lendo) g.menu.confirma();
+      await anda(0.5);
+      if (!A.sacada) A.saca();
+      confere(A.sacada, 'com a arma na mão');
+      A.ganha('fuzil', 60);
+      A.guardaNaCintura();
+      const d = JSON.parse(JSON.stringify(C.guarda()));
+      A.tem.clear();
+      C.volta(d);
+      confere(A.tem.get('fuzil').pente === 30 && A.tem.get('pistola').guarda === 12, 'salva e volta com a munição', [...A.tem]);
+      const velho = JSON.parse(JSON.stringify(C.guarda()));
+      delete velho.armas;
+      C.volta(velho);
+      confere(!A.tem.size && A.vida.agora === 100, 'jogo salvo antigo abre sem arma e com a vida cheia');
+    }
+    if (quer('treino')) {
+      A.ganha('pistola', 60);
+      await naLinha();
+      A.saca('pistola');
+      await anda(0.5);
+      I.press('Mouse2');
+      for (let i = 0; i < 5; i++) {
+        const n = A.acertos, q = A.extras[i];
+        for (let t = 0; t < 6 && A.acertos === n; t++) {
+          await anda(0.4, () => void mira(q.x, q.y + 0.065, q.z));
+          I.press('Mouse0'); await anda(0.034); I.release('Mouse0');
+          await anda(0.25, () => void mira(q.x, q.y + 0.065, q.z));
+        }
+      }
+      I.release('Mouse2');
+      confere(A.acertos === 5 && A.treinou, 'as cinco latinhas caem', A.acertos);
+      confere(!C.nivel && !C.denuncias.length, 'treinar no morro não chama a polícia');
+      await anda(3);
+      confere(A.extras.every((q) => q.raio > 0), 'e voltam para o lugar');
+      r.acertos = A.acertos;
+      // cada arma atira, troca o pente e tem o próprio ritmo
+      for (const n of ['pistola', 'mini', 'sub', 'fuzil', 'precisao']) {
+        A.tem.delete(n); A.ganha(n, 200);
+        A.saca(n);
+        await anda(0.5);
+        const p0 = A.tem.get(n).pente;
+        I.press('Mouse0'); await anda(1.2); I.release('Mouse0');
+        r[n] = p0 - A.tem.get(n).pente;
+        const g0 = A.tem.get(n).guarda;
+        A.trocaPente();
+        await anda(4);
+        confere(A.tem.get(n).pente === p0 && A.tem.get(n).guarda === g0 - r[n], `${n}: troca o pente`, [...A.tem.get(n).constructor === Object ? Object.values(A.tem.get(n)) : []]);
+      }
+      confere(r.pistola === 1 && r.precisao === 1 && r.mini > r.sub && r.sub > r.fuzil && r.fuzil > 5, 'cada uma no seu ritmo', r);
+    }
+    if (quer('granada')) {
+      A.ganha('granada', 2); A.ganha('fumaca', 2);
+      await naLinha();
+      A.saca('granada');
+      await anda(0.5);
+      let foi = null;
+      const e = A.explode.bind(A);
+      A.explode = (p) => { foi = p.distanceTo(g.player.feet()); e(p); };
+      I.press('Mouse0'); await anda(0.3); I.release('Mouse0');
+      await anda(5, () => foi !== null);
+      confere(foi > 7 && foi < 35, 'a granada cai longe e explode', foi);
+      confere(A.balas('granada') === 1 && A.vida.agora === 100, 'gastou uma e não me feriu');
+      A.explode(g.player.feet().add({ x: 2.5, y: 0, z: 0 }));
+      confere(A.vida.agora < 60, 'de perto machuca', A.vida.agora);
+      A.vida.enche();
+      const eu = g.player.feet();
+      A.lanca('fumaca', eu.clone().add({ x: 6, y: 1, z: 0 }), eu.clone().set(0, 0.1, 0));
+      await anda(5);
+      confere(A.nuvens.length === 1 && A.tapa(eu, { x: eu.x + 14, z: eu.z }) && !A.tapa(eu, { x: eu.x - 14, z: eu.z }), 'a fumaça esconde do outro lado', A.nuvens.length);
+      await anda(14);
+      confere(!A.nuvens.length, 'e acaba');
+      r.longe = +foi.toFixed(1);
+    }
+    if (quer('proibido')) {
+      A.ganha('pistola', 30);
+      for (const id of [36, 34, 33]) {
+        const s = C.m.servicos.find((q) => q.id === id);
+        vai(s.x + 6, s.z + 6);
+        await anda(0.2);
+        confere(!A.saca() && !A.sacada, `perto de ${s.nome} não saca`);
+      }
+      vai(6, 36);
+      await anda(0.3);
+      confere(A.saca(), 'na rua saca');
+      const s = C.m.servicos.find((q) => q.id === 36);
+      vai(s.x + 6, s.z + 6);
+      await anda(0.2);
+      confere(!A.sacada && A.tem.has('pistola'), 'chegando perto da escola ela volta para a cintura');
+      const hosp = C.m.servicos.find((q) => q.id === 33);
+      g.servicos.interiores.poe(hosp, hosp.portas[0]);
+      await anda(0.2);
+      confere(!A.saca(), 'dentro dos prédios também não');
+      g.servicos.interiores.volta();
+    }
+    return r;
+  },
+
+  /** Tiro na rua: o povo corre, a polícia vem e atira, um policial cai, a munição some se for preso, o motorista armado. */
+  async tiroteio() {
+    const A = C.arsenal, r = {};
+    A.ganha('pistola', 90);
+    if (parte !== 'arma') {
+      vai(6, 36);
+      await anda(1.5);
+      const l = C.m.moradores.lista;
+      const p = l.filter((q) => q.modo === 'anda').sort((a, b) => Math.hypot(a.x - 6, a.z - 36) - Math.hypot(b.x - 6, b.z - 36))[0];
+      if (p) {
+        A.saca('pistola');
+        vai(p.x + 1, p.z + 0.6);
+        const antes = g.wallet.cents;
+        await anda(0.1);
+        confere(C.m.moradores.aoLado(p)[0]?.label === 'Assaltar', 'com a arma na mão dá para assaltar');
+        A.assalta(p);
+        await anda(0.5);
+        confere(A.gente.lista.length === 1 && A.gente.lista[0].como === 'assalto' && !l.includes(p), 'a pessoa levanta as mãos');
+        await espera(1000);
+        confere(g.wallet.cents > antes, 'e entrega o dinheiro', g.wallet.cents - antes);
+        await anda(4);
+        confere(!A.gente.lista[0] || A.gente.lista[0].como === 'foge', 'e corre');
+        confere(C.denuncias.length || C.nivel, 'e chamam a polícia');
+      }
+      confere(l.every((q) => q !== undefined), 'moradores inteiros');
+      A.gente.limpa();
+      C.sobe(3, g.player.position);
+      let tiros = 0;
+      const o = A.atiraEm.bind(A);
+      A.atiraEm = (...a) => { tiros++; o(...a); };
+      await anda(45, () => A.vida.agora < 80 || C.cena);
+      confere(tiros > 1 && A.vida.agora < 100, 'a polícia atira em quem está armado', [tiros, A.vida.agora, P.oficiais.length]);
+      r.tiros = tiros;
+      const q = P.oficiais[0];
+      if (q) {
+        const n = P.oficiais.length;
+        A.noPolicial(q, 40, g.player.position);
+        confere(P.oficiais.includes(q), 'um tiro não derruba');
+        A.noPolicial(q, 80, g.player.position);
+        confere(P.oficiais.length === n - 1 && A.gente.lista.at(-1).como === 'caido' && C.nivel >= 4, 'dois derrubam, e as estrelas sobem', C.nivel);
+        await anda(1);
+      }
+      if (!C.cena) {
+        A.vida.enche();
+        C.prende();
+        confere(A.tem.has('pistola') && !A.balas('pistola'), 'preso: a polícia fica com a munição', A.balas('pistola'));
+        C.pulaCena?.();
+      }
+    }
+    if (parte !== 'policia') {
+      if (C.cena) C.cena.larga(), (C.cena = null);
+      C.preso = 0; C.solta(); A.vida.enche(); A.gente.limpa();
+      if (g.servicos.interiores.dentro) g.servicos.interiores.volta();
+      vai(1076, 40);
+      let c = null;
+      for (let i = 0; i < 8 && !c; i++) { await anda(2); c = g.traffic.cars.filter((k) => ['unico', 'golaco', 'fusca'].includes(k.nome)).sort((a, b) => a.dist - b.dist)[0]; }
+      if (c) {
+        const p = c.group.position;
+        vai(p.x + Math.cos(c.rumo) * 1.9, p.z - Math.sin(c.rumo) * 1.9);
+        await anda(0.1);
+        R.forca = 'arma';
+        const v = R.tomaDe(c);
+        let armou = false, feriu = 100;
+        await anda(16, () => { armou ||= A.gente.lista.some((q) => q.como === 'atira'); feriu = Math.min(feriu, A.vida.agora); return armou && feriu < 100 && A.gente.lista.every((q) => q.como !== 'atira'); });
+        confere(armou, 'o motorista puxa uma arma', [!!v, R.vitimas.length]);
+        r.motorista = { armou, vida: feriu };
+        const e = A.gente.lista[0];
+        if (e) { e.leva(100, g.player.position); await anda(1.5); confere(e.como === 'caido' && e.q.raiz.position.y < g.cityData.heightAt(e.q.x, e.q.z) + 0.6, 'acertado, cai no chão'); }
+      }
+    }
+    return r;
+  },
+
+  /** Acabou a vida: "SE LASCOU", ambulância, hospital e alta; pulando ou vendo tudo. */
+  async hospital() {
+    const A = C.arsenal, r = {};
+    const lugares = { casa: [6, 36], centro: [579, -60], praia: [1076, 40], morro: [-300, 330] };
+    for (const n of parte ? [parte] : ['casa']) {
+      const pula = n !== 'casa';
+      vai(...lugares[n]);
+      await anda(1);
+      A.ganha('pistola', 30);
+      g.wallet.cents = n === 'centro' ? 500 : 5000;
+      C.sobe(2, g.player.position);
+      g.needs.sede = 5;
+      A.fere(300, g.player.feet().add({ x: 3, y: 1, z: 2 }));
+      confere(C.cena && !C.nivel && !P.viaturas.length, 'caiu: a cena começa e a polícia larga');
+      const etapas = [];
+      await anda(pula ? 7 : 26, () => { const e = C.cena?.etapa; if (e && e !== etapas.at(-1)) etapas.push(e); return e === 'escuro'; });
+      confere(document.querySelector('.se-lascou')?.textContent.includes('SE LASCOU'), 'a tela preta existe');
+      const car = C.cena.carro;
+      confere(car && C.m.city.data.onCarriageway(car.x, car.z), 'a ambulância para na rua', car);
+      if (pula) C.cena.pula();
+      else for (let i = 0; i < 80 && C.cena; i++) { await anda(0.4); await espera(40); const e = C.cena?.etapa; if (e && e !== etapas.at(-1)) etapas.push(e); }
+      if (!pula) confere(etapas.join() === 'cai,lascou,cuida,sobe,leva,entra,fecha,parte,escuro,cama,alta', 'todas as partes da cena', etapas);
+      await anda(0.5);
+      const I = g.servicos.interiores.dentro;
+      confere(!C.cena && I && I.s.id === 33, 'acorda no hospital', [!!C.cena, I && I.s.id]);
+      confere(A.vida.agora === 100 && g.wallet.cents === (n === 'centro' ? 0 : 2000) && g.needs.sede >= 59, 'curado e com a conta paga', [A.vida.agora, g.wallet.cents, g.needs.sede]);
+      confere(A.balas('pistola') === 30 && !g.player.anchor, 'com as coisas dele e livre para andar');
+      confere(!document.querySelector('.se-lascou') && !document.body.classList.contains('no-cinema'), 'sem sobra na tela');
+      const y = g.player.position.y;
+      await anda(1);
+      confere(Math.abs(g.player.position.y - y) < 0.1, 'de pé no chão do hospital');
+      g.servicos.interiores.volta();
+      await anda(0.3);
+      r[n] = etapas.length;
+    }
     return r;
   },
 

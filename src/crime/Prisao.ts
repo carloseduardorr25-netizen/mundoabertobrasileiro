@@ -1,25 +1,19 @@
 import * as THREE from 'three';
 import type { SomDeSirene } from '../core/Audio';
-import { CAMERA_VE } from '../core/Physics';
 import { Atleta } from '../escola/esportes/Atleta';
 import type { CharacterModel, Look } from '../player/CharacterModel';
-import type { Rotas } from '../trabalhos/entregas/Rota';
-import type { Cinema } from '../ui/Cinema';
-import type { Transito } from '../vehicles/Transito';
-import { RAY_DOWN, RAY_DOWN_Y } from '../vehicles/Vehicle';
 import { MODELOS } from '../vehicles/catalogo';
 import type { CenaDoCorpo } from '../vehicles/embarque';
 import { Feito } from '../vehicles/oficina';
 import { FECHADO } from '../vehicles/oficina/ficha';
 import { visitas, type Visita } from '../vehicles/visitas';
-import type { City } from '../world/city/City';
 import { sorteia } from '../world/comercio/util';
 import type { CtxServico, Planta } from '../world/servicos/Planta';
 import { Alguem } from './Alguem';
+import { CenaDeRua, suave, type LugarDoCarro, type MundoDaCena } from './Cena';
 
 type V = THREE.Vector3;
-const { half: [HX, , HZ], wheelBase } = MODELOS.viatura.spec;
-const suave = (t: number) => THREE.MathUtils.smoothstep(t, 0, 1);
+const { half: [HX, , HZ] } = MODELOS.viatura.spec;
 /** Por onde se entra atrás, e onde quem foi preso vai sentado (metros à esquerda, para cima e à frente). */
 const SOLEIRA = -HZ - 0.55;
 const NO_BAU = { y: 0.74, f: -1.62 };
@@ -32,26 +26,15 @@ const ALGEMA = ['Devagar. Mãos pra trás. Você está preso.', 'Mãos pra trás
 const LEVA = ['Bora, pra viatura.', 'Anda. Cuidado com a cabeça.'];
 const TRANCA = ['Fica aí e pensa na vida.', 'Pronto. Daqui a pouco o escrivão te chama.', 'Quietinho aí dentro.'];
 
-export interface MundoDaPrisao {
-  city: City;
-  transito: Transito;
-  rotas: Rotas;
-  cinema: Cinema;
-  camera: THREE.PerspectiveCamera;
-  celular: boolean;
-}
-export interface LugarDaViatura {
-  x: number;
-  z: number;
-  rumo: number;
-}
+export type MundoDaPrisao = MundoDaCena;
+export type LugarDaViatura = LugarDoCarro;
 
 /**
  * A cena de ser preso: mãos para cima, algema, o caminho até a traseira da viatura, a tampa que
  * fecha, a viatura indo embora e, depois do escuro, o portão da cela. Quem foi preso já está preso
  * quando ela começa: pular a cena (ou fechar o jogo no meio dela) não muda nada.
  */
-export class CenaDaPrisao implements Visita, CenaDoCorpo {
+export class CenaDaPrisao extends CenaDeRua implements Visita, CenaDoCorpo {
   acabou = false;
   readonly vel = 0;
   private etapa: Etapa = 'rende';
@@ -62,28 +45,23 @@ export class CenaDaPrisao implements Visita, CenaDoCorpo {
   private y = 0;
   private onde: V | null = null;
   private guardas: Alguem[] = [];
-  private grupo = new THREE.Group();
   private feito: Feito;
   private sirene: SomDeSirene;
-  private carro: LugarDaViatura;
   private anda = 0;
-  private andou = 0;
   private livre = 0;
   private tampa = 0;
   private p: Planta | null = null;
-  private tomada: { de: V; alvo: () => V; avanca: number; t: number; fov: number } | null = null;
-  private olho = new THREE.Vector3();
-  private feitos = new Set<string>();
 
   constructor(
-    private ctx: CtxServico,
-    private m: MundoDaPrisao,
+    ctx: CtxServico,
+    m: MundoDaPrisao,
     private farda: () => Look,
     perto: LugarDaViatura | null,
     /** Leva para dentro da cela (com a tela escura) e devolve a planta da delegacia. */
     private praCela: () => Planta,
     private fim: () => void,
   ) {
+    super(ctx, m, 'viatura');
     const { player } = ctx;
     if (player.anchor) player.standUp();
     this.carro = this.lugar(perto);
@@ -122,74 +100,6 @@ export class CenaDaPrisao implements Visita, CenaDoCorpo {
     const q = this.em(0, -2);
     return this.p ? { x: 1e6, z: 1e6, rumo: 0, hx: 0, hz: 0 } : { x: q.x, z: q.z, rumo: this.carro.rumo, hx: HX + 0.5, hz: HZ + 2.2 };
   }
-  /** Metros à esquerda e à frente da viatura. */
-  private em(l: number, f: number, y = 0, c = this.carro): V {
-    const [s, k] = [Math.sin(c.rumo), Math.cos(c.rumo)];
-    return new THREE.Vector3(c.x + k * l + s * f, this.grupo.position.y + y, c.z - s * l + k * f);
-  }
-  private chao(x: number, z: number): number {
-    const { physics: P } = this.ctx.b;
-    const gy = this.m.city.data.pisoEm(x, z);
-    const bate = P.world.castRay(new P.R.Ray({ x, y: gy + 1.2, z }, RAY_DOWN), 3, true, P.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, undefined, (c) => c.isEnabled() && (!c.parent() || c.parent()!.isFixed()));
-    return bate ? gy + 1.2 - bate.timeOfImpact * RAY_DOWN_Y : gy;
-  }
-
-  /** Cabe a viatura, e quem vai atrás dela, sem muro, poste ou carro no meio? */
-  private cabe(c: LugarDaViatura): boolean {
-    const { physics: P } = this.ctx.b;
-    const [s, k] = [Math.sin(c.rumo), Math.cos(c.rumo)];
-    const [x, z] = [c.x - s * 2, c.z - k * 2];
-    const giro = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), c.rumo);
-    const y = Math.max(this.chao(c.x, c.z), this.chao(x - s * 3, z - k * 3)) + 1.05;
-    const bate = P.world.intersectionWithShape({ x, y, z }, giro, new P.R.Cuboid(HX + 0.7, 0.6, HZ + 2.4), P.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.ctx.player.collider, undefined, (q) => q.isEnabled());
-    return !bate && this.m.transito.vago(x, z, 6.5);
-  }
-
-  /** Onde a viatura para: a que já estava ali, ou a rua mais perto com lugar. */
-  private lugar(perto: LugarDaViatura | null): LugarDaViatura {
-    const { rotas, city } = this.m;
-    const { x, z } = this.ctx.player.position;
-    this.ctx.b.physics.step();
-    if (perto && this.cabe(perto)) return perto;
-    const q = rotas.perto(x, z);
-    const t = city.rede.trechos[q.t];
-    let reserva: LugarDaViatura | null = null;
-    const L = { x: 0, z: 0, hx: 0, hz: 1, y: 0 } as unknown as Parameters<typeof city.rede.em>[3];
-    for (const d of [0, 7, -7, 14, -14, 22, -22, 32, -32]) for (const s of [1, 0]) {
-      const m = THREE.MathUtils.clamp(q.d + d, Math.min(8, t.comp / 2), Math.max(t.comp - 8, t.comp / 2));
-      city.rede.em(q.t * 2 + s, s ? m : t.comp - m, city.rede.lado(q.t * 2 + s, 0, s ? m : t.comp - m), L);
-      const c = { x: L.x, z: L.z, rumo: Math.atan2(L.hx, L.hz) };
-      reserva ??= c;
-      if (this.cabe(c)) return c;
-    }
-    return reserva!;
-  }
-
-  /** Metros livres na frente (1) ou atrás (−1) da viatura. */
-  private folga(s: 1 | -1, ate: number): number {
-    const { physics: P } = this.ctx.b;
-    let livre = ate;
-    const r = this.carro.rumo;
-    for (const l of [-0.7, 0.7]) {
-      const o = this.em(l, s * HZ, 0.9);
-      const h = P.world.castRay(new P.R.Ray(o, { x: Math.sin(r) * s, y: 0, z: Math.cos(r) * s }), ate + 0.5, true, P.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.ctx.player.collider, undefined, (c) => c.isEnabled());
-      if (h) livre = Math.min(livre, h.timeOfImpact - 0.5);
-    }
-    return Math.max(0, livre);
-  }
-
-  private assenta(): void {
-    const { rumo } = this.carro;
-    const [s, c] = [Math.sin(rumo), Math.cos(rumo)];
-    const x = this.carro.x + s * this.andou;
-    const z = this.carro.z + c * this.andou;
-    const e = wheelBase / 2;
-    const [f, t] = [this.chao(x + s * e, z + c * e), this.chao(x - s * e, z - c * e)];
-    this.grupo.position.set(x, (f + t) / 2, z);
-    this.grupo.rotation.set(-Math.atan2(f - t, wheelBase), rumo, 0, 'YXZ');
-    this.grupo.updateMatrixWorld(true);
-  }
-
   // ------------------------------------------------------------ as etapas
 
   private muda(e: Etapa): void {
@@ -305,27 +215,6 @@ export class CenaDaPrisao implements Visita, CenaDoCorpo {
     this.fim();
   }
 
-  private uma(nome: string, fn: () => void): void {
-    if (this.feitos.has(nome)) return;
-    this.feitos.add(nome);
-    fn();
-  }
-
-  /** Quantos metros à frente do meio da viatura alguém está. */
-  private frente(a: Atleta): number {
-    return (a.u - this.carro.x) * Math.sin(this.carro.rumo) + (a.w - this.carro.z) * Math.cos(this.carro.rumo);
-  }
-
-  /** Leva alguém devagar até um lugar, sem desvio. */
-  private passo(a: Atleta, p: V, v: number): number {
-    const [dx, dz] = [p.x - a.u, p.z - a.w];
-    const d = Math.hypot(dx, dz);
-    const q = d < 0.06 ? 0 : Math.min(v, d * 4);
-    a.qu = d ? (dx / d) * q : 0;
-    a.qw = d ? (dz / d) * q : 0;
-    return d;
-  }
-
   update(dt: number): void {
     if (this.acabou || !dt) return;
     this.t += dt;
@@ -430,54 +319,5 @@ export class CenaDaPrisao implements Visita, CenaDoCorpo {
   }
   mira(): V {
     return this.pes().setY(this.pes().y + 1.1);
-  }
-
-  // ------------------------------------------------------------ a câmera
-
-  /** Corta para a primeira tomada (esquerda, frente e altura, da viatura) de onde se vê o alvo. */
-  private filma(alvo: () => V, de: [number, number, number][], avanca: number, fov: number): void {
-    const { physics: P } = this.ctx.b;
-    const a = alvo();
-    let melhor: V | null = null;
-    let quanto = -1;
-    for (const [l, f, h] of de) {
-      const c = this.em(l, f);
-      c.y = this.chao(c.x, c.z) + h;
-      const d = c.clone().sub(a);
-      const len = d.length();
-      d.divideScalar(len);
-      const ray = new P.R.Ray(a, d);
-      const bate = P.world.castRay(ray, len + 0.25, true, P.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.ctx.player.collider, undefined, (q) => q.isEnabled());
-      const ve = P.world.castRay(ray, len + 0.25, true, undefined, CAMERA_VE, this.ctx.player.collider, undefined, (q) => q.isEnabled());
-      const livre = Math.min(len, (bate?.timeOfImpact ?? 99) - 0.25, (ve?.timeOfImpact ?? 99) - 0.25);
-      if (livre <= quanto + 0.05) continue;
-      quanto = livre;
-      melhor = a.clone().addScaledVector(d, Math.max(0.6, livre));
-      if (livre >= len) break;
-    }
-    // (tudo apertado em volta: melhor continuar na tomada de antes do que colar no rosto)
-    if (quanto < 1.3 && this.tomada) this.tomada.alvo = alvo;
-    else this.corta(melhor!, alvo, avanca, fov);
-  }
-  private corta(de: V, alvo: () => V, avanca: number, fov: number): void {
-    this.tomada = { de, alvo, avanca, t: 0, fov };
-    this.olho.copy(alvo());
-  }
-  camera(dt: number): void {
-    const q = this.tomada;
-    if (!q) return;
-    const c = this.m.camera;
-    q.t += dt;
-    this.olho.lerp(q.alvo(), Math.min(1, dt * 6));
-    c.position.copy(q.de).lerp(this.olho, Math.min(0.25, q.avanca * q.t));
-    c.lookAt(this.olho);
-    // (na tela em pé do celular a vista abre um pouco para caber a mesma cena)
-    const fov = q.fov * (c.aspect < 1 ? 1.35 : 1);
-    if (Math.abs(c.fov - fov) > 0.01 || c.near !== 0.08) {
-      c.fov = fov;
-      c.near = 0.08;
-      c.updateProjectionMatrix();
-    }
-    c.updateMatrixWorld();
   }
 }

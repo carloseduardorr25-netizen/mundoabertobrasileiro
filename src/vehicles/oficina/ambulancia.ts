@@ -2,11 +2,36 @@ import { GIZ, PLASTICO, TINTA, type Projeto, montaCarro } from './carro';
 import { motorDagua } from './carro-aberto';
 import { type V2, linha, passos } from './conta';
 import { riscaLado } from './carroceria';
-import type { Tinta } from './forja';
+import type { Forja, Tinta } from './forja';
 import { NEUTRA, giroflex, pisca } from './grandes';
 import { friso, meiaCana } from './lataria';
 import { pino } from './pecas';
 import { ACO, CROMO, PRETO } from './roda';
+
+/** A peça da maca: some do salão quando a maca está na rua. */
+export const MACA = 15;
+/** Maca com o colchão, as grades e as rodinhas (a cabeceira na frente). */
+export function macaDoSocorro(h: Forja, gomos: number): void {
+  h.tinta(ACO);
+  for (const s of [0.26, -0.26]) {
+    h.tubo([[s, 0.52, 0.95], [s, 0.52, -0.95]], 0.016, 6, { tampas: true });
+    h.tubo([[s, 0.16, 0.7], [s, 0.52, -0.6]], 0.013, 5);
+    h.tubo([[s, 0.16, -0.7], [s, 0.52, 0.6]], 0.013, 5);
+    h.tubo([[s, 0.12, 0.85], [s, 0.12, -0.85]], 0.013, 5);
+    h.tubo(linha([[s * 1.02, 0.54, 0.3], [s * 1.02, 0.76, 0.24], [s * 1.02, 0.76, -0.24], [s * 1.02, 0.54, -0.3]], gomos), 0.01, 5);
+  }
+  for (const q of [0.85, -0.85]) h.tubo([[0.26, 0.12, q], [-0.26, 0.12, q]], 0.012, 5);
+  h.tinta(PRETO);
+  for (const s of [0.26, -0.26]) for (const q of [0.8, -0.8]) h.em([s, 0.055, q], [0, 0, 0], () => h.torno([[0, -0.018], [0.055, -0.018], [0.055, 0.018], [0, 0.018]].reverse() as V2[], 10));
+  h.tinta({ cor: '#2a6f86', rug: 0.6 });
+  h.em([0, 0.6, -0.12], [0, 0, 0], () => h.caixa(0.54, 0.1, 1.55, 0.03, 2));
+  h.em([0, 0.7, 0.75], [-0.6, 0, 0], () => h.caixa(0.54, 0.09, 0.58, 0.03, 2));
+  h.tinta({ cor: '#f0f0ec', rug: 0.9 });
+  h.em([0, 0.86, 0.86], [-0.6, 0, 0], () => h.caixa(0.42, 0.08, 0.26, 0.035, 2));
+  h.em([0, 0.655, -0.5], [0, 0, 0], () => h.caixa(0.5, 0.02, 0.66, 0.008));
+  h.tinta({ cor: '#c4161c', rug: 0.7 });
+  for (const q of [0.18, -0.55]) h.em([0, 0.658, q], [0, 0, 0], () => h.caixa(0.56, 0.02, 0.05, 0.004));
+}
 
 /** Ambulância: o furgão alto do socorro. 5,20 m por 1,98 por 2,45 (fora a sirene), com 3,10 entre os eixos. */
 const VERMELHO: Tinta = { cor: '#c4161c', rug: 0.2 };
@@ -119,27 +144,9 @@ const PROJETO: Projeto = {
     h.em([0, 0.6, z], [0, 0, 0], () => h.caixa(1.8, 0.03, z0 - z1, 0));
     if (k.nivel > 2) return;
     // maca com o colchão, as grades e as rodinhas
-    h.em([0.12, 0.615, -1.42], [0, 0, 0], () => {
-      h.tinta(ACO);
-      for (const s of [0.26, -0.26]) {
-        h.tubo([[s, 0.52, 0.95], [s, 0.52, -0.95]], 0.016, 6, { tampas: true });
-        h.tubo([[s, 0.16, 0.7], [s, 0.52, -0.6]], 0.013, 5);
-        h.tubo([[s, 0.16, -0.7], [s, 0.52, 0.6]], 0.013, 5);
-        h.tubo([[s, 0.12, 0.85], [s, 0.12, -0.85]], 0.013, 5);
-        h.tubo(linha([[s * 1.02, 0.54, 0.3], [s * 1.02, 0.76, 0.24], [s * 1.02, 0.76, -0.24], [s * 1.02, 0.54, -0.3]], k.nivel < 2 ? 9 : 5), 0.01, 5);
-      }
-      for (const q of [0.85, -0.85]) h.tubo([[0.26, 0.12, q], [-0.26, 0.12, q]], 0.012, 5);
-      h.tinta(PRETO);
-      for (const s of [0.26, -0.26]) for (const q of [0.8, -0.8]) h.em([s, 0.055, q], [0, 0, 0], () => h.torno([[0, -0.018], [0.055, -0.018], [0.055, 0.018], [0, 0.018]].reverse() as V2[], 10));
-      h.tinta({ cor: '#2a6f86', rug: 0.6 });
-      h.em([0, 0.6, -0.12], [0, 0, 0], () => h.caixa(0.54, 0.1, 1.55, 0.03, 2));
-      h.em([0, 0.7, 0.75], [-0.6, 0, 0], () => h.caixa(0.54, 0.09, 0.58, 0.03, 2));
-      h.tinta({ cor: '#f0f0ec', rug: 0.9 });
-      h.em([0, 0.86, 0.86], [-0.6, 0, 0], () => h.caixa(0.42, 0.08, 0.26, 0.035, 2));
-      h.em([0, 0.655, -0.5], [0, 0, 0], () => h.caixa(0.5, 0.02, 0.66, 0.008));
-      h.tinta({ cor: '#c4161c', rug: 0.7 });
-      for (const q of [0.18, -0.55]) h.em([0, 0.658, q], [0, 0, 0], () => h.caixa(0.56, 0.02, 0.05, 0.004));
-    });
+    h.peca = MACA;
+    h.em([0.12, 0.615, -1.42], [0, 0, 0], () => macaDoSocorro(h, k.nivel < 2 ? 9 : 5));
+    h.peca = 0;
     // banco do socorrista, com assento de courino
     h.tinta({ cor: '#dcdedb', rug: 0.6 });
     h.em([-0.6, 0.79, -1.7], [0, 0, 0], () => h.caixa(0.42, 0.36, 1.3, 0.01));

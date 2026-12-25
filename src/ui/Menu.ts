@@ -36,6 +36,7 @@ const TECLAS: [string, string][] = [
   ['Espaço', 'pular'],
   ['E e R', 'usar o que está perto'],
   ['Q', 'mira: usar o que está no ponto, com E ou o clique'],
+  ['F e 1 a 7', 'sacar, guardar e trocar de arma (R troca o pente)'],
   ['Mouse', 'girar a câmera (ou Z e C)'],
   ['Rodinha', 'chegar perto e afastar'],
   ['I', 'sacola'],

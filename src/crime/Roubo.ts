@@ -68,6 +68,16 @@ class Vitima {
     this.pontaria = r.c.ctx.ix.add({ name: q.nome, pos: new THREE.Vector3(0, -99, 0), radius: 1.5, actions: () => (this.brigando && r.pode() ? [{ label: 'Empurrar', run: () => r.empurra(this) }] : []) });
   }
 
+  /** Já está de pé, reagindo. */
+  get pronta(): boolean {
+    return this.fase === 'age';
+  }
+  /** Outra parte do jogo cuida dele daqui em diante. */
+  larga(): Alguem {
+    this.r.c.ctx.ix.tira(this.pontaria);
+    return this.q;
+  }
+
   get brigando(): boolean {
     return this.fase === 'age' && this.reacao === 'briga' && !this.some && this.levou < 3;
   }
@@ -84,6 +94,11 @@ class Vitima {
         // policial não reage como os outros: vai atrás
         ctx.ix.tira(this.pontaria);
         r.c.policia.recebe(q);
+        return false;
+      }
+      if (this.reacao === 'arma') {
+        // bem raro: ele puxa uma arma da cintura
+        r.c.arsenal.gente.recebe(this.larga(), 'atira');
         return false;
       }
     }
@@ -206,7 +221,7 @@ export class Roubo {
     const cena = new Cena(palco, comPuxao(palco, roteiro, t0), false, { pes: ctx.player.root.position.clone(), rumo: ctx.player.facing });
     v.entraCom(cena);
     const policial = nome === 'viatura';
-    const reacao = this.forca ?? sorteiaReacao();
+    const reacao = this.forca ?? sorteiaReacao(this.c.arsenal.podeAssaltar());
     const jeito = Math.random() < 0.8 ? 'moço' : 'senhor';
     const look = freguesLook({ nome: `motorista ${this.n}`, jeito });
     look.outfit = policial ? { ...look.outfit, shirt: '#59677c', stripe: '#1d2430', shorts: '#232a38', cap: '#1d2430', estampa: 'botoes', sandal: '#141414', calca: true, saia: false } : { ...look.outfit, shirt: c.roupa, stripe: c.roupa, cap: null, estampa: 'botoes', numero: undefined, calca: true, saia: false };
@@ -238,6 +253,12 @@ export class Roubo {
     return v;
   }
 
+  /** Este motorista deixa de ser cuidado aqui (levou um tiro). */
+  entrega(v: Vitima): Alguem {
+    this.vitimas.splice(this.vitimas.indexOf(v), 1);
+    return v.larga();
+  }
+
   // ------------------------------------------------------------ briga
 
   empurra(q: Vitima | null, oficial?: () => void): void {
@@ -267,6 +288,8 @@ export class Roubo {
     const ang = Math.atan2(eu.x - q.q.x, eu.z - q.q.z);
     ctx.audio.oneShot('pancada', eu);
     ctx.needs?.add('energia', -3);
+    // (murro machuca, mas não derruba ninguém de vez)
+    if (this.c.arsenal.vida.agora > 22) this.c.arsenal.fere(5, q.q.pos);
     const cai = q.acertou >= 4;
     this.gestos?.larga();
     this.gestos = new GestoDoJogador(ctx, cai ? 'cai' : 'leva', ang + Math.PI, cai ? 1.5 : 0.55, () => {}, { ang, d: cai ? 0.7 : 0.45 });
@@ -466,7 +489,7 @@ export class Roubo {
     ctx.audio.oneShot('pancada', p.v.position);
     this.c.fez(p.policial ? 'viatura' : 'roubo', p.v.position, 1);
     // o motorista vem para cima: quem joga fica de pé para se defender, com a porta aberta
-    if (p.reacao === 'briga' && !p.policial) p.v.largaACena();
+    if ((p.reacao === 'briga' || p.reacao === 'arma') && !p.policial) p.v.largaACena();
   }
 
   /** Qual motorista e qual carro parado estão ao alcance agora. */

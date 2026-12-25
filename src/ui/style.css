@@ -1103,3 +1103,58 @@ body.em-conversa .hud-toast { visibility: hidden; }
 .cad-historia .agora b { display: block; font-size: 19px; }
 .cad-corpo .cad-historia li .cad-barra { display: block; height: 8px; margin: 4px 0; border-radius: 4px; background: #e4dabb; overflow: hidden; }
 .cad-historia .cad-barra u { display: block; height: 100%; border-radius: 4px; }
+
+/* ------------------------------------------------------------ armas e vida */
+.vida { display: flex; align-items: center; gap: 6px; }
+.vida[hidden] { display: none; }
+.vida svg { width: 17px; height: 17px; fill: #e5483d; filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+.vida span { width: 104px; height: 9px; border-radius: 5px; background: rgba(12,14,16,.62); box-shadow: 0 0 0 1.5px rgba(255,255,255,.35); overflow: hidden; }
+.vida i { display: block; height: 100%; width: 100%; background: linear-gradient(#ff7a66, #d5302a); transition: width .2s; }
+.vida.pouca svg { animation: bate .7s infinite; }
+@keyframes bate { 40% { transform: scale(1.3); } }
+.ferido { position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 8; background: radial-gradient(ellipse at center, transparent 52%, rgba(150,10,10,.62) 100%); }
+.ferido i { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; }
+.ferido i::after { content: ''; position: absolute; left: -46px; top: -170px; width: 92px; height: 26px; border-top: 6px solid rgba(255,70,50,.95); border-radius: 50% 50% 0 0; }
+.mira-arma { position: fixed; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 9; --a: 12px; }
+.mira-arma i { position: absolute; background: #fff; box-shadow: 0 0 2px rgba(0,0,0,.9); }
+.mira-arma i:nth-child(1), .mira-arma i:nth-child(2) { width: 2px; height: 9px; left: -1px; }
+.mira-arma i:nth-child(3), .mira-arma i:nth-child(4) { height: 2px; width: 9px; top: -1px; }
+.mira-arma i:nth-child(1) { bottom: var(--a); } .mira-arma i:nth-child(2) { top: var(--a); }
+.mira-arma i:nth-child(3) { right: var(--a); } .mira-arma i:nth-child(4) { left: var(--a); }
+.mira-arma b { position: absolute; width: 3px; height: 3px; left: -1.5px; top: -1.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 2px #000; }
+.mira-arma s { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; opacity: 0; transform: rotate(45deg); background: linear-gradient(#fff,#fff) center/2px 100% no-repeat, linear-gradient(#fff,#fff) center/100% 2px no-repeat; -webkit-mask: radial-gradient(circle, transparent 5px, #000 5.5px); mask: radial-gradient(circle, transparent 5px, #000 5.5px); }
+.mira-arma s.foi { opacity: 1; } .mira-arma s.cheio { background-image: linear-gradient(#ff5a46,#ff5a46), linear-gradient(#ff5a46,#ff5a46); }
+.mira-arma[hidden], .luneta[hidden], .municao[hidden], .arma-ui[hidden] { display: none; }
+.luneta { position: fixed; inset: 0; pointer-events: none; z-index: 7; background: radial-gradient(circle at center, transparent 0, transparent 40vmin, rgba(0,0,0,.75) 41vmin, #050505 42.5vmin); }
+.luneta i { position: absolute; background: rgba(0,0,0,.85); }
+.luneta i:first-child { left: calc(50% - 42vmin); width: 84vmin; height: 1.5px; top: 50%; }
+.luneta i:last-child { top: calc(50% - 42vmin); height: 84vmin; width: 1.5px; left: 50%; }
+.municao { position: fixed; right: 22px; bottom: 24px; padding: 8px 14px; border-radius: 12px; background: rgba(14,16,18,.55); color: #fff; text-align: right; pointer-events: none; z-index: 9; font-variant-numeric: tabular-nums; }
+.municao svg { width: 74px; height: 37px; fill: #fff; display: block; margin: 0 0 -2px auto; }
+.municao b { font-size: 26px; line-height: 1; } .municao small { font-size: 14px; opacity: .75; margin-left: 5px; }
+.municao em { display: block; font-style: normal; font-size: 11.5px; opacity: .8; }
+.municao.vazia b { color: #ff7a5c; }
+body.no-cinema .mira-arma, body.no-cinema .municao, body.parado .mira-arma, body.no-cinema .luneta, body.driving .municao, body.driving .mira-arma, body.no-cinema .ferido { visibility: hidden; }
+.touch-ui.arma-ui { z-index: 11; }
+.arma-ui .tbtn-tiro { right: calc(max(18px, env(safe-area-inset-right)) + 80px); bottom: calc(max(20px, env(safe-area-inset-bottom)) + 102px); width: 84px; height: 84px; background: rgba(196,52,40,.62); }
+.arma-ui .tbtn-apontar { right: max(18px, env(safe-area-inset-right)); bottom: calc(max(20px, env(safe-area-inset-bottom)) + 166px); width: 58px; height: 58px; }
+.arma-ui .tbtn-apontar[aria-pressed="true"] { background: rgba(240,190,70,.8); }
+.arma-ui .tbtn-arma { right: calc(max(18px, env(safe-area-inset-right)) + 176px); bottom: calc(max(20px, env(safe-area-inset-bottom)) + 14px); width: 58px; height: 58px; }
+.arma-ui .tbtn-arma svg { width: 42px; height: 21px; fill: #fff; stroke: none; }
+.arma-ui .tbtn-pente { right: calc(max(18px, env(safe-area-inset-right)) + 176px); bottom: calc(max(20px, env(safe-area-inset-bottom)) + 82px); width: 52px; height: 52px; }
+.arma-ui .tbtn-guardar { right: calc(max(18px, env(safe-area-inset-right)) + 176px); bottom: calc(max(20px, env(safe-area-inset-bottom)) + 144px); width: 44px; height: 44px; }
+.arma-ui.guardada .tbtn:not(.tbtn-arma), .arma-ui.de-jogar .tbtn-pente { display: none; }
+body.driving .arma-ui, body.flying .arma-ui { display: none; }
+body.touch .municao { right: 14px; bottom: auto; top: 128px; padding: 5px 10px; }
+body.touch .municao svg { width: 52px; height: 26px; } body.touch .municao b { font-size: 20px; } body.touch .municao em { font-size: 10px; }
+.panel .row.opcao .name i.desenho { float: left; width: 58px; height: 30px; border-radius: 0; margin: 2px 12px 0 0; }
+.panel .row.opcao .name i.desenho svg { width: 58px; height: 29px; fill: #4a3b20; }
+.panel .row.opcao.apagada .name { opacity: .5; }
+.se-lascou { position: fixed; inset: 0; z-index: 60; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; opacity: 0; pointer-events: none; transition: opacity .35s; text-align: center; }
+.se-lascou.vem { opacity: 1; pointer-events: auto; transition: opacity .12s; }
+.se-lascou b { font: 900 clamp(46px, 13vw, 150px)/1 'Arial Black', Impact, system-ui, sans-serif; color: #c81e18; letter-spacing: .02em; transform: scale(1.5); opacity: 0; text-shadow: 0 0 40px rgba(200,30,24,.45); }
+.se-lascou.vem b { opacity: 1; transform: none; transition: transform 2.6s cubic-bezier(.1,.8,.2,1), opacity .25s .15s; }
+.se-lascou small { font-size: clamp(15px, 3.6vw, 22px); color: #b9b3aa; opacity: 0; } .se-lascou.vem small { opacity: 1; transition: opacity .6s 1s; }
+.arma-ui .ic { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.arma-ui .tbtn-tiro .ic { width: 38px; height: 38px; }
+@media (orientation: landscape) { body.touch .municao { top: auto; bottom: max(20px, env(safe-area-inset-bottom)); right: calc(max(18px, env(safe-area-inset-right)) + 246px); } }

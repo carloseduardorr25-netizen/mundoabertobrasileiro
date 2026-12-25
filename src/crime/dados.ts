@@ -46,20 +46,23 @@ export const DESMANCHE_POR_DIA = 2;
 export const PRECO_DA_CHAVE = 1800;
 
 /**
- * Como o motorista reage quando é tirado do carro. A última (puxar uma arma) já está pronta para quando o jogo tiver
- * armas: enquanto `ARMAS` for falso, ela nunca é sorteada.
+ * Como o motorista reage quando é tirado do carro. A última (puxar uma arma) é bem rara, e só acontece com `ARMAS`
+ * verdadeiro.
  */
-export const ARMAS: boolean = false;
+export const ARMAS: boolean = true;
 export type Reacao = 'corre' | 'briga' | 'rende' | 'arma';
-export const REACOES: [Reacao, number][] = [['corre', 0.42], ['briga', 0.32], ['rende', 0.26], ...(ARMAS ? ([['arma', 0.02]] as [Reacao, number][]) : [])];
-export function sorteiaReacao(): Reacao {
-  let r = Math.random() * REACOES.reduce((s, q) => s + q[1], 0);
-  for (const [q, p] of REACOES) if ((r -= p) <= 0) return q;
+export const REACOES: [Reacao, number][] = [['corre', 0.42], ['briga', 0.32], ['rende', 0.26], ...(ARMAS ? ([['arma', 0.025]] as [Reacao, number][]) : [])];
+/** Com uma arma apontada, quase todo mundo se rende. */
+const APONTADO: [Reacao, number][] = [['rende', 0.66], ['corre', 0.32], ...(ARMAS ? ([['arma', 0.02]] as [Reacao, number][]) : [])];
+export function sorteiaReacao(apontado = false): Reacao {
+  const lista = apontado ? APONTADO : REACOES;
+  let r = Math.random() * lista.reduce((s, q) => s + q[1], 0);
+  for (const [q, p] of lista) if ((r -= p) <= 0) return q;
   return 'corre';
 }
 export const FALAS: Record<Reacao, string[]> = {
   corre: ['Socorro! Ladrão! Pega ladrão!', 'Valha-me Deus! Levaram meu carro!', 'Polícia! Alguém chama a polícia!'],
   briga: ['Tá doido, é? Esse carro é meu, rapaz!', 'Desce daí que tu vai ver!', 'Trabalhei dez anos pra pagar isso aí!'],
   rende: ['Calma! Pode levar, só não me machuca!', 'Leva, leva! Tenho filho pra criar!', 'Tá bom, tá bom! Não faz nada comigo!'],
-  arma: ['Larga meu carro agora!'],
+  arma: ['Escolheu o cara errado! Larga meu carro!', 'Achou que eu andava desprevenido, foi?'],
 };

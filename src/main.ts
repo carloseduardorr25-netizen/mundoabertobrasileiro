@@ -73,6 +73,7 @@ import { Longe } from './world/natureza/Longe';
 import { Mar } from './world/natureza/Mar';
 import { Praia } from './world/natureza/Praia';
 import { Crime } from './crime/Crime';
+import { BOCA } from './crime/armas/dados';
 import { Moradores } from './world/moradores/Moradores';
 import { AoAr } from './world/servicos/AoAr';
 import { noMapaGrande } from './world/servicos/noMapa';
@@ -486,11 +487,12 @@ async function start(): Promise<void> {
   });
 
   crime = new Crime(ctx, {
-    city, garage, transito: traffic, rotas: entregas.rotas, cinema: mundoDaRua.cinema, camera, celular: touch, moradores, servicos: servicos.lista, interiores,
+    city, garage, transito: traffic, rotas: entregas.rotas, cinema: mundoDaRua.cinema, camera, celular: touch, moradores, servicos: servicos.lista, interiores, cam, input,
     ocupado: () => !!onibus.carona || !!escolar.dentro || postos.filmando || oficinas.filmando || job.onDuty || mercado.trabalhando || entregas.trabalhando || cozinha.trabalhando || oficios.trabalhando,
     pulou: () => (lastNeedMin = clock.minutes),
   });
 
+  bigMap.servicos.push({ x: BOCA.x, z: BOCA.z, nome: 'Barraca do Catraca (Vila do Morro)', cor: '#4a4f57', aberto: () => true, hora: () => 'Toda hora' });
   bigMap.onibus = onibus.noMapa();
   bigMap.onMark = (m) => {
     minimap.mark = m;
@@ -867,8 +869,13 @@ async function start(): Promise<void> {
     } else if (crime!.filmando) {
       if (['Space', 'Enter', 'Escape', 'KeyE'].some((k) => input.apertou(k))) crime!.pulaCena();
     } else if (!anyPanel()) {
-      if (input.justPressed('KeyE') || (mirando && input.justPressed('Mouse0'))) ix.trigger(0);
-      else if (input.justPressed('KeyR') || (mirando && input.justPressed('Mouse2'))) ix.trigger(1);
+      const { arsenal } = crime!;
+      // (com a arma na mão o mouse atira; o R troca o pente quando não tem outra coisa para fazer)
+      const clique = mirando && !arsenal.sacada;
+      const segunda = (ix.current?.actions().length ?? 0) > 1;
+      if (input.justPressed('KeyE') || (clique && input.justPressed('Mouse0'))) ix.trigger(0);
+      else if ((segunda && input.justPressed('KeyR')) || (clique && input.justPressed('Mouse2'))) ix.trigger(1);
+      arsenal.comanda(!input.mudo, !segunda);
       if (input.justPressed('KeyQ')) {
         ligaMira(!miraLigada);
         hud.toast(!miraLigada ? 'Mira desligada.' : touch ? 'Mira ligada: ponha o ponto no que quer usar e toque.' : 'Mira ligada: ponha o ponto no que quer usar e clique (ou E).', 3.5);
@@ -922,28 +929,36 @@ async function start(): Promise<void> {
     touchUi?.setMode(!!drv, player.flying ? (player.landing ? 'pousando' : 'voando') : drv?.kind === 'heli' ? 'helicoptero' : 'nao');
     // a mira só vale andando a pé (sentado, dirigindo, voando ou com um painel aberto o ponto some)
     mirando = miraLigada && !drv && !player.flying && !player.anchor && !anyPanel() && !parado;
-    player.olhar = mirando ? cam.pitch : null;
-    cam.perto = mirando ? 3.1 : Infinity;
+    const daArma = crime!.arsenal.distancia;
+    player.olhar = mirando || daArma !== null ? cam.pitch : null;
+    cam.perto = daArma ?? (mirando ? 3.1 : Infinity);
     ix.update(dt, player.feet(), player.facing, mirando ? { de: camera.position, dir: camera.getWorldDirection(new THREE.Vector3()) } : null);
     const alvo = player.cameraTarget();
     cam.update(real, input, drv ? drv.miraDaCamera(alvo.clone(), real) : alvo);
     if ([postos, oficinas, crime!].some((q) => q.camera(dt) && !q.filmando)) cam.snap();
     if (mercado.camera(camera) && !mercado.escolhendo) cam.snap();
     if (escola.camera(camera, dt)) cam.snap();
+    if (crime!.arsenal.tremor > 0 && !crime!.filmando) {
+      const f = crime!.arsenal.tremor ** 2 * 0.16;
+      camera.position.x += (Math.random() - 0.5) * f;
+      camera.position.y += (Math.random() - 0.5) * f;
+      camera.rotation.z += (Math.random() - 0.5) * f * 0.35;
+      camera.updateMatrixWorld();
+    }
     city.mostra(alvo, !drv ? 1.3 : drv.kind === 'car' ? 2.4 : drv.kind === 'heli' ? 3 : 1.6);
     nivelaFeitos(camera.position, touch);
     // câmera colada no personagem (parede atrás): esconde o boneco para não tapar a visão
-    player.root.visible = camera.position.distanceTo(player.cameraTarget()) > 0.9;
+    player.root.visible = camera.position.distanceTo(player.cameraTarget()) > 0.9 && !crime!.arsenal.luneta;
     audio.update(camera.position.clone().lerp(player.cameraTarget(), 0.6));
 
     const actions = ix.current ? ix.current.actions().slice(0, 2) : [];
     const labels = actions.map((a) => a.label);
-    hud.setPonto(!mirando ? 'nao' : labels.length ? 'alvo' : 'livre', labels[0]);
+    hud.setPonto(!mirando || crime!.arsenal.sacada ? 'nao' : labels.length ? 'alvo' : 'livre', labels[0]);
     // (com a mira os nomes não aparecem; dirigindo, o que fazer aparece só no começo e parado)
     rodando = drv && Math.abs(drv.speed) > 1 ? rodando + real : 0;
     hud.setPrompt(ix.current && !miraLigada && rodando < 3 ? ix.current.name : null, labels);
     touchUi?.setActions(labels, miraLigada || !!drv);
-    if (touchUi) touchUi.toqueUsa = mirando && labels.length > 0;
+    if (touchUi) touchUi.toqueUsa = mirando && !crime!.arsenal.sacada && labels.length > 0;
 
     const p = player.root.position;
     flyK += (THREE.MathUtils.clamp(alt / 120, 0, 1) - flyK) * Math.min(1, dt * 2);

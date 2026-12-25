@@ -16,6 +16,8 @@ import { FICHAS } from '../vehicles/oficina';
 import { FECHADO, type Ficha } from '../vehicles/oficina/ficha';
 import { visitas, type Visita } from '../vehicles/visitas';
 import { Alguem } from './Alguem';
+import { PM } from './armas/dados';
+import { NaMao } from './armas/Gente';
 import { VIATURAS_POR_NIVEL, VISTA } from './dados';
 
 const { half: [HX, , HZ], wheelBase } = MODELOS.viatura.spec;
@@ -74,7 +76,14 @@ interface Oficial {
   some: number;
   /** Há quanto tempo procura sem ver ninguém. */
   busca: number;
+  vida: number;
+  /** A arma na mão (quando a coisa fica feia), quanto falta para o próximo tiro e quantos faltam na sequência. */
+  arma: NaMao | null;
+  atira: number;
+  serie: number;
 }
+
+const DESARMADO = () => ({ vida: PM.vida, arma: null, atira: 1, serie: 2 });
 
 /** Uma viatura em serviço: segue o caminho das ruas até o alvo e, de perto, vai direto nele. */
 export class Viatura implements Visita {
@@ -107,6 +116,9 @@ export class Viatura implements Visita {
   private alvoDoCam = { x: 1e9, z: 0 };
   readonly sirene: SomDeSirene;
   private luz = 0;
+  /** Estragos de tiro e granada (1 = não anda mais). */
+  dano = 0;
+  private soltaFumaca = 0;
 
   constructor(
     private p: Policia,
@@ -145,11 +157,14 @@ export class Viatura implements Visita {
   anda(dt: number, alvo: Alvo, vAlvo: number, nivel: number): void {
     const longe = this.longe(alvo);
     this.refaz -= dt;
-    let quer = this.embora ? 9 : 16.5 + nivel * 1.5;
+    // (quem ficou para trás pisa mais)
+    let quer = this.embora ? 9 : 16.5 + nivel * 1.5 + (vAlvo > 6 ? entre((longe - 25) / 12, 0, 4) : 0);
     this.chegou = false;
     let mira: { x: number; z: number } | null = null;
-    const direto = !this.embora && longe < 30 && this.p.livre(this.x, this.y + 0.8, this.z, alvo.x, alvo.y + 0.8, alvo.z);
-    if (this.desceu) quer = 0;
+// (reto para cima dele só com o caminho inteiro livre, na largura da viatura: cortando a esquina, ela bate no muro)
+    this.semReto = Math.max(0, this.semReto - dt);
+    const direto = !this.embora && !this.semReto && longe < (vAlvo > 4 ? 16 : 30) && this.reto(alvo, longe) && (vAlvo < 4 || this.semCarro(alvo, longe));
+    if (this.desceu || this.dano >= 1) quer = 0;
     else if (direto) {
       mira = alvo;
       // chega perto e encosta, sem passar por cima
@@ -195,13 +210,16 @@ export class Viatura implements Visita {
         quer = Math.min(quer, 1.5 + Math.sqrt(2 * 6 * Math.max(0, livre - 5)));
         // curva à frente: devagar
         let kk = k;
-        while (kk < c.pts.length - 1 && c.l[kk] < ate + this.v * 0.9) kk++;
+        while (kk < c.pts.length - 1 && c.l[kk] < c.l[this.i] + 7 + Math.max(this.v * 0.7, (this.v * this.v - 45) / 17)) kk++;
         const [e, g] = [c.pts[Math.max(0, kk - 1)], c.pts[kk]];
         const curva = Math.abs(gira(Math.atan2(g.x - e.x, g.z - e.z) - this.rumo));
-        quer = Math.min(quer, THREE.MathUtils.lerp(quer, 6.2, Math.min(1, curva / 1.0)));
+        quer = Math.min(quer, THREE.MathUtils.lerp(quer, 7.2, Math.min(1, curva / 1.1)));
         const falta = c.comp - c.l[this.i];
-        if (!this.embora) quer = Math.min(quer, 2 + Math.sqrt(2 * 5 * Math.max(0, falta - 2)));
-        if (falta < 3) quer = 0;
+        // (quem foge continua andando: só freia no fim do caminho se ele parou)
+        const segue = this.embora ? 0 : vAlvo;
+        if (!this.embora) quer = Math.min(quer, 2 + segue + Math.sqrt(2 * 5 * Math.max(0, falta - 2)));
+        if (falta < 3 && segue < 4) quer = 0;
+        else if (falta < 8 && segue >= 4) this.refaz = Math.min(this.refaz, 0.1);
         this.chegou = falta < 4 && this.v < 1.5;
       } else quer = 0;
     }
@@ -218,7 +236,7 @@ export class Viatura implements Visita {
       vira = -vira;
     } else if (mira && quer > 1 && this.v < 0.5) {
       this.presa += dt;
-      if (this.presa > 2.2) [this.presa, this.re, this.cam] = [0, 1.3, null];
+      if (this.presa > (vAlvo > 4 ? 0.8 : 2.2)) [this.presa, this.re, this.cam, this.semReto] = [0, vAlvo > 4 ? 0.8 : 1.3, null, 4];
     } else this.presa = 0;
     const a = quer > this.v ? 6 : -11;
     this.v = a > 0 ? Math.min(quer, this.v + a * dt) : Math.max(quer, this.v + a * dt);
@@ -231,6 +249,18 @@ export class Viatura implements Visita {
     this.encostou = this.desceu ? this.encostou + dt : 0;
     this.parada = this.v < 0.5 && !this.desceu ? this.parada + dt : 0;
     this.assenta(dt);
+  }
+
+  private semReto = 0;
+  private reto(alvo: Alvo, longe: number): boolean {
+    const [lx, lz] = [((alvo.z - this.z) / longe) * HX, (-(alvo.x - this.x) / longe) * HX];
+    return [-1, 1].every((l) => this.p.livre(this.x + lx * l, this.y + 0.7, this.z + lz * l, alvo.x + lx * l * 0.5, alvo.y + 0.8, alvo.z + lz * l * 0.5));
+  }
+  /** Nenhum outro carro no meio do caminho reto até o alvo? */
+  private semCarro(alvo: Alvo, longe: number): boolean {
+    const [ux, uz] = [(alvo.x - this.x) / longe, (alvo.z - this.z) / longe];
+    for (let d = HZ + 1; d < longe - HZ - 1.5; d += 1.6) if (this.p.tem(this.x + ux * d, this.z + uz * d, HX, this)) return false;
+    return true;
   }
 
   /** Quantos metros livres há à frente, andando `lado` metros fora do meio da faixa. */
@@ -279,6 +309,15 @@ export class Viatura implements Visita {
     this.luz += dt;
     this.sirene.on = !this.embora && dt > 0;
     this.sirene.pos.set(this.x, this.y + 1, this.z);
+    if (this.dano >= 0.6 && (this.soltaFumaca -= dt) <= 0 && dt) {
+      this.soltaFumaca = 0.14;
+      this.p.fumaca?.(this.em(0, HZ - 0.5).setY(this.y + 0.95));
+    }
+  }
+
+  /** Tiro ou explosão na lataria. */
+  leva(n: number): void {
+    this.dano = Math.min(3, this.dano + n * 0.34);
   }
 
   desenha(noite: boolean, luzes: LuzesDosVeiculos): void {
@@ -322,6 +361,14 @@ export class Policia {
   private procura = new Map<Viatura, { x: number; z: number; t: number }>();
   /** Quantos policiais a pé ao mesmo tempo. */
   private readonly max: number;
+  /** Fumaça de viatura estragada, tiro de um policial, e nuvem no meio do caminho: quem cuida é o arsenal. */
+  fumaca: ((p: THREE.Vector3) => void) | null = null;
+  dispara: ((o: Oficial) => void) | null = null;
+  tapa: ((a: Alvo, b: Alvo) => boolean) | null = null;
+  /** Quem joga está com uma arma na mão? */
+  armado = false;
+  /** Há poucos segundos ouviu tiro (s que faltam). */
+  ouviu = 0;
 
   constructor(
     readonly ctx: CtxServico,
@@ -425,13 +472,13 @@ export class Policia {
 
   /** Policial tirado da própria viatura: já está a pé, e bravo. */
   recebe(q: Alguem): void {
-    this.oficiais.push({ q, viatura: null, volta: false, segura: 0, tonto: 0.6, some: 0, busca: 0 });
+    this.oficiais.push({ q, viatura: null, volta: false, segura: 0, tonto: 0.6, some: 0, busca: 0, ...DESARMADO() });
   }
 
   /** Some todo mundo agora (com a tela escura). */
   limpa(): void {
     for (const v of this.viaturas.splice(0)) v.fim();
-    for (const o of this.oficiais.splice(0)) o.q.fim();
+    for (const o of this.oficiais.splice(0)) (o.arma?.fim(), o.q.fim());
     this.visto = false;
     this.procura.clear();
   }
@@ -444,6 +491,7 @@ export class Policia {
     const d = Math.hypot(dx, dz);
     if (d > ate) return false;
     if (d > 13 && (dx * Math.sin(rumo) + dz * Math.cos(rumo)) / d < -0.1) return false;
+    if (this.tapa?.({ x, y, z }, a)) return false;
     return this.livre(x, y + 1.4, z, a.x, a.y + 1.1, a.z);
   }
   private alcance(a: { dirige: boolean }): number {
@@ -461,6 +509,8 @@ export class Policia {
    */
   update(dt: number, nivel: number, eu: Alvo & { dirige: Vehicle | null; some: boolean }, ultimo: Alvo): Olhar {
     this.quadro++;
+    this.ouviu = Math.max(0, this.ouviu - dt);
+    this.nivel = nivel;
     const { transito } = this.m;
     const cam = transito.camera.position;
     const alvo = this.visto ? eu : ultimo;
@@ -474,7 +524,7 @@ export class Policia {
         // quem foge de carro é cercado: a viatura sai de uma rua mais à frente
         const c = eu.dirige;
         const f = c && Math.hypot(alvo.x - eu.x, alvo.z - eu.z) < 60 ? c.speed * 6 : 0;
-        this.manda(f ? { x: alvo.x + Math.sin(c!.heading) * f, y: alvo.y, z: alvo.z + Math.cos(c!.heading) * f } : alvo, emServico.length ? 110 : 80);
+        this.manda(f ? { x: alvo.x + Math.sin(c!.heading) * f, y: alvo.y, z: alvo.z + Math.cos(c!.heading) * f } : alvo, f ? 45 : emServico.length ? 110 : 80);
       }
       this.chamaEm = !emServico.length ? 1.2 : eu.dirige ? 2.5 : 5;
     }
@@ -500,12 +550,12 @@ export class Policia {
         continue;
       }
       // ficou para trás: outra chega por outro lado
-      if (!v.embora && !v.fora.length && (longe > 260 || (longe > 150 && vEu > 6) || (longe > 70 && v.parada > 5)) && transito.escondido(v.x, v.z)) {
+      if (!v.embora && !v.fora.length && (longe > 260 || (longe > 115 && vEu > 6) || (longe > 70 && v.parada > 5) || (longe > 45 && vEu > 6 && v.parada > 1.5)) && transito.escondido(v.x, v.z)) {
         this.solta(v);
         this.chamaEm = 1;
         continue;
       }
-      if (v.desceu && !v.fora.length && (v.embora || v.longe(alvo) > 22 || (eu.dirige && vEu > 5))) v.desceu = false;
+      if (v.desceu && v.dano < 1 && !v.fora.length && (v.embora || v.longe(alvo) > 22 || (eu.dirige && vEu > 5))) v.desceu = false;
       // sabe onde ele está: corta caminho para onde ele vai passar
       const sabe = this.visto || Math.hypot(ultimo.x - eu.x, ultimo.z - eu.z) < 4;
       const f = sabe && eu.dirige && vEu > 5 && longe > 35 ? eu.dirige.speed * Math.min(4, longe / 22) : 0;
@@ -514,8 +564,9 @@ export class Policia {
       // perto e parado: descem
       // (a rua travada: vão a pé mesmo de mais longe)
       const perto = this.visto && vEu < 2.5 && v.v < 3 && longe < (v.parada > 1.6 ? 34 : eu.dirige ? 9.5 : 13);
-      const chegou = !this.visto && nivel > 0 && v.v < 2 && (v.longe(ultimo) < 12 || (v.chegou && v.longe(ultimo) < 70));
-      if (!v.embora && !v.desceu && (perto || chegou)) {
+      // (quem fugiu de carro eles continuam procurando de carro)
+      const chegou = !this.visto && nivel > 0 && vEu < 4 && v.v < 2 && (v.longe(ultimo) < 12 || (v.chegou && v.longe(ultimo) < 70));
+      if (!v.embora && !v.desceu && (perto || chegou || (v.dano >= 1 && v.v < 1))) {
         v.desceu = true;
         v.encostou = 0;
         this.desembarca(v);
@@ -559,7 +610,7 @@ export class Policia {
       if (this.oficiais.length >= this.max) return;
       const p = v.em(l * (HX + 0.5), 0.1);
       const q = new Alguem(this.ctx, this.m.city.data, 'Policial', farda(), p.x, p.z, v.rumo + (l * Math.PI) / 2, v.y);
-      const o: Oficial = { q, viatura: v, volta: false, segura: 0, tonto: 0.35, some: 0, busca: 0 };
+      const o: Oficial = { q, viatura: v, volta: false, segura: 0, tonto: 0.35, some: 0, busca: 0, ...DESARMADO() };
       this.oficiais.push(o);
       v.fora.push(o);
     }
@@ -587,6 +638,7 @@ export class Policia {
         if (d < 0.9 || (o.some > 9 && this.m.transito.escondido(q.x, q.z)) || o.some > 22) {
           this.oficiais.splice(this.oficiais.indexOf(o), 1);
           v?.fora.splice(v.fora.indexOf(o), 1);
+          o.arma?.fim();
           q.fim();
           continue;
         }
@@ -615,6 +667,12 @@ export class Policia {
           chega = 0.4;
         }
         // (corre quase tanto quanto quem joga; quem se cansa é pego)
+        // tiroteio: para a uma distância boa, aponta e atira; de mãos vazias e parado, quem foge é preso
+        if (this.fogo(o, dt, eu, vEu)) {
+          q.update(dt);
+          o.arma!.update(dt, Math.atan2(eu.y - q.y, Math.max(1, longe)));
+          continue;
+        }
         const d = q.vai(onde, d3(q, onde) > 4 ? 5.55 : 4.9, chega);
         if (d < chega + 0.1) q.olhaPara(eu);
         const alcanca = this.visto && !eu.some && Math.abs(q.y - eu.y) < 1.3 && (c ? d < 0.75 && vEu < 2.2 : longe < 1.35);
@@ -623,8 +681,53 @@ export class Policia {
         if (o.segura > (c ? 0.9 : 0.45)) pegou = o;
       }
       q.update(dt);
+      if (o.arma) {
+        o.arma.mira = false;
+        o.arma.update(dt, 0);
+      }
     }
     return pegou;
+  }
+
+  /** Atira em vez de correr para agarrar? (quem joga está armado, atirou há pouco, ou foge com quatro estrelas) */
+  private fogo(o: Oficial, dt: number, eu: Alvo & { dirige: Vehicle | null; some: boolean }, vEu: number): boolean {
+    const { q } = o;
+    const longe = q.longe(eu);
+    const foge = this.nivel >= 4 && (longe > 7 || vEu > 4);
+    if (eu.some || !(this.armado || this.ouviu > 0 || foge) || this.nivel < 2) return false;
+    if (!o.arma) {
+      o.arma = new NaMao(q);
+      o.atira = 0.8 + Math.random() * 0.6;
+    }
+    if (!this.visto || longe > PM.ve) return false;
+    q.a.base = 'parado';
+    if (longe > PM.chega) q.vai(eu, 4.4, PM.chega - 1);
+    else if (longe < 4) q.corre(Math.atan2(q.x - eu.x, q.z - eu.z), 2);
+    else q.para();
+    q.olhaPara(eu);
+    o.segura = 0;
+    const parado = Math.hypot(q.a.vu, q.a.vw) < 1.2;
+    o.arma.mira = parado;
+    o.atira -= dt;
+    if (o.atira <= 0 && parado && o.arma.posse.mira > 0.8 && this.livre(q.x, q.y + 1.4, q.z, eu.x, eu.y + 1.1, eu.z) && !this.tapa?.({ x: q.x, y: q.y, z: q.z }, eu)) {
+      this.dispara?.(o);
+      if (--o.serie > 0) o.atira = 0.28 + Math.random() * 0.16;
+      else {
+        o.serie = 1 + Math.floor(Math.random() * (this.nivel >= 4 ? 4 : 3));
+        o.atira = (this.nivel >= 4 ? 0.9 : 1.3) + Math.random() * 0.8;
+      }
+    }
+    return true;
+  }
+  private nivel = 0;
+
+  /** Este policial caiu: sai do serviço, e quem cuida do corpo é o arsenal. */
+  perde(o: Oficial): Alguem {
+    this.oficiais.splice(this.oficiais.indexOf(o), 1);
+    o.viatura?.fora.splice(o.viatura.fora.indexOf(o), 1);
+    o.arma?.fim();
+    o.arma = null;
+    return o.q;
   }
 
   /** Quem joga empurrou o policial: ele cambaleia. */

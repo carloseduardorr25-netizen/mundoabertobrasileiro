@@ -6,6 +6,8 @@ import { Placar } from '../ui/Trabalho';
 import { MODELOS } from '../vehicles/catalogo';
 import type { NomeFeito } from '../vehicles/oficina';
 import type { Garage, Vehicle } from '../vehicles/Vehicle';
+import type { Input } from '../core/Input';
+import type { ThirdPersonCamera } from '../player/ThirdPersonCamera';
 import { FERRO_VELHO } from '../world/marcos/dados';
 import type { Moradores } from '../world/moradores/Moradores';
 import type { Servico } from '../world/servicos/dados';
@@ -14,6 +16,9 @@ import type { CtxServico, Planta } from '../world/servicos/Planta';
 import type { Action, Interactable } from '../interaction/Interaction';
 import { ocupa, ocupado } from '../world/comercio/util';
 import { ADVOGADA, DESMANCHE_POR_DIA, FIANCA, PENA, PRECO_DA_CHAVE, REPUTACAO, SOME_EM, fama } from './dados';
+import { Arsenal } from './armas/Arsenal';
+import { PM } from './armas/dados';
+import { CenaDoHospital } from './Hospital';
 import { TelaDaFechadura } from './Fechadura';
 import { Policia, farda, type Oficial } from './Policia';
 import { CenaDaPrisao, type MundoDaPrisao } from './Prisao';
@@ -26,14 +31,18 @@ export interface MundoDoCrime extends MundoDaPrisao {
   moradores: Moradores | null;
   servicos: Servico[];
   interiores: Interiores;
+  cam: ThirdPersonCamera;
+  input: Input;
   /** Está no turno de algum emprego, no ônibus, numa cena...: aqui não se rouba nada. */
   ocupado: () => boolean;
   /** O relógio pulou: as necessidades não contam essas horas. */
   pulou: () => void;
 }
-export type Feito = 'roubo' | 'furto' | 'viatura' | 'agressao';
+export type Feito = 'roubo' | 'furto' | 'viatura' | 'agressao' | 'tiro' | 'assalto' | 'baleou';
 interface Denuncia {
   onde: THREE.Vector3;
+  /** Com quantas estrelas a polícia vem. */
+  nivel: number;
   em: number;
   /** Quanto falta para avisar quem joga (a fala da vítima vem antes). */
   avisa: number;
@@ -56,9 +65,11 @@ export class Crime {
   readonly roubo: Roubo;
   readonly tela: TelaDaFechadura;
   readonly placar = new Placar();
+  readonly arsenal: Arsenal;
   visto = false;
   /** Há quantos segundos ninguém o vê. */
   sumido = 0;
+  private radio = 0;
   /** No começo o povo aponta para onde ele foi (s): a polícia ainda acha quem já saiu dali. */
   private apontam = 0;
   private ultimo = new THREE.Vector3();
@@ -81,6 +92,11 @@ export class Crime {
     this.policia = new Policia(ctx, m);
     this.tela = new TelaDaFechadura(m.celular);
     this.roubo = new Roubo(this);
+    this.arsenal = new Arsenal(this, m.cam, m.input);
+    this.policia.fumaca = (p) => this.arsenal.efeitos.motor(p);
+    this.policia.tapa = (a, b) => this.arsenal.tapa(a, b);
+    this.policia.dispara = (o) => this.arsenal.atiraEm(o.arma!, PM.dano, PM.mira[0], !!m.garage.driving);
+    if (m.moradores) m.moradores.aoLado = (p) => (this.arsenal.podeAssaltar() && this.livre() ? [{ label: 'Assaltar', run: () => this.arsenal.assalta(p) }] : []);
     this.dia = ctx.clock.day;
     this.relogio = ctx.clock.minutes;
     const antes = m.garage.extra;
@@ -167,6 +183,22 @@ export class Crime {
     const { hud } = this.ctx;
     this.m.moradores?.assusta(onde.x, onde.z, 5 + 17 * barulho);
     const eu = this.eu();
+    if (que === 'tiro') {
+      // tiro ao ar: com muitas estrelas não muda nada
+      if (this.nivel >= 3) return;
+      this.fama(-1);
+      if (this.nivel) return this.visto ? this.sobe(this.nivel + 1, onde) : undefined;
+      const viu = this.policia.quemPassa({ ...eu, dirige: !!eu.dirige });
+      if (viu) {
+        this.policia.assume(viu);
+        return this.sobe(2, onde);
+      }
+      return this.denuncia(onde, 9);
+    }
+    if (que === 'baleou') {
+      this.fama(REPUTACAO.crime * 2);
+      if (this.nivel) return this.visto ? this.sobe(Math.min(4, this.nivel + 1), onde) : void this.denuncia(onde, 4);
+    }
     if (que === 'viatura') {
       this.fama(REPUTACAO.crime * 2);
       return this.sobe(Math.max(3, this.nivel + 1), onde);
@@ -180,12 +212,12 @@ export class Crime {
       this.policia.assume(quem);
       this.fama(REPUTACAO.crime);
       hud.toast('A polícia viu tudo!', 3);
-      return this.sobe(que === 'roubo' ? 2 : 1, onde);
+      return this.sobe(que === 'baleou' ? 3 : que === 'roubo' || que === 'assalto' ? 2 : 1, onde);
     }
-    if (que === 'roubo') {
+    if (que === 'roubo' || que === 'assalto' || que === 'baleou') {
       // a própria vítima procura um orelhão
       this.fama(REPUTACAO.crime);
-      this.denuncia(onde, 12, true);
+      this.denuncia(onde, que === 'baleou' ? 7 : 12, true, que === 'baleou' ? 2 : 1);
     } else if (this.testemunhas(onde, 6 + 20 * barulho)) {
       this.fama(REPUTACAO.crime);
       this.denuncia(onde, 10, true);
@@ -197,12 +229,12 @@ export class Crime {
   }
 
   /** Alguém vai ligar para a polícia daqui a `em` segundos (mal falado: mais depressa). */
-  denuncia(onde: THREE.Vector3, em: number, certo = false): void {
+  denuncia(onde: THREE.Vector3, em: number, certo = false, nivel = 1): void {
     if (!certo && !this.testemunhas(onde, 24)) return;
     const ja = this.denuncias.find((d) => d.onde.distanceTo(onde) < 30);
     const t = em * (0.75 + this.reputacao / 200) * (0.85 + Math.random() * 0.3);
-    if (ja) return void (ja.em = Math.min(ja.em, t));
-    this.denuncias.push({ onde: onde.clone(), em: t, avisa: this.nivel ? 1e9 : 2.6 });
+    if (ja) return void ([ja.em, ja.nivel] = [Math.min(ja.em, t), Math.max(ja.nivel, nivel)]);
+    this.denuncias.push({ onde: onde.clone(), em: t, nivel, avisa: this.nivel ? 1e9 : 2.6 });
   }
   /** Quem brigou desistiu, mas vai dar queixa. */
   atualizaQueixa(): void {
@@ -336,6 +368,8 @@ export class Crime {
     this.solta();
     // (daqui em diante já está preso: pular a cena ou fechar o jogo não livra ninguém)
     this.preso = nivel;
+    const tomou = this.arsenal.apreende();
+    this.arsenal.limpa();
     this.lente = { fov: m.camera.fov, near: m.camera.near };
     this.cena = new CenaDaPrisao(ctx, m, farda, onde, () => {
       ctx.clock.advance(40);
@@ -347,10 +381,23 @@ export class Crime {
       const { W, D } = m.interiores.dentro!.o;
       this.naFrenteDaGrade(m.interiores.dentro!, W, D);
       this.menuEm = 0.7;
-      if (nome) ctx.hud.toast(`O ${nome} foi apreendido e devolvido ao dono.`, 5);
+      if (nome || tomou) ctx.hud.toast(`${nome ? `O ${nome} foi apreendido e devolvido ao dono. ` : ''}${tomou ? 'A polícia ficou com a sua munição.' : ''}`, 5);
     });
   }
-  private cena: CenaDaPrisao | null = null;
+  /** Acabou a vida: "SE LASCOU", a ambulância, e acorda no hospital. */
+  lascou(de: THREE.Vector3 | null): void {
+    const { ctx, m } = this;
+    if (this.preso || this.cena) return;
+    if (ctx.player.anchor) ctx.player.standUp();
+    this.roubo.larga();
+    this.arsenal.limpa();
+    const caiu = m.garage.driving;
+    void caiu;
+    this.lente = { fov: m.camera.fov, near: m.camera.near };
+    this.solta();
+    this.cena = new CenaDoHospital(ctx, m, de, () => (this.cena = null), () => this.arsenal.vida.enche());
+  }
+  cena: CenaDaPrisao | CenaDoHospital | null = null;
   private lente = { fov: 0, near: 0.1 };
 
   /** Está passando a cena da prisão? */
@@ -486,6 +533,8 @@ export class Crime {
     const { ctx, m } = this;
     this.tela.update(dt);
     if (dt <= 0) return;
+    this.policia.armado = this.arsenal.sacada;
+    this.arsenal.update(dt, !this.cena && !this.preso && !this.escolhendo && !this.lendo);
     this.roubo.update(dt);
     const { clock } = ctx;
     // o tempo pulou (dormiu, viajou): a polícia cansou de procurar
@@ -508,7 +557,7 @@ export class Crime {
       }
       if (d.em > 0) continue;
       this.denuncias.splice(this.denuncias.indexOf(d), 1);
-      this.sobe(1, d.onde);
+      this.sobe(this.nivel ? this.nivel : d.nivel, d.onde);
     }
     // pintou de outra cor: ninguém reconhece mais
     for (const [v, r] of this.roubados) if (r.quente && v.cor !== r.cor) {
@@ -540,7 +589,15 @@ export class Crime {
         this.sobe(this.nivel + 1);
       }
     } else if ((this.apontam -= dt) > 0) this.ultimo.set(eu.x, eu.y, eu.z);
-    else this.despista(dt);
+    else {
+      // correndo de carro com três estrelas, o rádio avisa para que lado ele vai (as estrelas continuam apagando)
+      const v = eu.dirige;
+      if (v && this.nivel >= 3 && v.speed > 6 && (this.radio -= dt) <= 0) {
+        this.radio = 3.5;
+        this.ultimo.set(eu.x + Math.sin(v.heading) * v.speed * 2.5, eu.y, eu.z + Math.cos(v.heading) * v.speed * 2.5);
+      }
+      this.despista(dt);
+    }
     if (pegou && !this.cena && (!ctx.player.anchor || m.garage.driving)) this.prende();
   }
 
@@ -549,7 +606,7 @@ export class Crime {
     if (this.sumido < SOME_EM[this.nivel]) return;
     this.nivel = 0;
     this.sumido = 0;
-    this.ctx.hud.toast('Você despistou a polícia!', 4);
+    this.ctx.hud.toast(this.arsenal.tem.size ? 'Você despistou a polícia!' : 'Você despistou a polícia! O povo diz que um tal de Catraca, na Vila do Morro, vende de tudo. A barraca dele está no mapa.', this.arsenal.tem.size ? 4 : 8);
     this.ctx.audio.oneShot('estrela', this.ctx.player.position);
   }
 
@@ -608,7 +665,7 @@ export class Crime {
   };
 
   guarda(): Dados {
-    return { fama: Math.round(this.reputacao * 10) / 10, ficha: this.ficha, preso: this.preso, chave: this.sabeAChave, leu: this.explicou, vendas: [this.vendas.dia, this.vendas.n] };
+    return { fama: Math.round(this.reputacao * 10) / 10, ficha: this.ficha, preso: this.preso, chave: this.sabeAChave, leu: this.explicou, vendas: [this.vendas.dia, this.vendas.n], armas: this.arsenal.guarda() };
   }
   volta(d: Dados): void {
     this.solta();
@@ -624,5 +681,6 @@ export class Crime {
     this.dia = this.ctx.clock.day;
     this.relogio = this.ctx.clock.minutes;
     this.menuEm = 1.6;
+    this.arsenal.volta(typeof d.armas === 'object' && d.armas ? (d.armas as Dados) : undefined);
   }
 }

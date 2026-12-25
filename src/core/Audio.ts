@@ -65,6 +65,39 @@ const NOTAS: Record<string, [number, number, number, number, OscillatorType][]> 
   apito: [[2350, 0, 0.14, 0.14, 'square'], [2450, 0.16, 0.5, 0.14, 'square']],
 };
 
+/** Som de tiro: o estalo (chiado agudo), o corpo (chiado que desce), o baque grave, o eco na rua e o ferro batendo. */
+interface SomDeTiro {
+  estalo: [corte: number, dura: number, v: number];
+  corpo: [de: number, ate: number, dura: number, v: number];
+  baque: [de: number, ate: number, dura: number, v: number];
+  eco: [dura: number, v: number];
+  ferro: number;
+  /** Até onde se ouve (m). */
+  longe: number;
+}
+const TIROS = {
+  pistola: { estalo: [2600, 0.045, 0.7], corpo: [3400, 420, 0.13, 0.75], baque: [190, 62, 0.1, 0.8], eco: [0.45, 0.13], ferro: 2900, longe: 190 },
+  mini: { estalo: [3600, 0.03, 0.55], corpo: [4600, 900, 0.07, 0.6], baque: [240, 95, 0.06, 0.5], eco: [0.25, 0.07], ferro: 3900, longe: 180 },
+  sub: { estalo: [2200, 0.035, 0.5], corpo: [2700, 520, 0.09, 0.62], baque: [170, 70, 0.075, 0.62], eco: [0.3, 0.08], ferro: 2300, longe: 190 },
+  fuzil: { estalo: [1700, 0.06, 0.9], corpo: [2900, 260, 0.2, 0.95], baque: [135, 42, 0.16, 1.05], eco: [0.75, 0.2], ferro: 1500, longe: 280 },
+  precisao: { estalo: [1300, 0.09, 1.1], corpo: [3800, 150, 0.36, 1.1], baque: [105, 30, 0.3, 1.25], eco: [1.9, 0.34], ferro: 1100, longe: 380 },
+} satisfies Record<string, SomDeTiro>;
+export type NomeDeTiro = keyof typeof TIROS;
+/** Barulhos secos das armas: batidas de ferro [tom, quando, volume, quanto dura]. */
+const FERROS: Record<string, [number, number, number, number][]> = {
+  saca: [[1500, 0, 0.12, 0.05], [2600, 0.09, 0.16, 0.04]],
+  guarda: [[1300, 0, 0.1, 0.05]],
+  penteSai: [[1900, 0, 0.2, 0.05], [900, 0.05, 0.13, 0.07]],
+  penteEntra: [[1100, 0, 0.22, 0.05], [2300, 0.05, 0.24, 0.05]],
+  ferrolho: [[1700, 0, 0.22, 0.06], [2500, 0.13, 0.28, 0.05]],
+  vazio: [[3100, 0, 0.16, 0.025]],
+  pino: [[4200, 0, 0.16, 0.09], [3300, 0.03, 0.1, 0.05]],
+  quica: [[1250, 0, 0.18, 0.06]],
+  lata: [[2100, 0, 0.24, 0.12], [3150, 0.01, 0.2, 0.16], [1480, 0.12, 0.12, 0.1]],
+  lataria: [[820, 0, 0.26, 0.09], [2400, 0, 0.14, 0.05]],
+};
+export type BarulhoDeArma = 'saca' | 'guarda' | 'penteSai' | 'penteEntra' | 'ferrolho' | 'vazio' | 'pino' | 'quica' | 'lata' | 'lataria' | 'parede' | 'corpo' | 'zune' | 'explode' | 'fumaca';
+
 export class AudioManager {
   ctx: AudioContext | null = null;
   private master!: GainNode;
@@ -194,6 +227,88 @@ export class AudioManager {
   setOn(l: LoopSound, on: boolean, volume?: number): void {
     if (volume !== undefined) l.volume = volume;
     l.gain = on ? 1 : 0;
+  }
+
+  /** Um chiado com filtro, que some em `dura` segundos. */
+  private chiado(t: number, dura: number, v: number, tipo: BiquadFilterType, de: number, ate: number, q = 0.7): void {
+    const ctx = this.ctx!;
+    const s = ctx.createBufferSource();
+    s.buffer = this.buffer('water');
+    s.loop = true;
+    const f = ctx.createBiquadFilter();
+    f.type = tipo;
+    f.Q.value = q;
+    f.frequency.setValueAtTime(de, t);
+    f.frequency.exponentialRampToValueAtTime(Math.max(20, ate), t + dura);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, v), t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dura);
+    s.connect(f).connect(g).connect(this.master);
+    s.start(t, Math.random() * 1.5);
+    s.stop(t + dura + 0.02);
+  }
+  /** Uma nota que cai (baque) ou fica (ferro). */
+  private batida(t: number, de: number, ate: number, dura: number, v: number, tipo: OscillatorType = 'sine'): void {
+    const ctx = this.ctx!;
+    const o = ctx.createOscillator();
+    o.type = tipo;
+    o.frequency.setValueAtTime(de, t);
+    o.frequency.exponentialRampToValueAtTime(ate, t + dura);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, v), t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dura);
+    o.connect(g).connect(this.master);
+    o.start(t);
+    o.stop(t + dura + 0.02);
+  }
+
+  /** O tiro de cada arma. De longe chega abafado e um pouco depois. */
+  tiro(arma: NomeDeTiro, pos: THREE.Vector3): void {
+    if (!this.ctx) return;
+    const q: SomDeTiro = TIROS[arma];
+    const d = pos.distanceTo(this.listener);
+    const att = this.attenuation(pos, q.longe);
+    if (att <= 0) return;
+    const t = this.ctx.currentTime + Math.min(0.5, d / 343);
+    const perto = Math.max(0.12, 1 - d / 70);
+    const tom = 0.95 + Math.random() * 0.1;
+    this.chiado(t, q.estalo[1], q.estalo[2] * att * perto, 'highpass', q.estalo[0] * tom, q.estalo[0] * 0.7);
+    this.chiado(t, q.corpo[2], q.corpo[3] * att, 'lowpass', q.corpo[0] * tom * (0.3 + 0.7 * perto), q.corpo[1]);
+    this.batida(t, q.baque[0] * tom, q.baque[1], q.baque[2], q.baque[3] * att);
+    if (perto > 0.6) this.batida(t + 0.018, q.ferro * tom, q.ferro * 0.8, 0.03, 0.05 * att, 'square');
+    this.chiado(t + 0.05, q.eco[0], q.eco[1] * att, 'bandpass', 900, 260, 0.5);
+    this.chiado(t + 0.17, q.eco[0] * 0.8, q.eco[1] * 0.45 * att, 'bandpass', 600, 200, 0.6);
+  }
+
+  /** Os outros barulhos das armas: pente, ferrolho, bala na parede, explosão, fumaça. */
+  arma(que: BarulhoDeArma, pos: THREE.Vector3): void {
+    if (!this.ctx) return;
+    const att = this.attenuation(pos, que === 'explode' ? 420 : que === 'fumaca' || que === 'lataria' || que === 'lata' ? 45 : 26);
+    if (att <= 0) return;
+    const t = this.ctx.currentTime;
+    if (que === 'explode') {
+      this.batida(t, 120, 24, 0.9, 1.3 * att);
+      this.batida(t, 58, 20, 1.5, 0.9 * att);
+      this.chiado(t, 0.09, 0.9 * att, 'highpass', 1500, 700);
+      this.chiado(t, 1.1, 1.2 * att, 'lowpass', 2600, 70);
+      this.chiado(t + 0.12, 2.6, 0.42 * att, 'lowpass', 700, 60);
+    } else if (que === 'fumaca') {
+      this.batida(t, 240, 90, 0.12, 0.35 * att);
+      this.chiado(t, 3.4, 0.24 * att, 'bandpass', 4200, 2300, 0.8);
+    } else if (que === 'parede') {
+      this.chiado(t, 0.07, 0.3 * att, 'bandpass', 1700, 700, 0.8);
+      this.batida(t, 320, 130, 0.05, 0.16 * att);
+    } else if (que === 'corpo') {
+      this.chiado(t, 0.07, 0.32 * att, 'lowpass', 900, 240);
+      this.batida(t, 150, 70, 0.08, 0.3 * att);
+    } else if (que === 'zune') {
+      this.chiado(t, 0.14, 0.2 * att, 'bandpass', 5200, 1700, 5);
+    } else for (const [tom, em, v, dura] of FERROS[que]) {
+      this.chiado(t + em, dura, v * 0.8 * att, 'bandpass', tom * 1.3, tom, 2.2);
+      this.batida(t + em, tom, tom * 0.93, dura * 0.8, v * 0.35 * att, 'triangle');
+    }
   }
 
   /** Som curto. */

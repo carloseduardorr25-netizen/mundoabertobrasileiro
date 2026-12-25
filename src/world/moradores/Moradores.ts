@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import T from '../../data/moradores.json';
-import type { Interactable } from '../../interaction/Interaction';
+import type { Action, Interactable } from '../../interaction/Interaction';
 import type { Garage } from '../../vehicles/Vehicle';
 import type { Transito } from '../../vehicles/Transito';
 import { RAY_DOWN, RAY_DOWN_Y } from '../../vehicles/Vehicle';
@@ -21,7 +21,7 @@ const PISO = 0.05;
 /** Altura do assento da cadeira de plástico e quanto o corpo desce para sentar. */
 const SENTA = 0.45 - 0.8;
 
-interface Pessoa {
+export interface Pessoa {
   vaga: number;
   visual: number;
   modo: 'anda' | 'solto' | 'conversa' | 'sentado';
@@ -146,9 +146,18 @@ export class Moradores {
       actions: () => {
         const p = this.perto;
         if (!p || ocupado() || ctx.player.anchor || ctx.player.carregando) return [];
+        const outras = this.aoLado?.(p) ?? [];
+        if (outras.length) return outras;
         return [{ label: 'Conversar', run: () => this.conversa(p) }, { label: 'Pedir informação', run: () => this.informa(p) }];
       },
     });
+  }
+
+  /** O que mais dá para fazer com quem está do lado (assaltar, com uma arma na mão). */
+  aoLado: ((p: Pessoa) => Action[]) | null = null;
+  /** Esta pessoa sai daqui: outra parte do jogo cuida dela agora. */
+  leva(p: Pessoa): void {
+    if (this.gente.includes(p)) this.tira(p);
   }
 
   get quantos(): number {

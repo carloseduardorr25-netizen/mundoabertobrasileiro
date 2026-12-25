@@ -25,6 +25,7 @@ export class Input {
 
     document.addEventListener('pointerlockchange', () => {
       this.pointerLocked = document.pointerLockElement === canvas;
+      if (!this.pointerLocked) for (const b of [0, 1, 2]) this.keys.delete(`Mouse${b}`);
     });
     document.addEventListener('mousemove', (e) => {
       // com o mouse preso, todo movimento gira a câmera; sem ele, só arrastando
@@ -35,9 +36,10 @@ export class Input {
     // cliques (para a mira): com o mouse preso valem na hora; sem ele, só o toque curto que não arrastou
     let desce = { x: 0, y: 0, t: -1, b: -1 };
     canvas.addEventListener('mousedown', (e) => {
-      if (this.pointerLocked) this.pressed.add(`Mouse${e.button}`);
+      if (this.pointerLocked) this.press(`Mouse${e.button}`);
       else desce = { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button };
     });
+    window.addEventListener('mouseup', (e) => this.keys.delete(`Mouse${e.button}`));
     canvas.addEventListener('mouseup', (e) => {
       if (!this.pointerLocked && e.button === desce.b && performance.now() - desce.t < 350 && Math.hypot(e.clientX - desce.x, e.clientY - desce.y) < 6) this.pressed.add(`Mouse${e.button}`);
       desce.b = -1;

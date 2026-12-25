@@ -4,6 +4,10 @@ export interface Opcao {
   detalhe?: string;
   /** Cor da bolinha antes do nome (a cor da linha do ônibus). */
   cor?: string;
+  /** Desenho pronto (feito no código) no lugar da bolinha. */
+  desenho?: string;
+  /** Linha apagada: ainda não dá. */
+  apagada?: boolean;
   botao: string;
   faz: () => void;
 }
@@ -45,6 +49,14 @@ export class Escolha {
         bola.style.background = o.cor;
         nome.append(bola);
       }
+      if (o.desenho) {
+        const d = document.createElement('i');
+        d.className = 'desenho';
+        d.innerHTML = o.desenho;
+        nome.append(d);
+        linha.classList.add('com-desenho');
+      }
+      if (o.apagada) linha.classList.add('apagada');
       nome.append(o.nome);
       if (o.detalhe) {
         const d = document.createElement('small');

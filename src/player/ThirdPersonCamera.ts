@@ -34,6 +34,8 @@ export class ThirdPersonCamera {
   perto = Infinity;
   /** Quanto a parede está puxando a câmera para perto (m): some aos poucos depois da quina. */
   private puxada = 0;
+  /** Quanto a vista gira com o dedo ou o mouse (menos com a luneta). */
+  sens = 1;
   private ombro = OMBRO;
   private current = new THREE.Vector3();
   private initialized = false;
@@ -83,7 +85,7 @@ export class ThirdPersonCamera {
 
   update(dt: number, input: Input, target: THREE.Vector3): void {
     const { dx, dy, wheel } = input.consumeMouse();
-    const sens = 0.0024;
+    const sens = 0.0024 * this.sens;
     this.yaw -= dx * sens;
     this.pitch -= dy * sens;
     // Z/C também giram (útil sem mouse)

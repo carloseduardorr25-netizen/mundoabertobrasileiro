@@ -133,7 +133,7 @@ export class Player {
     const fwd = mv.y;
     const side = mv.x;
     const amount = Math.min(1, Math.hypot(fwd, side));
-    this.running = mv.run && !this.carregando;
+    this.running = mv.run && !this.carregando && !this.apontando;
     const target = (this.running ? RUN_SPEED : WALK_SPEED) * this.speedMul * (amount < 0.95 ? Math.max(0.35, amount) : 1);
 
     // direção relativa à câmera
@@ -146,10 +146,16 @@ export class Player {
       if (dir.lengthSq() < 1e-4) dir.set(0, 0, 0);
       else dir.normalize();
       const want = Math.atan2(dir.x, dir.z);
-      let diff = want - this.facing;
-      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-      this.facing += diff * Math.min(1, TURN_RATE * dt);
+      if (!this.apontando) {
+        const diff = Math.atan2(Math.sin(want - this.facing), Math.cos(want - this.facing));
+        this.facing += diff * Math.min(1, TURN_RATE * dt);
+      }
       this.virando = false;
+    }
+    // apontando uma arma: o corpo fica sempre virado para a mira, e anda de lado e de costas
+    if (this.apontando) {
+      const diff = Math.atan2(Math.sin(camYaw + Math.PI - this.facing), Math.cos(camYaw + Math.PI - this.facing));
+      this.facing += diff * Math.min(1, 22 * dt);
     }
     // com a mira ligada e parado: a cabeça acompanha o ponto e, se ele for longe, o corpo vira junto
     let resto = 0;
@@ -194,9 +200,10 @@ export class Player {
     // pose: anda, corre, parado ou no ar
     this.t += dt;
     const horiz = Math.hypot(m.x, m.z) / dt;
+    const deCostas = this.apontando && moveDir.x * Math.sin(this.facing) + moveDir.z * Math.cos(this.facing) < -0.3;
     this.noAr = this.grounded ? 0 : this.noAr + dt;
     if (this.noAr > 0.12) this.look.pose('ar', dt, () => this.look.pula());
-    else if (horiz > 0.12) this.look.pose('anda', dt, () => this.look.anda(horiz * dt, horiz));
+    else if (horiz > 0.12) this.look.pose('anda', dt, () => this.look.anda(horiz * dt * (deCostas ? -1 : 1), horiz));
     else if (this.virando) this.look.pose('anda', dt, () => this.look.anda(0.6 * dt, 0.6));
     else this.look.pose('parado', dt, () => this.look.idle(this.t));
     // (olhando para trás do ombro a cabeça volta para a frente)
@@ -206,7 +213,13 @@ export class Player {
     this.cabeca.y += (lado - this.cabeca.y) * Math.min(1, dt * 10);
     if (this.carregando) this.look.carrega();
     this.look.olhaPara(this.cabeca.x, this.cabeca.y);
+    this.porCima?.(dt);
   }
+
+  /** Apontando uma arma: o corpo acompanha a câmera. */
+  apontando = false;
+  /** O que as mãos fazem por cima da pose de andar (segurar a arma). */
+  porCima: ((dt: number) => void) | null = null;
 
   /** Mira ligada: a inclinação da câmera (rad); null desligada. */
   olhar: number | null = null;
