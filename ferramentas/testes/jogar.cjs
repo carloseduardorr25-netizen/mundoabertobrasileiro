@@ -428,7 +428,7 @@ async function trabalho(browser) {
   confere('bate o ponto e veste o uniforme', (r = await usa(page, 'Relógio de ponto', 'entrada')).ok && (await page.evaluate(() => __game.job.onDuty)), texto(r));
   // no primeiro turno vem a aula: cada passo com a seta, a ação no lugar e as telas de trabalhar
   await page.waitForTimeout(2500);
-  confere('no primeiro turno vem a aula', await page.evaluate(() => !!__game.cozinha.licao && getComputedStyle(document.querySelector('.licao')).display !== 'none'));
+  confere('no primeiro turno vem a aula', await page.evaluate(() => !!__game.cozinha.licao && !!document.querySelector('.licao.show')));
   const aula = await page.evaluate(async () => {
     const g = __game, C = g.cozinha, V = g.player.position.constructor, feitos = [], t0 = performance.now();
     while (C.licao && performance.now() - t0 < 150000) {

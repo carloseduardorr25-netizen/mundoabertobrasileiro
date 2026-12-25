@@ -118,7 +118,7 @@ const NO_MAPA = ['.bm-title', '.bm-hint', '.so-serv', '.bm-close', '.bm-tools bu
     await confere('cozinha-aula', TRABALHO);
     await E(() => { const C = window.__game.cozinha; C.licao.pula(); });
     await espera(300);
-    await E(() => { const C = window.__game.cozinha; C.turno.nivel = 5; C.turno.proximo = 999; L.gente([['portuguesa', 1], ['guarana', 2]], 1, 2); L.gente([['banana', 1]], 2, 1); L.gente([['calabresa', 1], ['laranja', 1]], 3, 1); });
+    await E(() => { const C = window.__game.cozinha; C.turno.nivel = 5; C.turno.proximo = 999; C.licao = {}; L.gente([['portuguesa', 1], ['guarana', 2]], 1, 2); L.gente([['banana', 1]], 2, 1); L.gente([['calabresa', 1], ['laranja', 1]], 3, 1); C.licao = null; });
     await espera(1200);
     await confere('cozinha-comandas', TRABALHO);
     await E(() => window.__game.cozinha.monta());
@@ -127,7 +127,7 @@ const NO_MAPA = ['.bm-title', '.bm-hint', '.so-serv', '.bm-close', '.bm-tools bu
     await E(() => { const C = window.__game.cozinha; C.tela.acerta(); });
     await espera(300);
     await cabe('cozinha-massa', '.bancada-caixa', ['.bancada-volta', '.bancada-bate']);
-    await E(() => { const C = window.__game.cozinha; C.tela.fecha(); C.tela.monta('portuguesa', { bandejas: ['molho', 'queijo', 'azeitona', 'calabresa', 'cebola', 'frango', 'requeijao', 'tomate', 'manjericao', 'presunto', 'ovo', 'carne', 'banana', 'canela'], receita: true, som: () => {} }, () => {}); });
+    await E(() => { const C = window.__game.cozinha; C.tela.fecha(); C.tela.monta('portuguesa', { bandejas: ['molho', 'queijo', 'azeitona', 'calabresa', 'cebola', 'frango', 'requeijao', 'tomate', 'manjericao', 'presunto', 'ovo', 'carnedesol', 'banana', 'canela'], receita: true, som: () => {} }, () => {}); });
     await espera(300);
     await cabe('cozinha-montar', '.bancada-caixa', ['.bancada-volta', '.bancada-pronto', '.bancada-desfaz', '.bancada-bandejas button:last-child']);
     await E(() => { const C = window.__game.cozinha; C.tela.fecha(); C.enche('cafe'); });
@@ -373,7 +373,7 @@ const NO_MAPA = ['.bm-title', '.bm-hint', '.so-serv', '.bm-close', '.bm-tools bu
   // (na hora do turno, para o cartão com o pedido aparecer)
   await E(() => { const g = window.__game; g.clock.minutes = (3 * 24 + 6.2) * 60; g.job.turnoPerto = () => null; g.job.firstDay = 0; g.job.start(g.clock); });
   await espera(7000);
-  if (!(await E(() => document.querySelector('.licao').classList.contains('show')))) diz('aula do trabalho', ['não apareceu']);
+  if (!(await E(() => !!document.querySelector('.licao.show')))) diz('aula do trabalho', ['não apareceu']);
   await confere('trabalho', [...NO_JOGO, '.licao.show', '.turno.show', '.comandas .comanda']);
   await E(() => window.__game.input.press('KeyM'));
   await espera(1200);

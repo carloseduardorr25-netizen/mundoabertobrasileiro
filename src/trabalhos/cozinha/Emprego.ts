@@ -19,7 +19,7 @@ import { Cliente } from './Cliente';
 import type { Cozinha, Estacao, Posto } from './Lugar';
 import type { Pt } from './Rede';
 import {
-  CASA, CASAS, ESPERA, PRATOS, PRESSA, TURNO, cardapio, doFogo, estrelas, falta, movimento, naBancada, nivelDe, oPrato, quantos,
+  CALMA, CASA, CASAS, CHEIO, ESPERA, PRATOS, PRESSA, TURNO, cardapio, doFogo, estrelas, falta, movimento, naBancada, nivelDe, oPrato, quantos,
   type CasaId, type Passo,
 } from './dados';
 import { aula, type Fez } from './aulas';
@@ -1150,7 +1150,7 @@ export class EmpregoCozinha {
           g.gente[0].quer('$');
         } else this.despede(g, true);
       } else if (!this.licao) {
-        const s = ESPERA[g.estado] / PRESSA[t.nivel - 1];
+        const s = (ESPERA[g.estado] * (CALMA[this.coz!.casa] ?? 1)) / PRESSA[t.nivel - 1];
         // (com parte do pedido na mesa, espera melhor)
         g.pac = Math.max(0, g.pac - (dt * (g.q.length ? 0.6 : 1)) / s);
         g.pior = Math.min(g.pior, g.pac);
@@ -1209,7 +1209,7 @@ export class EmpregoCozinha {
       needs?.add('energia', (-3.5 * dt) / 120);
       const f = t.passou / t.dura;
       if (f < 0.93 && (t.proximo -= dt) <= 0) {
-        const livres = this.coz.postos.filter((p) => this.livre(p));
+        const livres = t.grupos.length < CHEIO[t.nivel - 1] + (casa === 'padaria' ? 1 : 0) ? this.coz.postos.filter((p) => this.livre(p)) : [];
         const dois = casa === 'padaria' ? 0 : t.nivel >= 2 ? 0.45 : 0.25;
         const veio = livres.length ? this.chega(null, sorteia(livres), Math.random() < dois ? 2 : 1) : null;
         t.proximo = veio ? (CASA[casa].intervalo[t.nivel - 1] / Math.max(0.5, movimento(f))) * (0.75 + Math.random() * 0.5) : 1.5;

@@ -1,5 +1,6 @@
 // Os empregos de cozinha e balcão (padaria, pizzaria, restaurante e bar): a aula passo a passo, um turno
 // inteiro jogado sozinho no ritmo de uma pessoa, o que dá errado (queimar, demorar, sair no meio, jogo salvo).
+// (LENTO=1.7: uma pessoa bem mais devagar)
 // uso: node cozinha.cjs <aula | turno | erros> <pizzaria | restaurante | bar | padaria> [xp]
 const { chromium } = require('playwright');
 let falhas = 0;
@@ -18,7 +19,7 @@ const [, , parte = 'aula', casa = 'pizzaria', xp = '0'] = process.argv;
   await page.waitForFunction(() => window.__game, null, { timeout: 60000 });
   await page.click('#hud-overlay');
   await page.waitForTimeout(300);
-  await page.evaluate(([casa, xp]) => {
+  await page.evaluate(([casa, xp, lento]) => {
     // o teste anda o tempo com a própria mão, sem desenhar
     window.requestAnimationFrame = () => 0;
     window.__game.needs.update = () => undefined;
@@ -59,7 +60,7 @@ const [, , parte = 'aula', casa = 'pizzaria', xp = '0'] = process.argv;
         for (let i = 1; i < l.length; i++) d += Math.hypot(l[i].x - l[i - 1].x, l[i].z - l[i - 1].z);
         const fim = l[l.length - 1];
         T.longe = Math.max(T.longe ?? 0, l.length > 1 ? Math.hypot(fim.x - q.x, fim.z - q.z) : 0);
-        T.anda(d / 3.2 + 0.35);
+        T.anda((d / 3.2 + 0.35) * lento);
         g.player.teleport(T.coz.lugar.em(q.x, 1, q.z));
         g.player.syncVisual(1);
       },
@@ -76,10 +77,10 @@ const [, , parte = 'aula', casa = 'pizzaria', xp = '0'] = process.argv;
       tela() {
         for (let k = 0; k < 5 && C.tela.aberta; k++) {
           const m = C.tela.modo;
-          T.anda({ escolhe: 1.2, monta: 5, toque: 0.5, enche: 0.5 }[m]);
+          T.anda({ escolhe: 1.2, monta: 5, toque: 0.5, enche: 0.5 }[m] * lento);
           const t0 = m === 'toque' ? 3.5 : m === 'enche' ? 2 : 0;
           if (C.tela.modo === m) C.tela.acerta();
-          T.anda(t0);
+          T.anda(t0 * lento);
         }
       },
       /** As perguntas (conta, identidade, fiado), respondidas certo. */
@@ -132,7 +133,7 @@ const [, , parte = 'aula', casa = 'pizzaria', xp = '0'] = process.argv;
     T.comeca = (aula) => { if (casa === 'padaria') g.job.start(g.clock); C.comeca(T.coz, aula, false); };
     c.xp = Number(xp);
     T.entra();
-  }, [casa, xp]);
+  }, [casa, xp, Number(process.env.LENTO || 1)]);
   const passa = async (f, n = 4000) => {
     for (let k = 0; k < n; k++) {
       const r = await page.evaluate(f);

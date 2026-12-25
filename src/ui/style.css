@@ -663,7 +663,7 @@ body.touch.em-turno .veh-gas, body.touch.na-licao .veh-gas { left: auto; right: 
 }
 
 /* ---------- cozinha e balcão: comandas penduradas e a bancada ---------- */
-body.na-cozinha .minimap { display: none; }
+@media (orientation: landscape) { body.na-cozinha .minimap { display: none; } }
 .comandas { position: fixed; z-index: 20; left: 16px; top: 16px; display: none; flex-direction: column; gap: 6px; width: 190px; pointer-events: none; font-family: var(--letra); }
 body.na-cozinha .comandas { display: flex; }
 body.parado .comandas, body.no-cinema .comandas { display: none; }
@@ -759,8 +759,16 @@ body.touch .comanda li img { width: 19px; height: 19px; }
   body.touch .comanda:nth-child(n+4) { display: none; }
 }
 /* (as comandas são mais largas que o minimapa: os quatro botões dão espaço) */
-body.touch.na-cozinha .tbtn-menu, body.touch.na-cozinha .tbtn-mira { left: calc(var(--borda-e) + 152px); }
-body.touch.na-cozinha .tbtn-bag { left: calc(var(--borda-e) + 198px); }
+@media (orientation: landscape) {
+  body.touch.na-cozinha .tbtn-menu, body.touch.na-cozinha .tbtn-mira { left: calc(var(--borda-e) + 152px); }
+  body.touch.na-cozinha .tbtn-bag { left: calc(var(--borda-e) + 198px); }
+}
+/* em pé, elas ficam embaixo do painel do turno, e os avisos descem */
+@media (orientation: portrait) {
+  body.touch .comandas { top: 254px; }
+  body.touch.na-licao .comandas { top: 310px; }
+  body.touch.na-cozinha .hud-toast { top: 69%; }
+}
 body.touch.na-cozinha .tbtn-fly, body.na-cozinha .hud-top-left { display: none; }
 @media (orientation: landscape) { body.touch.na-cozinha .turno, body.touch.na-cozinha .licao { margin-left: 44px; } }
 @media (orientation: portrait) {

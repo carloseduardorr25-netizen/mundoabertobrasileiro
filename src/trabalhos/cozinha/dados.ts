@@ -60,7 +60,7 @@ const L: Prato[] = [
     ['portuguesa', 'Pizza portuguesa', 'portuguesa', 1600, 3, ['molho', 'queijo', 'presunto', 'ovo', 'cebola', 'azeitona']],
     ['sertaneja', 'Pizza de carne de sol', 'carne de sol', 1800, 4, ['molho', 'queijo', 'carnedesol', 'cebola', 'requeijao']],
     ['banana', 'Pizza de banana com canela', 'banana c/ canela', 1500, 5, ['queijo', 'banana', 'canela']],
-  ] as [string, string, string, number, number, string[]][]).map(([id, nome, curto, preco, nivel, monta]): Prato => ({ id, nome, curto: `pizza ${curto}`, plural: `pizzas ${curto}`, preco, nivel, casa: 'pizzaria', faz: 'prepara', abre: true, monta, fogo: 'forno', tempo: 14, janela: 10, corta: true, corpo: 'pizza' })),
+  ] as [string, string, string, number, number, string[]][]).map(([id, nome, curto, preco, nivel, monta]): Prato => ({ id, nome, curto: `pizza ${curto}`, plural: `pizzas ${curto}`, preco, nivel, casa: 'pizzaria', faz: 'prepara', abre: true, monta, fogo: 'forno', tempo: 14, janela: 14, corta: true, corpo: 'pizza' })),
   { id: 'guarana', nome: 'Guaraná', curto: 'guaraná', plural: 'guaranás', preco: 150, nivel: 1, casa: 'pizzaria', faz: 'pega', corpo: 'garrafa', cor: '#c98a2a' },
   { id: 'laranja', nome: 'Refrigerante de laranja', curto: 'refri de laranja', plural: 'refris de laranja', preco: 150, nivel: 2, casa: 'pizzaria', faz: 'pega', corpo: 'garrafa', cor: '#f0862a' },
   // ---------- restaurante
@@ -162,7 +162,7 @@ export const CASA: Record<CasaId, Casa> = {
       ['Pizzaiolo de mão cheia', 2900, 'Pizza de carne de sol e 3 pizzas no forno ao mesmo tempo.'],
       ['Mestre pizzaiolo', 3500, 'Pizza de banana com canela, o maior salário e as noites mais cheias.'],
     ]),
-    porFregues: 60, intervalo: [42, 36, 31, 27, 24], mao: [2, 2, 3, 3, 4], vagas: [1, 2, 2, 3, 3], anota: false,
+    porFregues: 60, intervalo: [50, 42, 35, 30, 26], mao: [2, 2, 3, 3, 4], vagas: [1, 2, 2, 3, 3], anota: false,
     farda: { shirt: '#f7f7f2', stripe: '#a3271b', cap: '#a3271b' },
   },
   restaurante: {
@@ -196,6 +196,10 @@ export const nivelDe = (xp: number): number => XP.reduce((n, q, i) => (xp >= q ?
 export const TURNO = 240;
 /** Segundos que cada espera aguenta: ser atendido, a comida e a conta. */
 export const ESPERA = { chama: 55, espera: 125, conta: 50 };
+/** Quantos grupos o salão recebe ao mesmo tempo em cada nível (quem começa não se afoga). */
+export const CHEIO = [2, 3, 3, 4, 9];
+/** Pizza demora mais, e o freguês sabe disso. */
+export const CALMA: Partial<Record<CasaId, number>> = { pizzaria: 1.55 };
 /** A pressa de cada nível. */
 export const PRESSA = [1, 1.08, 1.16, 1.25, 1.34];
 
