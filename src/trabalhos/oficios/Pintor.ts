@@ -20,7 +20,7 @@ const TINTAS = {
 type Tinta = keyof typeof TINTAS;
 /** O nome que o freguês dá e quantas gotas de cada tinta ela leva. `n`: de que nível em diante. */
 const CORES: { nome: string; n: number; leva: Partial<Record<Tinta, number>> }[] = [
-  { nome: 'laranja', n: 1, leva: { vermelho: 2, amarelo: 2 } }, { nome: 'verde bandeira', n: 1, leva: { amarelo: 2, azul: 3 } }, { nome: 'azul calcinha', n: 1, leva: { azul: 1, branco: 4 } }, { nome: 'rosa', n: 1, leva: { vermelho: 1, branco: 3 } }, { nome: 'vinho', n: 1, leva: { vermelho: 4, preto: 1 } },
+  { nome: 'laranja', n: 1, leva: { vermelho: 2, amarelo: 2 } }, { nome: 'verde bandeira', n: 1, leva: { amarelo: 2, azul: 3 } }, { nome: 'azul-céu', n: 1, leva: { azul: 1, branco: 4 } }, { nome: 'rosa', n: 1, leva: { vermelho: 1, branco: 3 } }, { nome: 'vinho', n: 1, leva: { vermelho: 4, preto: 1 } },
   { nome: 'verde-limão', n: 2, leva: { amarelo: 5, azul: 1, branco: 1 } }, { nome: 'azul-marinho', n: 2, leva: { azul: 4, preto: 1 } }, { nome: 'creme', n: 2, leva: { branco: 5, amarelo: 1 } }, { nome: 'verde-água', n: 2, leva: { azul: 1, amarelo: 1, branco: 4 } }, { nome: 'lilás', n: 2, leva: { azul: 1, vermelho: 1, branco: 5 } },
   { nome: 'caramelo', n: 3, leva: { amarelo: 4, vermelho: 1, preto: 1 } }, { nome: 'salmão', n: 3, leva: { branco: 5, vermelho: 1, amarelo: 1 } }, { nome: 'grafite', n: 3, leva: { preto: 2, branco: 3, azul: 1 } },
   { nome: 'verde-musgo', n: 4, leva: { amarelo: 4, azul: 2, preto: 1, vermelho: 1 } }, { nome: 'rosa antigo', n: 4, leva: { branco: 5, vermelho: 2, amarelo: 1, preto: 1 } },
@@ -143,7 +143,7 @@ export class DiaDePintor implements Dia {
   private pinta(c: Pintado): void {
     const { e } = this;
     const cor = c.tinta;
-    e.tela.esfrega({ titulo: 'Pintar sem escorrer', dica: 'Passe a pistola em faixas, sem parar no mesmo lugar: tinta demais escorre!', w: 640, h: 230, raio: 40, tinta: cor, escorre: 5.6 - e.nivel * 0.3, fundo: (g) => desenho.lateral(g, '#c9c4b8'), cima: desenho.vidrosERodas, dentro: desenho.naLata, alvo: 0.94, som: () => e.chia(true) }, (q) => {
+    e.tela.esfrega({ titulo: 'Pintar sem escorrer', dica: 'Passe a pistola em faixas, sem parar no mesmo lugar: tinta demais escorre!', w: 640, h: 230, raio: 40, tinta: cor, escorre: 6.4 - e.nivel * 0.2, fundo: (g) => desenho.lateral(g, '#c9c4b8'), cima: desenho.vidrosERodas, dentro: desenho.naLata, alvo: 0.94, som: () => e.chia(true) }, (q) => {
       e.chia(false);
       if (q === null || c.indo) return;
       c.nota -= Math.max(0, 0.95 - q) * 3;
@@ -173,7 +173,7 @@ export class DiaDePintor implements Dia {
 
   tarefa(): Tarefa {
     const c = this.vez;
-    if (!c) return { texto: this.fila.aqui.length ? 'Vem um carro entrando: saia da frente' : 'Espere o próximo carro', icone: 'olhar' };
+    if (!c) return { texto: this.fila.aqui.length ? 'Vem um carro entrando: saia da frente' : 'Espere o próximo carro', icone: 'olhar', alvo: { pos: this.bancada, alto: 2 } };
     const p = this.e.aula ? {} : { barra: Math.max(0, c.paciencia), urgente: c.paciencia < 0.25 };
     const eu = this.e.ctx.player.position;
     const lados = [1, -1].map((l) => c.v.aoLado(-0.7, l * (c.v.meia[0] + 0.6))).sort((a, b) => a.distanceTo(eu) - b.distanceTo(eu));

@@ -455,7 +455,7 @@ export class EmpregoOficios {
     const total = diaria + porGente + bonus + estudo + t.gorjetas - desconto;
     const antes = c.xp;
     // (quem faz serviço curto, como na obra, ganha menos por cada um)
-    const peso = { taxi: 1.9, frentista: 1.1, mecanico: 2.6, pintor: 3.6, fabrica: 2, obra: 0.8 }[t.o];
+    const peso = { taxi: 2.4, frentista: 1.1, mecanico: 1.6, pintor: 2.2, fabrica: 1, obra: 0.55 }[t.o];
     const ganhou = Math.round(t.notas.reduce((a, b) => a + (4 + b * 2.4) * peso, 0) + est * 25);
     this.xpAntes = antes;
     c.xp += ganhou;
@@ -584,7 +584,7 @@ export class EmpregoOficios {
       t.passou += dt * 0.5;
       needs?.add('energia', (-2.2 * dt) / 120);
       if (t.passou > t.dura) {
-        if (!t.dia.ocupado && !this.escolhendo) return this.encerra('fim');
+        if ((!t.dia.ocupado || t.passou > t.dura + 60) && !this.escolhendo) return this.encerra('fim');
         if (!t.avisou) (t.avisou = true), this.diz('Deu a hora! Termina esse aí e tá liberado.', 5);
       }
     }

@@ -122,6 +122,16 @@ export function acha(ctx: CtxServico, data: CityData, rotas: Rotas, vagas: Vaga[
           } else q = curva(vaga, f, u, { x: -d.x, z: -d.z });
           const r = raspa(q);
           const cc = r * 30 + torce(q) + corta * 0.02;
+          // manobra no terreno: ré virando para um lado, e sai de frente pelo portão
+          if (!vai && deRe && r) for (const l of [1, -1]) for (const tras of [7, 11]) {
+            const w = { x: f.z * l, z: -f.x * l };
+            const g = { x: vaga.x - f.x * tras + w.x * 4, z: vaga.z - f.z * tras + w.z * 4 };
+            const volta = curva(vaga, { x: -f.x, z: -f.z }, g, w);
+            const frente = curva(g, { x: -w.x, z: -w.z }, u, { x: -d.x, z: -d.z });
+            const r2 = raspa(volta) + raspa(frente);
+            const c2 = r2 * 30 + torce(volta) + torce(frente) + 3;
+            if (!m || c2 < m.c) m = { pts: [...frente, ...[...pts].reverse().slice(1)], re: volta, c: c2, r: r2 };
+          }
           if (!m || cc < m.c) m = { pts: vai ? [...pts, ...q.slice(1)] : re ? [...pts].reverse() : [...q, ...[...pts].reverse().slice(1)], re, c: cc, r };
         }
       });
@@ -287,9 +297,9 @@ export class Visitante implements Visita {
       let quer = Math.min(p.re ? 2.6 : 8.5, some ? 99 : Math.sqrt(2 * 2.2 * Math.max(0.01, resta)));
       // devagar perto da vaga (na chegada) e ao sair dela
       if (!p.re && (some ? this.d < 16 : resta < 20)) quer = Math.min(quer, 4.2);
-      if (jogador && this.bloqueia(jogador, p.re)) {
+      if (jogador && this.bloqueia(jogador, p.re, resta)) {
         quer = 0;
-        if ((this.buzinou -= dt) < 0) (this.buzinou = 4), this.ctx.audio.oneShot(this.moto ? 'horn2' : 'horn', this.group.position);
+        if ((this.buzinou -= dt) < 0) (this.buzinou = 4), this.noCaminho && this.ctx.hud.toast('Você está no caminho do carro: saia da frente!', 3), this.ctx.audio.oneShot(this.moto ? 'horn2' : 'horn', this.group.position);
       }
       this.vel += THREE.MathUtils.clamp(quer - this.vel, -7 * dt, 3 * dt);
       if (quer === 0 && this.vel < 0.1) this.vel = 0;
@@ -335,13 +345,16 @@ export class Visitante implements Visita {
     this.corpo.setNextKinematicTranslation(this.group.position);
     this.corpo.setNextKinematicRotation(this.group.quaternion);
   }
-  private bloqueia(q: THREE.Vector3, re: boolean): boolean {
+  /** Quem está na frente é o jogador (e não outro freguês)? */
+  private noCaminho = false;
+  private bloqueia(q: THREE.Vector3, re: boolean, resta: number): boolean {
     const p = this.group.position;
     const [s, c] = [Math.sin(this.rumo), Math.cos(this.rumo)];
     const [dx, dz] = [q.x - p.x, q.z - p.z];
     const f = (dx * s + dz * c) * (re ? -1 : 1);
     const l = Math.abs(dx * c - dz * s);
-    if (f > 0 && f < this.meia[1] + 2.6 && l < this.meia[0] + 0.45) return true;
+    if (f > 0 && f < this.meia[1] + Math.min(2.6, resta + 0.35) && l < this.meia[0] + 0.45) return (this.noCaminho = true);
+    this.noCaminho = false;
     // outro freguês logo à frente
     for (const w of visitas) {
       if (w === this) continue;

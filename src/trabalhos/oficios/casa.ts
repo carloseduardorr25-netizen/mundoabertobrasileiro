@@ -139,9 +139,13 @@ function materiais() {
   const liso = folha(128, 128, [1.6, 1.6], (g) => {
     g.fillStyle = '#fff';
     g.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 900; i++) {
-      g.fillStyle = i % 2 ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.4)';
-      g.fillRect((i * 37) % 128, (i * 71) % 128, 2, 2);
+    let s = 7;
+    const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 260; i++) {
+      g.fillStyle = `rgba(90,80,60,${0.015 + r() * 0.025})`;
+      g.beginPath();
+      g.ellipse(r() * 128, r() * 128, 3 + r() * 12, 2 + r() * 5, r() * 3, 0, 7);
+      g.fill();
     }
   });
   const telha = folha(128, 128, [0.44, 0.7], (g) => {

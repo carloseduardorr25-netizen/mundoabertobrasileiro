@@ -33,13 +33,13 @@ const cargos = (base: number, nomes: string[], novidades: string[]): Cargo[] => 
 
 export const OFICIOS: Record<Oficio, DefDoOficio> = {
   taxi: {
-    emprego: 'Taxista', icone: 'volante', porServico: 90, feitos: ['Corrida', 'Corridas'], roupa: farda('Camisa da cooperativa', '#f2c12e', '#2a2f38', null),
+    emprego: 'Taxista', icone: 'volante', porServico: 300, feitos: ['Corrida', 'Corridas'], roupa: farda('Camisa da cooperativa', '#f2c12e', '#2a2f38', null),
     contrata: 'Carteira na mão e 18 anos feitos? O Santino amarelo é teu no horário do serviço. A cooperativa põe a gasolina!', faz: 'Atender o rádio, buscar o passageiro, levar com cuidado e cobrar', gorjeta: 'Para quem chega na hora e sem sacudir',
     comeca: ['O rádio já tá chiando. Escolhe uma chamada!', 'Hoje tem passageiro! Pega o Santino e olha o rádio.'],
     cargos: cargos(700, ['Novato', 'Taxista', 'Taxista da praça', 'Motorista de confiança', 'Dono do ponto'], ['Passageiro com pressa e com bagagem no porta-malas.', 'A conta do troco é de cabeça, e aparece turista (gorjeta boa!).', 'Quatro chamadas por vez para escolher, corridas mais longas.', 'O maior salário da cooperativa.']),
   },
   frentista: {
-    emprego: 'Frentista', icone: 'bomba', porServico: 45, feitos: ['Veículo atendido', 'Veículos atendidos'], roupa: farda('Uniforme do posto', '#f2b51d', '#1d4aa0', '#1d4aa0'),
+    emprego: 'Frentista', icone: 'bomba', porServico: 90, feitos: ['Veículo atendido', 'Veículos atendidos'], roupa: farda('Uniforme do posto', '#f2b51d', '#1d4aa0', '#1d4aa0'),
     contrata: 'Aqui é atenção: combustível errado estraga o carro do povo! Topa começar?', faz: 'Atender na janela, pôr o combustível certo na conta certa e dar o troco', gorjeta: 'Para quem limpa o vidro e calibra o pneu',
     comeca: ['Fica de olho na rua: chegou carro, é contigo!', 'Hoje vai ter fila. Capricha no vidro que sai gorjeta!'],
     cargos: cargos(700, ['Novato', 'Frentista', 'Frentista ligeiro', 'Chefe da pista', 'Gerente do posto'], ['Dois veículos ao mesmo tempo, e gente pedindo para limpar o vidro.', 'A conta do troco é de cabeça, e tem pneu para calibrar.', 'Até três na pista, com muita gente apressada.', 'O maior salário do posto.']),

@@ -30,6 +30,8 @@ export class Obra {
   private mestre: CharacterModel | null = null;
   private t = 0;
   private pos = new THREE.Vector3(0, -1e4, 0);
+  /** Casa que acabou de ficar pronta: o canteiro só muda de lote quando o turno termina. */
+  preso: number | null = null;
   /** Quanto a betoneira ainda gira (s). */
   gira = 0;
 
@@ -51,6 +53,7 @@ export class Obra {
 
   /** O lote em que se trabalha agora. */
   get lote(): number {
+    if (this.preso !== null) return this.preso;
     const i = this.feitos.findIndex((n) => n < TOTAL);
     return i < 0 ? LOTES.length - 1 : i;
   }
@@ -153,7 +156,7 @@ export class Obra {
       look.outfit = { ...OFICIOS.obra.roupa, shirt: '#f4efe2', cap: '#e0701f' };
       this.mestre = new CharacterModel(look);
       this.mestre.group.position.copy(this.no(...CANTEIRO.mestre));
-      this.mestre.group.rotation.y = -Math.PI / 2;
+      this.mestre.group.rotation.y = Math.PI / 2;
       ctx.b.scene.add(this.mestre.group);
     }
     this.mestre.group.visible = aqui;
@@ -192,6 +195,7 @@ export class DiaDeObra implements Dia {
   private carga = 0;
   private quando = 0;
   private prontas = 0;
+  private admira = 7;
 
   constructor(private e: EmpregoOficios) {
     const o = e.obra;
@@ -282,11 +286,13 @@ export class DiaDeObra implements Dia {
       if (this.mat?.massa) this.massa--;
       if (--this.carga <= 0) e.leva(null);
       const { obra } = e;
+      const { lote } = obra;
       const pronta = obra.fez();
       e.conclui({ nota });
       const b = this.agora;
       if (pronta) {
         this.prontas++;
+        obra.preso = lote;
         e.ctx.audio.oneShot('estrela', e.ctx.player.position);
         e.diz('CASA PRONTA! Olha que beleza: fui eu e tu que fizemos. Tem prêmio no fim do turno!', 7);
         this.massa = 0;
@@ -345,10 +351,12 @@ export class DiaDeObra implements Dia {
     return [this.prontas ? ['Casa pronta!', 'prêmio de R$ 25,00'] : ['A casa', `${Math.round((n / TOTAL) * 100)}% pronta · ${etapaDe(n)?.e.nome ?? ETAPAS[0].nome}`]];
   }
 
-  update(): void {
-    /* a betoneira e a casa são da Obra */
+  update(dt: number): void {
+    // casa pronta: um instante para admirar, e o turno termina
+    if (this.prontas && (this.admira -= dt) < 0 && this.e.livre) this.e.encerra('fim');
   }
   larga(): void {
+    this.e.obra.preso = null;
     this.carga = 0;
   }
 }

@@ -10,6 +10,8 @@ export interface CartaoDeEscolha {
   cor?: string;
   /** Já foi pedido: aparece em destaque (só na aula e para quem está começando). */
   vale?: boolean;
+  /** O certo de verdade (só para os testes; não aparece). */
+  certa?: boolean;
 }
 export interface PontoDoMotor {
   id: string;
@@ -92,7 +94,8 @@ export class TelaDoOficio extends TelaDaCozinha {
       b.addEventListener('click', () => (this.fecha(), fim(i)));
       return b;
     }));
-    this.certo = () => (r.querySelector<HTMLButtonElement>('.pedido') ?? r.querySelector<HTMLButtonElement>('.bancada-lista button'))!.click();
+    const certa = l.findIndex((c) => c.certa);
+    this.certo = () => (r.querySelectorAll<HTMLButtonElement>('.bancada-lista button')[certa] ?? r.querySelector<HTMLButtonElement>('.pedido') ?? r.querySelector<HTMLButtonElement>('.bancada-lista button'))!.click();
   }
 
   /** A bomba: segurar para pôr, soltar no valor pedido. Um toque curto põe só um pouquinho. */

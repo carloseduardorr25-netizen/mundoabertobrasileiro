@@ -120,6 +120,7 @@ export class DiaDeMecanico implements Dia {
       quantos: () => (n() >= 3 ? 2 : 1),
       intervalo: () => (n() >= 3 ? 8 : 3),
       modelos: (): [NomeFeito, number][] => [['unico', 4], ['golaco', 4], ['opalino', 3], ['fusca', 3], ...(n() >= 4 ? ([['kombosa', 2]] as [NomeFeito, number][]) : [])],
+      quase: (c) => c.fase === 'testa' || c.fase === 'paga' || c.fase === 'pagando',
       novo: (c) => ({ ...c, aguenta: [170, 160, 150, 135, 125][n() - 1], fase: 'vem', d: this.sorteiaDefeito(), nota: 5, chutes: 0, itens: [] }),
       chegou: (c) => {
         c.fase = 'espera';
@@ -195,7 +196,7 @@ export class DiaDeMecanico implements Dia {
     const { e } = this;
     const quer = this.fila.aqui.find((c) => c.fase === 'peca');
     const l = DEFEITOS.filter((d) => d.nivel <= Math.max(2, e.nivel));
-    e.tela.cartoes('Peças novas', quer && e.mostra ? `Para ${quer.nome}: ${quer.d.peca.toLowerCase()}.` : 'Qual peça vai levar?', l.map((d) => ({ nome: d.peca, detalhe: brl(d.preco), pinta: desenho.PECAS[d.id], vale: e.mostra && quer?.d === d })), (i) => {
+    e.tela.cartoes('Peças novas', quer && e.mostra ? `Para ${quer.nome}: ${quer.d.peca.toLowerCase()}.` : 'Qual peça vai levar?', l.map((d) => ({ nome: d.peca, detalhe: brl(d.preco), pinta: desenho.PECAS[d.id], vale: e.mostra && quer?.d === d, certa: quer?.d === d })), (i) => {
       if (i === null) return;
       this.peca = l[i].id;
       const { fig, cor } = { vela: { fig: 'caixinha', cor: '#f7f4ea' }, agua: { fig: 'galao', cor: '#5fb8d8' }, filtro: { fig: 'disco', cor: '#d9752b' }, correia: { fig: 'anel', cor: '#1d1f22' }, oleo: { fig: 'galao', cor: '#c8261c' }, pneu: { fig: 'pneu', cor: '#1d1f22' }, bateria: { fig: 'bateria', cor: '#1d1f22' }, freio: { fig: 'caixinha', cor: '#c69a63' } }[this.peca] ?? { fig: 'caixinha', cor: '#f7f4ea' };
@@ -268,14 +269,14 @@ export class DiaDeMecanico implements Dia {
 
   tarefa(): Tarefa {
     const c = this.vez;
-    if (!c) return { texto: this.fila.aqui.length ? 'Vem um carro chegando: saia da frente' : 'Espere o próximo carro', icone: 'olhar' };
+    if (!c) return { texto: this.fila.aqui.length ? 'Vem um carro chegando: saia da frente' : 'Espere o próximo carro', icone: 'olhar', alvo: { pos: this.pegaPeca, alto: 2 } };
     const p = this.e.aula ? {} : { barra: Math.max(0, c.paciencia), urgente: c.paciencia < 0.3 };
     const onde = { pos: c.d.roda ? this.naRoda(c) : c.v.motor().pe, alto: 1.9 };
     const gente = { pos: c.v.janela(), alto: 2.2 };
     switch (c.fase) {
       case 'espera': return { texto: `Escute a queixa de ${c.nome}`, icone: 'falar', ...p, alvo: gente };
       case 'olhar': return { texto: 'Procure o defeito no motor', icone: 'motor', ...p, alvo: onde };
-      case 'peca': return this.peca ? { texto: `${c.d.verbo} de ${c.nome}`, icone: 'chave', ...p, alvo: onde } : { texto: `Pegue no carrinho: ${this.e.nivel < 4 || c.d.roda ? c.d.peca.toLowerCase() : 'a peça certa'}`, icone: 'caixote', ...p, alvo: { pos: this.pegaPeca, alto: 2 } };
+      case 'peca': return this.peca && this.peca !== c.d.id ? { texto: 'Peça errada: devolva no carrinho', icone: 'caixote', ...p, alvo: { pos: this.pegaPeca, alto: 2 } } : this.peca ? { texto: `${c.d.verbo} de ${c.nome}`, icone: 'chave', ...p, alvo: onde } : { texto: `Pegue no carrinho: ${this.e.nivel < 4 || c.d.roda ? c.d.peca.toLowerCase() : 'a peça certa'}`, icone: 'caixote', ...p, alvo: { pos: this.pegaPeca, alto: 2 } };
       case 'testa': return { texto: 'Teste o motor', icone: 'motor', ...p, alvo: onde };
       default: return { texto: `Receba ${brl(c.d.preco + 500)} de ${c.nome}`, icone: 'dinheiro', ...p, alvo: gente };
     }

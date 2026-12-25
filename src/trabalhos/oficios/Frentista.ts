@@ -63,6 +63,7 @@ export class DiaDeFrentista implements Dia {
       quantos: () => (n() >= 4 ? 3 : n() >= 2 ? 2 : 1),
       intervalo: () => (n() >= 4 ? 5 : n() >= 2 ? 7 : 3),
       modelos: (): [NomeFeito, number][] => [['unico', 4], ['golaco', 4], ['fusca', 3], ['opalino', 2], ['kombosa', 2], ['ht100', 2], ['titania125', 3], ['popinha', 2], ['titania150', 2]],
+      quase: (c) => c.fase === 'paga' || c.fase === 'pagando',
       novo: (c) => this.novo(c),
       chegou: (c) => {
         c.fase = 'espera';
@@ -143,7 +144,7 @@ export class DiaDeFrentista implements Dia {
 
   private escolhe(c: Freguesia): void {
     const { e, p } = this;
-    e.tela.cartoes('Qual bico?', `${c.nome} pediu: ${c.cheio ? 'completar' : brl(c.alvo)}${e.mostra ? ` de ${NOME[c.quer].toUpperCase()}` : '. Lembra de quê?'}`, TODOS.map((q) => ({ nome: NOME[q][0].toUpperCase() + NOME[q].slice(1), detalhe: `${brl(p[q])} o litro`, cor: COR[q], pinta: desenho.bico(COR[q]), vale: e.mostra && q === c.quer })), (i) => {
+    e.tela.cartoes('Qual bico?', `${c.nome} pediu: ${c.cheio ? 'completar' : brl(c.alvo)}${e.mostra ? ` de ${NOME[c.quer].toUpperCase()}` : '. Lembra de quê?'}`, TODOS.map((q) => ({ nome: NOME[q][0].toUpperCase() + NOME[q].slice(1), detalhe: `${brl(p[q])} o litro`, cor: COR[q], pinta: desenho.bico(COR[q]), vale: e.mostra && q === c.quer, certa: q === c.quer })), (i) => {
       if (i === null || c.indo) return;
       if (TODOS[i] !== c.quer) {
         c.nota -= 1.2;
@@ -227,6 +228,12 @@ export class DiaDeFrentista implements Dia {
 
   // ------------------------------------------------------------------ o dia
 
+  /** Onde esperar sem ficar no caminho dos carros: a ponta da ilha das bombas. */
+  private get canto(): THREE.Vector3 {
+    const [x, z] = noPosto(this.p, 0, this.p.ilhas[0] - 2.5);
+    return new THREE.Vector3(x, this.e.m.city.data.heightAt(x, z) + 0.05, z);
+  }
+
   get ocupado(): boolean {
     return this.fila.aqui.some((c) => c.chegou);
   }
@@ -239,7 +246,7 @@ export class DiaDeFrentista implements Dia {
 
   tarefa(): Tarefa {
     const c = this.vez;
-    if (!c) return { texto: this.fila.aqui.length ? 'Vem um veículo chegando: espere na bomba' : 'Espere o próximo veículo', icone: 'olhar' };
+    if (!c) return { texto: this.fila.aqui.length ? 'Vem um veículo chegando: espere na bomba' : 'Espere o próximo veículo', icone: 'olhar', alvo: { pos: this.canto, alto: 2 } };
     const p = this.e.aula ? {} : { barra: Math.max(0, c.paciencia), urgente: c.paciencia < 0.3 };
     const b = c.v.boca();
     if (this.mao === c) return { texto: `Ponha a ${NOME[c.quer]} no tanque · ${c.cheio ? 'completar' : brl(c.alvo)}`.replace('a álcool', 'o álcool').replace('a diesel', 'o diesel'), icone: 'bomba', ...p, alvo: { pos: b.pe, alto: 1.8 } };

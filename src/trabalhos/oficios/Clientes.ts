@@ -29,7 +29,7 @@ export class Clientes<C extends Cliente> {
     private e: EmpregoOficios,
     vagas: Vaga[],
     deRe: boolean,
-    private o: { quantos: () => number; intervalo: () => number; modelos: () => [NomeFeito, number][]; novo: (c: Cliente) => C; chegou: (c: C) => void; desistiu: (c: C) => void; foi: (c: C) => void },
+    private o: { quantos: () => number; intervalo: () => number; modelos: () => [NomeFeito, number][]; quase?: (c: C) => boolean; novo: (c: Cliente) => C; chegou: (c: C) => void; desistiu: (c: C) => void; foi: (c: C) => void },
   ) {
     const rotas: Rotas = e.m.rotas;
     this.acessos = vagas.flatMap((v) => acha(e.ctx, e.m.city.data, rotas, [v], deRe) ?? []);
@@ -98,7 +98,8 @@ export class Clientes<C extends Cliente> {
       }
     }
     if ((this.espera -= dt) > 0 || !this.e.cabeMais) return;
-    if (this.aqui.length < (this.e.aula ? 1 : this.o.quantos())) {
+    // (quem já está pagando não segura o próximo)
+    if (this.aqui.filter((c) => !this.o.quase?.(c)).length < (this.e.aula ? 1 : this.o.quantos())) {
       this.espera = this.vem() ? this.o.intervalo() : 1.5;
     }
   }
