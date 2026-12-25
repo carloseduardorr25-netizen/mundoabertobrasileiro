@@ -1,10 +1,7 @@
-import type { Escolha } from '../ui/Escolha';
 import * as THREE from 'three';
 import { plaqueTexture } from './textures';
 import type { Action } from '../interaction/Interaction';
-import { CharacterModel, OUTFITS, UNIFORME_PADARIA, type Outfit } from '../player/CharacterModel';
-import { freguesLook } from './comercio/gente';
-import { brl } from '../economy/Wallet';
+import { CharacterModel, OUTFITS } from '../player/CharacterModel';
 import type { Job } from '../economy/Jobs';
 import { CeilingFan, Storefront, fanSwitch } from './Storefront';
 import { bandeja, bolo, carrinhoDeAssadeiras, cestoDePaes, cuba, fornoDePadaria, maquinaDeCafe, mesaRedonda, panela, paoDoce, paoFrances, relogioDePonto } from './dentro/cozinha';
@@ -15,64 +12,26 @@ import { sorteio } from './dentro/texturas';
 import { seat } from '../interaction/props';
 import { greeting, type ShopCtx } from './Bodega';
 import padaria from '../data/padaria.json';
-import { inteiro, num } from '../core/Salvo';
+import type { EmpregoCozinha } from '../trabalhos/cozinha/Emprego';
+import type { Cozinha, Estacao, Lugar } from '../trabalhos/cozinha/Lugar';
+import { chapa, cubas } from '../trabalhos/cozinha/moveis';
+import { Rede, type Movel } from '../trabalhos/cozinha/Rede';
+import { inteiro } from '../core/Salvo';
 
 export interface PadariaCtx extends ShopCtx {
   job: Job;
-  /** Painel de opções (a explicação do serviço no primeiro turno). */
-  escolha?: Escolha;
 }
 
-type Order = Map<string, number>;
-const COUNTER = padaria.balcao as Record<string, { nome: string; plural: string; preco: number }>;
-const HAND_MAX = 12;
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
-/** "5 pães franceses e 1 café com leite" */
-export function orderText(o: Order): string {
-  const parts = [...o.entries()].filter(([, n]) => n > 0).map(([id, n]) => `${n} ${n > 1 ? COUNTER[id].plural : COUNTER[id].nome}`);
-  if (!parts.length) return 'nada';
-  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} e ${parts[parts.length - 1]}`;
-}
-const sameOrder = (a: Order, b: Order) => {
-  const keys = new Set([...a.keys(), ...b.keys()]);
-  for (const k of keys) if ((a.get(k) ?? 0) !== (b.get(k) ?? 0)) return false;
-  return true;
-};
-const orderPrice = (o: Order) => [...o.entries()].reduce((s, [id, n]) => s + COUNTER[id].preco * n, 0);
-
-function randomOrder(): Order {
-  const o: Order = new Map();
-  if (Math.random() < 0.75) o.set('pao', pick([2, 3, 4, 5, 5, 5, 6, 10]));
-  const others = ['paodoce', 'bolo', 'cafe', 'cafe', 'leite'];
-  if (!o.size || Math.random() < 0.5) {
-    const id = pick(others);
-    o.set(id, id === 'leite' || id === 'bolo' ? 1 : pick([1, 1, 2]));
-  }
-  return o;
-}
-
-interface Customer {
-  name: string;
-  model: CharacterModel;
-  order: Order;
-  patience: number;
-  max: number;
-  slot: number;
-  path: THREE.Vector3[];
-  leaving: boolean;
-  t: number;
-}
-
 /**
  * Padaria Pão Quente: loja com interior e o primeiro emprego do jogo.
- * Dona Fátima atende no caixa e contrata. No turno (seg a sáb, 6h às 10h)
- * o jogador bate o ponto, veste o uniforme e atende a fila: ouve o pedido,
- * pega os pães no cesto, o café na máquina, o leite na geladeira e entrega.
- * Freguês bem atendido dá bônus; freguês que cansa de esperar vai embora.
+ * Dona Fátima atende no caixa e contrata. O turno (seg a sáb, 6h às 10h) começa no
+ * relógio de ponto e acontece em `trabalhos/cozinha` (comandas, forno, chapa, café);
+ * aqui ficam a loja, os lugares de trabalhar e as regras do emprego (horário, falta).
  */
-export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; hand: Order; customers: Customer[] } {
+export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; cozinha: Cozinha } {
   const b = ctx.b;
   const job = ctx.job;
   const s = new Storefront(ctx, {
@@ -168,10 +127,12 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
   b.physics.addStaticBox([7.4, 0.95, 0.7], [benchX, F + 0.475, benchZ]);
   const stationZ = benchZ + 0.25;
   const st = {
-    pao: v(x0 + 3.4, F + 1.05, stationZ),
-    paodoce: v(x0 + 4.9, F + 1.05, stationZ),
-    bolo: v(x0 + 6.4, F + 1.05, stationZ),
-    cafe: v(x0 + 8.0, F + 1.05, stationZ),
+    pao: v(x0 + 2.95, F + 1.05, stationZ),
+    paodoce: v(x0 + 3.9, F + 1.05, stationZ),
+    bolo: v(x0 + 4.75, F + 1.05, stationZ),
+    bancada: v(x0 + 5.75, F + 1.05, stationZ),
+    chapa: v(x0 + 6.8, F + 1.05, stationZ),
+    cafe: v(x0 + 7.85, F + 1.05, stationZ),
   };
   // cesto de pão francês (o pão some conforme vai saindo)
   poe(st.pao.x, 0.95, benchZ, 0, () => cestoDePaes(m, 0.72, 0.46, 0));
@@ -202,18 +163,14 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
   poe(st.bolo.x, 0.95, benchZ, 0, () => {
     bolo(m, 0, 0, 0, 0.22, 0.12, COMIDA.boloMilho);
     m.mat('inox');
-    m.bloco([0.2, 0.004, 0.028], [0.38, 0, 0.06], '#e6eaec', { tapa: false });
+    m.bloco([0.2, 0.004, 0.028], [0, 0, 0.27], '#e6eaec', { tapa: false });
     m.mat('madeira', 0, { gira: true });
-    m.bloco([0.11, 0.016, 0.024], [0.53, 0, 0.06], '#5a3a22', { tapa: false });
-    m.bloco([0.36, 0.018, 0.24], [0.44, -0.001, -0.14], '#c99a62', { tapa: false });
+    m.bloco([0.11, 0.016, 0.024], [0.15, 0, 0.27], '#5a3a22', { tapa: false });
   });
   poe(st.cafe.x, 0.95, benchZ, 0, () => maquinaDeCafe(m, '#b3261e'));
-  const cup = s.sala.movel([st.cafe.x, F + 1.05, benchZ + 0.12], (t) => {
-    t.mat('azulejo', 0, { brilho: 0.6 });
-    t.cilindro(0.03, 0.04, 0.08, [0, 0, 0], '#ffffff', { lados: 10, corTampa: '#8a5a34', tapa: false });
-  });
-  cup.visible = false;
-  b.scene.add(cup);
+  // bancada dos lanches (queijo, presunto, goma, coco, ovo) e a chapa
+  poe(st.bancada.x, 0.95, benchZ, 0, () => cubas(m, 0.92, [[null, '#f6d987'], [null, '#e79a94'], [COMIDA.farofa, '#ffffff'], [COMIDA.arroz, '#ffffff'], [null, '#f4c33a']]));
+  poe(st.chapa.x, 0.95, benchZ, 0, () => chapa(m, 0.98));
   // forno grande no canto, com a brasa atrás do vidro quando tem fornada
   poe(x0 + 1.0, 0, zb + 0.85, 0, () => fornoDePadaria(m, 1.6, 1.3, 1.65, s.H - F));
   b.physics.addStaticBox([1.6, 1.8, 1.3], [x0 + 1.0, F + 0.9, zb + 0.85]);
@@ -247,7 +204,6 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
     m.disco2(0.17, [0, 0, 0.02], '#ffffff', 20);
   });
   const ovenPos = v(x0 + 1.0, F + 1.1, zb + 1.9);
-  let baking = -1; // minutos que faltam (-1 = vazio)
   let ovenOn = false;
   const ovenSound = ctx.audio.loop('flame', ovenPos, 0.15, 5);
   // geladeira de leite (vertical, de vidro)
@@ -404,157 +360,86 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
   fatima.group.position.copy(fatHome);
   b.scene.add(fatima.group);
 
-  // ---------- estado do turno ----------
-  const hand: Order = new Map();
-  const handCount = () => [...hand.values()].reduce((a, c) => a + c, 0);
-  const customers: Customer[] = [];
-  let spawnIn = 2;
-  let lastMin = ctx.clock.minutes;
-  let prevOutfit: Outfit | null = null;
+  // ---------- o turno ----------
+  // medidas da planta: a origem é o meio da porta, com o fundo para -z
+  const [oz, L] = [-9, (x: number) => x - 5];
+  let rede: Rede | null = null;
+  const moveis: Movel[] = [
+    { x: (cStart + cEnd) / 2 - cx, z: counterZ - oz, w: cLen, d: 0.62 },
+    { x: benchX - cx, z: benchZ - oz, w: 7.4, d: 0.7 },
+    { x: L(1), z: zb + 0.85 - oz, w: 1.6, d: 1.3 },
+    { x: L(2.1), z: zb + 0.6 - oz, w: 0.46, d: 0.6 },
+    { x: L(0.52), z: -16.75 - oz, w: 0.44, d: 0.64 },
+    { x: fridgePos.x - cx, z: fridgePos.z - oz, w: 0.7, d: 0.8 },
+    { x: binPos.x - cx, z: binPos.z - oz, w: 0.4, d: 0.4, leve: true },
+    { x: coolerPos.x - 0.02 - cx, z: coolerPos.z - oz, w: 0.66, d: 0.76, leve: true },
+    { x: x1 - 0.42 - cx, z: -10.9 - oz, w: 0.42, d: 2.6 },
+    { x: L(1.1), z: -10.4 - oz, w: 1.5, d: 0.4 },
+    { x: L(1.1), z: -12.0 - oz, w: 1.5, d: 0.4 },
+  ];
+  const lugar: Lugar = {
+    raiz: b.scene,
+    e: 1,
+    em: (x, y, z) => v(cx + x, F + y, oz + z),
+    de: (p) => ({ x: p.x - cx, z: p.z - oz }),
+    get rede() {
+      return (rede ??= new Rede(10, 10, moveis));
+    },
+    chegada: () => {
+      const l = Math.random() < 0.5 ? -1 : 1;
+      return [{ x: l * 8, z: 1.6 }, { x: l * 0.5, z: 1.5 }, { x: 0, z: 0.4 }, { x: 0, z: -0.7 }];
+    },
+  };
+  const zEst = stationZ - oz;
+  const naBancada = (tipo: Estacao['tipo'], nome: string, p: THREE.Vector3, resto: Partial<Estacao>): Estacao => ({ tipo, nome, x: p.x - cx, y: 1.05, z: zEst, raio: 0.95, de: { x: p.x - cx, z: zEst + 0.55 }, ...resto });
+  const chapaX = st.chapa.x - cx;
+  const pontoEm = { x: L(0.9), z: pontoPos.z - oz };
+  const cozinha: Cozinha = {
+    casa: 'padaria',
+    lugar,
+    chefe: 'Dona Fátima',
+    chefeEm: { x: caixaX - cx, z: counterZ - oz },
+    fim: { ...pontoEm, texto: 'Bata o ponto: acabou o turno' },
+    estacoes: [
+      naBancada('pega', 'Cesto de pão francês', st.pao, { da: ['pao'] }),
+      naBancada('pega', 'Pão doce', st.paodoce, { da: ['paodoce'] }),
+      naBancada('pega', 'Bolo de milho', st.bolo, { da: ['bolo'] }),
+      naBancada('monta', 'Bancada dos lanches', st.bancada, {}),
+      naBancada('fogo', 'Chapa', st.chapa, { fogo: 'chapa', vagas: [0, -0.31, 0.31].map((dx) => [chapaX + dx, 1.107, benchZ - oz + 0.02]) }),
+      naBancada('enche', 'Máquina de café', st.cafe, { da: ['cafe'] }),
+      { tipo: 'pega', nome: 'Geladeira de leite', da: ['leite'], x: fridgePos.x - 0.35 - cx, y: 1.1, z: fridgePos.z - oz, raio: 1.05, de: { x: fridgePos.x - 0.75 - cx, z: fridgePos.z - oz }, aoUsar: () => (fridgeOpen = 1.5) },
+      { tipo: 'fogo', fogo: 'forno', nome: 'Forno', x: L(1), y: 1.1, z: zb + 1.5 - oz, raio: 1.15, de: { x: L(1.25), z: zb + 2.05 - oz }, vagas: [[L(1), 1.15, zb + 1.1 - oz]] },
+      { tipo: 'lixo', nome: 'Lixeira', x: binPos.x - cx, y: 0.7, z: binPos.z - oz, raio: 1.0, de: { x: binPos.x - 0.6 - cx, z: binPos.z - 0.1 - oz } },
+    ],
+    postos: [L(3.85), L(4.85), L(7), L(7.95)].map((x, i) => ({
+      nome: `Balcão ${i + 1}`, balcao: true, x, y: 1.3, z: counterZ - oz, raio: 1.05, de: { x, z: counterZ - 0.72 - oz },
+      assentos: [{ x, z: counterZ + 0.8 - oz, ry: Math.PI, h: 0 }], prato: [[x, 1.03, counterZ - oz] as [number, number, number]],
+    })),
+    poe: (itens) => itens.forEach((i) => ctx.ix.add(i)),
+    tira: (itens) => itens.forEach((i) => ctx.ix.tira(i)),
+  };
+  /** O sistema dos empregos nasce depois da loja. */
+  const emprego = (): EmpregoCozinha | undefined => (ctx as { cozinha?: EmpregoCozinha }).cozinha;
+  /** Roupa de antes do uniforme, num jogo salvo antigo. */
+  let roupaAntiga = -1;
   let outside = 0;
-  let endWarned = -1;
+  let endWarned = false;
   let staffWarned = false;
-  let earlyConfirm = 0;
-  let brewing = 0;
-
-  // modelos dos fregueses (reaproveitados)
-  const pool = padaria.fregueses.slice(0, 6).map((f) => new CharacterModel(freguesLook(f)));
-  for (const m of pool) {
-    m.group.visible = false;
-    b.scene.add(m.group);
-  }
   ctx.salvo.parte('padaria', {
-    guarda: () => ({ forno: baking, paes: breadStock, roupa: prevOutfit ? OUTFITS.indexOf(prevOutfit) : -1 }),
-    // no meio do turno, volta de uniforme e com a fila vazia (os fregueses vão chegando)
+    guarda: () => ({ paes: breadStock }),
     volta: (d) => {
-      baking = num(d.forno, -1, -1, 15);
       breadStock = inteiro(d.paes, FORNADA, 0, 999);
       showBread();
-      hand.clear();
-      for (const c of customers) c.model.group.visible = false;
-      customers.length = 0;
-      spawnIn = 2;
-      outside = brewing = earlyConfirm = 0;
-      cup.visible = false;
-      lastMin = ctx.clock.minutes;
-      prevOutfit = job.onDuty ? (OUTFITS[inteiro(d.roupa, 0)] ?? OUTFITS[0]) : null;
-      if (job.onDuty) ctx.player.look.setOutfit(UNIFORME_PADARIA);
+      roupaAntiga = inteiro(d.roupa, -1);
+      outside = 0;
     },
   });
-  const slotPos = (k: number) => v(cx + 0.7, F, counterZ + 0.95 + k * 0.85);
-  const doorIn = v(cx, F, -8.2);
-
-  const spawn = () => {
-    const model = pool.find((m) => !customers.some((c) => c.model === m));
-    if (!model) return;
-    const slot = customers.filter((c) => !c.leaving).length;
-    // ninguém aparece duas vezes na fila
-    const quem = pick(padaria.fregueses.filter((f) => !customers.some((c) => c.name === f.nome)));
-    model.vira(freguesLook(quem));
-    model.group.position.copy(doorIn).add(v((Math.random() - 0.5) * 6, 0, 1));
-    model.group.visible = true;
-    const max = 30 + Math.random() * 15;
-    customers.push({ name: quem.nome, model, order: randomOrder(), patience: max, max, slot, path: [doorIn.clone(), slotPos(slot)], leaving: false, t: Math.random() * 10 });
-  };
-  const leave = (c: Customer, line: string) => {
-    c.leaving = true;
-    const side = Math.random() < 0.5 ? -1 : 1;
-    c.path = [v(cx + 0.7, F, -10), doorIn.clone(), v(cx + side * 9, F, -7.6)];
-    ctx.hud.toast(`${c.name}: "${line}"`);
-    // a fila anda
-    customers.filter((o) => !o.leaving).forEach((o, i) => {
-      if (o.slot !== i) {
-        o.slot = i;
-        o.path = [slotPos(i)];
-      }
-    });
-  };
-  const front = () => customers.find((c) => !c.leaving && c.slot === 0 && c.path.length === 0) ?? null;
-
-  // ---------- aprender o serviço ----------
-  /** Quantos fregueses a Dona Fátima ainda acompanha, dizendo cada passo. */
-  let aula = 0;
-  const seta = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.24, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: '#ffc72e', depthTest: false, transparent: true }));
-  seta.renderOrder = 5;
-  seta.visible = false;
-  b.scene.add(seta);
-  const NOME: Record<string, string> = { pao: 'pão', paodoce: 'pão doce', bolo: 'fatia de bolo', cafe: 'café com leite', leite: 'saco de leite' };
-  const ONDE: Record<string, string> = { pao: 'no cesto', paodoce: 'na bandeja', bolo: 'no prato do bolo', cafe: 'na máquina vermelha', leite: 'na geladeira' };
-  const lugarDe = (id: string) => (id === 'leite' ? fridgePos.clone().add(v(-0.6, 1.1, 0)) : st[id as 'pao']);
-  /** O que está na mão e não é do pedido (ou passou da conta). */
-  const sobra = (c: Customer | null): [string, number][] =>
-    [...hand].map(([id, n]) => [id, n - (c?.order.get(id) ?? 0)] as [string, number]).filter(([, n]) => n > 0);
-  const devolve = (itens: [string, number][]) => {
-    for (const [id, n] of itens) {
-      const fica = (hand.get(id) ?? 0) - n;
-      if (fica > 0) hand.set(id, fica);
-      else hand.delete(id);
-      if (id === 'pao') breadStock += n;
-    }
-    showBread();
-    ctx.audio.oneShot('click', ctx.player.feet());
-    ctx.hud.toast(`Devolveu ${orderText(new Map(itens))}. Na mão: ${handCount() ? orderText(hand) : 'nada'}.`, 2.5);
-  };
-  /** O próximo passo de quem está aprendendo: o que fazer e onde. */
-  const passo = (): [string, THREE.Vector3 | null] => {
-    const c = front();
-    if (!c) return ['Espere o freguês chegar ao balcão', null];
-    const balcaoDele = v(cx + 0.7, F + 1.3, counterZ);
-    const demais = sobra(c);
-    if (demais.length) return [`Isso não é do pedido: ${orderText(new Map(demais))}. Volte ao balcão e devolva`, balcaoDele];
-    for (const [id, n] of c.order) {
-      const falta = n - (hand.get(id) ?? 0);
-      if (falta <= 0) continue;
-      if (id === 'pao' && breadStock < falta) return [baking > 0 ? 'O pão está assando: espere a fornada' : baking === 0 ? 'Tire a fornada do forno' : 'Acabou o pão: ponha uma fornada no forno', ovenPos];
-      return [`Pegue ${falta} ${NOME[id]}${falta > 1 && id === 'pao' ? ' (de 1 em 1 ou de 5 em 5)' : ''} ${ONDE[id]}`, lugarDe(id)];
-    }
-    return ['Está tudo na mão: entregue no balcão', balcaoDele];
-  };
-  function explica(): void {
-    ctx.escolha?.open(
-      'COMO É O SERVIÇO',
-      'Dona Fátima: "É fácil. 1: o freguês pede no balcão. 2: tu pega cada coisa no lugar dela. 3: volta e entrega. Pegou errado? No balcão mesmo tu devolve. Acabou o pão, bota uma fornada no forno."',
-      [
-        { nome: 'Me mostra', detalhe: 'Uma seta aponta cada passo nos 3 primeiros fregueses', cor: '#ffc72e', botao: 'Quero', faz: () => void (aula = 3) },
-        { nome: 'Já sei como é', detalhe: 'Dá pra pedir ajuda à Dona Fátima quando quiser', cor: '#8a3b12', botao: 'Bora', faz: () => void (aula = 0) },
-      ],
-    );
-  }
-
   const startShift = () => {
     const late = job.start(ctx.clock);
-    prevOutfit = ctx.player.look.outfit;
-    ctx.player.look.setOutfit(UNIFORME_PADARIA);
-    hand.clear();
     breadStock = FORNADA; // a fornada das 5h30 já saiu
-    showBread();
-    spawnIn = 2;
-    lastMin = ctx.clock.minutes;
     outside = 0;
     ctx.audio.oneShot('click', pontoPos);
-    if (job.shifts === 0) {
-      aula = 3;
-      explica();
-    }
-    ctx.hud.toast(
-      `Ponto batido às ${ctx.clock.timeText()}. ${late > job.def.toleranciaMin ? `Atrasado ${late} min!` : 'Na hora certa!'} Vestiu o uniforme. Atenda a fila no balcão.`,
-      5,
-    );
-  };
-  const endShift = (why?: string) => {
-    const r = job.finish(ctx.clock);
-    ctx.wallet.earn(r.pay);
-    if (prevOutfit) ctx.player.look.setOutfit(prevOutfit);
-    prevOutfit = null;
-    hand.clear();
-    for (const c of customers) if (!c.leaving) leave(c, 'Vou ali e volto.');
-    const h = Math.floor(r.minutes / 60);
-    const m = r.minutes % 60;
-    ctx.hud.toast(
-      `${why ? why + ' ' : ''}Turno encerrado: ${h}h${String(m).padStart(2, '0')} trabalhadas, ${r.served} atendidos, ${r.lost} foram embora. Dona Fátima pagou ${brl(r.base)} + ${brl(r.bonus)} de bônus = ${brl(r.pay)}.`,
-      7,
-    );
-    ctx.audio.oneShot('click', pontoPos);
+    ctx.hud.toast(`Ponto batido às ${ctx.clock.timeText()}. ${late > job.def.toleranciaMin ? `Atrasado ${late} min!` : 'Na hora certa!'} Vestiu o uniforme.`, 4);
   };
 
   // ---------- interações ----------
@@ -568,22 +453,8 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
     radius: 2.0,
     actions: () => {
       if (!s.open) return [];
-      if (job.onDuty) {
-        return [
-          {
-            label: 'O que eu faço agora?',
-            run: () => ctx.hud.toast(`Dona Fátima: "${passo()[0]}, meu filho."`, 5),
-          },
-          {
-            label: aula ? 'Já aprendi' : 'Me ensina de novo',
-            run: () => {
-              if (!aula) return explica();
-              aula = 0;
-              ctx.hud.toast('Dona Fátima: "Pois agora é contigo!"');
-            },
-          },
-        ];
-      }
+      // (no turno, quem fala com ela é o ponto do trabalho)
+      if (job.onDuty) return [];
       const list: Action[] = [
         {
           label: 'Comprar',
@@ -615,171 +486,40 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
     pos: pontoPos.clone().add(v(0.3, 0, 0)),
     radius: 1.2,
     actions: () => {
-      if (!job.hired && !job.onDuty) {
-        return [{ label: 'Bater o ponto', run: () => ctx.hud.toast('Você não trabalha aqui. Fale com a Dona Fátima no caixa.') }];
-      }
-      if (!job.onDuty) {
-        return [
-          {
-            label: 'Bater o ponto (entrada)',
-            run: () => {
-              const dirty = ctx.needs && ctx.needs.higiene < 25 ? 'Dona Fátima: "Assim não, meu filho! Vai tomar um banho primeiro, padaria tem que ser limpinha."' : null;
-              const outro = (ctx as { entregas?: { trabalhando: boolean } }).entregas?.trabalhando ? 'Termine primeiro as entregas que você já pegou.' : null;
-              const no = outro ?? job.canClockIn(ctx.clock) ?? dirty;
-              if (no) ctx.hud.toast(no);
-              else startShift();
-            },
-          },
-        ];
-      }
-      if (job.shiftOver(ctx.clock)) return [{ label: 'Bater o ponto (saída)', run: () => endShift() }];
+      if (job.onDuty) return [];
+      if (!job.hired) return [{ label: 'Bater o ponto', run: () => ctx.hud.toast('Você não trabalha aqui. Fale com a Dona Fátima no caixa.') }];
       return [
         {
-          label: earlyConfirm > 0 ? 'Confirmar: sair mais cedo' : 'Sair mais cedo',
+          label: 'Bater o ponto (entrada)',
           run: () => {
-            if (earlyConfirm > 0) {
-              endShift('Saiu antes da hora.');
-              earlyConfirm = 0;
-            } else {
-              earlyConfirm = 4;
-              ctx.hud.toast(`O turno vai até as ${job.def.fim}h. Sair agora dá advertência. Aperte de novo para confirmar.`);
-            }
+            const dirty = ctx.needs && ctx.needs.higiene < 25 ? 'Dona Fátima: "Assim não, meu filho! Vai tomar um banho primeiro, padaria tem que ser limpinha."' : null;
+            const no = emprego()?.impede() || job.canClockIn(ctx.clock) || dirty;
+            if (no) ctx.hud.toast(no);
+            else startShift();
           },
         },
-      ];
-    },
-  });
-
-  const take = (id: string, n: number, what: string) => {
-    if (handCount() + n > HAND_MAX) {
-      ctx.hud.toast('Mão cheia! Entregue ou jogue fora alguma coisa.');
-      return;
-    }
-    hand.set(id, (hand.get(id) ?? 0) + n);
-    ctx.audio.oneShot('click', ctx.player.feet());
-    ctx.hud.toast(`Pegou ${what}. Na mão: ${orderText(hand)}.`, 2);
-  };
-  const station = (name: string, pos: THREE.Vector3, acts: () => Action[]) =>
-    ctx.ix.add({ name, pos, radius: 1.1, actions: () => (job.onDuty ? acts() : []) });
-
-  /** Pegou a mais? No próprio lugar dá para devolver. */
-  const larga = (id: string): Action[] => (hand.get(id) ? [{ label: `Devolver 1 ${NOME[id]}`, run: () => devolve([[id, 1]]) }] : []);
-  const takeBread = (n: number) => {
-    if (breadStock < n) {
-      ctx.hud.toast(breadStock ? `Só tem ${breadStock} no cesto.` : 'O cesto tá vazio! Bota uma fornada no forno.');
-      return;
-    }
-    const before = handCount();
-    take('pao', n, n === 1 ? '1 pão francês' : `${n} pães franceses`);
-    if (handCount() > before) {
-      breadStock -= n;
-      showBread();
-    }
-  };
-  station('Cesto de pão francês', st.pao, () => [
-    { label: `Pegar 1 pão (${breadStock})`, run: () => takeBread(1) },
-    { label: 'Pegar 5 pães', run: () => takeBread(5) },
-  ]);
-  station('Forno', ovenPos, () => {
-    if (baking > 0) return [{ label: `Assando... ${Math.ceil(baking)} min`, run: () => ctx.hud.toast('A fornada tá assando. Enquanto isso, atende a fila!') }];
-    if (baking === 0)
-      return [
-        {
-          label: 'Tirar a fornada',
-          run: () => {
-            baking = -1;
-            breadStock += FORNADA;
-            showBread();
-            ctx.hud.toast(`Pão quentinho! O cesto tem ${breadStock} pães.`);
-            ctx.audio.oneShot('door', ovenPos);
-          },
-        },
-      ];
-    return [
-      {
-        label: 'Pôr uma fornada (15 min)',
-        run: () => {
-          baking = 15;
-          ctx.audio.oneShot('door', ovenPos);
-          ctx.hud.toast('Fornada no forno: 40 pães em 15 minutos (do jogo).');
-        },
-      },
-    ];
-  });
-  station('Pão doce', st.paodoce, () => [{ label: 'Pegar pão doce', run: () => take('paodoce', 1, '1 pão doce') }, ...larga('paodoce')]);
-  station('Bolo de milho', st.bolo, () => [{ label: 'Cortar uma fatia', run: () => take('bolo', 1, '1 fatia de bolo') }, ...larga('bolo')]);
-  station('Máquina de café', st.cafe, () =>
-    brewing > 0
-      ? [{ label: 'Enchendo o copo...', run: () => {} }]
-      : [
-          {
-            label: 'Tirar café com leite',
-            run: () => {
-              if (handCount() + 1 > HAND_MAX) return ctx.hud.toast('Mão cheia!');
-              brewing = 2.2;
-              cup.visible = true;
-              ctx.audio.oneShot('drink', st.cafe);
-            },
-          },
-          ...larga('cafe'),
-        ],
-  );
-  station('Geladeira de leite', fridgePos.clone().add(v(-0.6, 1.1, 0)), () => [
-    {
-      label: 'Pegar saco de leite',
-      run: () => {
-        fridgeOpen = 1.5;
-        take('leite', 1, '1 saco de leite');
-      },
-    },
-    ...larga('leite'),
-  ]);
-  station('Lixeira', binPos.clone().add(v(0, 0.7, 0)), () =>
-    handCount() ? [{ label: 'Jogar fora o que tá na mão', run: () => (hand.clear(), ctx.hud.toast('Jogou fora. Mão vazia.', 2)) }] : [],
-  );
-
-  ctx.ix.add({
-    name: 'Freguês',
-    pos: v(cx + 0.7, F + 1.3, counterZ),
-    radius: 1.7,
-    actions: () => {
-      const c = front();
-      if (!job.onDuty || !c) return [];
-      const repeat = { label: 'Repetir o pedido', run: () => ctx.hud.toast(`${c.name}: "Me vê ${orderText(c.order)}, por favor."`, 4) };
-      if (!handCount()) return [repeat];
-      return [
-        {
-          label: 'Entregar o pedido',
-          run: () => {
-            if (sameOrder(hand, c.order)) {
-              job.served++;
-              if (aula && !--aula) ctx.hud.toast('Dona Fátima: "Pegou o jeito! Agora é contigo."', 4);
-              hand.clear();
-              ctx.audio.oneShot('click', c.model.group.position);
-              leave(c, `${pick(padaria.falas.feliz)} (pagou ${brl(orderPrice(c.order))} no caixa)`);
-            } else {
-              job.wrong++;
-              c.patience -= 8;
-              ctx.hud.toast(`${c.name}: "${pick(padaria.falas.errado)} Eu pedi ${orderText(c.order)}." (Na mão: ${orderText(hand)})`, 5);
-            }
-          },
-        },
-        // o que passou da conta volta para o lugar daqui mesmo
-        sobra(c).length ? { label: `Devolver ${orderText(new Map(sobra(c)))}`, run: () => devolve(sobra(c)) } : repeat,
       ];
     },
   });
 
   // ---------- atualização ----------
   ctx.ix.onUpdate((dt) => {
-    const dm = Math.max(0, ctx.clock.minutes - lastMin);
-    lastMin = ctx.clock.minutes;
-    // forno
-    if (baking > 0) {
-      baking = Math.max(0, baking - dm);
-      if (baking === 0) ctx.hud.toast('A fornada tá pronta! Tira do forno.');
+    const c = emprego();
+    const noTurno = c?.coz === cozinha && c.trabalhando;
+    // o turno vive enquanto o ponto está batido (e volta junto com o jogo salvo)
+    if (job.onDuty && c && !noTurno && !c.trabalhando) {
+      if (roupaAntiga >= 0) ctx.player.look.setOutfit(OUTFITS[roupaAntiga] ?? OUTFITS[0]);
+      roupaAntiga = -1;
+      endWarned = false;
+      c.comeca(cozinha, !c.carreiras.padaria.aula);
+      c.turno!.paes = breadStock;
+    } else if (!job.onDuty && noTurno) c.larga();
+    if (noTurno && c.turno && c.turno.paes !== breadStock) {
+      breadStock = c.turno.paes;
+      showBread();
     }
-    const hot = baking >= 0;
+    // forno
+    const hot = !!noTurno && c.fogo.some((f) => f.est.fogo === 'forno');
     brasa.visible = hot;
     if (hot !== ovenOn) {
       ovenOn = hot;
@@ -790,7 +530,6 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
     fridgeDoor.rotation.y += ((fridgeOpen > 0 ? -1.3 : 0) - fridgeDoor.rotation.y) * Math.min(1, dt * 6);
     if (coolerOpen && (ctx.player.feet().distanceTo(coolerPos) > 2.4 || !s.open)) coolerOpen = false;
     coolerDoor.rotation.y += ((coolerOpen ? -1.4 : 0) - coolerDoor.rotation.y) * Math.min(1, dt * 6);
-    earlyConfirm = Math.max(0, earlyConfirm - dt);
     const feet = ctx.player.feet();
     const inside = s.inside(feet);
     const staffArea = inside && feet.z < counterZ - 0.3;
@@ -809,93 +548,20 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
       staffWarned = true;
     } else if (!staffArea) staffWarned = false;
 
-    // café
-    if (brewing > 0) {
-      brewing -= dt;
-      if (brewing <= 0) {
-        cup.visible = false;
-        take('cafe', 1, '1 café com leite');
-      }
-    }
-
-    if (job.onDuty) {
+    if (job.onDuty && noTurno) {
       // largou o posto?
       if (!inside) {
         if (outside === 0) ctx.hud.toast('Volta pro balcão! Se sair da padaria, o turno acaba.');
         outside += dt;
-        if (outside > 6) endShift('Você largou o posto.');
+        if (outside > 6) c.encerra('fora');
       } else outside = 0;
-      // fim do turno
-      if (job.shiftOver(ctx.clock) && endWarned !== ctx.clock.day) {
-        endWarned = ctx.clock.day;
-        ctx.hud.toast(`Dona Fátima: "Deu ${job.def.fim}h! Termina os fregueses e bate o ponto."`, 5);
+      // esqueceu de bater o ponto
+      if (!endWarned && ctx.clock.hour >= job.def.fim + 1) {
+        endWarned = true;
+        c.encerra('fim');
       }
-      if (job.onDuty && ctx.clock.hour >= job.def.fim + 1) endShift();
-      // chegam fregueses
-      if (job.onDuty && !job.shiftOver(ctx.clock)) {
-        spawnIn -= dm;
-        if (spawnIn <= 0) {
-          if (customers.filter((c) => !c.leaving).length < 4) spawn();
-          spawnIn = 6 + Math.random() * 8;
-        }
-      }
-    }
-
-    // fregueses andam, esperam e perdem a paciência
-    for (const c of [...customers]) {
-      c.t += dt;
-      const g = c.model.group;
-      if (c.path.length) {
-        const target = c.path[0];
-        const d = target.clone().sub(g.position);
-        d.y = 0;
-        const dist = d.length();
-        const step = 1.4 * dt;
-        if (dist <= step) {
-          g.position.copy(target);
-          c.path.shift();
-        } else {
-          g.position.addScaledVector(d.normalize(), step);
-          g.rotation.y = Math.atan2(d.x, d.z);
-        }
-        c.model.pose('anda', dt, () => c.model.walk(c.t));
-        if (c.leaving && !c.path.length) {
-          g.visible = false;
-          customers.splice(customers.indexOf(c), 1);
-        }
-        continue;
-      }
-      if (c.leaving) continue;
-      g.rotation.y += (Math.PI - g.rotation.y) * Math.min(1, dt * 5); // de frente para o balcão
-      c.model.pose('parado', dt, () => c.model.idle(c.t));
-      if (!aula) c.patience -= dm;
-      if (c.patience <= 0) {
-        job.lost++;
-        leave(c, pick(padaria.falas.bravo));
-      }
-    }
-
-    // cartão de trabalho no HUD
-    if (job.onDuty) {
-      const c = front();
-      const lines = [
-        `PADARIA · até as ${job.def.fim}h · atendidos ${job.served} · foram embora ${job.lost}`,
-        c ? `${c.name}: ${orderText(c.order)}` : customers.some((x) => !x.leaving) ? 'Freguês chegando ao balcão...' : 'Sem fregueses agora.',
-        `Na mão: ${handCount() ? orderText(hand) : 'nada'}`,
-      ];
-      const [faz, onde] = aula ? passo() : ['', null];
-      if (faz) lines.push(`➜ ${faz}`);
-      seta.visible = !!onde;
-      if (onde) {
-        seta.position.set(onde.x, onde.y + 0.62 + Math.sin(performance.now() / 180) * 0.06, onde.z);
-        seta.rotation.y += dt * 2;
-      }
-      ctx.hud.setWork(lines, c ? Math.max(0, c.patience / c.max) : null);
-    } else {
-      seta.visible = false;
-      ctx.hud.setWork(null, null);
     }
   });
 
-  return { store: s, hand, customers };
+  return { store: s, cozinha };
 }

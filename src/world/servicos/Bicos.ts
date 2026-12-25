@@ -15,11 +15,10 @@ import { ILHA, type Servico } from './dados';
 const CARGA: Record<string, [string, string, number, number, Volume]> = {
   bodega: ['Repor as prateleiras', 'a caixa', 4, 500, 'caixa'],
   padaria: ['Guardar os sacos de trigo', 'o saco de trigo', 4, 600, 'saco'],
+  // (bar, restaurante e pizzaria têm emprego de verdade em `src/trabalhos/cozinha`; as lanchonetes, não)
   bar: ['Levar bebida às mesas', 'o engradado', 4, 500, 'engradado'],
   salao: ['Trocar as toalhas', 'as toalhas', 3, 400, 'pano'],
   farmacia: ['Repor os remédios', 'a caixa de remédio', 4, 550, 'caixa'],
-  restaurante: ['Servir o salão', 'as panelas', 5, 600, 'caixa'],
-  pizzaria: ['Levar as pizzas às mesas', 'as pizzas', 5, 650, 'pizza'],
   lanhouse: ['Trocar os monitores', 'o monitor', 3, 500, 'caixa'],
   hotel: ['Levar as malas para o quarto', 'a mala', 3, 500, 'mala'],
   roupas: ['Arrumar a mercadoria nova', 'a caixa de roupa', 4, 550, 'caixa'],
@@ -179,7 +178,7 @@ export class Bicos {
   /** O que o dono oferece agora. */
   opcoes(s: Servico, planta: Planta): Opcao[] {
     const { ctx } = this;
-    if (ctx.entregas?.trabalhando) return [];
+    if (ctx.entregas?.trabalhando || ctx.cozinha?.trabalhando) return [];
     const { ficha } = this.m;
     const hoje = ctx.clock.day;
     const out: Opcao[] = [];
@@ -188,7 +187,7 @@ export class Bicos {
       return out;
     }
     const carga = CARGA[s.tipo];
-    if (carga && planta.pega.length && planta.entrega.length) {
+    if (carga && !ctx.cozinha?.tem(planta) && planta.pega.length && planta.entrega.length) {
       const feito = ficha.bicos[`c${s.id}`] === hoje;
       out.push({
         nome: carga[0],

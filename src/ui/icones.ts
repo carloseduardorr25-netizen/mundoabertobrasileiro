@@ -57,6 +57,12 @@ export const desenho = (nome: Icone): string =>
 
 /** Qual desenho combina com uma ação (a primeira regra que serve ganha). */
 const REGRAS: [RegExp, Icone][] = [
+  [/^(Assando|Fogo cheio)/, 'relogio'],
+  [/^(Pôr n[ao] |Assar |Tirar (o|a|os|as) )/, 'fogo'],
+  [/^(Anotar o pedido|Repetir o pedido)/, 'falar'],
+  [/^(Servir$|Montar |Preparar |Cortar a pizza)/, 'comer'],
+  [/^Levar a conta/, 'dinheiro'],
+  [/^Tirar (cerveja|chope|café)/, 'beber'],
   [/^(Pegar caixa|Repor|Guardar a caixa|Conferir)/, 'caixote'],
   [/^(Pegar o rodo|Limpar|Devolver o rodo)/, 'limpar'],
   [/^(Pegar (os|mais) pedidos|Pegar o |Guardar o |Entregar$)/, 'caixote'],

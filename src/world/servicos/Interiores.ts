@@ -156,7 +156,7 @@ void main() {
     const { ctx } = this;
     const porta = this.porta;
     if (!this.dentro || !porta || ocupado()) return;
-    if (!texto && this.ctx.mercado && !this.ctx.mercado.podeSair()) return;
+    if (!texto && ((this.ctx.mercado && !this.ctx.mercado.podeSair()) || (this.ctx.cozinha && !this.ctx.cozinha.podeSair()))) return;
     ocupa();
     ctx.audio.oneShot('door', this.dentro.em(0, 1, 0));
     ctx.hud.fade(texto, () => this.volta(), 600);
@@ -189,6 +189,7 @@ void main() {
     p.raiz.removeFromParent();
     this.ctx.bicos?.update(null);
     this.ctx.mercado?.saiu();
+    this.ctx.cozinha?.saiu();
     for (const c of p.colisores) c.setEnabled(false);
     this.ctx.ix.cena = null;
     this.ctx.ix.locked = null;

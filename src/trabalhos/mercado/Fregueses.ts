@@ -11,7 +11,7 @@ const CARAS: Cara[] = ['bem', 'serio', 'bravo', 'duvida'];
 const materiais = new Map<Cara, THREE.SpriteMaterial>();
 
 /** Balãozinho em cima da cabeça. */
-function balao(cara: Cara): THREE.SpriteMaterial {
+export function balao(cara: Cara): THREE.SpriteMaterial {
   if (!materiais.size) {
     for (const c of CARAS) {
       const tela = document.createElement('canvas');
@@ -56,7 +56,7 @@ export interface Compra {
 
 type Estado = 'anda' | 'escolhe' | 'pergunta' | 'fila' | 'caixa' | 'sai';
 
-const NOMES: [string, 'senhora' | 'senhor' | 'moça' | 'rapaz'][] = [
+export const NOMES: [string, 'senhora' | 'senhor' | 'moça' | 'rapaz'][] = [
   ['Dona Zuleide', 'senhora'], ['Seu Raimundo', 'senhor'], ['Aline', 'moça'], ['Wellington', 'rapaz'], ['Dona Creuza', 'senhora'], ['Seu Valdir', 'senhor'], ['Jéssica', 'moça'],
   ['Cleiton', 'rapaz'], ['Dona Iracema', 'senhora'], ['Seu Nonato', 'senhor'], ['Priscila', 'moça'], ['Maicon', 'rapaz'], ['Dona Toinha', 'senhora'], ['Seu Expedito', 'senhor'], ['Rafaela', 'moça'], ['Diego', 'rapaz'],
 ];

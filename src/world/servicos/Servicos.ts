@@ -1,4 +1,5 @@
 import type { Vector3 } from 'three';
+import type { Job } from '../../economy/Jobs';
 import type { Household } from '../../economy/Household';
 import type { Salvo } from '../../core/Salvo';
 import { CALCADOS } from '../../player/CharacterModel';
@@ -14,6 +15,7 @@ import type { BigMap } from '../../ui/BigMap';
 import type { Minimap } from '../../ui/Minimap';
 import type { Input } from '../../core/Input';
 import { EmpregoEntregas } from '../../trabalhos/entregas/Entregas';
+import { EmpregoCozinha } from '../../trabalhos/cozinha/Emprego';
 import { EmpregoMercado } from '../../trabalhos/mercado/Mercado';
 import { armario } from '../../economy/Armario';
 import { servicosDaCidade, type Servico } from './dados';
@@ -35,8 +37,10 @@ export class Servicos {
   readonly mercado: EmpregoMercado;
   /** Os empregos de entregador: pizza, gás, água e frete. */
   readonly entregas: EmpregoEntregas;
+  /** Os empregos de cozinha e balcão: padaria, pizzaria, restaurante e bar. */
+  readonly cozinha: EmpregoCozinha;
 
-  constructor(ctx: CtxServico & { salvo: Salvo }, household: Household, private c: Cenario, m: { garage: Garage; minimap: Minimap; bigMap: BigMap; trabalhando: () => boolean; touch: boolean; input: Input }) {
+  constructor(ctx: CtxServico & { salvo: Salvo }, household: Household, private c: Cenario, m: { garage: Garage; minimap: Minimap; bigMap: BigMap; job: Job; touch: boolean; input: Input }) {
     this.lista = servicosDaCidade(c.city.data);
     ctx.salvo.parte('servicos', this.ficha, { importante: true });
     // as roupas compradas e o calçado que está usando
@@ -60,12 +64,17 @@ export class Servicos {
       ctx,
       {
         city: c.city, garage: m.garage, guia: this.guia, minimap: m.minimap, bigMap: m.bigMap, lista: this.lista, dentro: () => this.interiores.dentro,
-        outro: () => (this.bicos.atual ? 'Termina primeiro o bico que tu já pegou.' : m.trabalhando() ? 'Tu tá no turno da padaria! Um emprego de cada vez.' : this.mercado.trabalhando ? 'Tu tá no turno do supermercado! Um emprego de cada vez.' : ''),
+        outro: () => (this.bicos.atual ? 'Termina primeiro o bico que tu já pegou.' : m.job.onDuty ? 'Tu tá no turno da padaria! Um emprego de cada vez.' : this.mercado.trabalhando ? 'Tu tá no turno do supermercado! Um emprego de cada vez.' : this.cozinha.trabalhando ? 'Tu já tá num turno! Um emprego de cada vez.' : ''),
       },
       { touch: m.touch, input: m.input, canvas: c.renderer.domElement, extra: () => (this.ficha.diploma ? 0.1 : 0) },
     );
     ctx.salvo.parte('entregas', this.entregas, { importante: true });
-    this.taxi = new Taxi(ctx, { data, garage: m.garage, guia: this.guia, lista: this.lista, livre: () => !this.bicos.atual && !this.mercado.trabalhando && !this.entregas.trabalhando && !m.trabalhando() });
+    this.cozinha = ctx.cozinha = new EmpregoCozinha(ctx, {
+      touch: m.touch, input: m.input, canvas: c.renderer.domElement, extra: () => (this.ficha.diploma ? 0.1 : 0), job: m.job,
+      outro: () => (this.bicos.atual ? 'Termina primeiro o bico que tu já pegou.' : m.job.onDuty ? 'Tu tá no turno da padaria! Um emprego de cada vez.' : this.mercado.trabalhando || this.entregas.trabalhando ? 'Termina primeiro o trabalho que tu já pegou.' : ''),
+    });
+    ctx.salvo.parte('cozinha', this.cozinha, { importante: true });
+    this.taxi = new Taxi(ctx, { data, garage: m.garage, guia: this.guia, lista: this.lista, livre: () => !this.bicos.atual && !this.mercado.trabalhando && !this.entregas.trabalhando && !this.cozinha.trabalhando && !m.job.onDuty });
     ctx.salvo.parte('taxi', this.taxi);
     this.barcos = new AluguelDeBarcos(ctx, data, m.garage);
     ctx.salvo.parte('barcos', this.barcos);

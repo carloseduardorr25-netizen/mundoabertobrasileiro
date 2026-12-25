@@ -14,6 +14,7 @@ import {
   mesaDeUnha, neon, penteadeira, pilhaDePratos, recepcao, revistas, secadorDePe, sinuca, suporteDeTv, temperos, tvLigada, videocassete,
 } from '../dentro/comercio';
 import { bandeja, bolo, cestoDePaes, coifa, maquinaDeCafe, panela, paoDoce } from '../dentro/cozinha';
+import { PACOTE } from '../dentro/embalagens';
 import type { Cor, Molde } from '../dentro/molde';
 import {
   COMIDA, PAINEL, PANO, QUADRO, TELA, balanca, balcao, cadeiraMadeira, cadeiraPlastica, caixaDeSom, caixaRegistradora, copo, engradado, estante, etiquetas, freezer, garrafao, geladeiraDeVidro, lixeira,
@@ -24,6 +25,8 @@ import {
   altar, arara, armarios, arquivo, balcaoRefrigerado, bancadaDeOficina, bancoDeIgreja, biombo, caixas, caixoteDeFruta, canos, carnes, carteira, compressor, cruzDeMadeira, escrivaninha, esteira, estanteDeDeposito,
   estanteDeSapatos, fornoALenha, fornoDeFarinha, ganchos, guiche, longarina, lousa, maca, manequim, maquina, palco, palete, pizza, pneuEmPe, pneus, pulpito, quadroDeChaves, refletores, sorvetes, tambor, tijolos,
 } from '../dentro/servicos';
+import { cozinhaDaPizzaria, cozinhaDoBar, cozinhaDoRestaurante } from '../../trabalhos/cozinha/casas';
+import { cantoDosDrinques, chapa, chopeira, cubas, tabuaDePizza } from '../../trabalhos/cozinha/moveis';
 import { DIVISA, LOJA } from '../../trabalhos/mercado/dados';
 import { Loja } from '../../trabalhos/mercado/Loja';
 import type { MedidaDaPlanta, Planta } from './Planta';
@@ -108,6 +111,7 @@ function bebidas(p: Planta, x: number, z: number, ry: number, w = 0.8): void {
 
 function mesaDeBar(p: Planta, x: number, z: number, cor: Cor, mesas: Mesas | null, ocupada: number): void {
   const { m } = p;
+  p.mesas.push({ x, z, alto: 0.72, assento: 0.45, ocupada: ocupada > 0 });
   p.movel(x, z, 0, [0.72, 0.72, 0.72], () => {
     mesaPlastica(m, cor);
     if (ocupada) {
@@ -128,6 +132,7 @@ function mesaDeBar(p: Planta, x: number, z: number, cor: Cor, mesas: Mesas | nul
 
 function mesaDeJantar(p: Planta, x: number, z: number, pano: number, mesas: Mesas, ocupada: boolean): void {
   const { m } = p;
+  p.mesas.push({ x, z, alto: 0.758, assento: 0.46, ocupada });
   p.movel(x, z, 0, [0.92, 0.76, 0.92], () => {
     mesaMadeira(m, 0.92, 0.92, 0.75, '#7a4a28', pano);
     if (!ocupada) temperos(m, 0.758);
@@ -250,8 +255,12 @@ const bar: Tipo = {
     const lanche = /Lanch/.test(p.s.nome);
     const abre = vende(p, p.em(0, 1, -6));
     caixa(p, 0, -6.2, 4.8, ['madeira', '#7a4a26'], ['madeira', '#a8703c'], undefined, () => [{ label: 'Pedir', run: abre }], () => {
-      m.em(0.5, 1.02, 0, 0, () => { copo(m, 0, 0, 0); copo(m, 0.12, 0, 0.03); copo(m, 0.24, 0, -0.02); });
+      m.em(0.9, 1.02, 0, 0, () => { copo(m, 0, 0, 0); copo(m, 0.12, 0, 0.03); copo(m, 0.24, 0, -0.02); });
       if (lanche) m.em(1.7, 1.02, 0, 0, () => maquinaDeCafe(m, '#1f5fa8'));
+      else {
+        m.em(0, 1.02, -0.1, PI, () => chopeira(m));
+        m.em(2.0, 1.02, -0.05, PI, () => cantoDosDrinques(m));
+      }
     });
     for (let i = 0; i < 4; i++) { const x = -1.6 + i * 1.05; p.poe(x, -5.45, 0, () => tamborete(m, 0.74, ['tecido', '#a3271b'], '#3a3a3a')); p.coluna(0.16, 0.7, x, -5.45); }
     p.assento('Banquinho', 1.55, 0.76, -5.45, PI, () => comerDaSacola(p), 'Sentar', -0.7);
@@ -267,6 +276,7 @@ const bar: Tipo = {
     }
     mesaDeBar(p, 2.5, -1.9, '#c62828', null, 0);
     mesaDeBar(p, 2.5, -3.9, '#c62828', null, p.r() < 0.5 ? 2 : 1);
+    if (!lanche) { p.poe(2.95, -D + 0.3, 0, () => lixeira(m, '#2f7d32', 0.18, 0.5)); p.coluna(0.18, 0.85, 2.95, -D + 0.3); }
     p.poe(3.3, -D + 0.02, 0, () => { suporteDeTv(m); m.em(0, 0, 0.28, 0, () => tvLigada(m, TELA.futebol)); }, 2.1);
     if (!lanche) { p.movel(W / 2 - 0.4, -D + 1.6, -PI / 2, [0.9, 0.9, 0.5], () => churrasqueira(m)); }
     p.poe(-W / 2 + 0.3, -D + 0.3, 0.6, () => caixaDeSom(m, 0.45, 0.9, 0.4));
@@ -274,6 +284,7 @@ const bar: Tipo = {
     p.solido(0.4, 0.9, 0.5, -W / 2 + 0.35, -D + 1.3);
     quadros(p, [[QUADRO.verdao, -W / 2 + 0.01, 1.8, -4.9, PI / 2, 0.7, 0.7], [QUADRO.forro, W / 2 - 0.01, 1.8, -2.8, -PI / 2, 0.7, 0.9], [QUADRO.cardapio, W / 2 - 0.01, 1.7, -5.2, -PI / 2, 0.8, 0.95]]);
     p.ventilador(0, -3.2);
+    if (!lanche) cozinhaDoBar(p);
     p.pega.push(p.em(-3.2, 0, -7.4));
     p.entrega.push(p.em(-2.7, 0, -2.9), p.em(2.5, 0, -2.9));
   },
@@ -370,17 +381,22 @@ const restaurante: Tipo = {
     // cozinha à vista no fundo
     p.movel(-2.6, -D + 0.4, 0, [4.2, 0.95, 0.66], () => {
       balcao(m, 4.2, 0.62, 0.92, ['azulejo', '#f4f1ea'], ['inox', INOX]);
-      [0.2, 0.16, 0.18, 0.14, 0.2].forEach((r, i) => panela(m, -1.7 + i * 0.62, 0.92, -0.02, r, r * 1.1, i % 2 ? '#cfd4d8' : '#b9bfc4', i !== 2));
-      coifa(m, 2.2, 0.7, p.o.H);
+      [0.17, 0.15, 0.17].forEach((r, i) => panela(m, -1.85 + i * 0.42, 0.92, -0.06, r, r * 1.05, i % 2 ? '#cfd4d8' : '#b9bfc4', i === 1));
+      m.em(-0.2, 0.92, 0, 0, () => { cubas(m, 0.8, [[COMIDA.arroz, '#ffffff'], [COMIDA.salada, '#ffffff'], [COMIDA.farofa, '#ffffff'], [COMIDA.macarrao, '#ffffff']]); });
+      m.em(1.25, 0.92, 0, 0, () => chapa(m, 1.2));
+      m.em(1.25, 1.95, -0.02, 0, () => coifa(m, 1.4, 0.66, p.o.H - 1.95));
     });
+    p.poe(0.02, -D + 0.42, 0, () => lixeira(m, '#2f7d32', 0.18, 0.55));
+    p.coluna(0.18, 0.85, 0.02, -D + 0.42);
     prateleira(p, 1.6, -D + 0.2, 0, 2.2, ['graos', 'mercearia'], 2.0);
     bebidas(p, 4.4, -D + 0.36, 0);
     p.ponto('Geladeira de bebidas', 4.3, 1.1, -D + 1.1, 1.2, () => [{ label: 'Comprar bebida', run: vende(p, p.em(4.3, 1, -D + 1)) }]);
-    for (const [x, z, t, o] of [[-3.3, -1.9, PANO.xadrez, 0], [0, -2.6, PANO.azul, 1], [3.3, -1.9, PANO.frutas, 0], [-3.3, -4.2, PANO.frutas, 1], [3.3, -4.2, PANO.xadrez, 0]]) mesaDeJantar(p, x, z, t, mesas, !!o);
+    for (const [x, z, t, o] of [[-3.3, -1.9, PANO.xadrez, 0], [0, -2.6, PANO.azul, 1], [3.3, -1.9, PANO.frutas, 0], [-3.3, -4.2, PANO.frutas, 0], [3.3, -4.2, PANO.xadrez, 0]]) mesaDeJantar(p, x, z, t, mesas, !!o);
     quadros(p, [[QUADRO.cardapio, W / 2 - 0.01, 1.8, -3.1, -PI / 2, 1.0, 1.15], [QUADRO.jangada, -W / 2 + 0.01, 1.8, -1.9, PI / 2, 1.0, 0.76], [QUADRO.familia, -W / 2 + 0.01, 1.8, -4.2, PI / 2, 0.55, 0.55], [QUADRO.santo, 3.1, 1.9, -D + 0.01, 0, 0.42, 0.54]]);
     for (const x of [-W / 2 + 0.35, W / 2 - 0.35]) p.poe(x, -0.5, 0, () => planta(m, 0.95));
     p.ventilador(-2, -3.2);
     p.ventilador(2, -3.2);
+    cozinhaDoRestaurante(p);
     p.pega.push(p.em(0.2, 0, -7.6));
     p.entrega.push(p.em(-2.1, 0, -3.0), p.em(1.7, 0, -3.1));
   },
@@ -398,14 +414,20 @@ const pizzaria: Tipo = {
       pizza(m, 0.7, 1.02, 0.02, 0.2);
       m.em(1.6, 1.02, 0, 0, () => caixas(m, 1, 7, 0.4, 0.045, 0.4, ['#c69a63', '#d2ab78']));
     });
-    p.movel(1.2, -D + 0.4, 0, [3.0, 0.95, 0.66], () => { balcao(m, 3.0, 0.62, 0.92, ['azulejo', '#f4f1ea'], ['inox', INOX]); pizza(m, -0.9, 0.92, 0, 0.18); m.em(0.3, 0.92, 0, 0, () => sacoDeitado(m, 0.5, 0.18, 0.34, '#efe6d2', 2)); panela(m, 1.1, 0.92, 0, 0.16, 0.16, '#cfd4d8', false); });
+    p.movel(1.2, -D + 0.4, 0, [3.0, 0.95, 0.66], () => { balcao(m, 3.0, 0.62, 0.92, ['azulejo', '#f4f1ea'], ['inox', INOX]); m.em(-0.85, 0.92, 0, 0, () => cubas(m, 1.15, [[null, '#c23a22'], [null, '#f6d987'], [COMIDA.vinagrete, '#ffffff'], [COMIDA.carne, '#ffffff'], [COMIDA.salada, '#ffffff'], [COMIDA.frango, '#ffffff']])); m.em(0.12, 0.92, 0, 0, () => sacoDeitado(m, 0.42, 0.16, 0.3, '#efe6d2', PACOTE.farinha)); m.em(0.9, 0.92, 0.02, 0, () => tabuaDePizza(m)); });
+    // a beirada de pedra na boca do forno, onde as pizzas assam, e a lixeira
+    p.poe(-2.7, -D + 1.86, 0, () => { m.mat('granito', 0, { gira: true }); m.bloco([1.5, 0.07, 0.5], [0, 0.95, 0], '#8a8580', { tapa: false }); m.mat('ceramica'); for (const x of [-0.6, 0.6]) m.bloco([0.14, 0.95, 0.4], [x, 0, 0], '#b86a42', { tapa: false }); });
+    p.solido(1.5, 1.0, 0.5, -2.7, -D + 1.86);
+    p.poe(-1.05, -D + 0.35, 0, () => lixeira(m, '#2f7d32', 0.18, 0.55));
+    p.coluna(0.18, 0.85, -1.05, -D + 0.35);
     p.ponto('Forno a lenha', -2.7, 1.3, -D + 1.9, 1.4, () => [{ label: 'Sentir o cheiro', run: () => p.ctx.hud.toast('Lenha de cajueiro e massa crocante... Deu fome!') }]);
     bebidas(p, W / 2 - 0.36, -7.6, -PI / 2);
     p.ponto('Geladeira de bebidas', W / 2 - 1.0, 1.1, -7.6, 1.1, () => [{ label: 'Comprar para levar', run: vende(p, p.em(3.5, 1, -7.6)) }]);
-    for (const [x, z, o] of [[-2.9, -1.9, 0], [0.1, -2.6, 0], [3.0, -1.9, 1], [-2.9, -4.4, 1], [3.0, -4.4, 0]]) mesaDeJantar(p, x, z, PANO.xadrez, mesas, !!o);
+    for (const [x, z, o] of [[-2.9, -1.9, 0], [0.1, -2.6, 0], [3.0, -1.9, 1], [-2.9, -4.4, 0], [3.0, -4.4, 0]]) mesaDeJantar(p, x, z, PANO.xadrez, mesas, !!o);
     quadros(p, [[QUADRO.cardapio, W / 2 - 0.01, 1.85, -3.2, -PI / 2, 1.0, 1.15], [QUADRO.familia, -W / 2 + 0.01, 1.8, -3.1, PI / 2, 0.6, 0.6], [QUADRO.relogio, 3.4, 2.5, -D + 0.01, 0, 0.36, 0.36]]);
     p.placa(['FORNO A LENHA', 'MASSA FINA E BORDA RECHEADA'], 2.6, 0.62, 1.2, 2.3, -D + 0.02, 0, '#7a1f12', '#ffe2a8');
     p.ventilador(0, -4.2);
+    cozinhaDaPizzaria(p);
     p.pega.push(p.em(3.2, 0, -8.6));
     p.entrega.push(p.em(-1.4, 0, -3.2), p.em(1.6, 0, -3.6));
   },

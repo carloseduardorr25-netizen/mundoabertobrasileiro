@@ -4,6 +4,8 @@ import { Cena, type Action, type Interactable, type Interactions } from '../../i
 import { seat } from '../../interaction/props';
 import type { Bicos } from './Bicos';
 import type { EmpregoEntregas } from '../../trabalhos/entregas/Entregas';
+import type { EmpregoCozinha } from '../../trabalhos/cozinha/Emprego';
+import type { Movel } from '../../trabalhos/cozinha/Rede';
 import type { EmpregoMercado } from '../../trabalhos/mercado/Mercado';
 import type { Escolha } from '../../ui/Escolha';
 import type { LoopKind } from '../../core/Audio';
@@ -27,6 +29,8 @@ export interface CtxServico extends LojaCtx {
   mercado?: EmpregoMercado;
   /** Os empregos de entregador. */
   entregas?: EmpregoEntregas;
+  /** Os empregos de cozinha e balcão. */
+  cozinha?: EmpregoCozinha;
 }
 
 type Faixas = { ate?: number; mat: Material; cor: Cor }[];
@@ -80,6 +84,10 @@ export class Planta {
   /** Lugares por onde dá para andar, para os bicos: pegar e entregar. */
   readonly pega: THREE.Vector3[] = [];
   readonly entrega: THREE.Vector3[] = [];
+  /** O que ocupa o chão, para quem anda aqui dentro achar caminho. */
+  readonly moveis: Movel[] = [];
+  /** As mesas do salão: `ocupada` já tem gente de enfeite. */
+  readonly mesas: { x: number; z: number; alto: number; assento: number; ocupada: boolean }[] = [];
 
   constructor(
     base: CtxServico,
@@ -172,6 +180,7 @@ export class Planta {
     const p = this.em(x, y + h / 2, z);
     const deitado = Math.abs(Math.sin(ry)) > 0.9;
     const reto = deitado || Math.abs(Math.sin(ry)) < 0.1;
+    if (y < 1.6) this.moveis.push({ x, z, w: deitado ? d : w, d: deitado ? w : d });
     this.ctx.b.physics.addStaticBox(deitado ? [d, h, w] : [w, h, d], [p.x, p.y, p.z], reto ? 0 : this.e * ry);
   }
 
@@ -194,6 +203,7 @@ export class Planta {
 
   coluna(r: number, h: number, x: number, z: number): void {
     const p = this.em(x, h / 2, z);
+    this.moveis.push({ x, z, w: r * 2, d: r * 2, leve: h < 0.8 });
     this.ctx.b.physics.addStaticCylinder(r, h, [p.x, p.y, p.z]);
   }
 
