@@ -240,13 +240,14 @@ export class Tarde {
     // a conversa vem primeiro; o convite, logo depois da primeira vez
     if (cena && this.juntos[par] >= cena.com && (cena.com === 1 || doTime)) {
       this.cenas[par]++;
-      this.ctx.escolha.open(NOME_DO_PAR[par].toUpperCase(), `"${cena.fala(a)}"`, cena.opcoes.map((o) => ({
-        nome: o.diz, cor: COR[a], botao: 'Dizer', faz: () => {
+      this.e.historia.papo(par, cena.fala(a), cena.opcoes.map((o) => ({
+        diz: o.diz, volta: o.volta(a), faz: () => {
           this.e.amizade[par] = Math.min(999, (this.e.amizade[par] ?? 0) + o.vale);
-          this.e.diz(NOME_DO_PAR[par], o.volta(a), 6);
-          if (cena.com === 1 && !(par === 'livia' ? this.time : this.clube)) this.convida(par, a);
+          this.e.historia.vale(par, o.vale * 4);
         },
-      })));
+      })), () => {
+        if (cena.com === 1 && !(par === 'livia' ? this.time : this.clube)) this.convida(par, a);
+      });
     } else if (!(par === 'livia' ? this.time : this.clube)) this.convida(par, a);
   }
   private convida(par: Par, a: Atividade): void {

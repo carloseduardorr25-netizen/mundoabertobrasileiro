@@ -30,7 +30,7 @@ export class Atleta {
   gesto: Gesto = '';
   gt = 0;
   /** Posição de espera: jogo de bola, guarda de luta, bola nas mãos, nado... */
-  base: 'pronto' | 'guarda' | 'bola' | 'bate' | 'nada' | 'mergulha' | 'boia' | 'senta' | 'parado' | 'tonto' | 'puxa' | 'pendura' | 'aponta' | 'mexe' | 'carteira' | 'agachado' = 'pronto';
+  base: 'pronto' | 'guarda' | 'bola' | 'bate' | 'nada' | 'mergulha' | 'boia' | 'senta' | 'parado' | 'tonto' | 'puxa' | 'pendura' | 'aponta' | 'mexe' | 'carteira' | 'agachado' | 'fala' | 'cruza' | 'cabisbaixo' | 'maos' | 'abraca' | 'le' | 'banco' = 'pronto';
   inclina = 0;
   /** Altura de onde pisa (bloco de saída, água, arquibancada). */
   chao = 0;
@@ -76,7 +76,7 @@ export class Atleta {
 
   passo(dt: number): void {
     this.t += dt;
-    if (this.base === 'senta' || this.base === 'carteira') return void ((this.y = this.chao), this.gesto && (this.gt += dt) >= DURA[this.gesto] && (this.gesto = ''));
+    if (this.base === 'senta' || this.base === 'carteira' || this.base === 'banco') return void ((this.y = this.chao), this.gesto && (this.gt += dt) >= DURA[this.gesto] && (this.gesto = ''));
     this.espera = Math.max(0, this.espera - dt);
     if (this.gesto && (this.gt += dt) >= DURA[this.gesto]) this.gesto = '';
     const preso = ['carrinho', 'arremessa', 'festeja', 'triste', 'leva', 'corta', 'saca', 'cumprimenta', 'empurra', 'cai'].includes(this.gesto) ? 0.12 : 1;
@@ -117,6 +117,13 @@ export class Atleta {
       m.armL.rotation.set(-1.1, 0, 0.35 - c);
       m.armR.rotation.set(-1.1, 0, -0.35 + c);
       m.head.rotation.y = Math.sin(t * 0.4) * 0.4;
+    });
+    if (this.base === 'banco') return m.pose('banco', dt, () => {
+      m.senta();
+      m.armL.rotation.x = m.armR.rotation.x = -0.5;
+      m.elbowL.rotation.x = m.elbowR.rotation.x = -0.7;
+      if (this.falando) (m.armR.rotation.x = -0.8 + Math.sin(t * 3.1) * 0.15), (m.elbowR.rotation.x = -1.1 + Math.sin(t * 4.3) * 0.35);
+      m.head.rotation.set(this.falando ? Math.sin(t * 5) * 0.05 : 0.02, this.cabeca + Math.sin(t * 0.5) * 0.06, 0);
     });
     if (this.base === 'carteira') return m.pose(`carteira${g}`, dt, () => {
       // sentado na aula: esconde a bolinha, levanta o braço e joga
@@ -193,6 +200,37 @@ export class Atleta {
           pernas(-1.5, 2.1, -1.2, 2.0);
           m.hips.position.y -= 0.42;
           bracos(-0.7, undefined, -0.9);
+        } else if (this.base === 'fala') {
+          m.armR.rotation.x = -0.45 + Math.sin(t * 3.1) * 0.14;
+          m.elbowR.rotation.x = -1.2 + Math.sin(t * 4.3) * 0.35;
+          m.armL.rotation.x = -0.15 + Math.sin(t * 2.3) * 0.08;
+          m.elbowL.rotation.x = -0.5;
+          m.head.rotation.set(Math.sin(t * 5.2) * 0.05, Math.sin(t * 1.3) * 0.08, 0);
+        } else if (this.base === 'cruza') {
+          m.armL.rotation.set(-0.42, 1.15, 0);
+          m.armR.rotation.set(-0.5, -1.15, 0);
+          m.elbowL.rotation.x = -1.5;
+          m.elbowR.rotation.x = -1.62;
+          m.head.rotation.x = -0.06;
+        } else if (this.base === 'cabisbaixo') {
+          bracos(-0.12, undefined, -0.25);
+          m.spine.rotation.x = 0.16;
+          m.head.rotation.x = 0.42;
+        } else if (this.base === 'maos') {
+          // as mãos se encontram no meio
+          m.armL.rotation.set(-0.62, 0, 0.06);
+          m.armR.rotation.set(-0.62, 0, -0.06);
+          m.elbowL.rotation.x = m.elbowR.rotation.x = -0.5;
+          m.head.rotation.set(0.04, 0, Math.sin(t * 0.8) * 0.05);
+        } else if (this.base === 'abraca') {
+          m.armL.rotation.set(-1.0, 1.25, 0);
+          m.armR.rotation.set(-1.25, -1.25, 0);
+          m.elbowL.rotation.x = m.elbowR.rotation.x = -1.05;
+          m.spine.rotation.x = 0.08;
+          m.head.rotation.set(0.12, 0.35, 0.18);
+        } else if (this.base === 'le') {
+          bracos(-0.75, undefined, -1.15);
+          m.head.rotation.x = 0.3;
         } else if (this.base === 'bola') bracos(-0.75, -0.75, -1.25);
       }
       if (!g && this.base === 'bate') {
@@ -324,6 +362,9 @@ export class Atleta {
       m.armL.rotation.set(-0.9, 0, -0.7 * k);
     }
   }
+  /** Sentado no banco: está falando, e para onde vira a cabeça. */
+  falando = false;
+  cabeca = 0;
   /** Fase da braçada (nado). */
   braco = 0;
 }

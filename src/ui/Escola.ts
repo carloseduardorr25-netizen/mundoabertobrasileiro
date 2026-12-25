@@ -1,3 +1,4 @@
+import type { FichaDaHistoria } from '../escola/historia/Historia';
 import { ATIVIDADES, DIAS, GRADE, MANHA, MATERIAS, TARDE, hora, type Atividade, type Materia } from '../escola/horario';
 import { nomeDaSala } from '../escola/planta';
 import { desenho, type Icone } from './icones';
@@ -98,8 +99,12 @@ export interface NaCaderneta {
   partes: (Atividade | null)[];
   /** Os cinco grupos: respeito e tarefa. */
   grupos: { nome: string; cor: string; nivel: string; f: number; tarefa: string }[];
+  historia: FichaDaHistoria;
 }
 const MARCA: Record<string, [string, string]> = { p: ['Presente', 'bom'], a: ['Atrasado', 'medio'], f: ['Falta', 'ruim'] };
+
+const minhaHistoria = (h: FichaDaHistoria): string =>
+  `<section class="cad-historia"><p class="agora"><b>${h.titulo}</b>${h.agora}</p><h3>Coração</h3><ul>${h.amores.map((a) => `<li><b>${a.nome}<em>${a.estado}</em></b><span class="cad-barra"><u style="width:${a.f * 100}%;background:${a.cor}"></u></span>${a.susp ? `<span>Desconfiança: ${Math.round(a.susp * 100)}%</span><span class="cad-barra"><u style="width:${a.susp * 100}%;background:#c0392b"></u></span>` : ''}<span>${a.detalhe}</span></li>`).join('')}</ul>${h.feitos.length ? `<h3>O que já aconteceu</h3><ul>${h.feitos.map((f) => `<li><b>${f.nome}</b><span>${f.resumo}</span></li>`).join('')}</ul>` : ''}</section>`;
 
 /** A caderneta do aluno: o horário de hoje e o boletim. */
 export class Caderneta {
@@ -148,14 +153,20 @@ export class Caderneta {
       <div class="cad-corpo"><section><h3>${DIAS[d.dia]}</h3>${util ? `<ol>${manha}<li class="almoco${d.minuto >= 720 && d.minuto < 840 ? ' agora' : ''}"><time>12:00</time><i style="background:#e0a030"></i><b>Almoço</b><span>Cantina</span></li>${tarde}</ol>` : '<p>Hoje não tem aula. De segunda a sexta, a primeira começa às 8:05.</p>'}</section>
       <section><h3>Boletim</h3><table><thead><tr><th>Matéria</th><td>Nota</td><td title="Presenças">Pres.</td><td title="Atrasos">Atr.</td><td title="Faltas">Falt.</td></tr></thead><tbody>${notas}</tbody></table>
       <p>Dias completos: <b>${d.diasCompletos}</b></p>${feitas ? `<h3>Esportes e clubes</h3><ul class="cad-tarde">${feitas}</ul>` : ''}</section>
-      <section class="cad-grupos"><h3>Grupos da escola</h3><ul>${d.grupos.map((g) => `<li><b><i style="background:${g.cor}"></i>${g.nome}</b><em>${g.nivel}</em><span class="cad-barra"><u style="width:${g.f * 100}%;background:${g.cor}"></u></span><span>${g.tarefa}</span></li>`).join('')}</ul></section></div>
+      <section class="cad-grupos"><h3>Grupos da escola</h3><ul>${d.grupos.map((g) => `<li><b><i style="background:${g.cor}"></i>${g.nome}</b><em>${g.nivel}</em><span class="cad-barra"><u style="width:${g.f * 100}%;background:${g.cor}"></u></span><span>${g.tarefa}</span></li>`).join('')}</ul></section>${minhaHistoria(d.historia)}</div>
       <div class="panel-foot"><button class="cad-troca">Grupos da escola</button><button class="cad-ok">Fechar</button></div></div>`;
     for (const q of ['.panel-close', '.cad-ok']) this.root.querySelector(q)!.addEventListener('click', () => this.fecha());
     // o horário e o boletim numa página, os grupos na outra
     const corpo = this.root.querySelector('.cad-corpo')!;
     const troca = this.root.querySelector<HTMLButtonElement>('.cad-troca')!;
-    corpo.classList.remove('nos-grupos');
-    troca.addEventListener('click', () => (troca.textContent = corpo.classList.toggle('nos-grupos') ? 'Horário e boletim' : 'Grupos da escola'));
+    const paginas = ['', 'nos-grupos', 'na-historia'];
+    let n = 0;
+    troca.addEventListener('click', () => {
+      n = (n + 1) % 3;
+      corpo.className = `cad-corpo ${paginas[n]}`;
+      corpo.scrollTop = 0;
+      troca.textContent = ['Grupos da escola', 'Minha história', 'Horário e boletim'][n];
+    });
     this.root.classList.remove('hidden');
   }
 

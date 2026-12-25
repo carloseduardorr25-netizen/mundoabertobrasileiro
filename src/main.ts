@@ -46,6 +46,9 @@ import { novoVeiculo } from './vehicles/novo';
 import { Transito } from './vehicles/Transito';
 import { Onibus } from './vehicles/Onibus';
 import { OnibusEscolar } from './escola/OnibusEscolar';
+import { DECK } from './world/natureza/mata';
+import { PIER } from './world/marcos/dados';
+import { emPier } from './world/marcos/pier';
 import { LICEU } from './world/servicos/Planta';
 import { Escolha } from './ui/Escolha';
 import { fabrica, nivelaFeitos, type NomeFeito } from './vehicles/oficina';
@@ -57,7 +60,7 @@ import { carregaPlacas } from './world/city/placas';
 import { Heliponto } from './world/city/Heliponto';
 import { Lagoa } from './world/city/Lagoa';
 import { Cachoeiras } from './world/natureza/Cachoeiras';
-import { luzesDosMarcos, marcoEm } from './world/marcos';
+import { luzesDosMarcos, marcoEm, nivelDoMar } from './world/marcos';
 import { luzesDosPostos } from './world/postos/desenho';
 import { Postos } from './world/postos/Postos';
 import { luzesDasOficinas } from './world/oficinas/desenho';
@@ -407,6 +410,40 @@ async function start(): Promise<void> {
     cam.yaw = yaw;
     player.facing = yaw + Math.PI;
     cam.snap();
+  };
+
+  // a história da escola também sai para a cidade: píer, praia, mirante e praças
+  escola.historia.mundo = {
+    cena: scene,
+    sai: () => interiores.volta(),
+    vai: (l, quem) => {
+      const mar = Math.atan2(-PIER.dx, -PIER.dz);
+      const no = (x: number, z: number, y: number | null, ry: number) => {
+        city.prime(x, z);
+        physics.step();
+        return { meio: new THREE.Vector3(x, y ?? cityData.heightAt(x, z) + 0.02, z), ry, raiz: scene, longe: 4.4 };
+      };
+      if (l === 'pier') {
+        const q = emPier(73.4, 0);
+        return no(q.x, q.z, nivelDoMar(cityData) + PIER.alto, mar);
+      }
+      if (l === 'praia') {
+        const q = emPier(-9, 15);
+        return no(q.x, q.z, null, mar);
+      }
+      if (l === 'mirante') {
+        const v = serra.vista;
+        return no(v.x + (DECK.x - v.x) * 0.35, v.z + (DECK.z - v.z) * 0.35, v.y, Math.atan2(DECK.x - v.x, DECK.z - v.z));
+      }
+      const s = servicos.lista.find((q) => q.id === (quem === 'beatriz' ? 12 : 49))!;
+      return no(s.x, s.z, null, 0);
+    },
+    volta: (pos) => {
+      city.prime(pos.x, pos.z);
+      physics.step();
+      player.teleport(pos);
+      cam.snap();
+    },
   };
 
   const praia = city.agua.costa ? new Praia(ctx, city, scene, city.agua.costa) : null;

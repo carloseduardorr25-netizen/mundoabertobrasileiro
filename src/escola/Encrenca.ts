@@ -833,11 +833,11 @@ export class Encrenca {
     const c = RITA[this.rita.cena];
     if (!c || this.rita.ajudas < c.com) return e.diz('Rita', { briga: 'Tu não precisava... mas a cara dele foi ótima. Obrigada!', conversa: 'Falar também funciona. Quem diria. Obrigada!', inspetor: 'Obrigada por chamar alguém. Quase ninguém chama.', tentou: 'Tu apanhou por mim? Isso foi a coisa mais boba e mais legal que já fizeram.' }[como], 6);
     this.rita.cena++;
-    this.ctx.escolha.open('RITA', `"${c.fala}"`, c.opcoes.map((o) => ({ nome: o.diz, cor: '#a0629a', botao: 'Dizer', faz: () => {
-      e.amizade.rita = Math.min(999, (e.amizade.rita ?? 0) + o.vale);
-      e.diz('Rita', o.volta, 7);
-    } })));
     if (this.rita.cena === RITA.length) this.visualDaRita();
+    e.historia.papo('rita', c.fala, c.opcoes.map((o) => ({ diz: o.diz, volta: o.volta, faz: () => {
+      e.amizade.rita = Math.min(999, (e.amizade.rita ?? 0) + o.vale);
+      e.historia.vale('rita', o.vale * 4);
+    } })));
   }
   /** Depois da terceira conversa ela aparece do jeito que escolheu. */
   private visualDaRita(): void {
@@ -853,7 +853,7 @@ export class Encrenca {
 
   // ------------------------------------------------------------------ grupos
 
-  private muda(g: Grupo, v: number): void {
+  muda(g: Grupo, v: number): void {
     const antes = this.respeito[g];
     this.respeito[g] = Math.max(-100, Math.min(100, antes + v));
     if (antes < VALE && this.respeito[g] >= VALE) {

@@ -1,6 +1,6 @@
 // O Liceu por dentro: dá para chegar em todo lugar, um dia inteiro de aluno (matrícula, passo a passo, seis
 // aulas, merenda, atividades da tarde, auxílio) e o que dá errado (atraso, sair no meio, faltar, jogo salvo).
-// uso: node escola.cjs <lugares | dia | erros | aulas | onibus | esportes [qual...] | clubes | aprontar | grupos>
+// uso: node escola.cjs <lugares | dia | erros | aulas | onibus | esportes [qual...] | clubes | aprontar | grupos | historia | namoro>
 const { chromium } = require('playwright');
 let falhas = 0;
 const confere = (nome, ok, mais = '') => {
@@ -81,7 +81,20 @@ const parte = process.argv[2] || 'dia';
       acaoSentado: () => { const it = T.p.cena.itens.find((k) => k.pos === g.player.anchor?.pos); return it ? it.actions() : []; },
       /** Vê a explicação e joga as três rodadas (certo ou errado), pelos mesmos botões. */
       /** Escolhe na telinha de opções pelo começo do nome. */
-      escolhe(nome) { const q = [...document.querySelectorAll('.escolha:not(.hidden) .row')].find((k) => k.textContent.includes(nome)); q?.querySelector('button').click(); T.anda(0.1); return !!q; },
+escolhe(nome) {
+        if (E.historia.tela.aberta) return T.conversa([nome]).disse.length > 0;
+        const q = [...document.querySelectorAll('.escolha:not(.hidden) .row')].find((k) => k.textContent.includes(nome)); q?.querySelector('button').click(); T.anda(0.1); return !!q;
+      },
+      /** Passa a conversa em 3D até o fim, respondendo com a opção que tiver um destes textos (senão, a primeira). */
+      conversa(quer = []) {
+        const t = E.historia.tela; const o = { falas: [], perguntas: 0, disse: [] };
+        for (let i = 0; i < 400 && t.aberta; i++) {
+          T.anda(0.35);
+          const b = [...document.querySelectorAll('.conversa .cv-opcoes button')];
+          if (b.length) { o.perguntas++; const k = b.findIndex((q) => quer.some((n) => q.textContent.includes(n))); if (k >= 0) o.disse.push(b[k].textContent); b[Math.max(0, k)].click(); } else { o.falas.push(document.querySelector('.cv-caixa').textContent); t.letras = 9999; t.toca(); }
+        }
+        o.acabou = !t.aberta; T.anda(0.3); return o;
+      },
       /** Atividade da tarde até o fim: explicação, partida parada (ou o clube certo), placar e volta. */
       treina(certa = true) {
         for (let i = 0; i < 40 && E.lousa.aberta; i++) E.lousa.faz(certa);
@@ -264,7 +277,7 @@ P.update(DT, { move: () => ({ x: 0, y: 1, run: true }), justPressed: () => false
       T.ate(() => N.chamaNaCantina, 90); o.cena = !!N.chamaNaCantina; o.perto = Math.hypot(ri.x - to.x, ri.z - to.z); o.faixa = document.querySelector('.da-escola')?.textContent.includes('Rita');
       T.anda(0.5); poe(ri.x, ri.z + 1.8); T.anda(0.3); o.abre = g.escolha.isOpen; o.opcoes = document.querySelectorAll('.escolha .row').length;
       T.escolhe('Comigo é lá atrás'); T.anda(0.2); o.brigou = N.partida?.esporte; o.plateia = N.partida?.torcida.length; o.brigas.push(briga(false));
-      o.fala = document.querySelector('.escolha .panel-msg')?.textContent; T.escolhe('Porque tava errado'); o.rita = { ...N.rita }; o.amiga = E.amizade.rita; o.respeito = { ...N.respeito };
+      T.anda(0.5); o.fala = document.querySelector('.cv-caixa')?.textContent; T.escolhe('Porque tava errado'); o.rita = { ...N.rita }; o.amiga = E.amizade.rita; o.respeito = { ...N.respeito };
       T.anda(25); o.naMesa = ['tonhao', 'fabinho'].map((k) => E.turma.gente.get(k).emJogo); o.umaPorDia = !N.chamaNaCantina;
       // --- cinco dias de briga com o robô e uma sem fazer nada
       const nivel = (n) => { N.brigas.ganhou = n; N.hoje.clear(); };
@@ -322,7 +335,7 @@ P.update(DT, { move: () => ({ x: 0, y: 1, run: true }), justPressed: () => false
       }
       D.viu.clear();
       const chega = (id) => { const f = E.turma.gente.get(id); T.ate(() => !f.andando && !f.pedido, 60); T.vai(f.x + Math.sin(f.yaw) * 0.9, f.z + Math.cos(f.yaw) * 0.9); T.p.predio.ve = () => true; T.ate(() => f.modelo, 5); f.modelo.group.visible = true; };
-      const painel = () => document.querySelector('.escolha:not(.hidden) .panel-title')?.textContent ?? '';
+      const painel = () => (E.historia.tela.aberta ? document.querySelector('.cv-caixa b').textContent.toUpperCase() : document.querySelector('.escolha:not(.hidden) .panel-title')?.textContent ?? '');
       // vôlei: explicação na primeira vez, partida, conversa, convite e time
       chega('valdir'); T.usa('Escolher o esporte'); T.escolhe('Basquete'); o.explica = E.lousa.aberta; const m0 = g.clock.minutes; T.anda(2); o.parado = g.clock.minutes - m0;
       o.treino = T.treina(); o.conversa = painel(); T.escolhe('Aprendi na rua'); o.convite = painel(); T.escolhe('Entrar no time'); o.time = D.time; o.fala = T.falas.slice(-1)[0];
@@ -355,6 +368,138 @@ P.update(DT, { move: () => ({ x: 0, y: 1, run: true }), justPressed: () => false
     confere('três atividades na tarde', r.tarde.join() === 'basquete,ciencia,luta', r.tarde.join());
     confere('três conversas com cada uma', r.cenas === 'livia@3 livia@6 beatriz@3 beatriz@6', r.cenas);
     confere('guarda e volta igual; jogo antigo e dados estragados abrem', r.igual && r.velho && r.estragado, `${r.igual} ${r.velho} ${r.estragado}`);
+  }
+
+  if (parte === 'historia') {
+    const r = await page.evaluate(() => {
+      const g = window.__game; const E = g.escola; const T = window.T; const H = E.historia; const N = E.encrenca; const P = g.player; const o = { cenas: [], erro: '' };
+      Object.assign(E, { matriculado: true, aula: true }); N.viu.add('fuga'); N.viu.add('gazeta');
+      const calma = () => { N.paz = 1e9; N.rita.dia = g.clock.day; };
+      const poe = (x, z) => { P.standUp(); P.teleport(T.p.em(x, 0.97, z)); T.anda(0.3); };
+      // um dia novo, numa hora boa para este passo
+      const dia = (h = 12.1) => { if (E.planta) T.sai(); T.hora(1 + ((g.clock.weekday ?? 0) % 5), h); T.entra(); g.physics.step(); calma(); E.desde = g.clock.minutes; T.anda(0.4); };
+      dia();
+      const roda = (quer) => {
+        const seg = [];
+        for (let n = 0; n < 60 && !H.formado; n++) {
+          calma();
+          const p = H.oPasso; const c = H.cap;
+          if (g.clock.minutes < H.depoisDe || !E.planta || E.agora.fase === 'fora') { dia(p.fases && !p.fases.includes('almoco') ? 16.1 : 12.1); if (g.clock.minutes < H.depoisDe) H.depoisDe = 0; T.anda(0.2); }
+          if (p.t === 'junta') {
+            if (/aula/.test(p.texto)) E.notas.matematica.presencas += 1; else if (/tarde/.test(p.texto)) E.atividades.futebol++;
+            else { const f = [...E.turma.gente.values()].find((k) => k.g.turma && !H.assinou.has(k.g.id) && H.acoesCom(k).l.some((a) => a.label === 'Pedir a assinatura')); if (!f) { o.erro ||= 'ninguém para assinar'; break; } H.acoesCom(f).l.find((a) => a.label === 'Pedir a assinatura').run(); if (!H.assinou.size && !o.errou) { const ruim = f.g.id === 'livia' || H.constructor ? ['biblioteca', 'treinos', 'longe'] : []; const ant = H.recusou.size; for (const k of ruim) { if (H.recusou.size > ant || H.assinou.size) break; T.escolhe(k); } o.errou = true; H.recusou.clear(); } else { for (const k of ['treinos', 'biblioteca', 'longe']) { if (H.assinou.has(f.g.id)) break; H.recusou.clear(); if (!g.escolha.isOpen) H.acoesCom(f).l.find((a) => a.label === 'Pedir a assinatura').run(); T.escolhe(k); } } }
+            T.anda(0.3); continue;
+          }
+          if (!H.valendo) { dia(p.fases && !p.fases.includes('almoco') ? 16.1 : 12.1); if (!H.valendo) { o.erro ||= `parado em ${c + 1}.${H.passo}`; break; } }
+          const a = H.alvo(E.jogador); if (!E.turma.rede.liga({ x: 0, z: -0.8 }, a)) o.erro ||= `sem caminho para ${c + 1}.${H.passo}`;
+          poe(a.x, a.z);
+          if (!/Hist/.test(document.querySelector('.da-escola')?.textContent)) o.erro ||= `faixa não avisa ${c + 1}.${H.passo}`;
+          const antes = `${H.cap}.${H.passo}.${H.pontos.size}`;
+          const nome = T.usa(p.t === 'cena' ? 'Ver o que' : p.t === 'faz' ? p.acao : p.pontos[H.maisPerto(p)].acao, 2.3);
+          if (!nome) { o.erro ||= `sem botão em ${c + 1}.${H.passo}`; break; }
+          const m0 = g.clock.minutes;
+          if (p.t === 'cena') { const q = T.conversa(quer); seg.push(`${c + 1}:${q.falas.length}f${q.perguntas}p`); if (!q.acabou) { o.erro ||= `cena ${c + 1}.${H.passo} não acabou`; break; } } else if (p.t === 'faz') { T.responde(true); T.anda(1); }
+          if (c + 1 < 12 && g.clock.minutes - m0 > 1) o.erro ||= `o tempo andou na cena ${c + 1}`;
+          if (E.placar.aberto) { o.placar = document.querySelector('.placar')?.textContent ?? 'x'; T.anda(1); E.placar.fecha(); T.anda(0.3); }
+          if (`${H.cap}.${H.passo}.${H.pontos.size}` === antes) { o.erro ||= `não avançou em ${antes}`; break; }
+          if (P.anchor || document.body.classList.contains('em-conversa')) o.erro ||= `preso depois de ${c + 1}`;
+          if (c === 4 && !o.meio) { const d = JSON.parse(JSON.stringify(E.guarda())); const x = JSON.stringify(d.historia); E.volta(d); o.meio = JSON.stringify(E.guarda().historia) === x; E.matriculado = E.aula = true; }
+        }
+        return seg.join(' ');
+      };
+      const din = g.wallet.cents;
+      o.boa = roda(['Eu estudo contigo', 'Ainda dá tempo', 'a sós com o Dudu', 'Vamos juntos contar', 'Olhe os números']);
+      o.fim = { formado: H.formado, ganhou: g.wallet.cents - din, marcas: [...H.marcas], assinou: H.assinou.size, ficha: H.ficha.feitos.length, fora: !E.planta, hora: g.clock.minuteOfDay, pontos: H.pontosDaMostra };
+      T.entra(); E.abreCaderneta(); document.querySelector('.cad-troca').click(); document.querySelector('.cad-troca').click(); o.pagina = document.querySelector('.cad-historia').textContent; o.vePagina = getComputedStyle(document.querySelector('.cad-historia')).display !== 'none'; E.caderneta.fecha(); T.anda(0.3);
+      // tudo errado: também chega ao fim
+      const e1 = o.erro; H.volta({}); E.notas.matematica.presencas = 0; E.atividades.futebol = 0; dia();
+      o.ruim = roda(['Conta pra todo mundo', 'catador de lata', 'Foi a Rita', 'vou ter que contar', 'setecentas']); o.erro = e1 || o.erro;
+      o.fim2 = { formado: H.formado, marcas: [...H.marcas] };
+      // prova: tudo errado não passa
+      H.volta({}); let passou = 0; dia(); H.provaFinal(() => passou++); T.responde(false); T.anda(1); o.reprova = E.placar.aberto && !passou; E.placar.fecha(); T.anda(0.4); o.reprova &&= !passou && !H.jogando;
+      // pular uma cena: vai só até a pergunta
+      H.volta({}); T.anda(0.3); poe(H.alvo(E.jogador).x, H.alvo(E.jogador).z); T.usa('Ver o que'); T.anda(0.5); document.querySelector('.cv-pular').click(); T.anda(0.5); o.pulou = !!document.querySelector('.cv-opcoes button'); E.historia.tela.responde(0); T.anda(0.4); document.querySelector('.cv-pular').click(); T.conversa(); o.pulou &&= H.passo === 1 || H.cap === 1;
+      // guardar: estragado e antigo
+      const d = JSON.parse(JSON.stringify(E.guarda())); delete d.historia; E.volta(d); o.velho = H.cap === 0 && !H.marcas.size;
+      E.volta({ ...d, historia: { cap: 99, passo: 'x', marcas: 5, pontos: [-1, 'a', 2], lacos: { livia: { estado: 'casada', v: 1e9 } }, combinado: { ids: ['x', 'rita'], dia: null } } }); o.torto = H.formado && H.lacos.livia.estado === 'nada' && H.lacos.livia.v === 100 && H.combinado.ids.join() === 'rita';
+      return o;
+    });
+    confere('do primeiro dia à formatura, sem travar', r.fim.formado && !r.erro, r.erro || r.boa);
+    confere('final bom: prova, amigos e escola salva', r.fim.marcas.includes('tonhao-amigo') && r.fim.marcas.includes('venceu-tudo') && r.fim.assinou >= 10, `${r.fim.pontos} pontos · ${r.fim.marcas.join(' ')}`);
+    confere('diploma, prêmio e saída de noite', r.fim.ganhou === 20000 && r.fim.fora && r.fim.hora >= 1259, `${r.fim.ganhou} · ${r.fim.hora}`);
+    confere('caderneta conta os 12 capítulos', r.fim.ficha === 12 && r.vePagina && /Formado/.test(r.pagina));
+    confere('escolhas ruins mudam o final e também formam', r.fim2.formado && r.fim2.marcas.includes('tonhao-inimigo') && r.fim2.marcas.includes('dudu-entregue') && !r.fim2.marcas.includes('venceu-tudo'), r.fim2.marcas.join(' '));
+    confere('errar a prova inteira não passa', r.reprova);
+    confere('pular vai até a próxima escolha', r.pulou);
+    confere('guarda no meio, jogo antigo e dados estragados', r.meio && r.velho && r.torto, `${r.meio} ${r.velho} ${r.torto}`);
+  }
+
+  if (parte === 'namoro') {
+    const r = await page.evaluate(() => {
+      const g = window.__game; const E = g.escola; const T = window.T; const H = E.historia; const N = E.encrenca; const P = g.player; const o = { enc: {} };
+      Object.assign(E, { matriculado: true, aula: true }); H.cap = 1; H.passo = 0; H.depoisDe = 1e9; N.viu.add('fuga'); N.viu.add('gazeta');
+      const D = E.daTarde; const ID = ['livia', 'beatriz', 'rita'];
+      const calma = () => { N.paz = 1e9; N.rita.dia = g.clock.day; };
+      const dia = (h) => { if (E.planta) T.sai(); T.hora(1 + ((g.clock.weekday ?? 0) % 5), h); T.entra(); g.physics.step(); calma(); E.desde = g.clock.minutes; T.anda(0.4); };
+      const de = (id) => E.turma.gente.get(id);
+      const sozinho = (id, x = 7.3, z = -53.6) => { for (const f of E.turma.gente.values()) if (f.g.turma && f.g.id !== id) { f.rota = []; f.x = 0; f.z = -3; } const f = de(id); f.rota = []; f.pedido = false; f.x = x; f.z = z; P.standUp(); P.teleport(T.p.em(x + 1, 0.97, z)); E.jogador.x = x + 1; T.anda(0.1); return f; };
+      const menu = (id, nome) => { const f = de(id); const a = H.acoesCom(f).l[0]; a?.run(); if (E.lousa.aberta) { o.explicou = true; T.responde(true); T.anda(0.2); } const l = [...document.querySelectorAll('.escolha:not(.hidden) .row')].map((q) => q.textContent); if (nome) T.escolhe(nome); return { label: a?.label, l }; };
+      // antes das três conversas não tem namoro
+      dia(12.1); o.cedo = H.acoesCom(de('livia')).l.length === 0;
+      D.time = 'futebol'; D.clube = 'ciencia'; D.cenas.livia = D.cenas.beatriz = 3; N.rita.cena = 3; N.rita.ajudas = 5; g.wallet.earn(50000);
+      const lugares = new Set(); const vai0 = H.mundo.vai; H.mundo.vai = (l, q) => { const c = vai0(l, q); lugares.add(`${l}:${q}:${Math.round(c.meio.y)}`); return c; };
+      // três encontros com cada uma
+      const nas = {};
+      for (const id of ID) {
+        nas[id] = [];
+        for (let k = 0; k < 3; k++) {
+          dia(12.1); sozinho(id); const m = menu(id, 'Convidar para sair'); if (!m.label) { o.erro = `sem menu ${id}`; return o; }
+          const ok = H.combinado.ids.includes(id);
+          g.clock.minutes = Math.floor(g.clock.minutes / 1440) * 1440 + 16 * 60 + 6; T.anda(0.5); calma();
+          const f = de(id); T.ate(() => Math.hypot(f.x - 1.9, f.z - 12.3) < 1.6, 60); const noP = Math.hypot(f.x - 1.9, f.z - 12.3) < 1.6;
+          P.teleport(T.p.em(1.9, 0.97, 11.2)); T.anda(0.2);
+          const q = H.acoesCom(f); if (q.antes) q.l[0].run(); T.anda(0.3); const c = T.conversa(['Quer namorar', 'namorar']); T.anda(2.4);
+          nas[id].push(`${ok ? 'c' : '-'}${noP ? 'p' : '-'}${c.falas.length}${c.acabou ? '' : '!'}${H.lacos[id].enc}`);
+          if (H.jogando || P.anchor) o.erro ??= `preso com ${id} ${k}`;
+        }
+        o.enc[id] = `${H.lacos[id].estado} ${H.lacos[id].v} ${nas[id].join(' ')}`;
+      }
+      o.lugares = [...lugares]; o.tres = H.namoradas.length;
+      // passeio depois da história
+      dia(16.1); sozinho('livia'); menu('livia', 'Sair juntos agora'); T.conversa(); T.anda(2.4); o.passeio = H.lacos.livia.saiu === g.clock.day && !E.planta;
+      const z = () => { for (const id of ID) Object.assign(H.lacos[id], { estado: 'namoro', v: 70, susp: 0, junto: -1, deu: -1, saiu: -1, mentiras: 0 }); H.combinado.ids = []; };
+      // juntos num lugar vazio: segredo guardado; com gente perto: fofoca; com a outra perto: flagra
+      z(); dia(12.1); const f1 = sozinho('rita'); H.juntos('rita', f1); o.titulo1 = T.conversa().falas.length; o.vazio = H.namoradas.length === 3 && H.lacos.livia.susp === 0;
+      z(); dia(12.1); const f2 = sozinho('rita'); const t = de('dudu'); t.rota = []; t.x = 9; t.z = -53; E.turma.na('quintal'); H.juntos('rita', f2); T.conversa(); o.fofoca = H.lacos.livia.susp;
+      z(); dia(12.1); const f3 = sozinho('rita'); const l = de('livia'); l.rota = []; l.x = 9; l.z = -53; H.juntos('rita', f3); const c3 = T.conversa(['Rita, é contigo']); o.flagra = [H.lacos.rita.estado, H.lacos.livia.estado, H.lacos.beatriz.estado, c3.disse.length].join();
+      z(); dia(12.1); H.flagra(ID.slice()); T.conversa(['Errei com vocês']); o.todas = ID.every((id) => H.lacos[id].estado === 'magoada');
+      // desculpa só depois de dois dias
+      sozinho('livia'); menu('livia'); o.cedoDesculpa = H.lacos.livia.estado === 'magoada' && !H.jogando; g.escolha.close();
+      dia(12.1); dia(12.1); dia(12.1); sozinho('livia'); const de1 = menu('livia'); T.conversa(['Não tem desculpa']); o.perdoou = `${de1.label} ${H.lacos.livia.estado}`;
+      // desconfiança: mentir uma vez passa; na segunda, não; contar a verdade guarda a amizade
+      z(); dia(12.1); H.lacos.beatriz.susp = 70; sozinho('beatriz'); T.anda(0.6); const d1 = T.conversa(['só estuda junto']); o.mentiu = [d1.disse.length, H.lacos.beatriz.susp];
+      z(); dia(12.1); H.lacos.beatriz.susp = 70; sozinho('beatriz'); T.anda(0.6); T.conversa(['É verdade']); o.contou = H.lacos.beatriz.estado;
+      // bolo: marcou e não foi
+      z(); dia(12.1); sozinho('rita'); menu('rita', 'Convidar para sair'); const v = H.lacos.rita.v; g.clock.minutes = Math.floor(g.clock.minutes / 1440) * 1440 + 1021; T.sai(); T.anda(0.3); o.bolo = H.lacos.rita.v - v; o.bilhete = T.falas.slice(-3).some((q) => q.startsWith('Bilhete'));
+      // duas no mesmo portão
+      z(); dia(16.1); H.combinado = { dia: g.clock.day, ids: ['livia', 'rita'] }; T.anda(30); P.standUp(); P.teleport(T.p.em(1.9, 0.97, 11)); T.anda(0.6); const c4 = T.conversa(['Lívia, é contigo']); o.portao = [c4.disse.length, H.lacos.livia.estado, H.lacos.rita.estado].join();
+      // presente: um por dia, e só com dinheiro
+      z(); dia(12.1); sozinho('livia'); const w = g.wallet.cents; menu('livia', 'Dar um presente'); T.escolhe('flor'); o.presente = [w - g.wallet.cents, H.lacos.livia.v]; o.deNovo = menu('livia').l.some((q) => q.includes('Dar um presente')); g.escolha.close();
+      const x = JSON.stringify(E.guarda().historia); E.volta(JSON.parse(JSON.stringify(E.guarda()))); o.igual = JSON.stringify(E.guarda().historia) === x;
+      return o;
+    });
+    console.log(JSON.stringify(r));
+    confere('só depois de conhecer; explica na primeira vez', r.cedo && r.explicou);
+    for (const [k, v] of Object.entries(r.enc)) confere(`${k}: convite, portão e três encontros`, /^namoro \d+ cp\d+1 cp\d+2 cp\d+3$/.test(v), v);
+    confere('os encontros saem para a cidade e voltam', !r.erro && r.lugares.length >= 4 && r.passeio, r.erro || r.lugares.join(' '));
+    confere('dá para namorar as três', r.tres === 3);
+    confere('escondido não dá problema; colega vê e fofoca', r.vazio && r.fofoca > 0, `fofoca ${r.fofoca}`);
+    confere('flagra: escolhe uma, as outras terminam', r.flagra === 'namoro,magoada,magoada,1' && r.todas, r.flagra);
+    confere('desculpa só depois de dois dias', r.cedoDesculpa && r.perdoou === 'Pedir desculpa amiga', r.perdoou);
+    confere('desconfiança: mentira segura um pouco, verdade vira amizade', r.mentiu?.[0] === 1 && r.mentiu[1] === 30 && r.contou === 'amiga', `${r.mentiu} ${r.contou}`);
+    confere('dar bolo magoa e chega bilhete', r.bolo === -15 && r.bilhete, String(r.bolo));
+    confere('duas no mesmo portão dá briga', r.portao === '1,namoro,magoada', r.portao);
+    confere('um presente por dia; guarda e volta igual', r.presente?.[0] === 300 && r.presente[1] > 70 && !r.deNovo && r.igual, r.presente?.join());
   }
 
   if (parte === 'esportes') {

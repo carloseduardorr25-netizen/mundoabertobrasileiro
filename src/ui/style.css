@@ -1046,3 +1046,49 @@ body.touch .turno.fuga p { font-size: 15px; margin-bottom: 2px; }
 .cad-corpo .cad-grupos li span { grid-column: 1 / -1; white-space: normal; line-height: 1.2; font-size: 16px; }
 .cad-corpo .cad-grupos .cad-barra { height: 7px; border-radius: 4px; background: #e6dcb8; }
 .cad-barra u { display: block; height: 100%; border-radius: 4px; }
+
+/* ---------- escola: conversas da história ---------- */
+.conversa { position: fixed; inset: 0; z-index: 30; font-family: var(--letra); color: #fff; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.conversa.hidden, body.parado .conversa { display: none; }
+body.em-conversa .hud-toast { visibility: hidden; }
+.cv-faixa { position: absolute; left: 0; right: 0; top: 0; height: 7%; background: #000; }
+.cv-titulo { position: absolute; left: max(20px, env(safe-area-inset-left)); right: 150px; top: calc(7% + 12px); margin: 0; font-weight: 800; font-size: clamp(21px, 3vw, 32px); text-shadow: 0 2px 10px #000; opacity: 0; pointer-events: none; }
+.cv-titulo.show { animation: cv-titulo 3.4s ease-out; }
+@keyframes cv-titulo { 0% { opacity: 0; transform: translateY(10px); } 15%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.conversa button { font: 700 18px/1.2 var(--letra); color: #fff; border: 0; cursor: pointer; }
+.cv-pular { position: absolute; z-index: 1; top: max(8px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); min-height: 42px; padding: 4px 16px; border-radius: 10px; background: rgba(12,14,16,.62); }
+.conversa.escolhendo .cv-pular { visibility: hidden; }
+.cv-caixa { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px max(20px, calc(50vw - 390px)) max(26px, calc(env(safe-area-inset-bottom) + 14px)); background: linear-gradient(transparent, rgba(0,0,0,.72) 24%, rgba(0,0,0,.9)); }
+.cv-caixa b { display: inline-block; padding: 1px 12px 2px; border-radius: 7px; font-size: 18px; }
+.cv-caixa.narra b { display: none; }
+.cv-caixa.narra p { text-align: center; font-style: italic; color: #ffe9b0; }
+.cv-caixa p { margin: 7px 0 0; min-height: 2.6em; font-size: 22px; line-height: 1.3; font-weight: 600; text-shadow: 0 1px 2px #000; }
+.cv-caixa p i { visibility: hidden; font-style: inherit; }
+.cv-segue { position: absolute; right: max(20px, calc(50vw - 390px)); bottom: max(8px, env(safe-area-inset-bottom)); font-size: 14px; opacity: 0; color: #ffcf3a; }
+.conversa.completa .cv-segue { opacity: .9; }
+.conversa.escolhendo .cv-segue { opacity: 0; }
+.cv-opcoes { position: absolute; left: max(16px, calc(50vw - 390px)); right: max(16px, calc(50vw - 390px)); bottom: calc(max(26px, env(safe-area-inset-bottom) + 14px) + 112px); display: grid; gap: 7px; }
+.cv-opcoes button { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 46px; padding: 7px 16px; text-align: left; border-radius: 11px; background: rgba(16,20,26,.86); box-shadow: inset 0 0 0 2px rgba(255,255,255,.28); }
+.cv-opcoes button:hover, .cv-opcoes button:focus-visible { background: #1f5f9a; box-shadow: inset 0 0 0 2px var(--amarelo); }
+.cv-opcoes small { font-size: 15px; font-weight: 600; opacity: .8; }
+.cv-opcoes kbd { font: 600 14px var(--letra); padding: 1px 8px; border-radius: 5px; background: rgba(255,255,255,.2); }
+@media (max-height: 420px) and (orientation: landscape) {
+  .cv-caixa p { font-size: 18px; margin-top: 4px; }
+  .cv-caixa b { font-size: 16px; }
+  .cv-opcoes { grid-template-columns: 1fr 1fr; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 92px); }
+  .cv-opcoes button { font-size: 16px; padding: 5px 12px; min-height: 44px; }
+  .cv-opcoes small { font-size: 13px; }
+}
+@media (orientation: portrait) { .cv-caixa p { min-height: 5.2em; font-size: 20px; } .cv-opcoes { bottom: calc(max(26px, env(safe-area-inset-bottom) + 14px) + 178px); } .cv-segue { font-size: 13px; } }
+/* ---------- caderneta: minha história ---------- */
+.cad-corpo:not(.na-historia) .cad-historia, .cad-corpo.na-historia section:not(.cad-historia) { display: none; }
+.cad-historia { grid-column: 1 / -1; }
+.cad-corpo .cad-historia ul { list-style: none; margin: 0 0 8px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px 18px; }
+.cad-corpo .cad-historia li { display: block; padding: 4px 0 6px; font-size: 16px; line-height: 1.25; }
+.cad-corpo .cad-historia li b { display: flex; justify-content: space-between; gap: 8px; white-space: normal; }
+.cad-corpo .cad-historia li em { margin: 0; font-size: 15px; color: #6b5a35; font-weight: 600; }
+.cad-corpo .cad-historia li > span { display: block; white-space: normal; }
+.cad-historia .agora { padding: 8px 12px; border-radius: 9px; background: #ffe58a; margin-bottom: 10px; font-size: 17px; line-height: 1.25; }
+.cad-historia .agora b { display: block; font-size: 19px; }
+.cad-corpo .cad-historia li .cad-barra { display: block; height: 8px; margin: 4px 0; border-radius: 4px; background: #e4dabb; overflow: hidden; }
+.cad-historia .cad-barra u { display: block; height: 100%; border-radius: 4px; }

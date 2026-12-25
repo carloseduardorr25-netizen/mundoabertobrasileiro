@@ -42,7 +42,7 @@ export const bandeja = (): THREE.BufferGeometry =>
 export const LOUCA = new THREE.MeshLambertMaterial({ vertexColors: true });
 
 /** Óculos de grau, presos na cabeça. */
-function oculos(): THREE.Mesh {
+export function oculos(): THREE.Mesh {
   const aro = (x: number) => new THREE.TorusGeometry(0.029, 0.0045, 5, 14).translate(x, 0, 0);
   const haste = (x: number) => new THREE.BoxGeometry(0.004, 0.006, 0.1).translate(x, 0.004, -0.05);
   const g = mergeGeometries([aro(-0.036), aro(0.036), new THREE.BoxGeometry(0.016, 0.005, 0.005), haste(-0.068), haste(0.068)].map((q) => pinta(q, '#23211f')));
@@ -445,6 +445,8 @@ export class Turma {
   deTarde = false;
   /** Tem partida acontecendo: a bola da quadra é a do jogo. */
   emJogo = false;
+  /** Quem fica esperando no portão na saída: x, z e para onde olha. */
+  marcados: Record<string, [number, number, number]> = {};
   /** Quem mudou de esporte ou de clube por causa do jogador. */
   mudou: Record<string, Atividade> = {};
   private bolas: THREE.Mesh;
@@ -496,7 +498,7 @@ export class Turma {
     const meia = a.fase === 'almoco' ? (minuto >= 13 * 60 ? 1 : 0) : a.fase === 'cedo' ? Math.floor((minuto - 390) / 8) : 0;
     // (no intervalo já se vai para a próxima sala; a chamada e a aula são no mesmo lugar)
     const fase = a.fase === 'intervalo' || a.fase === 'chamada' ? 'aula' : a.fase === 'troca' ? 'atividade' : a.fase;
-    const chave = [dia, fase, fase === 'atividade' ? Object.values(this.mudou).join() : a.n, meia].join('|');
+    const chave = [dia, fase, fase === 'atividade' ? Object.values(this.mudou).join() : a.n, meia, fase === 'saida' ? Object.keys(this.marcados).join() : ''].join('|');
     if (chave === this.chave && !ja) return;
     this.chave = chave;
     this.deTarde = fase === 'atividade';
@@ -508,7 +510,9 @@ export class Turma {
     for (const g of ALUNOS) {
       const f = this.gente.get(g.id)!;
       const k = i++;
-      if (fase === 'aula') {
+      const noPortao = fase === 'saida' && this.marcados[g.id];
+      if (noPortao) vai(f, solta(...noPortao), 'parado');
+      else if (fase === 'aula') {
         const sala = g.turma === 3 ? MATERIAS[GRADE[dia][a.n]].sala : Turma.salaDaOutra(dia, a.n);
         const l = lugares[sala];
         vai(f, this.livre(l, (k * 5 + a.n * 3) % l.length, f), 'escreve');
