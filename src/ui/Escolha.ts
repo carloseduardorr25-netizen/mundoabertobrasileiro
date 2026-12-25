@@ -23,7 +23,7 @@ export class Escolha {
     }
   }
 
-  open(titulo: string, recado: string, opcoes: Opcao[]): void {
+  open(titulo: string, recado: string, opcoes: Opcao[], desiste?: () => void): void {
     this.isOpen = true;
     this.root.innerHTML = `
       <div class="panel-box">
@@ -60,7 +60,7 @@ export class Escolha {
       linha.append(nome, b);
       lista.append(linha);
     }
-    for (const q of ['.panel-close', '.leave']) this.root.querySelector(q)!.addEventListener('click', () => this.close());
+    for (const q of ['.panel-close', '.leave']) this.root.querySelector(q)!.addEventListener('click', () => (this.close(), desiste?.()));
     this.root.classList.remove('hidden');
   }
 

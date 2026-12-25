@@ -98,6 +98,7 @@ export class Servicos {
     if (data.lagoa && ilha) new VarandaDaIlha(ctx, data.lagoa, ilha);
     const jogo: Jogo = { ficha: this.ficha, household };
     this.interiores = new Interiores(ctx, jogo, c);
+    ctx.sair = (t) => this.interiores.sai(t);
     for (const s of this.lista) {
       if (!PLANTAS[s.tipo]) continue;
       for (const porta of s.portas) ctx.ix.add(pontoDaPorta(s, porta, ctx, () => this.interiores.entra(s, porta)));

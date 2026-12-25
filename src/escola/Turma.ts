@@ -10,7 +10,7 @@ import { ATIVIDADES, GRADE, MATERIAS, type Agora, type Atividade } from './horar
 import type { Lugar, Mobilia } from './liceu';
 import { FRENTE, FUNDO, LARGO, TANQUE, alaEm, type Id } from './planta';
 
-type Faz = 'parado' | 'conversa' | 'escreve' | 'come' | 'le' | 'ensina' | 'joga' | 'luta' | 'nada' | 'ronda' | 'some';
+type Faz = 'parado' | 'nariz' | 'conversa' | 'escreve' | 'come' | 'le' | 'ensina' | 'joga' | 'luta' | 'nada' | 'ronda' | 'some';
 
 const SALAS: Id[] = ['sala1', 'sala2', 'sala3', 'sala4', 'lab'];
 const RONDA: Pt[] = [[0, -8.5], [-12.2, -8.6], [-12.5, -26], [-12.4, -27.6], [0, -27.4], [12.5, -27.4], [12.4, -9], [5, -8.6]].map(([x, z]) => ({ x, z }));
@@ -157,6 +157,35 @@ export class Figura {
   saiDoJogo(): void {
     this.emJogo = this.escondido = false;
   }
+  /** Estava fora do lugar (partida, perseguição): volta a pé para onde devia estar. */
+  retoma(): void {
+    if (this.lugar && Math.hypot(this.lugar.x - this.x, this.lugar.z - this.z) < 0.4) return;
+    this.rota = [];
+    this.sentado = false;
+    this.desce = 0;
+    this.pedido = true;
+    this.atraso = 0.4;
+  }
+  /** Trocou de roupa numa cena: a de sempre volta. */
+  trocou(): void {
+    this.modelo?.setOutfit(lookDe(this.g).outfit);
+    this.vestindo = '';
+  }
+  /** Mudou o visual: o corpo é feito de novo. */
+  renasce(): void {
+    if (!this.modelo) return;
+    const m = this.modelo;
+    const { soltos } = this.turma.m.predio;
+    soltos.splice(soltos.findIndex((s) => s.obj === m.group), 1);
+    m.group.removeFromParent();
+    m.descarta();
+    this.modelo = null;
+  }
+  /** Levou uma bolinha de papel: dá um pulinho na cadeira. */
+  susto(): void {
+    this.assusta = 0.9;
+  }
+  private assusta = 0;
   /** Rebate a bola do jogo. */
   bate(): void {
     this.bateu = 0;
@@ -171,6 +200,7 @@ export class Figura {
     this.t += dt;
     this.falaT -= dt;
     this.bateu += dt;
+    this.assusta = Math.max(0, this.assusta - dt);
     let andou = 0;
     let v = this.vel;
     const l = this.lugar;
@@ -179,7 +209,7 @@ export class Figura {
       this.desce = Math.max(0, this.desce - dt * 2.6);
       if (!this.desce) this.sentado = false;
     } else if (this.rota.length) {
-      v = this.turma.pressa ? this.vel * 1.4 : this.vel;
+      v = this.turma.corre && (this.faz === 'nariz' || this.faz === 'conversa') ? (this.faz === 'nariz' ? 3.4 : 2.2) : this.turma.pressa ? this.vel * 1.4 : this.vel;
       andou = this.anda(dt, v, jogador);
       if (!this.rota.length) {
         if (this.faz === 'some') return void (this.aqui = false);
@@ -347,6 +377,12 @@ export class Figura {
           m.elbowL.rotation.x = m.elbowR.rotation.x = -1.2;
           m.head.rotation.x = 0.36 + Math.sin(t * 0.3) * 0.05;
         } else m.head.rotation.y = olha || Math.sin(t * 0.4) * 0.35;
+        if (this.assusta > 0) {
+          const s = Math.sin((this.assusta / 0.9) * Math.PI);
+          m.head.rotation.set(-0.35 * s, Math.sin(t * 16) * 0.5 * s, 0);
+          m.armR.rotation.x = -2.6 * s;
+          m.elbowR.rotation.x = -1.4;
+        }
       });
     }
     m.pose(this.falaT > 0 ? 'fala' : this.faz, dt, () => {
@@ -380,6 +416,15 @@ export class Figura {
           m.armL.rotation.x = -1.2;
           m.elbowL.rotation.x = -0.4 + Math.sin(t * 5) * 0.1;
         }
+      }
+      if (this.faz === 'nariz') {
+        // que fedor! uma mão tapa o nariz, a outra abana
+        m.armR.rotation.x = -1.5;
+        m.elbowR.rotation.x = -2.1;
+        m.armR.rotation.z = 0.35;
+        m.armL.rotation.x = -1.1;
+        m.elbowL.rotation.x = -1.3 + Math.sin(t * 11) * 0.4;
+        m.head.rotation.x = -0.1;
       }
       if (olha) m.head.rotation.y = olha * 0.4;
     });
@@ -511,6 +556,29 @@ export class Turma {
       }
     }
   }
+
+  /** Fedor na sala: todo mundo sai correndo para o pátio, e volta depois. */
+  evacua(ala: Id, faz: Faz = 'nariz'): number {
+    const { rodas } = this.m;
+    const fora = rodas.filter((q) => q.ala !== ala && q.ala !== 'frente' && q.ala !== 'quintal');
+    let n = 0;
+    for (const f of this.na(ala)) {
+      if (f.emJogo || f.g.id === 'neide' || f.g.id === 'osvaldo') continue;
+      const l = fora[(n * 5) % fora.length];
+      const a = n * 2.4;
+      f.manda(solta(l.x + Math.sin(a) * 0.7, l.z + Math.cos(a) * 0.7, a + Math.PI), faz, false, 0.2 + Math.random() * 1.4);
+      n++;
+    }
+    this.corre = 1;
+    return n;
+  }
+  /** Acabou a confusão: cada um volta ao que estava fazendo. */
+  recolhe(): void {
+    this.chave = '';
+    this.corre = 0;
+  }
+  /** Saída às pressas (o passo vira corrida). */
+  corre = 0;
 
   fala(f: Figura, a: Agora): string {
     const bloco = a.fase === 'cedo' || a.fase === 'chamada' ? 'cedo' : a.fase === 'aula' || a.fase === 'intervalo' ? 'intervalo' : a.fase === 'almoco' ? 'almoco' : a.fase === 'saida' ? 'saida' : 'tarde';

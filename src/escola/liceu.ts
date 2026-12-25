@@ -157,6 +157,9 @@ function hall({ p, placa, assento }: Sinal): void {
   p.entrega.push(p.em(-3.6, 0, -30.2), p.em(5.4, 0, -5.4));
   p.solido(0.12, 1.1, 1.6, -3.9, -5.8);
   p.poe(-3.9, -5.8, PI / 2, () => { m.mat('compensado'); m.bloco([1.6, 1.0, 0.06], [0, 0, 0], '#3f8f76'); });
+  // o botão do sino: ninguém mexe... em tese
+  p.poe(-3.42, -6.86, 0, () => { m.mat('liso', 0, { brilho: 0.4 }); m.bloco([0.2, 0.26, 0.07], [0, 1.3, 0], '#d8d2c4'); m.cilindro(0.055, 0.06, 0.07, [0, 1.4, 0.05], '#c0392b', { lados: 14 }); });
+  placa(['SINO · NÃO MEXA'], 0.72, 0.15, -3.42, 1.72, -6.88, 0, '#c0392b');
   placa(['SECRETARIA'], 1.9, 0.36, -5.4, 2.6, -6.88, 0);
   // quem espera e os troféus
   p.movel(6.55, -1.7, -PI / 2, [2.2, 0.45, 0.5], () => longarina(m, 4, '#2f6fa8'));

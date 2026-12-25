@@ -927,7 +927,7 @@ async function start(): Promise<void> {
     });
     meter.update(hours);
     household.update(clock);
-    player.speedMul = needs.speedFactor() * escola.daTarde.folego * (interiores.dentro ? 1 : terrainAt(p.x, p.z).walk);
+    player.speedMul = needs.speedFactor() * escola.folego * (interiores.dentro ? 1 : terrainAt(p.x, p.z).walk);
     servicos.update(dt, hours);
     mercado.update(anyPanel() ? 0 : dt, camera);
     entregas.update(anyPanel() ? 0 : dt, camera);

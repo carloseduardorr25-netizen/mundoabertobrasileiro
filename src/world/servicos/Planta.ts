@@ -35,6 +35,8 @@ export interface CtxServico extends LojaCtx {
   cozinha?: EmpregoCozinha;
   /** Os trabalhos de rua e de mão na massa. */
   oficios?: EmpregoOficios;
+  /** Sai do prédio com este texto na tela escura. */
+  sair?: (texto: string) => void;
   /** A vida de estudante no Liceu. */
   escola?: Escola;
 }

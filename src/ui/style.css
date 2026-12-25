@@ -955,7 +955,7 @@ body.na-escola .zone { opacity: 0; }
 }
 
 /* ---------- escola: esportes ---------- */
-body.no-jogo .hud, body.no-jogo .minimap, body.no-jogo .turno, body.no-jogo .licao, body.no-jogo .tbtn, body.no-jogo .zone { visibility: hidden; }
+body.no-jogo .hud, body.no-jogo .minimap, body.no-jogo .turno, body.no-jogo .licao, body.no-jogo .beirada, body.no-jogo .tbtn, body.no-jogo .zone { visibility: hidden; }
 .esporte { position: fixed; inset: 0; z-index: 12; pointer-events: none; font-family: var(--letra); color: #fff; user-select: none; -webkit-user-select: none; }
 .esporte.hidden, body.parado .esporte { display: none; }
 .esporte button { border: 0; font: 700 17px/1.02 var(--letra); color: #fff; pointer-events: auto; touch-action: none; cursor: pointer; }
@@ -1020,3 +1020,29 @@ body.no-jogo .touch-zone { bottom: 0; }
   .jogo-luta .esp-botoes { gap: 8px; }
   .jogo-luta .esp-dica { max-width: 30vw; }
 }
+
+/* ---------- escola: fuga, encrenca e grupos ---------- */
+@media (orientation: portrait) { .jogo-briga .esp-topo { top: calc(max(10px, env(safe-area-inset-top)) + 88px); } }
+body.fugindo .turno.da-escola { display: none; }
+.turno.fuga { background: rgba(60,34,10,.86); }
+.turno.fuga.vendo { background: rgba(150,28,20,.9); }
+.turno.fuga b { font-size: 22px; line-height: 1.1; }
+.turno.fuga p { margin: 1px 0 5px; font-size: 17px; }
+.esc-alerta { color: #ffcf3a; font-weight: 700; letter-spacing: 2px; }
+.fuga-barra { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.fuga-barra span { flex: 0 0 62px; }
+.fuga-barra i { flex: 1; height: 8px; border-radius: 4px; background: rgba(255,255,255,.2); overflow: hidden; }
+.fuga-barra u { display: block; height: 100%; border-radius: 4px; background: #ffcf3a; }
+body.touch .turno.fuga b { font-size: 19px; }
+body.touch .turno.fuga p { font-size: 15px; margin-bottom: 2px; }
+.cad-grupos { grid-column: 1 / -1; }
+.cad-corpo:not(.nos-grupos) .cad-grupos, .cad-corpo.nos-grupos section:not(.cad-grupos) { display: none; }
+.caderneta .panel-foot { display: flex; justify-content: flex-end; gap: 10px; }
+.caderneta .cad-troca { min-height: 44px; padding: 6px 18px; font: 700 17px var(--letra); background: #8a4fb0; color: #fff; }
+.cad-grupos ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 16px; }
+.cad-corpo .cad-grupos li { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 6px 2px; align-content: start; }
+.cad-grupos li b i { display: inline-block; margin-right: 7px; }
+.cad-corpo .cad-grupos li em { font-weight: 500; font-size: 15px; }
+.cad-corpo .cad-grupos li span { grid-column: 1 / -1; white-space: normal; line-height: 1.2; font-size: 16px; }
+.cad-corpo .cad-grupos .cad-barra { height: 7px; border-radius: 4px; background: #e6dcb8; }
+.cad-barra u { display: block; height: 100%; border-radius: 4px; }

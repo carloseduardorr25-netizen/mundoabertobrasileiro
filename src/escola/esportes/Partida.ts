@@ -7,6 +7,7 @@ import type { Planta } from '../../world/servicos/Planta';
 import { ALUNOS, FARDA, roupaDoEsporte, type Gente } from '../elenco';
 import type { Figura, Turma } from '../Turma';
 import { Atleta } from './Atleta';
+import type { BotaoDoJogo } from '../../ui/Esporte';
 import { BOTOES, type Esporte } from './comoJoga';
 import type { Cenario, Jogo, Resultado, SomDoJogo } from './Jogo';
 import { Luta } from './Luta';
@@ -32,18 +33,68 @@ interface Corpo {
   f: Figura;
 }
 
+/** O que muda de uma cena para outra: o jogo, quem entra, a roupa e quem assiste. */
+export interface Montagem {
+  modo: string;
+  nova: (c: Cenario) => Jogo;
+  ids: string[];
+  times: [string, string] | null;
+  botoes: BotaoDoJogo[];
+  roupa: (f: Figura | null, lado: 0 | 1) => Outfit | null;
+  /** Quem assiste, já no lugar (medidas do jogo). */
+  plateia?: (turma: Turma) => Atleta[];
+  /** A bola da quadra some enquanto dura. */
+  bola?: boolean;
+  /** Quem sai de cena para não atrapalhar. */
+  some?: (f: Figura) => boolean;
+}
+
+export function doEsporte(esporte: Esporte, nivel: number): Montagem {
+  const ids = esporte === 'luta' ? [RIVAIS[Math.min(2, Math.floor((nivel - 1) / 1.5) + (Math.random() < 0.3 ? 1 : 0))]] : TIME[esporte];
+  return {
+    modo: esporte, ids, bola: true, botoes: BOTOES[esporte],
+    nova: (c) => new JOGOS[esporte](c),
+    times: esporte === 'natacao' ? null : esporte === 'luta' ? ['Você', ALUNOS.find((g) => g.id === ids[0])!.nome] : ['Nós', 'Eles'],
+    roupa: (f, lado) => {
+      const r = roupaDoEsporte(f?.g ?? EU, esporte);
+      if (!r || esporte === 'natacao' || esporte === 'luta') return r;
+      // (time é pela camisa: verde o nosso, amarelo o deles)
+      return { ...r, shirt: lado ? '#f2c12e' : '#1f8f5a', stripe: lado ? '#1d3f8a' : '#ffffff', shorts: lado ? '#1d3f8a' : '#f2f2ee' };
+    },
+    // quem não está jogando assiste: na arquibancada da quadra ou em pé na beira do tatame
+    plateia: (turma) => ALUNOS
+      .filter((g) => !ids.includes(g.id) && g.id !== 'rita' && (g.id === 'livia' || (esporte === 'luta' ? turma.tardeDe(g) === 'luta' : esporte !== 'natacao' && ['futebol', 'volei', 'basquete'].includes(turma.tardeDe(g) ?? ''))))
+      .map((g, i) => {
+        const a = new Atleta(turma.gente.get(g.id)!, g.nome, 0, roupaDoEsporte(g, esporte));
+        if (esporte === 'luta') {
+          a.poe(-2.4 + i * 1.5, -4.15, 0);
+          a.base = 'parado';
+        } else {
+          a.poe(-3.4 + i * 1.3, -6.75 - (i % 2) * 0.8, 0);
+          a.chao = 0.42 + (i % 2) * 0.42 - SENTADO;
+          a.base = 'senta';
+        }
+        return a;
+      }),
+    // na piscina, quem não corre sai da água
+    some: (f) => esporte === 'natacao' && f.faz === 'nada',
+  };
+}
+
 /** Uma partida de verdade: põe a turma em campo, comanda a câmera e devolve o resultado. */
 export class Partida {
   readonly jogo: Jogo;
   private corpos: Corpo[] = [];
   private torcida: Atleta[] = [];
+  /** Estava sentado (na carteira): volta para o mesmo lugar no fim. */
+  private antes: Player['anchor'];
   private lente: number;
   private vestia: Outfit;
   private acabou = false;
   private pos: THREE.Vector3;
 
   constructor(
-    readonly esporte: Esporte,
+    readonly oQue: Montagem,
     private o: {
       p: Planta;
       turma: Turma;
@@ -58,13 +109,13 @@ export class Partida {
     },
   ) {
     const { p, turma, player, tela } = o;
+    this.antes = player.anchor;
     this.lente = o.camera.fov;
     this.vestia = player.look.outfit ?? FARDA;
-    const ids = esporte === 'luta' ? [RIVAIS[Math.min(2, Math.floor((o.nivel - 1) / 1.5) + (Math.random() < 0.3 ? 1 : 0))]] : TIME[esporte];
-    const colegas = ids.map((id) => turma.gente.get(id)!).map((f) => ({ f, nome: f.g.nome }));
-    this.jogo = new JOGOS[esporte]({
+    const colegas = oQue.ids.map((id) => turma.gente.get(id)!).map((f) => ({ f, nome: f.g.nome }));
+    this.jogo = oQue.nova({
       p, tela, colegas, nivel: o.nivel, move: o.move,
-      roupa: (f, lado) => this.roupa(f, lado),
+      roupa: oQue.roupa,
       som: (s) => {
         o.som(s, this.pos);
         if (s === 'estrela') for (const a of this.torcida) a.faz('festeja');
@@ -74,15 +125,16 @@ export class Partida {
     const [mx, mz] = jogo.meio;
     this.pos = p.em(mx, 1.2, mz);
     tela.abre({
-      modo: esporte,
-      times: esporte === 'natacao' ? null : esporte === 'luta' ? ['Você', colegas[0].nome] : ['Nós', 'Eles'],
-      botoes: BOTOES[esporte],
+      modo: oQue.modo,
+      times: oQue.times,
+      botoes: oQue.botoes,
       sair: () => this.para(),
     });
-    turma.emJogo = true;
+    turma.emJogo = !!oQue.bola;
     jogo.monta();
     for (const a of jogo.gente) if (a.f) this.junta(a, a.f);
-    this.plateia(ids);
+    for (const a of oQue.plateia?.(turma) ?? []) if (a.f && !a.f.emJogo) this.torcida.push(a), this.junta(a, a.f);
+    for (const f of turma.gente.values()) if (!f.emJogo && oQue.some?.(f)) f.entraNoJogo(null, false);
     player.look.setOutfit(jogo.eu.roupa ?? this.vestia);
     const pe = player.position.clone();
     player.takePose({
@@ -99,38 +151,13 @@ export class Partida {
     });
   }
 
-  private roupa(f: Figura | null, lado: 0 | 1): Outfit | null {
-    const r = roupaDoEsporte(f?.g ?? EU, this.esporte);
-    if (!r || this.esporte === 'natacao' || this.esporte === 'luta') return r;
-    // (time é pela camisa: verde o nosso, amarelo o deles)
-    return { ...r, shirt: lado ? '#f2c12e' : '#1f8f5a', stripe: lado ? '#1d3f8a' : '#ffffff', shorts: lado ? '#1d3f8a' : '#f2f2ee' };
-  }
   private junta(a: Atleta, f: Figura): void {
     f.entraNoJogo(a.roupa);
     this.corpos.push({ a, f });
   }
-  /** Quem não está jogando assiste: na arquibancada da quadra ou em pé na beira do tatame. */
-  private plateia(jogando: string[]): void {
-    const { turma } = this.o;
-    const { esporte } = this;
-    const daqui = ALUNOS.filter((g) => !jogando.includes(g.id) && g.id !== 'rita' && (g.id === 'livia' || (esporte === 'luta' ? turma.tardeDe(g) === 'luta' : esporte !== 'natacao' && ['futebol', 'volei', 'basquete'].includes(turma.tardeDe(g) ?? ''))));
-    daqui.forEach((g, i) => {
-      const a = new Atleta(turma.gente.get(g.id)!, g.nome, 0, roupaDoEsporte(g, esporte));
-      if (esporte === 'luta') {
-        a.poe(-2.4 + i * 1.5, -4.15, 0);
-        a.base = 'parado';
-      } else {
-        a.poe(-3.4 + i * 1.3, -6.75 - (i % 2) * 0.8, 0);
-        a.chao = 0.42 + (i % 2) * 0.42 - SENTADO;
-        a.base = 'senta';
-      }
-      this.torcida.push(a);
-      this.junta(a, a.f!);
-    });
-    // na piscina, quem não corre sai da água
-    if (esporte === 'natacao') for (const f of turma.gente.values()) if (f.faz === 'nada' && !f.emJogo) f.entraNoJogo(null, false);
+  get esporte(): string {
+    return this.oQue.modo;
   }
-
   update(dt: number): void {
     if (this.acabou) return;
     const { jogo } = this;
@@ -164,8 +191,10 @@ export class Partida {
     this.jogo.descarta();
     turma.emJogo = false;
     for (const f of turma.gente.values()) f.saiDoJogo();
+    for (const { f } of this.corpos) f.retoma();
     player.look.setOutfit(this.vestia);
     player.standUp();
+    if (this.antes) player.takePose(this.antes);
     camera.fov = this.lente;
     camera.updateProjectionMatrix();
     if (avisa) this.o.fim(r);

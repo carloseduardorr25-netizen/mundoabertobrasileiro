@@ -65,6 +65,10 @@ export class Rede {
     }
     return melhor;
   }
+  /** Dá para ir em linha reta, sem móvel nem parede no meio? (barato) */
+  direto(a: Pt, b: Pt): boolean {
+    return this.reto(a, b);
+  }
   private reto(a: Pt, b: Pt): boolean {
     const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.1);
     for (let i = 0; i <= n; i++) if (this.tapado[this.casa({ x: a.x + ((b.x - a.x) * i) / n, z: a.z + ((b.z - a.z) * i) / n })]) return false;

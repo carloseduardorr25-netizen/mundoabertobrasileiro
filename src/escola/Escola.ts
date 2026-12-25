@@ -21,7 +21,8 @@ import {
 import { AULAS } from './aulas';
 import { VAGA_DO_ONIBUS, mobiliaDe, type Lugar, type Mobilia } from './liceu';
 import type { OnibusEscolar } from './OnibusEscolar';
-import { alaEm, nomeDaSala, type Id } from './planta';
+import { PASSAGENS, alaEm, nomeDaSala, type Id } from './planta';
+import { Encrenca } from './Encrenca';
 import { Tarde } from './Tarde';
 import { LOUCA, Turma, bandeja, type Figura } from './Turma';
 
@@ -71,6 +72,7 @@ export class Escola {
   readonly lousa: TelaDaAula;
   readonly aulas = AULAS;
   readonly daTarde: Tarde;
+  readonly encrenca: Encrenca;
   /** O ônibus escolar (posto pelo jogo). */
   onibus: OnibusEscolar | null = null;
   private turmas = new WeakMap<Planta, Turma>();
@@ -98,6 +100,7 @@ export class Escola {
     this.lousa = new TelaDaAula(o.touch);
     this.lousa.som = (s) => this.som(s);
     this.daTarde = new Tarde(ctx, this, o.touch, () => o.input.direcao());
+    this.encrenca = new Encrenca(ctx, this, o.touch, this.daTarde.tela, () => o.input.direcao());
     this.cartao = new CartaoDaLicao(o.touch, () => this.licao?.pula());
   }
 
@@ -106,7 +109,7 @@ export class Escola {
   guarda(): Dados {
     return {
       matriculado: this.matriculado, aula: this.aula, notas: structuredClone(this.notas), atividades: { ...this.atividades }, amizade: { ...this.amizade }, dias: this.diasCompletos,
-      dia: this.dia, hoje: this.hoje.map((q) => q ?? ''), tarde: this.tarde.map((q) => q ?? ''), comeu: this.comeu, perguntou: this.perguntou, desde: this.desde, visto: Math.floor(this.visto), roupa: this.roupa?.name ?? '', daTarde: this.daTarde.guarda(),
+      dia: this.dia, hoje: this.hoje.map((q) => q ?? ''), tarde: this.tarde.map((q) => q ?? ''), comeu: this.comeu, perguntou: this.perguntou, desde: this.desde, visto: Math.floor(this.visto), roupa: this.roupa?.name ?? '', daTarde: this.daTarde.guarda(), encrenca: this.encrenca.guarda(),
     };
   }
   volta(d: Dados): void {
@@ -124,6 +127,7 @@ export class Escola {
     const at = objetoDe(d.atividades);
     for (const a of ATVS) this.atividades[a] = inteiro(at[a], 0, 0, 9999);
     this.daTarde.volta(objetoDe(d.daTarde), this.atividades);
+    this.encrenca.volta(objetoDe(d.encrenca));
     const am = objetoDe(d.amizade);
     this.amizade = Object.fromEntries(ALUNOS.map((g) => [g.id, inteiro(am[g.id], 0, 0, 999)]).filter(([, v]) => v));
     this.diasCompletos = inteiro(d.dias, 0, 0, 9999);
@@ -144,14 +148,18 @@ export class Escola {
 
   /** Está com uma tela da escola aberta (o mouse fica solto e o personagem parado)? */
   get escolhendo(): boolean {
-    return this.placar.aberto || this.caderneta.aberta || this.lousa.aberta || this.daTarde.jogando;
+    return this.placar.aberto || this.caderneta.aberta || this.lousa.aberta || this.daTarde.jogando || this.encrenca.jogando;
   }
   get camera3d(): THREE.PerspectiveCamera {
     return this.o.camera;
   }
   /** Partida em andamento: a câmera é a do jogo. */
   camera(c: THREE.PerspectiveCamera, dt: number): boolean {
-    return this.daTarde.camera(c, dt);
+    return this.daTarde.camera(c, dt) || this.encrenca.camera(c, dt);
+  }
+  /** Quem treina corre mais; quem foge sem fôlego corre menos. */
+  get folego(): number {
+    return this.daTarde.folego * this.encrenca.passo;
   }
   get agora(): Agora {
     return agora(this.ctx.clock.weekday, this.ctx.clock.minuteOfDay);
@@ -186,6 +194,7 @@ export class Escola {
     this.vagas.set(p, this.ctx.b.physics.addStaticBox([2.2, 2.8, 7.3], [onde.x, onde.y, onde.z]));
     p.ponto('Ônibus escolar', bx + 1.5, 1.2, bz - 2.7, 2, () => this.onibus?.noPatioFaz() ?? []);
     p.ponto('Merenda', -3.6, 1, -36.9, 2.2, () => this.naMerenda());
+    this.encrenca.montou(p, m);
   }
 
   entrou(p: Planta): void {
@@ -201,12 +210,16 @@ export class Escola {
       player.look.setOutfit(FARDA);
       if (!this.aula) this.ensina();
     }
+    this.expulso = !this.encrenca.entrou();
   }
+  /** Está suspenso: entrou, volta. */
+  private expulso = false;
 
   saiu(): void {
     this.ctx.clock.ritmo = 1;
     if (!this.p) return;
     this.daTarde.para();
+    this.encrenca.para();
     this.p = this.m = this.turma = null;
     this.licao?.larga();
     this.licao = null;
@@ -311,7 +324,7 @@ export class Escola {
     this.abreMouse();
     this.naAula.viu = true;
     this.caderneta.abre(
-      { dia: clock.weekday, minuto: clock.minuteOfDay, hoje: this.dia === clock.day ? this.hoje : Array(6).fill(null), tarde: this.tarde, notas: this.notas, atividades: this.atividades, diasCompletos: this.diasCompletos, niveis: Object.fromEntries(ATVS.map((a) => [a, this.daTarde.nomeDoNivel(a)])) as Record<Atividade, string>, partes: [this.daTarde.time, this.daTarde.clube] },
+      { dia: clock.weekday, minuto: clock.minuteOfDay, hoje: this.dia === clock.day ? this.hoje : Array(6).fill(null), tarde: this.tarde, notas: this.notas, atividades: this.atividades, diasCompletos: this.diasCompletos, niveis: Object.fromEntries(ATVS.map((a) => [a, this.daTarde.nomeDoNivel(a)])) as Record<Atividade, string>, partes: [this.daTarde.time, this.daTarde.clube], grupos: this.encrenca.ficha },
       () => this.fechaMouse(),
     );
   }
@@ -351,6 +364,20 @@ export class Escola {
     const m = GRADE[this.ctx.clock.weekday][a.n];
     return { n: a.n, m, sala: MATERIAS[m].sala };
   }
+  /** A sala em que o jogador devia estar, e se já respondeu a chamada. */
+  get salaDeAgora(): Id | null {
+    return this.sala?.sala ?? null;
+  }
+  get presente(): boolean {
+    const q = this.sala;
+    return !!q && !!this.hoje[q.n];
+  }
+  /** Do lado de dentro da porta da sala. */
+  portaDaSala(ala: Id): { x: number; z: number } {
+    const q = PASSAGENS.find((k) => k.b === ala)!;
+    const m = (q.a0 + q.a1) / 2;
+    return q.eixo === 'x' ? { x: q.p + (q.p > 0 ? 0.8 : -0.8), z: m } : { x: m, z: q.p + 0.8 };
+  }
   private chao(x: number, z: number, alto = 2.1): { pos: THREE.Vector3; alto: number } {
     return { pos: this.p!.em(x, 0, z), alto };
   }
@@ -375,7 +402,7 @@ export class Escola {
     if (l.ala === 'cantina' && this.naMao) return [{ label: 'Comer a merenda', run: () => this.come() }];
     const q = this.sala;
     if (q && l.ala === q.sala) {
-      if (a.fase === 'aula' && this.hoje[q.n] && !this.perguntou) return [{ label: 'Prestar atenção', run: () => this.passaAte(a.de + PERGUNTA, `Aula de ${MATERIAS[q.m].nome}...`) }];
+      if (a.fase === 'aula' && this.hoje[q.n]) return [...(this.perguntou ? [] : [{ label: 'Prestar atenção', run: () => this.passaAte(a.de + PERGUNTA, `Aula de ${MATERIAS[q.m].nome}...`) }]), ...this.encrenca.naCarteira(l.ala)];
       return [];
     }
     if (SALAS_DE_AULA.includes(l.ala) && a.fase === 'aula') return [{ label: 'Esta não é a sua sala', run: () => this.ctx.hud.toast(q ? `Agora é ${MATERIAS[q.m].nome}: ${nomeDaSala(q.sala)}.` : 'Agora não tem aula aqui.', 4) }];
@@ -481,9 +508,11 @@ export class Escola {
     this.abreMouse();
     this.lousa.aula({ materia: nome, prof, cor, licao }, (acertos) => this.acabouAula(acertos));
   }
-  private acabouAula(acertos: number): void {
+  private acabouAula(certos: number): void {
     const q = this.respondendo;
     if (!q) return;
+    const acertos = this.encrenca.cola3(certos);
+    if (acertos === 3) this.encrenca.conta('aula3');
     this.respondendo = null;
     this.fechaMouse();
     const n = this.notas[q.m];
@@ -568,7 +597,8 @@ export class Escola {
       this.ctx.hud.toast(`${g.nome}: "${this.turma!.fala(f, this.agora)}"`, 5);
       if (!this.falouCom.has(g.id)) this.ctx.needs?.add('diversao', 3);
       this.conhece(g.id);
-    } }];
+      this.encrenca.conversou(g.id);
+    } }, ...this.encrenca.acoesCom(f)];
   }
 
   // ------------------------------------------------------------------ a cada quadro
@@ -587,7 +617,7 @@ export class Escola {
     const falta = Math.max(0, Math.ceil(a.ate - min));
     const f = (min - a.de) / Math.max(1, a.ate - a.de);
     const q = this.sala;
-    const x = (titulo: string, tarefa: string, icone: Icone, urgente = false, resta = `${falta} min`): NaFaixa => ({ titulo, resta, f, tarefa, icone, urgente });
+    const x = (titulo: string, tarefa: string, icone: Icone, urgente = false, resta = `${falta} min`): NaFaixa => ({ titulo, resta, f, tarefa, icone, urgente, alerta: Math.ceil(this.encrenca.nivel) });
     if (q) {
       const nome = `${q.n + 1}ª aula · ${MATERIAS[q.m].nome}`;
       const onde = nomeDaSala(q.sala);
@@ -599,7 +629,7 @@ export class Escola {
       }
       return x(nome, la ? 'Espere o sino e a chamada' : `Vá para ${q.sala === 'lab' ? 'o' : 'a'} ${onde} e sente`, la ? 'relogio' : 'sentar', !la && falta <= 2, `em ${falta + (a.fase === 'cedo' ? 5 : 0)} min`);
     }
-    if (a.fase === 'almoco') return x('Almoço na cantina', this.naMao ? 'Sente num banco para comer' : this.comeu ? 'Tempo livre: converse com o pessoal' : 'Pegue a merenda no balcão', 'comer');
+    if (a.fase === 'almoco') return this.encrenca.chamaNaCantina ? x('Confusão na cantina', 'O Tonhão está mexendo com a Rita', 'gente', true) : x('Almoço na cantina', this.naMao ? 'Sente num banco para comer' : this.comeu ? 'Tempo livre: converse com o pessoal' : 'Pegue a merenda no balcão', 'comer');
     if (a.fase === 'atividade' || a.fase === 'troca') {
       const feito = this.tarde[a.n];
       return x(a.fase === 'troca' ? 'Esportes e clubes' : `${a.n + 1}ª atividade da tarde`, feito ? `${ATIVIDADES[feito].nome}: feito!` : 'Escolha: quadra, piscina, luta, biblioteca ou laboratório', 'jogar', false, a.fase === 'troca' ? `em ${falta} min` : `${falta} min`);
@@ -620,7 +650,7 @@ export class Escola {
     }
     const { p, turma } = this;
     // (o relógio espera a brincadeira da aula)
-    const espera = !!this.respondendo || this.daTarde.jogando || (!!this.p && this.placar.aberto);
+    const espera = !!this.respondendo || this.daTarde.jogando || this.encrenca.jogando || (!!this.p && this.placar.aberto);
     clock.ritmo = espera ? 0 : 1;
     if (!p || !turma) return;
     const a = this.agora;
@@ -640,12 +670,17 @@ export class Escola {
     }
     turma.pressa = a.fase === 'chamada' || a.fase === 'intervalo' || a.fase === 'troca';
     turma.mudou = this.daTarde.mudou;
-    if (!this.daTarde.partida) turma.rotina(a, clock.weekday, clock.minuteOfDay, false);
+    if (this.expulso && !ocupado()) {
+      this.expulso = false;
+      return this.ctx.sair?.('Suspenso: hoje o portão não abre para você.');
+    }
+    if (!this.daTarde.partida && !this.encrenca.partida) turma.rotina(a, clock.weekday, clock.minuteOfDay, false);
     turma.update(dt, this.jogador);
     this.daTarde.update(dt);
-    if (this.daTarde.partida) return;
+    this.encrenca.update(dt, a);
+    if (!this.p) return;
+    if (this.daTarde.partida || this.encrenca.partida) return;
     if (dt <= 0) return;
-    this.portaErrada();
     if (this.matriculado) {
       this.chamada();
       const l = this.lugar;
@@ -653,13 +688,13 @@ export class Escola {
       const naSala = !!q && l?.ala === q.sala;
       // devagar para dar tempo de trocar de sala; depressa para quem já está pronto
       if (espera) clock.ritmo = 0;
+      else if (this.encrenca.fugindo) clock.ritmo = DEVAGAR;
       else if (turma.pressa) clock.ritmo = naSala ? 1.5 : DEVAGAR;
       else if (a.fase === 'aula' && naSala && this.perguntou) clock.ritmo = 6;
       if (q && a.fase === 'aula' && naSala && this.hoje[q.n] && !this.perguntou && clock.minuteOfDay - a.de >= PERGUNTA && !ocupado() && !this.escolhendo && !this.ctx.escolha.isOpen) this.daAula();
       if (input.apertou('KeyH') && !this.escolhendo) this.abreCaderneta();
       if (this.licao && input.apertou('KeyP')) this.licao.pula();
       this.licao?.update();
-      this.inspetor(a);
     }
     this.faixa.mostra(this.matriculado && a.fase !== 'fora' ? this.naFaixa(a) : null);
     this.aponta(dt, a);
@@ -668,39 +703,16 @@ export class Escola {
     else this.naMao?.position.set(0, 1.0, 0.4);
   }
 
-  /** Entrou no banheiro feminino: por enquanto só leva bronca (a correria vem com a parte de aprontar). */
-  private noFeminino = false;
-  private portaErrada(): void {
-    const la = this.ala === 'banheiroF';
-    if (la && !this.noFeminino) {
-      this.som('erro');
-      this.diz('Voz lá de dentro', sorteia(['Ei! Aqui é o FEMININO! O masculino é do outro lado do corredor!', 'Errou de porta, menino! Sai, sai, sai!', 'Vou chamar o Seu Osvaldo, hein! Fora daqui!']), 4);
-    }
-    this.noFeminino = la;
-  }
-
-  /** Seu Osvaldo encontra quem está fora da sala no meio da aula. */
-  private viuNa = '';
-  private inspetor(a: Agora): void {
-    const q = this.sala;
-    if (!q || a.fase !== 'aula' || this.hoje[q.n] || this.ala === q.sala || this.ctx.clock.minuteOfDay - a.de < 3) return;
-    const f = this.turma!.gente.get('osvaldo')!;
-    const j = this.jogador;
-    const chave = `${this.dia}|${q.n}`;
-    if (this.viuNa === chave || Math.hypot(f.x - j.x, f.z - j.z) > 6 || alaEm(f.x, f.z) !== this.ala) return;
-    this.viuNa = chave;
-    f.conversa();
-    this.som('erro');
-    this.diz('Seu Osvaldo', `Ei! Cadê a aula? É ${MATERIAS[q.m].nome}, ${nomeDaSala(q.sala)}. Já pra sala!`, 5);
-  }
-
   private aponta(dt: number, a: Agora): void {
     if ((this.rotaT -= dt) > 0) return;
-    this.rotaT = 0.9;
-    if (!this.matriculado) return this.seta.aponta(null);
+    this.rotaT = this.encrenca.fugindo ? 0.5 : 0.9;
+    const { encrenca } = this;
+    if (!this.matriculado && !encrenca.fugindo) return this.seta.aponta(null);
     const q = this.sala;
     let alvo: { pos: THREE.Vector3; alto?: number } | null = null;
-    if (this.licao) alvo = this.licao.passo?.alvo?.() ?? null;
+    const vai = encrenca.fugindo ? encrenca.abrigo : (encrenca.chamaNaCantina ?? (this.licao ? null : ['cedo', 'almoco', 'saida', 'troca'].includes(a.fase) ? encrenca.parede : null));
+    if (vai || encrenca.fugindo) alvo = vai && this.chao(vai.x, vai.z, 1.9);
+    else if (this.licao) alvo = this.licao.passo?.alvo?.() ?? null;
     else if (q && a.fase !== 'cedo' && !this.hoje[q.n]) alvo = this.alvoDaSala();
     else if (a.fase === 'almoco' && !this.comeu && !this.naMao) alvo = this.chao(-3.6, -36.7);
     if (!alvo || this.lugar) return this.seta.aponta(null);

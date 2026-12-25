@@ -177,7 +177,7 @@ src/world/natureza  o mar, a praia, as cachoeiras, a mata, a serra e a cidade vi
 src/player       personagem (corpo, roupa e poses) e câmera
 src/interaction  sistema de interação e objetos usáveis da casa
 src/trabalhos    os empregos novos: aula passo a passo, seta, o supermercado (loja, fregueses, caixa, entrega) e os entregadores (rota, carga, trilha, turno), a cozinha e o balcão (dados, comandas, fogo, aulas) e os ofícios de rua (`oficios`: fregueses de carro, táxi, posto, oficina, pintura, fábrica, obra)
-src/escola       o Liceu por dentro (planta, prédio, móveis, placas), o horário, os alunos e funcionários com rotina, e as regras de presença, notas e auxílio (as lições e brincadeiras em aulas.ts, a tela em src/ui/Aula.ts, os esportes em esportes/, os clubes em clubes.ts, a tarde em Tarde.ts, o ônibus em OnibusEscolar.ts, falas em src/data/escola.json)
+src/escola       o Liceu por dentro (planta, prédio, móveis, placas), o horário, os alunos e funcionários com rotina, e as regras de presença, notas e auxílio (as lições e brincadeiras em aulas.ts, a tela em src/ui/Aula.ts, os esportes em esportes/, a encrenca, a fuga, as brigas e os grupos em Encrenca.ts e encrenca/, os clubes em clubes.ts, a tarde em Tarde.ts, o ônibus em OnibusEscolar.ts, falas em src/data/escola.json)
 src/economy      carteira, fiado, contas, emprego, necessidades e horários
 src/data         dados editáveis (horários, produtos, itens e efeitos, receitas, empregos, contas, falas)
 src/vehicles     os 29 veículos, o trânsito e as linhas de ônibus

@@ -12,7 +12,7 @@ import { BEM_VINDO, CENAS, NOME_DO_PAR, type Par } from './lacos';
 import type { Figura } from './Turma';
 import { ESPORTES, folhasDe, type Esporte } from './esportes/comoJoga';
 import type { Resultado } from './esportes/Jogo';
-import { Partida } from './esportes/Partida';
+import { Partida, doEsporte } from './esportes/Partida';
 
 const ATVS = Object.keys(ATIVIDADES) as Atividade[];
 /** Pontos para chegar em cada nível: cada treino vale 1, mais 1 por estrela. */
@@ -145,7 +145,7 @@ export class Tarde {
     if (!p || !turma) return;
     this.e.abreMouse();
     const nivel = this.nivel(a);
-    this.partida = new Partida(a, {
+    this.partida = new Partida(doEsporte(a, nivel), {
       p, turma, player: ctx.player, camera: e.camera3d, tela: this.tela, nivel, move: this.move,
       som: (s, onde) => ctx.audio.oneShot(s, onde),
       fim: (r) => {
@@ -169,6 +169,7 @@ export class Tarde {
     const prof = e.turma?.gente.get(MESTRES[a])?.g.nome ?? 'Professor';
     const antes = this.nivel(a);
     const nivel = this.ganha(a, r.estrelas);
+    if (r.estrelas === 3) e.encrenca.conta('craque');
     this.volta3();
     e.placar.abre({
       titulo: r.venceu ? 'VITÓRIA!' : 'FIM DO TREINO', estrelas: r.estrelas,
@@ -219,6 +220,7 @@ export class Tarde {
     e.passaAte(TARDE[g.n][1], texto, () => {
       e.tarde[g.n] = a;
       e.atividades[a]++;
+      e.encrenca.conta(ehEsporte(a) ? 'treino' : 'clube');
       const { needs } = ctx;
       const { esporte } = ATIVIDADES[a];
       needs?.add('diversao', esporte ? 18 : 14);

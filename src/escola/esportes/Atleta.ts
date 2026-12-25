@@ -3,11 +3,11 @@ import type { Figura } from '../Turma';
 
 export type Gesto =
   | '' | 'chuta' | 'carrinho' | 'defende' | 'arremessa' | 'salta' | 'manchete' | 'toque' | 'corta' | 'saca' | 'festeja' | 'triste' | 'apita'
-  | 'soco' | 'pe' | 'bloqueia' | 'abaixa' | 'pula' | 'rasteira' | 'martelo' | 'leva' | 'cumprimenta';
+  | 'soco' | 'pe' | 'bloqueia' | 'abaixa' | 'pula' | 'rasteira' | 'martelo' | 'leva' | 'cumprimenta' | 'empurra' | 'joga' | 'cai';
 /** Quanto dura cada gesto (s). */
 const DURA: Record<Gesto, number> = {
   '': 0, chuta: 0.4, carrinho: 0.5, defende: 0.8, arremessa: 0.75, salta: 0.7, manchete: 0.45, toque: 0.5, corta: 0.7, saca: 0.7, festeja: 1.9, triste: 1.6, apita: 0.9,
-  soco: 0.36, pe: 0.5, bloqueia: 0.45, abaixa: 0.6, pula: 0.6, rasteira: 0.55, martelo: 0.6, leva: 0.7, cumprimenta: 1.6,
+  soco: 0.36, pe: 0.5, bloqueia: 0.45, abaixa: 0.6, pula: 0.6, rasteira: 0.55, martelo: 0.6, leva: 0.7, cumprimenta: 1.6, empurra: 0.55, joga: 0.5, cai: 1.5,
 };
 /** Altura do pulo de cada gesto (m). */
 const PULO: Partial<Record<Gesto, number>> = { arremessa: 0.45, salta: 0.6, corta: 0.6, saca: 0.25, festeja: 0.25, pula: 0.55 };
@@ -30,7 +30,7 @@ export class Atleta {
   gesto: Gesto = '';
   gt = 0;
   /** Posição de espera: jogo de bola, guarda de luta, bola nas mãos, nado... */
-  base: 'pronto' | 'guarda' | 'bola' | 'bate' | 'nada' | 'mergulha' | 'boia' | 'senta' | 'parado' = 'pronto';
+  base: 'pronto' | 'guarda' | 'bola' | 'bate' | 'nada' | 'mergulha' | 'boia' | 'senta' | 'parado' | 'tonto' | 'puxa' | 'pendura' | 'aponta' | 'mexe' | 'carteira' | 'agachado' = 'pronto';
   inclina = 0;
   /** Altura de onde pisa (bloco de saída, água, arquibancada). */
   chao = 0;
@@ -76,10 +76,10 @@ export class Atleta {
 
   passo(dt: number): void {
     this.t += dt;
-    if (this.base === 'senta') return void (this.y = this.chao);
+    if (this.base === 'senta' || this.base === 'carteira') return void ((this.y = this.chao), this.gesto && (this.gt += dt) >= DURA[this.gesto] && (this.gesto = ''));
     this.espera = Math.max(0, this.espera - dt);
     if (this.gesto && (this.gt += dt) >= DURA[this.gesto]) this.gesto = '';
-    const preso = ['carrinho', 'arremessa', 'festeja', 'triste', 'leva', 'corta', 'saca', 'cumprimenta'].includes(this.gesto) ? 0.12 : 1;
+    const preso = ['carrinho', 'arremessa', 'festeja', 'triste', 'leva', 'corta', 'saca', 'cumprimenta', 'empurra', 'cai'].includes(this.gesto) ? 0.12 : 1;
     const k = Math.min(1, dt * 9);
     this.vu += (this.qu * preso - this.vu) * k;
     this.vw += (this.qw * preso - this.vw) * k;
@@ -118,6 +118,16 @@ export class Atleta {
       m.armR.rotation.set(-1.1, 0, -0.35 + c);
       m.head.rotation.y = Math.sin(t * 0.4) * 0.4;
     });
+    if (this.base === 'carteira') return m.pose(`carteira${g}`, dt, () => {
+      // sentado na aula: esconde a bolinha, levanta o braço e joga
+      m.senta();
+      m.armL.rotation.x = -0.55;
+      m.elbowL.rotation.x = -0.95;
+      const f = this.arma?.k ?? 0;
+      m.armR.rotation.x = g === 'joga' ? -2.7 + Math.min(1, k * 2.2) * 1.9 : -0.55 - f * 2.2;
+      m.elbowR.rotation.x = g === 'joga' ? -1.1 + Math.min(1, k * 2.2) * 1.0 : -0.95 - f * 0.4;
+      m.head.rotation.x = f ? -0.05 : 0.2;
+    });
     const correndo = v > 0.5 && (!g || g === 'chuta' || g === 'manchete');
     m.pose(correndo ? `corre${g}` : g || (this.arma ? `arma${this.arma.g}` : this.base), dt, () => {
       if (correndo) m.anda(andou, v);
@@ -152,6 +162,37 @@ export class Atleta {
           // descansando depois da chegada, com a cabeça de fora
           bracos(-1.2 + Math.sin(t * 3) * 0.2, -1.2 - Math.sin(t * 3) * 0.2, -0.3);
           pernas(Math.sin(t * 4) * 0.3, 0.3, -Math.sin(t * 4) * 0.3, 0.3);
+        } else if (this.base === 'tonto') {
+          // vendo estrelas: balança e quase cai
+          bracos(-0.15 + Math.sin(t * 3) * 0.15, -0.15 - Math.sin(t * 3) * 0.15, -0.3);
+          m.spine.rotation.set(0.25 + Math.sin(t * 2.6) * 0.18, 0, Math.sin(t * 3.3) * 0.25);
+          m.head.rotation.set(0.35, Math.sin(t * 3.3) * 0.5, Math.sin(t * 2.6) * 0.3);
+          pernas(-0.15, 0.35, 0.12, 0.35);
+        } else if (this.base === 'puxa') {
+          const f = Math.sin(t * 9) * 0.12;
+          bracos(-1.95 + f, undefined, -0.35 - f);
+          m.spine.rotation.x = -0.28 - f * 0.5;
+          pernas(-0.45, 0.35, 0.3, 0.2);
+        } else if (this.base === 'pendura') {
+          // na ponta dos pés, abanando os braços
+          m.armL.rotation.set(-1.3 + Math.sin(t * 13) * 0.6, 0, -1.0);
+          m.armR.rotation.set(-1.3 - Math.sin(t * 13) * 0.6, 0, 1.0);
+          m.elbowL.rotation.x = m.elbowR.rotation.x = -0.6;
+          pernas(-0.5 + Math.sin(t * 12) * 0.5, 0.7, -0.5 - Math.sin(t * 12) * 0.5, 0.7);
+          m.spine.rotation.x = 0.35;
+          m.head.rotation.x = -0.45;
+        } else if (this.base === 'aponta') {
+          m.armR.rotation.x = -1.5 + Math.sin(t * 7) * 0.08;
+          m.elbowR.rotation.x = -0.1;
+          m.armL.rotation.set(-0.5, 0, -0.35);
+          m.elbowL.rotation.x = -1.5;
+        } else if (this.base === 'mexe') {
+          bracos(-1.25, -1.35 + Math.sin(t * 6) * 0.06, -0.75);
+          m.head.rotation.x = 0.12;
+        } else if (this.base === 'agachado') {
+          pernas(-1.5, 2.1, -1.2, 2.0);
+          m.hips.position.y -= 0.42;
+          bracos(-0.7, undefined, -0.9);
         } else if (this.base === 'bola') bracos(-0.75, -0.75, -1.25);
       }
       if (!g && this.base === 'bate') {
@@ -242,6 +283,22 @@ export class Atleta {
         m.armL.rotation.set(-0.3, 0, -0.9 * s);
         m.armR.rotation.set(-0.3, 0, 0.9 * s);
         pernas(-0.3 * s, 0.3, 0.35 * s, 0.4 * s);
+      } else if (g === 'empurra') {
+        const q = k < 0.35 ? k / 0.35 : 1 - (k - 0.35) / 0.65;
+        bracos(-0.9 - q * 0.65, undefined, -1.7 + q * 1.65);
+        m.spine.rotation.x = 0.1 + q * 0.3;
+        pernas(-0.6 * q, 0.5 * q, 0.35 * q, 0.1);
+      } else if (g === 'joga') {
+        m.armR.rotation.x = -2.8 + Math.min(1, k * 2) * 2.1;
+        m.elbowR.rotation.x = -1.2 + Math.min(1, k * 2) * 1.1;
+      } else if (g === 'cai') {
+        // cai sentado e levanta
+        const q = Math.min(1, k * 5) * (k > 0.72 ? 1 - (k - 0.72) / 0.28 : 1);
+        pernas(-1.45 * q, 0.35 * q, -1.35 * q, 0.5 * q);
+        m.hips.position.y -= 0.72 * q;
+        m.spine.rotation.x = -0.3 * q;
+        m.armL.rotation.set(0.6 * q, 0, -0.5 * q);
+        m.armR.rotation.set(0.6 * q, 0, 0.5 * q);
       } else if (g === 'cumprimenta') {
         m.spine.rotation.x = 0.75 * s;
         m.head.rotation.x = 0.2 * s;

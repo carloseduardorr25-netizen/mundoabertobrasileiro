@@ -1,6 +1,6 @@
 // O Liceu por dentro: dá para chegar em todo lugar, um dia inteiro de aluno (matrícula, passo a passo, seis
 // aulas, merenda, atividades da tarde, auxílio) e o que dá errado (atraso, sair no meio, faltar, jogo salvo).
-// uso: node escola.cjs <lugares | dia | erros | aulas | onibus | esportes [qual...] | clubes>
+// uso: node escola.cjs <lugares | dia | erros | aulas | onibus | esportes [qual...] | clubes | aprontar | grupos>
 const { chromium } = require('playwright');
 let falhas = 0;
 const confere = (nome, ok, mais = '') => {
@@ -133,6 +133,178 @@ P.update(DT, { move: () => ({ x: 0, y: 1, run: true }), justPressed: () => false
     confere('anda pelas 22 salas sem ficar preso', !r.preso.length, r.preso.slice(0, 6).join(' | '));
     confere('os pés no chão no fim', Math.abs(r.y - 0.95) < 0.12, r.y.toFixed(2));
     console.log(JSON.stringify(r.alas));
+  }
+
+  if (parte === 'aprontar') {
+    const r = await page.evaluate(() => {
+      const g = window.__game; const E = g.escola; const T = window.T; const N = E.encrenca; const P = g.player; const o = {};
+      T.hora(1, 7); Object.assign(E, { matriculado: true, aula: true, desde: g.clock.minutes, visto: g.clock.minutes });
+      T.entra(); const O = () => E.turma.gente.get('osvaldo');
+      const poe = (x, z) => { P.standUp(); P.teleport(T.p.em(x, 0.97, z)); };
+      const aulinha = () => { for (let i = 0; i < 12 && E.lousa.aberta; i++) E.lousa.faz(true); T.anda(0.05); };
+      const falou = (t) => T.falas.some((f) => f.includes(t));
+      const zera = () => { N.para(); N.nivel = N.pegos = 0; N.paz = 0; N.hoje.clear(); g.escolha.close(); T.falas.length = 0; };
+      /** Corre pelo caminho de verdade, na velocidade do jogador (com o fôlego da fuga). */
+      const corre = (x, z) => {
+        let t = 0; P.standUp();
+        for (const b of E.turma.rede.caminho(T.eu(), { x, z })) for (let i = 0; i < 400 && N.caca; i++) {
+          const e = T.eu(); const d = Math.hypot(b.x - e.x, b.z - e.z); const v = 6 * N.passo * 0.05;
+          P.running = true; P.speed = 6;
+          if (d <= v) { P.teleport(T.p.em(b.x, 0.97, b.z)); T.anda(0.05); t += 0.05; break; }
+          P.teleport(T.p.em(e.x + ((b.x - e.x) / d) * v, 0.97, e.z + ((b.z - e.z) / d) * v)); T.anda(0.05); t += 0.05;
+        }
+        P.running = false; P.speed = 0; return t;
+      };
+      // --- a explicação da fuga abre na primeira vez, e parado é pego
+      T.hora(1, 8.6); E.hoje[0] = 'f'; T.anda(0.2); poe(0, -9); O().x = 5; O().z = -8.6; O().yaw = -1.5;
+      N.persegue([O()], 'bagunca'); o.explica = E.lousa.aberta; aulinha(); o.correu = !!N.caca;
+      let t = 0; for (; t < 20 && N.caca; t += 0.1) T.anda(0.1); o.pegoEm = t; o.bronca = N.partida?.esporte;
+      for (let i = 0; i < 40 && N.partida; i++) T.anda(0.5);
+      o.pergunta = g.escolha.isOpen; T.escolhe('Foi mal'); o.livre = !g.escolha.isOpen && !N.partida && !E.escolhendo; o.osvaldoVolta = !O().emJogo; o.pegos = N.pegos;
+      // --- a segunda vez é detenção; a terceira, suspensão
+      N.persegue([O()], 'bagunca'); O().x = T.eu().x + 0.5; O().z = T.eu().z; T.anda(1.5); for (let i = 0; i < 40 && N.partida?.esporte === 'bronca'; i++) T.anda(0.5);
+      T.escolhe('Foi mal'); aulinha(); o.castigo = N.partida?.esporte;
+      // varre de verdade: empurra cada monte até o círculo
+      const J = N.partida.jogo; let k = 0;
+      N.move = () => {
+        const v = { u: J.eu.u + Math.sin(J.eu.yaw) * 0.62, w: J.eu.w + Math.cos(J.eu.yaw) * 0.62 }; const soltas = J.folhas.filter((q) => !q.foi); if (!soltas.length) return { x: 0, y: 0 };
+        const longe = (q) => Math.hypot(q.u - v.u, q.w - v.w); const f = soltas.sort((a, b) => longe(a) - longe(b))[0];
+        const [du, dw] = longe(f) < 0.5 ? [3.3 - J.eu.u, -1.7 - J.eu.w] : [f.u - J.eu.u, f.w - J.eu.w]; const h = Math.hypot(du, dw) || 1; return { x: du / h, y: -dw / h };
+      };
+      J.c.move = N.move;
+      for (; k < 160 && N.partida; k++) T.anda(0.5); o.varreu = J.varreu; o.varreuEm = k / 2; o.nivelDepois = N.nivel;
+      o.dentro = !!E.planta; T.anda(0.5);
+      N.persegue([O()], 'bagunca'); O().x = T.eu().x + 0.5; O().z = T.eu().z; T.anda(1.5); for (let i = 0; i < 40 && N.partida?.esporte === 'bronca'; i++) T.anda(0.5);
+      T.escolhe('Foi mal'); T.anda(0.3); o.suspenso = N.suspenso === g.clock.day && !E.planta;
+      T.entra(); T.anda(3); o.barrado = !E.planta;
+      // --- fuga: corre até o armário fora da vista e some; entrar na cara dele não adianta
+      T.hora(2, 8.6); T.entra(); zera(); T.anda(0.3); o.outroDia = N.suspenso !== g.clock.day && !!E.planta;
+      const fuga = (de, os, ate) => {
+        zera(); poe(...de); const f = O(); f.x = os[0]; f.z = os[1]; f.yaw = Math.atan2(de[0] - os[0], de[1] - os[1]); N.persegue([f], 'bagunca'); f.x = os[0]; f.z = os[1];
+        const n = N.feitas.fuga; T.anda(0.4); const q = [...T.p.cena.itens].filter((i) => /Armário vazio|Lata|Caçamba|Cabine/.test(i.name)).sort((a, b) => Math.hypot(a.pos.x - T.p.origem.x - ate[0], a.pos.z - T.p.origem.z - ate[1]) - Math.hypot(b.pos.x - T.p.origem.x - ate[0], b.pos.z - T.p.origem.z - ate[1]))[0];
+        const seg = corre(...ate); const via = N.caca?.sumiu; if (N.caca) q.actions()[0]?.run(); const esc = N.escondido?.tipo; const cara = N.caca?.viuEntrar;
+        let t = 0; for (; t < 40 && N.caca; t += 0.25) T.anda(0.25);
+        const r = { seg: +seg.toFixed(1), via: via && +via.toFixed(1), esc, cara, some: t, escapou: N.feitas.fuga > n, pego: !!N.partida };
+        for (let i = 0; i < 40 && N.partida; i++) T.anda(0.5); g.escolha.close(); return r;
+      };
+      o.armario = fuga([8, -8.6], [0, -8.6], [12.85, -22.6]);
+      o.lata = fuga([-12.4, -44], [-14, -38], [-12.5, -52.3]);
+      o.cabine = fuga([-12.5, -14], [-12.5, -10.6], [-21.15, -27.2]);
+      o.naCara = fuga([10, -8.6], [6.6, -8.6], [12.85, -11.8]);
+      // só correr, sem esconder, cansa
+      zera(); poe(0, -8.6); O().x = -6; O().z = -8.6; O().yaw = 1.57; N.persegue([O()], 'bagunca'); O().x = -6; O().z = -8.6;
+      const volta = [[12.5, -9], [12.5, -27], [-12.5, -27.4], [-12.5, -9]]; let tt = 0; for (let i = 0; i < 12 && N.caca; i++) tt += corre(...volta[i % 4]); o.semEsconder = { tt: +tt.toFixed(1), cansou: N.folego < 1, pego: !!N.partida, some: !N.caca && !N.partida };
+      for (let i = 0; i < 40 && N.partida; i++) T.anda(0.5); g.escolha.close();
+      // --- fora da sala: leva para a sala
+      zera(); T.hora(3, 8.6); T.anda(0.3); zera(); poe(0, -8.6); O().x = 3; O().z = -8.6; O().yaw = -1.57; T.anda(0.1); o.foraDaSala = N.caca?.motivo;
+      for (let i = 0; i < 60 && (N.caca || N.partida); i++) T.anda(0.5); T.anda(0.5); o.levado = E.ala === E.salaDeAgora;
+      // --- banheiro feminino: dá tempo de sair; quem fica é perseguido
+      T.hora(3, 12.2); T.anda(0.3); zera(); poe(15.5, -27.6); T.anda(1); o.avisa = falou('Voz de uma cabine'); o.cedo = !!N.caca; poe(12, -27.4); T.anda(1); o.saiu = !N.caca;
+      N.noBanheiro = 0; poe(16, -27.6); T.anda(3.5); o.feminino = N.caca?.motivo; zera();
+      // --- bombinha: a turma sai correndo e volta
+      N.viu.add('bomba'); T.hora(4, 12.02); N.rita.dia = g.clock.day; T.anda(10); zera(); N.bombas = 1; poe(-7.8, -30.4); o.gente = E.turma.na('cantina').filter((f) => f.g.turma).length; o.soltou = T.usa('Soltar a bombinha'); if (N.caca) N.para(), N.fedor === null && (o.viuBomba = 1);
+      if (o.viuBomba) { N.bombas = 1; E.turma.gente.forEach((f) => { if (!f.g.turma && f.g.id !== 'neide') f.x = 0, f.z = -60; }); T.usa('Soltar a bombinha'); }
+      poe(0, -18 + 5); T.anda(5.5); o.fedor = T.falas.filter((f) => f.startsWith('FEDOR'))[0]; T.anda(6); o.sobrou = E.turma.na('cantina').filter((f) => f.g.turma && !f.emJogo).length; N.caca && N.acabaFuga(); T.anda(14); N.caca && N.acabaFuga(); T.anda(16); o.voltou = E.turma.na('cantina').filter((f) => f.g.turma).length; o.nuvem = N.fedor;
+      // --- sino e muro
+      N.viu.add('sino'); N.viu.add('muro'); T.hora(5, 8.6); T.anda(0.5); zera(); poe(-3.3, -5.8); o.sino = T.usa('Tocar o sino', 1.6); o.triim = T.falas.find((f) => f.startsWith('TRIIIM')); o.sinoCaca = N.caca?.suspeita; zera();
+      T.anda(21); poe(10.2, -60); N.nivel = 0; o.muro = T.usa('Pular o muro', 2.5); T.anda(0.2); if (N.caca) { N.para(); o.muro += ' visto'; T.usa('Pular o muro', 2.5); } o.fora = !E.planta;
+      // --- trote do armário e bolinha de papel, jogados pelos botões
+      N.viu.add('trote'); N.viu.add('bolinha'); T.hora(5, 12.02); T.entra(); N.rita.dia = g.clock.day; T.anda(3); zera(); E.turma.gente.forEach((f) => { if (!f.g.turma) f.x = 0, f.z = -60; }); poe(-12.9, -12.8); T.falas.length = 0; T.usa('Aprontar no armário', 1.6); o.abriuTrote = N.partida?.esporte;
+      const Q = N.partida?.jogo; const tela = E.daTarde.tela;
+      for (let i = 0; i < 1200 && N.partida; i++) { if (Q.fase === 'cadeado') { const w = 0.5 - 0.5 * Math.cos((Q.t + 0.02) * (2.1 + Q.numero * 0.6 + Q.c.nivel * 0.12)); if (w > Q.faixa[0] + 0.01 && w < Q.faixa[1] - 0.01) { tela.toca('a', true); tela.toca('a', false); } } T.anda(0.02, 0.02); }
+      o.trote = N.feitas.trote; o.roupa = E.turma.gente.get('tonhao').modelo?.outfit?.name; zera();
+      T.sai(); T.hora(1, 8.1); T.anda(0.2); T.entra(); zera(); o.senta = T.senta(E.salaDeAgora); T.anda(2); o.acoes = T.acaoSentado().map((a) => a.label); T.acaoSentado().find((a) => a.label.startsWith('Jogar'))?.run(); T.anda(0.1); o.abriuBolinha = N.partida?.esporte;
+      const B = N.partida?.jogo; for (let i = 0; i < 4000 && N.partida; i++) {
+        const [a, c] = B.faixa; const m = (a + c) / 2;
+        if (B.forca < 0 && !B.voo && !B.olhando && B.t > 1.6 && !B.para) tela.toca('a', true); else if (B.forca >= 0 && B.forca >= m - 0.02) tela.toca('a', false);
+        T.anda(0.02, 0.02);
+      }
+      o.bolinha = B?.acertos; o.sentado = E.lugar?.ala === E.salaDeAgora; o.umaVez = !T.acaoSentado().some((a) => a.label.startsWith('Jogar'));
+      return o;
+    });
+    console.log(JSON.stringify(r));
+    confere('a primeira fuga abre a explicação e depois corre', r.explica && r.correu);
+    confere('parado é pego, com bronca e pergunta', r.pegoEm < 6 && r.bronca === 'bronca' && r.pergunta && r.livre && r.osvaldoVolta, `${r.pegoEm.toFixed(1)} s`);
+    confere('segunda vez: detenção, dá para varrer tudo', r.castigo === 'castigo' && r.varreu === 12 && r.nivelDepois === 0 && r.dentro, `${r.varreu} de 12 em ${r.varreuEm} s`);
+    confere('terceira vez: suspenso, na rua até amanhã', r.suspenso && r.barrado && r.outroDia);
+    for (const q of ['armario', 'lata', 'cabine']) confere(`escapa escondendo (${q})`, r[q].escapou && r[q].esc === q && !r[q].cara, JSON.stringify(r[q]));
+    confere('entrar no armário na cara dele não adianta', r.naCara.cara && r.naCara.pego && !r.naCara.escapou, JSON.stringify(r.naCara));
+    confere('só correr em volta não é de graça', r.semEsconder.cansou, JSON.stringify(r.semEsconder));
+    confere('fora da sala: Seu Osvaldo vem e leva para a aula', r.foraDaSala === 'aula' && r.levado);
+    confere('banheiro feminino: avisa, dá tempo de sair, e quem fica foge', r.avisa && !r.cedo && r.saiu && r.feminino === 'feminino');
+    confere('bombinha esvazia a cantina e a turma volta', r.gente > 4 && !!r.fedor && r.sobrou < r.gente / 2 && r.voltou > r.gente / 3 && !r.nuvem, `${r.gente} → ${r.sobrou} → ${r.voltou} · ${r.fedor}`);
+    confere('sino fora de hora e muro', !!r.sino && !!r.triim && r.sinoCaca && !!r.muro && r.fora, r.triim);
+    confere('trote do armário pelos botões', r.abriuTrote === 'trote' && r.trote === 1 && r.roupa !== 'farinha', String(r.roupa));
+    confere('três bolinhas na aula, continua sentado, uma vez por aula', r.abriuBolinha === 'bolinha' && r.bolinha === 3 && r.sentado && r.umaVez, `${r.bolinha} acertos`);
+  }
+
+  if (parte === 'grupos') {
+    const r = await page.evaluate(() => {
+      const g = window.__game; const E = g.escola; const T = window.T; const N = E.encrenca; const P = g.player; const o = { brigas: [] };
+      T.hora(1, 12.05); Object.assign(E, { matriculado: true, aula: true, desde: g.clock.minutes, visto: g.clock.minutes }); T.entra();
+      for (const k of ['fuga', 'briga', 'bomba', 'trote', 'sino']) N.viu.add(k);
+      const poe = (x, z) => { P.standUp(); P.teleport(T.p.em(x, 0.97, z)); }; const tela = E.daTarde.tela;
+      const junto = (id) => { const f = E.turma.gente.get(id); poe(f.x + 0.5, f.z + 0.5); return f; };
+      /** Briga jogada por um robô: defende quando ele arma o golpe, bate depois e puxa a cueca. */
+      const briga = (nada) => {
+        const J = N.partida?.jogo; if (!J) return null; let t = 0; const tem = {};
+        for (let i = 0; i < 6000 && N.partida; i++, t += 0.05) {
+          if (!nada) {
+            const { eu } = J; const rv = J.rival; const d = eu.longe(rv); const arma = !!J.vem;
+            const vai = d > 1.15 ? [(rv.u - eu.u) / d, -(rv.w - eu.w) / d] : [0, 0]; J.c.move = () => ({ x: vai[0], y: vai[1] });
+            tela.toca('b', arma && !J.puxao); if (J.puxao) { tela.toca('a', false); if (i % 3 === 0) tela.toca('a', true); } else if (J.tonto > 0) { tela.toca('c', false); tela.toca('c', true); } else if (!arma) { tela.toca('a', false); if (i % 8 === 0) tela.toca('a', true); }
+          }
+          if (J.puxao) tem[J.puxao.meu ? 'dei' : 'levei'] = 1;
+          T.anda(0.05, 0.05);
+        }
+        const r = { t: Math.round(t), ganhou: J.ganhou, ...tem }; if (E.placar.aberto) { T.anda(1); E.placar.fecha(); } T.anda(0.3); return r;
+      };
+      // --- a Rita no almoço
+      const [ri, to] = ['rita', 'tonhao'].map((k) => E.turma.gente.get(k)); poe(0, -36);
+      T.ate(() => N.chamaNaCantina, 90); o.cena = !!N.chamaNaCantina; o.perto = Math.hypot(ri.x - to.x, ri.z - to.z); o.faixa = document.querySelector('.da-escola')?.textContent.includes('Rita');
+      T.anda(0.5); poe(ri.x, ri.z + 1.8); T.anda(0.3); o.abre = g.escolha.isOpen; o.opcoes = document.querySelectorAll('.escolha .row').length;
+      T.escolhe('Comigo é lá atrás'); T.anda(0.2); o.brigou = N.partida?.esporte; o.plateia = N.partida?.torcida.length; o.brigas.push(briga(false));
+      o.fala = document.querySelector('.escolha .panel-msg')?.textContent; T.escolhe('Porque tava errado'); o.rita = { ...N.rita }; o.amiga = E.amizade.rita; o.respeito = { ...N.respeito };
+      T.anda(25); o.naMesa = ['tonhao', 'fabinho'].map((k) => E.turma.gente.get(k).emJogo); o.umaPorDia = !N.chamaNaCantina;
+      // --- cinco dias de briga com o robô e uma sem fazer nada
+      const nivel = (n) => { N.brigas.ganhou = n; N.hoje.clear(); };
+      for (const n of [0, 2, 6]) { nivel(n); N.desafia(['diego']); T.anda(0.1); o.brigas.push(briga(false)); N.caca && N.acabaFuga(); }
+      nivel(0); N.desafia(['fabinho', 'tonhao']); T.anda(0.1); o.dupla = briga(false); N.caca && N.acabaFuga();
+      nivel(0); N.desafia(['diego']); T.anda(0.1); o.parado = briga(true); N.caca && N.acabaFuga(); N.nivel = 0;
+      // --- tarefas dos grupos
+      N.hoje.clear(); T.hora(2, 12.1); N.rita.dia = g.clock.day; T.anda(15); const c0 = g.wallet.cents ?? g.wallet.cash;
+      const chefe = (id, nome) => { const f = junto(id); f.rota = []; f.pedido = false; T.anda(0.1); const a = N.acoesCom(f)[0]; a?.run(); const ok = T.escolhe(nome); g.escolha.close(); return a?.label + (ok ? '' : ' SEM'); };
+      o.labels = [chefe('keila', 'Cole os quatro'), chefe('dudu', 'Acerte três bolinhas'), chefe('wesley', 'Treine um esporte'), chefe('patricia', 'Acerte tudo'), chefe('tonhao', 'Seja perseguido')];
+      T.hora(2, 12.4);
+      for (let i = 0; i < 4; i++) { const w = N.parede; if (!w) break; poe(w.x, w.z); o.colou = (o.colou ?? 0) + (T.usa('Colar o cartaz', 1.6) ? 1 : 0); }
+      o.cartazes = N.cartazes.filter((q) => N.colados.has(q.i)).length; const r0 = N.respeito.gremio; junto('keila'); N.acoesCom(E.turma.gente.get('keila'))[0].run(); o.gremio = [r0, N.respeito.gremio, N.tarefas.gremio.n]; g.escolha.close();
+      for (const [e, n] of [['bolinha', 1], ['treino', 1], ['aula3', 1], ['fuga', 1]]) for (let i = 0; i < n; i++) N.conta(e);
+      o.prontas = Object.values(N.tarefas).filter((t) => t.aceita && t.feito).length;
+      E.abreCaderneta(); document.querySelector('.cad-troca').click(); o.caderneta = document.querySelectorAll('.cad-grupos li').length; o.troca = getComputedStyle(document.querySelector('.cad-grupos')).display !== 'none'; E.caderneta.fecha();
+      // --- vantagens: grêmio alivia, estudiosos salvam uma resposta, Dudu dá bombinha
+      N.respeito.gremio = N.respeito.estudiosos = N.respeito.fundao = 50; o.cola = [N.cola3(1), N.cola3(1)];
+      // --- a Rita muda porque quer, na terceira conversa
+      N.rita.ajudas = 2; N.rita.cena = 2; N.salvou('conversa'); T.escolhe('Tá a tua cara'); o.nova = E.turma.gente.get('rita').g.look.solto; o.oculos = E.turma.gente.get('rita').g.oculos;
+      // --- guardar e voltar; e um jogo de antes desta parte
+      const d = JSON.parse(JSON.stringify(E.guarda())); const antes = JSON.stringify(d.encrenca); E.volta(d); o.igual = JSON.stringify(E.guarda().encrenca) === antes;
+      delete d.encrenca; E.volta(d); o.velho = N.nivel === 0 && N.bombas === 0 && Object.values(N.respeito).every((v) => !v) && !E.turma; T.entra(); T.anda(1); o.volta = !!E.turma && !E.turma.gente.get('rita').g.look.solto;
+      E.volta({ ...d, encrenca: { nivel: 'x', respeito: { valentoes: 1e9 }, tarefas: 3, viu: [1, {}], colados: ['a', 99], suspenso: null } }); o.torto = N.nivel === 0 && N.respeito.valentoes === 100;
+      return o;
+    });
+    console.log(JSON.stringify(r));
+    confere('Tonhão vai mexer com a Rita, a faixa avisa', r.cena && r.perto < 1.4 && r.faixa, r.perto.toFixed(2));
+    confere('quatro escolhas, e a briga abre com plateia', r.abre && r.opcoes === 4 && r.brigou === 'briga' && r.plateia >= 5);
+    confere('depois da briga a Rita conversa e o grêmio respeita', /Ninguém nunca/.test(r.fala ?? '') && r.rita.ajudas === 1 && r.amiga > 0 && r.respeito.gremio > 0 && r.umaPorDia);
+    confere('quem joga bem ganha com cuecão', r.brigas.filter((b) => b?.ganhou && b.dei).length >= 3, JSON.stringify(r.brigas));
+    confere('dois contra um: vence um, entra o outro', r.dupla && r.dupla.t > 10, JSON.stringify(r.dupla));
+    confere('parado leva o cuecão', r.parado.levei && r.parado.ganhou === false, JSON.stringify(r.parado));
+    confere('os cinco chefes dão tarefa', r.labels.every((l) => l && !/SEM|undefined/.test(l)), r.labels.join(' | '));
+    confere('cartazes na parede e respeito do grêmio', r.colou === 4 && r.cartazes === 4 && r.gremio[1] - r.gremio[0] >= 20 && r.gremio[2] === 1, r.gremio.join(','));
+    confere('as outras tarefas contam', r.prontas === 4);
+    confere('grupos na caderneta', r.caderneta === 5 && r.troca);
+    confere('grupo de estudo salva uma por dia', r.cola[0] === 2 && r.cola[1] === 1);
+    confere('a Rita muda do jeito dela, e o óculos fica', r.nova && r.oculos);
+    confere('guarda e volta igual; jogo antigo e dado torto abrem', r.igual && r.velho && r.volta && r.torto);
   }
 
   if (parte === 'clubes') {
@@ -289,6 +461,7 @@ P.update(DT, { move: () => ({ x: 0, y: 1, run: true }), justPressed: () => false
       o.passos = passos; o.aula = E.aula;
       o.notas = { mat: E.notas.matematica, his: E.notas.historia };
       o.fase = E.agora.fase;
+      E.encrenca.rita.dia = g.clock.day; // (a Rita no almoço tem o teste dela, 'grupos')
       T.anda(25); T.vai(-3.6, -36.2); T.anda(2);
       o.comendo = E.turma.na('cantina').length; o.pratos = E.turma.pratos.count;
       const fome = (g.needs.fome = 30);
@@ -334,7 +507,8 @@ P.update(DT, { move: () => ({ x: 0, y: 1, run: true }), justPressed: () => false
     const r = await page.evaluate(() => {
       const g = window.__game; const E = g.escola; const T = window.T; const o = {};
       const matri = () => { Object.assign(E, { matriculado: true, aula: true, desde: Math.ceil(g.clock.minutes), visto: Math.ceil(g.clock.minutes) }); E.viraODia(); };
-      T.hora(1, 8.42); matri(); T.entra(); T.anda(0.5);
+      // (o inspetor fica em paz: a fuga tem o teste dela, 'aprontar')
+      E.encrenca.viu.add('fuga'); T.hora(1, 8.42); matri(); T.entra(); E.encrenca.paz = 1e9; T.anda(0.5);
       T.senta('sala2'); T.ate(() => E.hoje[0], 10); o.tarde = E.hoje[0]; T.ate(() => E.lousa.aberta, 20); const m0 = g.clock.minutes; T.anda(5); o.parado = g.clock.minutes - m0; document.querySelector('.bancada-volta').click(); T.anda(0.2);
       T.hora(1, 8.7); T.anda(0.5); o.semDesde = E.notas.matematica.faltas;
       T.senta('sala1'); T.ate(() => E.hoje[1], 40); o.p1 = E.hoje[1];
@@ -349,8 +523,8 @@ P.update(DT, { move: () => ({ x: 0, y: 1, run: true }), justPressed: () => false
       T.hora(2, 13); T.anda(0.2); o.faltouRestoEMais6 = Object.values(E.notas).reduce((a, n) => a + n.faltas, 0) - antes;
       T.hora(6, 13); const f1 = Object.values(E.notas).reduce((a, n) => a + n.faltas, 0); T.anda(0.2); o.tresDias = Object.values(E.notas).reduce((a, n) => a + n.faltas, 0) - f1;
       T.hora(1, 5); const f2 = Object.values(E.notas).reduce((a, n) => a + n.faltas, 0); T.anda(0.2); o.fimDeSemana = Object.values(E.notas).reduce((a, n) => a + n.faltas, 0) - f2;
-      T.hora(1, 8.2); o.aviso = E.avisos()[0];
-      T.entra(); T.anda(0.3); T.vai(0, -8.6); T.falas.length = 0; const os = E.turma.gente.get('osvaldo'); T.hora(1, 8.3); T.anda(0.2); os.x = 1; os.z = -8.6; T.anda(0.3); o.osvaldo = T.falas.find((t) => t.includes('Cadê a aula'));
+      E.encrenca.paz = 0; T.hora(1, 8.2); o.aviso = E.avisos()[0];
+      T.entra(); T.anda(0.3); T.vai(0, -8.6); T.falas.length = 0; const os = E.turma.gente.get('osvaldo'); T.hora(1, 8.3); T.anda(0.2); os.x = 1; os.z = -8.6; T.anda(0.3); o.osvaldo = E.encrenca.caca?.motivo;
       o.dinheiro = g.wallet.cents;
       T.sai();
       E.volta({}); o.velho = !E.matriculado && E.dia === -1 && E.avisos().length === 0;
@@ -368,7 +542,7 @@ P.update(DT, { move: () => ({ x: 0, y: 1, run: true }), justPressed: () => false
     confere('três dias pulados', r.tresDias === 18, String(r.tresDias));
     confere('fim de semana não conta', r.fimDeSemana === 0, String(r.fimDeSemana));
     confere('aviso de aula na tela', !!r.aviso && r.aviso.grave, r.aviso?.texto);
-    confere('Seu Osvaldo encontra quem está fora da sala', !!r.osvaldo, r.osvaldo);
+    confere('Seu Osvaldo encontra quem está fora da sala', r.osvaldo === 'aula', r.osvaldo);
     confere('jogo salvo de antes da escola abre', r.velho);
     confere('dados estragados não quebram', r.estragado);
   }
@@ -422,7 +596,7 @@ P.update(DT, { move: () => ({ x: 0, y: 1, run: true }), justPressed: () => false
 
   if (parte === 'erros') {
     const falas = await page.evaluate(() => {
-      const g = window.__game; const T = window.T; T.hora(1, 12.5); T.entra(); T.anda(0.2); const poe = (x) => { g.player.teleport(T.p.em(x, 0.97, -27.4)); T.anda(0.2); }; poe(12);
+      const g = window.__game; const T = window.T; T.hora(1, 12.5); T.entra(); T.anda(0.2); const poe = (x) => { g.player.teleport(T.p.em(x, 0.97, -27.4)); T.anda(x < 13 ? 1 : 0.2); }; poe(12);
       const o = []; for (const x of [16, 17, 12, 16]) { T.falas.length = 0; poe(x); o.push(T.falas.join()); }
       return o;
     });

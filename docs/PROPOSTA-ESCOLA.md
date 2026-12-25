@@ -49,9 +49,9 @@ Sugestão mantida: trabalho depois das 16h e no sábado; trabalhar no horário d
 
 ## Entregas
 1. Escola por dentro, horário, sino, chamada, almoço e gente. **Pronta: "gostei no geral", com correções já feitas (abaixo).**
-2. As aulas da manhã. **Pronta, esperando aprovação.**
-3. Esportes e clubes.
-4. Aprontar, fugir, brigas de escola e grupos.
+2. As aulas da manhã. **Aprovada.**
+3. Esportes e clubes. **Aprovada.**
+4. Aprontar, fugir, brigas de escola e grupos. **Pronta, esperando aprovação.**
    - Pedido depois da entrega 1: se for **visto entrando no banheiro feminino**, chama suspeita; ele tem que **fugir e se esconder**. As lixeiras e caçambas do pátio de trás já estão no lugar para servir de esconderijo. Por enquanto só leva bronca. Lá dentro só há pias e cabines fechadas; a graça é a fuga.
 5. Relacionamentos e missões, do primeiro dia à formatura.
    - Pedido depois da entrega 1: **história mais funda**. Cada personagem com passado, motivo e escolhas; cenas no ônibus, no pátio antes da aula e no pátio de trás.
@@ -103,3 +103,19 @@ Sugestão mantida: trabalho depois das 16h e no sábado; trabalhar no horário d
 - **Lívia** treina no esporte que o jogador escolher para o time, e **Beatriz** vai para o clube escolhido. Cada uma tem três conversas com resposta (no 1º, 3º e 6º treino juntos) e a história dela muda conforme a atividade: Lívia quer a bolsa de estudo e o pai quer ela na loja; Beatriz veio de Quixadá e guarda um projeto que não mostrou a ninguém. O namoro é da entrega 5.
 
 Os jogos estão em `src/escola/esportes/`, as lições dos clubes em `clubes.ts`, as conversas em `lacos.ts` e a tarde inteira em `Tarde.ts`.
+
+## Entrega 4: como ficou
+
+Tudo que é novo abre uma explicação com desenho na primeira vez. O relógio para durante as cenas.
+
+- **Encrenca**: a barra vai de 0 a 3 e aparece como "!" na faixa. Quem apronta à vista do inspetor ou do professor é perseguido.
+- **Fuga**: tem fôlego e a barra "Sumindo", e a seta aponta o esconderijo mais perto. Precisa sair da vista antes de entrar; na cara deles não adianta.
+- **Esconderijos**: 6 lixeiras, 3 caçambas, 6 armários e 2 cabines do banheiro masculino.
+- **Se pegarem**: na primeira vez, bronca; na segunda, detenção (varrer 12 montes de folhas); na terceira, suspensão até o dia seguinte. A resposta escolhida muda o castigo.
+- **Traquinagens**: bolinha de papel na aula, bombinha de fedor na lixeira, farinha no armário do Tonhão, sino fora de hora, pular o muro dos fundos e matar aula.
+- **Banheiro feminino**: uma voz avisa, há 3 segundos para sair, e quem fica é perseguido. Só há pias e cabines fechadas.
+- **Briga**: só no pátio de trás, sem arma e sem sangue. Defender quando ele levanta o braço, bater na vez certa e, com ele tonto, puxar o cuecão. Quem perde leva.
+- **A Rita no almoço**: o Tonhão mexe com ela e há quatro jeitos de reagir, um deles sem briga. São três conversas, e a mudança de visual é ideia dela. O namoro é da entrega 5.
+- **Cinco grupos**, cada um com chefe, três tarefas pagas e uma vantagem (respeito 40): Valentões (Tonhão), Atletas (Wesley), Turma do Fundão (Dudu), Estudiosos (Patrícia) e Grêmio (Keila). O respeito aparece na caderneta, em "Grupos da escola".
+
+O código está em `src/escola/Encrenca.ts`, com as cenas e os grupos em `src/escola/encrenca/`.
