@@ -470,7 +470,12 @@ export class Policia {
     if (nivel && !eu.some && emServico.length < VIATURAS_POR_NIVEL[nivel] && this.chamaEm <= 0) {
       const calma = this.viaturas.find((v) => v.embora);
       if (calma) calma.embora = false;
-      else this.manda(alvo, emServico.length ? 110 : 80);
+      else {
+        // quem foge de carro é cercado: a viatura sai de uma rua mais à frente
+        const c = eu.dirige;
+        const f = c && Math.hypot(alvo.x - eu.x, alvo.z - eu.z) < 60 ? c.speed * 6 : 0;
+        this.manda(f ? { x: alvo.x + Math.sin(c!.heading) * f, y: alvo.y, z: alvo.z + Math.cos(c!.heading) * f } : alvo, emServico.length ? 110 : 80);
+      }
       this.chamaEm = emServico.length ? 5 : 1.2;
     }
     if (!nivel) {
@@ -495,13 +500,17 @@ export class Policia {
         continue;
       }
       // ficou para trás: outra chega por outro lado
-      if (!v.embora && !v.fora.length && longe > 260 && transito.escondido(v.x, v.z)) {
+      if (!v.embora && !v.fora.length && (longe > 260 || (longe > 150 && vEu > 6) || (longe > 70 && v.parada > 5)) && transito.escondido(v.x, v.z)) {
         this.solta(v);
         this.chamaEm = 1;
         continue;
       }
       if (v.desceu && !v.fora.length && (v.embora || v.longe(alvo) > 22 || (eu.dirige && vEu > 5))) v.desceu = false;
-      v.anda(dt, v.embora ? this.praLonge(v) : this.visto ? eu : this.ondeProcura(v, ultimo, dt), this.visto ? vEu : 0, nivel);
+      // sabe onde ele está: corta caminho para onde ele vai passar
+      const sabe = this.visto || Math.hypot(ultimo.x - eu.x, ultimo.z - eu.z) < 4;
+      const f = sabe && eu.dirige && vEu > 5 && longe > 35 ? eu.dirige.speed * Math.min(4, longe / 22) : 0;
+      const frente = f ? { x: eu.x + Math.sin(eu.dirige!.heading) * f, y: eu.y, z: eu.z + Math.cos(eu.dirige!.heading) * f } : eu;
+      v.anda(dt, v.embora ? this.praLonge(v) : sabe ? frente : this.ondeProcura(v, ultimo, dt), sabe ? vEu : 0, nivel);
       // perto e parado: descem
       // (a rua travada: vão a pé mesmo de mais longe)
       const perto = this.visto && vEu < 2.5 && v.v < 3 && longe < (v.parada > 1.6 ? 34 : eu.dirige ? 9.5 : 13);

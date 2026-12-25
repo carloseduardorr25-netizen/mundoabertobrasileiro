@@ -194,6 +194,8 @@ const PARTES = {
     await anda(40, () => {
       if (C.rendido || C.preso) return true;
       s += 13 / 30;
+      // (PASSOS=1: onde anda cada viatura)
+      if (Math.round(s * 30) % 780 < 13) console.log('PASSO', Math.round(s / 13), C.visto, P.viaturas.map((w) => `${Math.round(w.longe(v.position))}m ${w.v.toFixed(0)} ${w.parada.toFixed(0)}${w.embora ? ' embora' : ''}`).join(' | '));
       while (k < c.pts.length - 2 && c.l[k + 1] < s) k++;
       if (k >= c.pts.length - 2) return true;
       const [p, q] = [c.pts[k], c.pts[k + 1]], f = Math.min(1, (s - c.l[k]) / (c.l[k + 1] - c.l[k]));

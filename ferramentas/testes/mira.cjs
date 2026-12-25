@@ -45,6 +45,7 @@ const { chromium } = require('playwright');
       const r = await E(async (i) => {
         const g = window.__game, it = g.ix.list[i], V = g.player.position.constructor;
         if (g.player.anchor) g.player.standUp();
+        if (/motorista/i.test(it.name)) return { fora: true }; // (anda junto com o trânsito: ver crime.cjs)
         if (it.actions().length === 0 && !/Fusquete|Cinquentinha|Magrela|Motor|Porta-malas|Bicicleta|Pedalinho|Barquinho|Lancha|Jet ski|Helicóptero/i.test(it.name)) return { fora: true };
         const raio = it.radius ?? 1.3, tentou = [];
         g.city.prime(it.pos.x, it.pos.z);

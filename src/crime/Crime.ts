@@ -66,6 +66,8 @@ export class Crime {
   visto = false;
   /** Há quantos segundos ninguém o vê. */
   sumido = 0;
+  /** No começo o povo aponta para onde ele foi (s): a polícia ainda acha quem já saiu dali. */
+  private apontam = 0;
   private ultimo = new THREE.Vector3();
   private denuncias: Denuncia[] = [];
   private fugindo = 0;
@@ -232,6 +234,7 @@ export class Crime {
     this.policia.apressa();
     const { hud, audio, player } = this.ctx;
     audio.oneShot('apito', player.position);
+    if (!antes) this.apontam = 14;
     if (!antes) hud.toast(this.ensinou ? 'A polícia está atrás de você!' : 'A polícia está atrás de você! Os pontos azuis no mapa são as viaturas. Saia da vista delas e espere as estrelas apagarem.', this.ensinou ? 3 : 8);
     this.ensinou = true;
   }
@@ -503,7 +506,7 @@ export class Crime {
     this.visto = visto;
     if (visto) {
       this.ultimo.set(eu.x, eu.y, eu.z);
-      this.sumido = 0;
+      this.sumido = this.apontam = 0;
       this.barraEm = clock.minutes + 4;
       // quanto mais tempo foge na cara deles, mais gente vem (até três estrelas)
       this.fugindo += dt;
@@ -514,7 +517,8 @@ export class Crime {
         this.bateuEm = performance.now();
         this.sobe(this.nivel + 1);
       }
-    } else this.despista(dt);
+    } else if ((this.apontam -= dt) > 0) this.ultimo.set(eu.x, eu.y, eu.z);
+    else this.despista(dt);
     if (pegou && !this.rendido && (!ctx.player.anchor || m.garage.driving)) this.prende();
   }
 
