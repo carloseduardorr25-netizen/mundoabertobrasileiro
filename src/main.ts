@@ -486,7 +486,7 @@ async function start(): Promise<void> {
   });
 
   crime = new Crime(ctx, {
-    city, garage, transito: traffic, rotas: entregas.rotas, celular: touch, moradores, servicos: servicos.lista, interiores,
+    city, garage, transito: traffic, rotas: entregas.rotas, cinema: mundoDaRua.cinema, camera, celular: touch, moradores, servicos: servicos.lista, interiores,
     ocupado: () => !!onibus.carona || !!escolar.dentro || postos.filmando || oficinas.filmando || job.onDuty || mercado.trabalhando || entregas.trabalhando || cozinha.trabalhando || oficios.trabalhando,
     pulou: () => (lastNeedMin = clock.minutes),
   });
@@ -858,12 +858,14 @@ async function start(): Promise<void> {
     } else if (now - pausouEm > 400 && (input.justPressed('Escape') || (input.justPressed('Enter') && document.activeElement === document.body))) menu.confirma();
     const dt = parado ? 0 : real;
     // (numa cena de cinema os botões e o andar não valem)
-    input.mudo = postos.filmando || oficinas.filmando || mercado.escolhendo || entregas.escolhendo || cozinha.escolhendo || oficios.escolhendo || escola.escolhendo || crime!.escolhendo;
+    input.mudo = postos.filmando || oficinas.filmando || crime!.filmando || mercado.escolhendo || entregas.escolhendo || cozinha.escolhendo || oficios.escolhendo || escola.escolhendo || crime!.escolhendo;
 
     // ações (E / R ou botões de toque)
     // (com o painel de compra aberto o jogo não anda)
     if (parado) {
       // nada: o menu está aberto
+    } else if (crime!.filmando) {
+      if (['Space', 'Enter', 'Escape', 'KeyE'].some((k) => input.apertou(k))) crime!.pulaCena();
     } else if (!anyPanel()) {
       if (input.justPressed('KeyE') || (mirando && input.justPressed('Mouse0'))) ix.trigger(0);
       else if (input.justPressed('KeyR') || (mirando && input.justPressed('Mouse2'))) ix.trigger(1);
@@ -925,7 +927,7 @@ async function start(): Promise<void> {
     ix.update(dt, player.feet(), player.facing, mirando ? { de: camera.position, dir: camera.getWorldDirection(new THREE.Vector3()) } : null);
     const alvo = player.cameraTarget();
     cam.update(real, input, drv ? drv.miraDaCamera(alvo.clone(), real) : alvo);
-    if ([postos, oficinas].some((q) => q.camera(dt) && !q.filmando)) cam.snap();
+    if ([postos, oficinas, crime!].some((q) => q.camera(dt) && !q.filmando)) cam.snap();
     if (mercado.camera(camera) && !mercado.escolhendo) cam.snap();
     if (escola.camera(camera, dt)) cam.snap();
     city.mostra(alvo, !drv ? 1.3 : drv.kind === 'car' ? 2.4 : drv.kind === 'heli' ? 3 : 1.6);

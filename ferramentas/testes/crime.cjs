@@ -38,7 +38,7 @@ const PARTES = {
       if (nome === 'viatura') {
         confere(C.nivel >= 3 && v.driven, 'roubar a viatura dá 3 estrelas', [C.nivel, v.driven]);
         await anda(2);
-        confere(P.oficiais.length + (C.rendido || C.preso ? 1 : 0) > 0, 'o policial tirado do carro vai atrás', P.oficiais.length);
+        confere(P.oficiais.length + (C.cena || C.preso ? 1 : 0) > 0, 'o policial tirado do carro vai atrás', P.oficiais.length);
       } else if (reacao === 'briga') {
         confere(!v.driven && !g.player.anchor && v.portaAberta > 0.8, `${nome}: quem briga faz descer, com a porta aberta`, [v.driven, v.portaAberta]);
         await anda(1.2);
@@ -157,14 +157,14 @@ const PARTES = {
           antes.set(v, [v.x, v.z]);
           if (Math.abs(v.y - g.cityData.heightAt(v.x, v.z)) > 0.9) pulo++;
         }
-        if (C.rendido || C.preso) { preso = t; return true; }
+        if (C.cena || C.preso) { preso = t; return true; }
         // (sumiu da vista: aqui interessa ela chegar)
         C.sumido = Math.min(C.sumido, 5);
       });
       confere(preso > 0, `${nome}: a polícia chegou e prendeu`, [P.viaturas.map((v) => [Math.round(v.longe(g.player.position)), v.v, v.desceu]), P.oficiais.length]);
       confere(!pulo, `${nome}: viatura sem dar pulo`, pulo);
       r[nome] = Math.round(preso);
-      for (let k = 0; k < 80 && !g.servicos.interiores.dentro; k++) { await espera(100); await anda(0.1); }
+      for (let k = 0; k < 120 && !g.servicos.interiores.dentro; k++) { await espera(40); await anda(0.25); }
       await anda(0.5);
       confere(C.preso > 0 && g.servicos.interiores.dentro, `${nome}: foi para a cela`);
       C.preso = 0;
@@ -192,7 +192,7 @@ const PARTES = {
     const c = rot.entre(a, rot.perto(1450, 900), null);
     let s = 0, k = 0, maxV = 0, perto = 1e9, parou = 0, dentro = 0;
     await anda(40, () => {
-      if (C.rendido || C.preso) return true;
+      if (C.cena || C.preso) return true;
       s += 13 / 30;
       // (PASSOS=1: onde anda cada viatura)
       if (Math.round(s * 30) % 780 < 13) console.log('PASSO', Math.round(s / 13), C.visto, P.viaturas.map((w) => `${Math.round(w.longe(v.position))}m ${w.v.toFixed(0)} ${w.parada.toFixed(0)}${w.embora ? ' embora' : ''}`).join(' | '));
@@ -208,7 +208,7 @@ const PARTES = {
     });
     r.perseguido = { viaturas: maxV, perto: +perto.toFixed(1), segundosNaCola: Math.round(dentro / 30), nivel: C.nivel, preso: !!C.preso };
     confere(maxV >= 2 && maxV <= 4 && perto < 20 && parou > 100, 'as viaturas perseguem o carro', r.perseguido);
-    confere(!C.preso && !C.rendido, 'correndo, não é pego');
+    confere(!C.preso && !C.cena, 'correndo, não é pego');
     v.speed = 0; v.leave();
     }
     if (parte === 'carro') return r;
@@ -269,13 +269,59 @@ const PARTES = {
     confere(C.semFiado.length > 0 && C.semEmprego.length > 0, 'com fama ruim: sem fiado e sem emprego');
     // o carro roubado é apreendido
     await espera(1500);
+    // (o clique do teste é mais rápido do que o de gente: soltar o mouse pausou o jogo)
+    const volta = () => document.body.classList.contains('parado') && g.menu.confirma();
+    volta();
     vai(579, -60);
     const v = R.nasce('fusca', '#c9b88f', g.player.position.clone(), 0, true);
     v.enter();
     C.nivel = 1;
     C.prende();
-    await espera(2400); await anda(0.3);
+    confere(C.filmando && C.preso === 1 && !g.escolha.isOpen && !C.lendo, 'a cena da prisão começa, e já está preso', [C.preso, g.escolha.isOpen, C.lendo]);
+    const etapas = new Set();
+    let sozinho = 0, junto = null, porta = 0;
+    for (let k = 0; k < 900 && C.filmando; k++) {
+      await anda(0.034);
+      const q = C.cena;
+      if (!q) break;
+      etapas.add(q.etapa);
+      if (q.etapa === 'leva' || q.etapa === 'entra') porta = Math.max(porta, q.tampa);
+      if (q.etapa === 'fecha') junto = q.pes().distanceTo(q.grupo.position);
+      if (!g.input.mudo) sozinho++;
+      if (q.etapa === 'escuro') await espera(40);
+    }
+    confere([...etapas].join() === 'rende,algema,leva,entra,fecha,parte,escuro,cela', 'mãos para cima, algema, viatura, escuro e cela', [...etapas]);
+    confere(porta === 1 && junto < 2, 'vai no porta-malas da viatura', [porta, junto]);
+    confere(sozinho < 3, 'na cena os botões não mexem em nada', sozinho);
+    confere(I.dentro && !g.player.anchor && !document.body.classList.contains('no-cinema') && g.scene.children.every((o) => o.name !== 'viatura da prisão'), 'acaba solto dentro da cela, sem sobrar nada na rua');
     confere(C.preso === 1 && !g.garage.list.includes(v) && !C.roubados.size, 'o carro roubado foi apreendido', [C.preso, C.roubados.size]);
+    // a cela: gente presa, com quem dá para falar, e banco para sentar
+    g.escolha.close(); C.menuEm = 0;
+    const p = I.dentro, { W, D } = p.o;
+    const poe = async (x, z, f) => { g.player.teleport(p.em(x, 0.9, z)); g.player.facing = f; await anda(0.4); };
+    await poe(W / 2 - 0.8, -D + 1.2, Math.PI);
+    const diz = () => document.querySelector('.hud-toast').textContent;
+    confere(g.ix.current && g.ix.current.name === 'Preso', 'dá para falar com quem está preso', g.ix.current && g.ix.current.name);
+    const falas = new Set();
+    for (let k = 0; k < 7; k++) { p.cena.itens.find((i) => i.name === 'Preso').actions()[0].run(); falas.add(diz()); }
+    confere(falas.size === 7, 'e ele tem o que contar', [...falas]);
+    confere(p.pessoas.filter((q) => q.modelo && q.modelo.group.visible && Math.abs(q.o.pos.z - p.em(0, 0, -D + 0.3).z) < 0.1).length === 1, 'sempre uma pessoa só no banco');
+    for (const b of p.cena.itens.filter((i) => i.name === 'Banco da cela')) {
+      await poe(W / 2 - 2.0, -D + 1.6, Math.PI);
+      b.actions()[0].run(); await anda(0.5);
+      confere(g.player.anchor && g.player.anchor.kind === 'sit', 'senta no banco da cela');
+      tecla('KeyW', true); await anda(0.4); tecla('KeyW', false);
+      const q = g.player.position;
+      confere(!g.player.anchor && Math.abs(q.x - p.em(W / 2 - 1.5, 0, 0).x) < 1.5 && q.z < p.em(0, 0, -D + 2.8).z, 'levanta e continua dentro da cela', [q.x, q.z]);
+    }
+    // de novo, pulando a cena em vários pontos
+    for (const t of [0.3, 5, 9.3]) {
+      C.preso = 0; I.volta(); await espera(2300); volta(); vai(579, -60); await anda(0.2);
+      C.nivel = 2; C.prende(); await anda(t);
+      C.pulaCena(); await anda(0.3);
+      confere(!C.filmando && I.dentro && C.preso === 2 && !g.player.anchor && g.garage.list, `pula a cena aos ${t} s e já está na cela`, [C.filmando, C.preso]);
+    }
+    g.escolha.close();
     C.preso = 0; I.volta();
     return { fianca: f };
   },
@@ -320,6 +366,16 @@ const PARTES = {
     g.salvo.aplica(q);
     await anda(0.5);
     confere(C.preso === 2 && g.servicos.interiores.dentro, 'quem salvou preso continua preso', C.preso);
+    // salvou no meio da cena da prisão: abre já na cela, sem a cena
+    C.preso = 0; g.escolha.close(); g.servicos.interiores.volta();
+    await espera(2300);
+    vai(579, -60);
+    C.nivel = 3; C.prende();
+    await anda(5);
+    const meio = g.salvo.foto();
+    g.salvo.aplica(meio);
+    await anda(0.5);
+    confere(C.preso === 3 && !C.filmando && g.servicos.interiores.dentro && !document.body.classList.contains('no-cinema'), 'salvo no meio da cena: abre na cela', [C.preso, C.filmando]);
     // jogo antigo, sem a parte do crime
     delete q.partes.crime; delete q.partes.roubados;
     g.salvo.aplica(q);

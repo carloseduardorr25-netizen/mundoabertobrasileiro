@@ -30,7 +30,7 @@ export class Atleta {
   gesto: Gesto = '';
   gt = 0;
   /** Posição de espera: jogo de bola, guarda de luta, bola nas mãos, nado... */
-  base: 'pronto' | 'guarda' | 'bola' | 'bate' | 'nada' | 'mergulha' | 'boia' | 'senta' | 'parado' | 'tonto' | 'puxa' | 'pendura' | 'aponta' | 'mexe' | 'carteira' | 'agachado' | 'fala' | 'cruza' | 'cabisbaixo' | 'maos' | 'abraca' | 'le' | 'banco' | 'rende' = 'pronto';
+  base: 'pronto' | 'guarda' | 'bola' | 'bate' | 'nada' | 'mergulha' | 'boia' | 'senta' | 'parado' | 'tonto' | 'puxa' | 'pendura' | 'aponta' | 'mexe' | 'carteira' | 'agachado' | 'fala' | 'cruza' | 'cabisbaixo' | 'maos' | 'abraca' | 'le' | 'banco' | 'rende' | 'algemado' | 'conduz' | 'bau' = 'pronto';
   inclina = 0;
   /** Altura de onde pisa (bloco de saída, água, arquibancada). */
   chao = 0;
@@ -156,10 +156,29 @@ export class Atleta {
         // mãos para cima, tremendo (parado ou andando de costas)
         const f = Math.sin(t * 17) * 0.03;
         bracos(-2.5 + f, -2.5 - f, -0.75);
-        m.armL.rotation.z = 0.35;
-        m.armR.rotation.z = -0.35;
+        m.armL.rotation.z = -0.22;
+        m.armR.rotation.z = 0.22;
         if (!correndo) pernas(-0.1, 0.22, -0.1, 0.22);
         m.head.rotation.x = 0.12;
+      }
+      if (!g && (this.base === 'algemado' || this.base === 'bau')) {
+        // pulsos presos nas costas, cabeça baixa
+        bracos(0.62, 0.62, -0.5);
+        m.armL.rotation.set(0.62, 0.55, -0.12);
+        m.armR.rotation.set(0.62, -0.55, 0.12);
+        m.head.rotation.x = 0.3;
+        if (this.base === 'bau') {
+          // sentado no fundo do porta-malas, de joelhos encolhidos
+          pernas(-2.6, 2.65, -2.5, 2.6);
+          m.spine.rotation.x = 0.18;
+        }
+      }
+      if (!g && this.base === 'conduz') {
+        // uma mão no ombro e a outra no braço de quem ele leva
+        m.armR.rotation.set(-1.35, 0, 0.05);
+        m.elbowR.rotation.x = -0.15;
+        m.armL.rotation.set(-0.75, 0, -0.1);
+        m.elbowL.rotation.x = -0.7;
       }
       if (!g && !correndo) {
         if (this.base === 'pronto') {

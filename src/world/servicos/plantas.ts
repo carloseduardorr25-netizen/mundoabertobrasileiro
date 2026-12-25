@@ -3,7 +3,7 @@ import type { Action } from '../../interaction/Interaction';
 import { armario } from '../../economy/Armario';
 import type { Household } from '../../economy/Household';
 import { brl } from '../../economy/Wallet';
-import { CALCADOS, ROUPAS_DA_LOJA } from '../../player/CharacterModel';
+import { CALCADOS, ROUPAS_DA_LOJA, type Look } from '../../player/CharacterModel';
 import { inteiro, type Dados } from '../../core/Salvo';
 import lojas from '../../data/lojas.json';
 import { greeting } from '../Bodega';
@@ -917,6 +917,122 @@ const saude = (grande: boolean): Tipo => ({
   },
 });
 
+/** Quem está preso na cela hoje (muda com o dia), e o que conta para quem puxa conversa. */
+const PRESOS: { nome: string; look: Look; falas: string[]; preso: string[] }[] = [
+  {
+    nome: 'Seu Nonato',
+    look: { skin: '#a06a44', hair: '#9a9690', idosa: true, mustache: true, belly: true, outfit: { name: 'preso', shirt: '#e8dcc0', stripe: '#b9a888', shorts: '#5a4a3a', cap: null, estampa: 'botoes', sandal: '#3b2616', calca: true } },
+    preso: ['Senta aí, criatura. Esse banco é duro, mas é o que tem.', 'Primeira vez? Paga a fiança se puder. Se não, cumpre a pena e sai de ficha limpa.'],
+    falas: [
+      'Me pegaram com quarenta CD pirata na mala. Quarenta! E nem era tudo forró.',
+      'Aqui o ventilador só vira pro lado de lá. Repara.',
+      'Se a polícia te perder de vista um tempinho, ela desiste. Eu é que não corro mais.',
+      'A doutora Salete limpa qualquer ficha. O bolso ela limpa também.',
+      'Minha mulher disse que vem me buscar. Disse isso na terça.',
+    ],
+  },
+  {
+    nome: 'Biu Galinha',
+    look: { skin: '#6b4430', hair: '#1a1410', outfit: { name: 'preso', shirt: '#2f8f3a', stripe: '#f2c12e', shorts: '#3a3a3a', cap: null, estampa: 'listras', sandal: '#2c63b8' } },
+    preso: ['Opa, companhia nova! O que foi que tu aprontou?', 'Esse canto do banco aqui é meu, visse? O resto é teu.'],
+    falas: [
+      'Eu não roubei galinha nenhuma. Ela é que veio atrás de mim.',
+      'O café daqui é frio, mas é de graça.',
+      'Carro velho o vidro quebra fácil. Carro novo faz é barulho e chama a rua toda. Foi um amigo que me contou.',
+      'Pintou o carro de outra cor, ninguém reconhece mais. Também foi esse amigo.',
+      'O escrivão digita com dois dedos. Meu processo tá na página dois desde ontem.',
+    ],
+  },
+  {
+    nome: 'Tonho Pardal',
+    look: { skin: '#b07a52', hair: '#0f0c0a', outfit: { name: 'preso', shirt: '#c62828', stripe: '#f4efe2', shorts: '#1f2f55', cap: null, estampa: 'regata', sandal: '#1d1d1d' } },
+    preso: ['Ih, te pegaram também? Bem-vindo ao hotel.', 'Dorme de barriga pra cima, que esse banco acaba com a coluna.'],
+    falas: [
+      'Peguei uma moto emprestada. Só esqueci de avisar o dono.',
+      'Correr a pé pelos becos é melhor que de carro. Viatura não passa em beco.',
+      'Já contei as barras da grade umas cem vezes. Nunca dá o mesmo número.',
+      'Quando eu sair vou arrumar serviço. Dizem que o mercado tá chamando.',
+      'Lá no morro tem gente que resolve tudo. Mas isso é conversa pra outro dia.',
+    ],
+  },
+];
+
+/** A cela da delegacia: grade na frente e do lado livre, portão, banco de cimento e alguém sempre preso. */
+function cela(p: Planta): void {
+  const { m } = p;
+  const { W, D } = p.o;
+  const FERRO = '#2a2d33';
+  const [x0, x1, z0, z1] = [W / 2 - 2.95, W / 2, -D, -D + 2.75];
+  // (o portão fica do lado da grade lateral)
+  const [g0, g1] = [x0 + 0.3, x0 + 1.2];
+  const barra = (x: number, z: number, y0 = 0, y1 = 3.2) => p.poe(x, z, 0, () => m.cano([[0, y0, 0], [0, y1, 0]], 0.014, FERRO, 5));
+  const deitada = (xa: number, xb: number, za: number, zb: number, y: number) => p.poe((xa + xb) / 2, (za + zb) / 2, 0, () => m.bloco([Math.max(0.035, xb - xa), 0.05, Math.max(0.035, zb - za)], [0, y, 0], FERRO));
+  m.mat('liso', 0, { brilho: 0.35 });
+  for (let x = x0; x < x1 - 0.05; x += 0.15) if (x < g0 - 0.02 || x > g1 + 0.02) barra(x, z1);
+  for (let x = g0 + 0.06; x < g1; x += 0.15) barra(x, z1, 2.12);
+  for (let z = z1 - 0.15; z > z0 + 0.05; z -= 0.15) barra(x0, z);
+  for (const y of [0.08, 1.1]) {
+    deitada(x0, g0, z1, z1, y);
+    deitada(g1, x1, z1, z1, y);
+    deitada(x0, x0, z0, z1, y);
+  }
+  deitada(x0, x1, z1, z1, 2.1);
+  deitada(x0, x0, z0, z1, 2.1);
+  for (const x of [x0, g0, g1]) p.poe(x, z1, 0, () => m.bloco([0.05, 3.2, 0.05], [0, 0, 0], FERRO));
+  p.solido(x1 - x0, 3, 0.1, (x0 + x1) / 2, z1);
+  p.solido(0.1, 3, z1 - z0, x0, (z0 + z1) / 2);
+  // o portão gira na dobradiça de fora
+  const larg = g1 - g0;
+  const dobra = p.em(g0, 0, z1);
+  const folha = p.sala.movel([dobra.x, dobra.y, dobra.z], (t) => {
+    t.mat('liso', 0, { brilho: 0.35 });
+    const X = (x: number) => p.e * x;
+    for (let x = 0.12; x < larg - 0.06; x += 0.15) t.cano([[X(x), 0.1, 0], [X(x), 2.06, 0]], 0.014, FERRO, 5);
+    for (const x of [0.04, larg - 0.04]) t.bloco([0.04, 2.0, 0.04], [X(x), 0.07, 0], FERRO);
+    for (const y of [0.07, 1.04, 2.03]) t.bloco([larg - 0.06, 0.045, 0.035], [X(larg / 2), y, 0], FERRO);
+    t.bloco([0.16, 0.2, 0.06], [X(larg - 0.13), 0.96, 0], '#4a4e55');
+    t.bloco([0.03, 0.05, 0.075], [X(larg - 0.12), 1.03, 0], '#c9a227');
+  });
+  p.raiz.add(folha);
+  p.portao = (k) => void (folha.rotation.y = -p.e * k * 1.45);
+  // banco de cimento na parede do fundo, com lugar para sentar
+  m.mat('tinta');
+  const [b0, b1] = [x0 + 0.12, x1];
+  p.poe((b0 + b1) / 2, z0 + 0.27, 0, () => {
+    m.bloco([b1 - b0, 0.09, 0.54], [0, 0.37, 0], '#b3b0a6');
+    for (const x of [-1.1, 0, 1.1]) m.bloco([0.16, 0.37, 0.44], [x, 0, -0.03], '#9c998f');
+  });
+  p.solido(b1 - b0, 0.46, 0.5, (b0 + b1) / 2, z0 + 0.25);
+  // os dias contados na parede
+  m.mat('liso');
+  p.poe(x1 - 0.012, z0 + 1.15, 0, () => {
+    for (let g = 0; g < 4; g++) {
+      for (let i = 0; i < 4; i++) m.bloco([0.006, 0.12, 0.008], [0, 1.35 - (g >> 1) * 0.2, (g & 1) * 0.24 + i * 0.035], '#23262b', { tapa: false });
+      m.em(0, 1.41 - (g >> 1) * 0.2, (g & 1) * 0.24 + 0.053, 0, () => m.cano([[0, -0.045, -0.075], [0, 0.045, 0.075]], 0.005, '#23262b', 4));
+    }
+  });
+
+  // quem está preso
+  const px = x1 - 0.5;
+  const hoje = () => PRESOS[p.ctx.clock.day % PRESOS.length];
+  PRESOS.forEach((q) => p.pessoa(() => q.look, px, z0 + 0.3, 0, 'sentado', 0.46, () => hoje() === q));
+  let [n, visto] = [0, 0];
+  const conversa = (): Action => ({
+    label: `Falar com ${hoje().nome}`,
+    run: () => {
+      const q = hoje();
+      const junto = !!p.ctx.crime?.preso;
+      // (preso junto, primeiro ele recebe quem chegou)
+      const fala = junto && visto < q.preso.length ? q.preso[visto++] : q.falas[n++ % q.falas.length];
+      p.ctx.hud.toast(`${q.nome}: "${fala}"`, 5);
+      p.ctx.needs?.add('diversao', 2);
+    },
+  });
+  p.ponto('Preso', px, 1.0, z0 + 0.45, 1.5, () => [conversa()]);
+  p.ponto('Grade da cela', px - 0.7, 1.1, z1 + 0.15, 1.3, () => (p.ctx.crime?.preso ? [] : [conversa()]));
+  for (const x of [x0 + 0.65, x0 + 1.45]) p.assento('Banco da cela', x, 0.46, z0 + 0.3, 0, () => [conversa()]);
+}
+
 const delegacia: Tipo = {
   medida: () => ({ W: 9, D: 8.6, H: 3.2, piso: ['granilite', '#c9c4b8'], paredes: [{ ate: 1.2, mat: 'tinta', cor: '#4a5a6a' }, { ate: 1.26, mat: 'tinta', cor: '#1d1d1f' }, { mat: 'tinta', cor: '#dfe2dc' }], teto: ['forro', '#eceee8'], luzes: luzes(9, 8.6, 2, 2), lampada: '#eef4ff', forca: 4.4, fresco: true }),
   monta: (p) => {
@@ -927,11 +1043,7 @@ const delegacia: Tipo = {
     fala(p, -0.9, -3.7, () => (quem.aqui ? [{ label: 'Pedir informação', run: () => p.ctx.hud.toast(`${p.s.dono}: "${sorteia(['De noite, prefere a avenida: tem luz e tem viatura.', 'Se te levarem alguma coisa, vem aqui e faz o BO.', 'No morro tá tranquilo. Mas anda ligado.', 'Achou documento na rua? Entrega aqui.'])}"`, 5) }, ...(p.ctx.crime?.noBalcao() ?? [])] : []));
     for (const [x, z] of [[-3.0, -7.0], [0.2, -7.0]]) { p.movel(x, z, 0, [1.4, 0.76, 0.7], () => { escrivaninha(m, 1.4, '#a8875a'); m.em(0.3, 0, 0, PI, () => computador(m, TELA.mesa, 0.755, null)); }); p.poe(x, z - 0.75, 0, () => cadeiraGiratoria(m, '#2a2d33')); }
     p.pessoa(() => ({ skin: '#8a5a3b', hair: '#1a1410', mustache: true, outfit: { name: 'escrivão', shirt: '#cfd8e0', stripe: '#3a4a5a', shorts: '#2a2f38', cap: null, estampa: 'botoes', sandal: '#1d1d1d', calca: true } }), -3.0, -7.75, 0, 'digita', 0.47);
-    // cela vazia no canto
-    const [gx, gz] = [W / 2 - 1.5, -D + 1.4];
-    p.poe(gx, gz, 0, () => { m.mat('liso', 0, { brilho: 0.35 }); for (let i = 0; i <= 18; i++) m.cano([[-1.45 + i * 0.16, 0, 1.35], [-1.45 + i * 0.16, 3.1, 1.35]], 0.014, '#2a2d33', 5); for (let i = 0; i <= 16; i++) m.cano([[-1.45, 0, 1.35 - i * 0.165], [-1.45, 3.1, 1.35 - i * 0.165]], 0.014, '#2a2d33', 5); for (const y of [0.1, 1.2, 2.2]) { m.bloco([2.9, 0.05, 0.03], [0, y, 1.35], '#2a2d33', { tapa: false }); m.bloco([0.03, 0.05, 2.7], [-1.45, y, 0], '#2a2d33', { tapa: false }); } m.mat('compensado'); m.bloco([1.9, 0.06, 0.6], [0.4, 0.42, -0.95], '#8a8f86'); });
-    p.solido(2.9, 3, 0.1, gx, gz + 1.35);
-    p.solido(0.1, 3, 2.7, gx - 1.45, gz);
+    cela(p);
     for (const z of [-2.0]) { p.movel(W / 2 - 0.4, z, -PI / 2, [2.2, 0.45, 0.5], () => longarina(m, 4, '#3a4a5a')); p.assento('Banco', W / 2 - 0.42, 0.46, z + 0.3, -PI / 2); p.fregues(W / 2 - 0.42, z - 0.85, -PI / 2, 'sentado', 0.46); }
     for (let i = 0; i < 3; i++) p.movel(-W / 2 + 0.35, -5.6 - i * 0.52, PI / 2, [0.48, 1.32, 0.6], () => arquivo(m, '#7a8486'));
     quadros(p, [[QUADRO.calendario, -1.4, 1.8, -D + 0.01, 0, 0.5, 0.65], [QUADRO.relogio, 0.4, 2.3, -D + 0.01, 0, 0.4, 0.4], [QUADRO.fumar, W / 2 - 0.01, 1.8, -3.6, -PI / 2, 0.4, 0.4]]);

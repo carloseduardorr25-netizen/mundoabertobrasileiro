@@ -101,6 +101,8 @@ export class Planta {
   readonly raiz = new THREE.Group();
   readonly cena = new Cena();
   readonly colisores: RAPIER.Collider[] = [];
+  /** Delegacia: abre (1) e fecha (0) o portão da cela. */
+  portao: ((k: number) => void) | null = null;
   /** A sala que os móveis de agora mobíliam (num prédio de várias salas, ver `naSala`). */
   sala: Sala;
   readonly ctx: CtxServico;

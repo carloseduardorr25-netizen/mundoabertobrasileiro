@@ -38,7 +38,9 @@ Hierarquia no Bonde: Novato, Piloto, Soldado, Gerente, Braço direito.
 
 **Polícia.** Quem viu liga do orelhão e a polícia demora um pouco. São cinco estrelas; quanto mais, mais viaturas (até quatro). Elas seguem pelas ruas, desviam, encostam, e os policiais descem e correm atrás. Os pontos azuis no minimapa são as viaturas. Fora da vista, as estrelas piscam e se apagam. Com a polícia olhando, ninguém abre a porta para o jogador entrar.
 
-**Prisão.** Rendido, vai para a cela da delegacia. O veículo roubado é apreendido.
+**Prisão.** Ao ser pego passa uma cena de uns 20 segundos: mãos para cima, algema, o caminho até a traseira da viatura, a tampa que fecha, a viatura indo embora e o portão da cela trancando. Dá para pular; quem pula (ou fecha o jogo no meio) já está preso do mesmo jeito. O veículo roubado é apreendido.
+
+**Cela.** Grade na frente e do lado livre, com portão, e um banco onde dá para sentar. Há sempre alguém preso sentado lá: são três pessoas, uma por dia, cada uma com suas conversas (e algumas dicas). Quem entra na delegacia em liberdade também pode puxar assunto pela grade.
 
 | Estrelas | Fiança | Pena |
 |---|---|---|
@@ -53,5 +55,6 @@ Pagar a fiança solta na hora, com a ficha suja. Cumprir a pena passa o tempo e 
 **Reputação.** De 0 a 100, começa em 50. Cai com crime e prisão e volta aos poucos, dia a dia. Baixa, ninguém vende fiado; mais baixa ainda, ou com a ficha suja, ninguém dá emprego novo.
 
 ## Onde está
-`src/crime/`: `dados.ts` (todos os valores e falas), `Crime.ts` (estrelas, ficha, prisão), `Policia.ts` (viaturas e policiais), `Roubo.ts` (veículos e reações), `Fechadura.ts` (chave mestra), `Alguem.ts` e `Gesto.ts` (corpo).
+`src/crime/`: `dados.ts` (todos os valores e falas), `Crime.ts` (estrelas, ficha, prisão), `Prisao.ts` (cena da prisão), `Policia.ts` (viaturas e policiais), `Roubo.ts` (veículos e reações), `Fechadura.ts` (chave mestra), `Alguem.ts` e `Gesto.ts` (corpo).
+A cela e quem está preso ficam em `src/world/servicos/plantas.ts` (`cela` e `PRESOS`).
 Testes: `ferramentas/testes/crime.cjs`.

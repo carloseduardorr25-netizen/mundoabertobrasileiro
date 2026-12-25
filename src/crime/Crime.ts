@@ -2,13 +2,10 @@ import * as THREE from 'three';
 import { inteiro, lista, num, type Dados } from '../core/Salvo';
 import { brl } from '../economy/Wallet';
 import { FOOT_OFFSET } from '../player/Player';
-import type { Rotas } from '../trabalhos/entregas/Rota';
 import { Placar } from '../ui/Trabalho';
-import type { Transito } from '../vehicles/Transito';
 import { MODELOS } from '../vehicles/catalogo';
 import type { NomeFeito } from '../vehicles/oficina';
 import type { Garage, Vehicle } from '../vehicles/Vehicle';
-import type { City } from '../world/city/City';
 import { FERRO_VELHO } from '../world/marcos/dados';
 import type { Moradores } from '../world/moradores/Moradores';
 import type { Servico } from '../world/servicos/dados';
@@ -18,18 +15,14 @@ import type { Action, Interactable } from '../interaction/Interaction';
 import { ocupa, ocupado } from '../world/comercio/util';
 import { ADVOGADA, DESMANCHE_POR_DIA, FIANCA, PENA, PRECO_DA_CHAVE, REPUTACAO, SOME_EM, fama } from './dados';
 import { TelaDaFechadura } from './Fechadura';
-import { GestoDoJogador } from './Gesto';
-import { Policia, type Oficial } from './Policia';
+import { Policia, farda, type Oficial } from './Policia';
+import { CenaDaPrisao, type MundoDaPrisao } from './Prisao';
 import { Roubo, alvoDe } from './Roubo';
 
 const DELEGACIA = 34;
 
-export interface MundoDoCrime {
-  city: City;
+export interface MundoDoCrime extends MundoDaPrisao {
   garage: Garage;
-  transito: Transito;
-  rotas: Rotas;
-  celular: boolean;
   moradores: Moradores | null;
   servicos: Servico[];
   interiores: Interiores;
@@ -75,7 +68,6 @@ export class Crime {
   private bateuEm = 0;
   private dia: number;
   private vendas = { dia: -1, n: 0 };
-  private rendido: GestoDoJogador | null = null;
   private relogio: number;
   /** Celas que já têm o ponto de falar com o escrivão. */
   private celas = new WeakSet<Planta>();
@@ -130,7 +122,7 @@ export class Crime {
 
   /** Dá para fazer coisa errada aqui e agora? */
   livre(): boolean {
-    return !this.preso && !this.rendido && !this.m.interiores.dentro && !ocupado() && !this.m.ocupado() && !this.escolhendo;
+    return !this.preso && !this.cena && !this.m.interiores.dentro && !ocupado() && !this.m.ocupado() && !this.escolhendo;
   }
   /** Tela da fechadura: os botões do jogo não valem. */
   get escolhendo(): boolean {
@@ -329,29 +321,57 @@ export class Crime {
 
   private prende(): void {
     const { ctx, m } = this;
-    if (this.preso || this.rendido || ocupado()) return;
-    ocupa();
+    if (this.preso || this.cena || ocupado()) return;
     const nivel = Math.max(1, this.nivel);
+    const eu = ctx.player.position.clone();
     const v = m.garage.driving;
-    const rua = !v && !ctx.player.anchor;
-    if (rua) this.rendido = new GestoDoJogador(ctx, 'rende', ctx.player.facing, 4);
-    ctx.hud.toast('Policial: "Perdeu! Mão na cabeça, você está preso."', 3);
-    ctx.audio.oneShot('apito', ctx.player.position);
-    window.setTimeout(() => ctx.hud.fade('Você foi preso', () => {
-      this.rendido?.larga();
-      this.rendido = null;
-      const levado = v && this.roubados.has(v) ? v : [...this.roubados.keys()].find((q) => this.roubados.get(q)!.quente && q.position.distanceTo(ctx.player.position) < 40);
-      if (v?.driven) ctx.player.standUp();
-      this.roubo.larga();
-      const nome = levado?.modelo.nome;
-      if (levado) this.some(levado);
-      this.fama(REPUTACAO.preso);
+    const levado = v && this.roubados.has(v) ? v : [...this.roubados.keys()].find((q) => this.roubados.get(q)!.quente && q.position.distanceTo(eu) < 40);
+    if (ctx.player.anchor) ctx.player.standUp();
+    this.roubo.larga();
+    const nome = levado?.modelo.nome;
+    if (levado) this.some(levado);
+    this.fama(REPUTACAO.preso);
+    const perto = this.policia.viaturas.filter((q) => q.longe(eu) < 45).sort((a, b) => a.longe(eu) - b.longe(eu))[0];
+    const onde = perto ? { x: perto.x, z: perto.z, rumo: perto.rumo } : null;
+    this.solta();
+    // (daqui em diante já está preso: pular a cena ou fechar o jogo não livra ninguém)
+    this.preso = nivel;
+    this.lente = { fov: m.camera.fov, near: m.camera.near };
+    this.cena = new CenaDaPrisao(ctx, m, farda, onde, () => {
       ctx.clock.advance(40);
       m.pulou();
-      this.solta();
       this.praCela(nivel);
+      return m.interiores.dentro!;
+    }, () => {
+      this.cena = null;
+      const { W, D } = m.interiores.dentro!.o;
+      this.naFrenteDaGrade(m.interiores.dentro!, W, D);
+      this.menuEm = 0.7;
       if (nome) ctx.hud.toast(`O ${nome} foi apreendido e devolvido ao dono.`, 5);
-    }, 1500), rua ? 900 : 300);
+    });
+  }
+  private cena: CenaDaPrisao | null = null;
+  private lente = { fov: 0, near: 0.1 };
+
+  /** Está passando a cena da prisão? */
+  get filmando(): boolean {
+    return !!this.cena;
+  }
+  /** Durante a cena, a câmera é dela. Devolve se foi. */
+  camera(dt: number): boolean {
+    if (this.cena) {
+      this.cena.camera(dt);
+      return true;
+    }
+    if (!this.lente.fov) return false;
+    const c = this.m.camera;
+    [c.fov, c.near] = [this.lente.fov, this.lente.near];
+    c.updateProjectionMatrix();
+    this.lente.fov = 0;
+    return true;
+  }
+  pulaCena(): void {
+    this.cena?.pula();
   }
 
   /** Zera a perseguição (sem prender). */
@@ -369,13 +389,15 @@ export class Crime {
     const s = m.servicos.find((q) => q.id === DELEGACIA)!;
     m.interiores.poe(s, s.portas[0]);
     const p: Planta = m.interiores.dentro!;
-    const { W, D } = p.o;
-    const onde = p.em(W / 2 - 1.3, 0.03, -D + 1.7);
     ctx.b.physics.step();
-    ctx.player.teleport(onde.setY(onde.y + FOOT_OFFSET));
-    ctx.player.facing = 0;
-    m.interiores.vira(0);
+    this.naFrenteDaGrade(p, p.o.W, p.o.D);
     this.menuEm = 1.6;
+  }
+  private naFrenteDaGrade(p: Planta, W: number, D: number): void {
+    const onde = p.em(W / 2 - 2.0, 0.03, -D + 1.75);
+    this.ctx.player.teleport(onde.setY(onde.y + FOOT_OFFSET));
+    this.ctx.player.facing = 0;
+    this.m.interiores.vira(0);
   }
   private menuEm = 0;
 
@@ -465,16 +487,16 @@ export class Crime {
     this.tela.update(dt);
     if (dt <= 0) return;
     this.roubo.update(dt);
-    if (this.rendido && !this.rendido.update(dt)) this.rendido = null;
     const { clock } = ctx;
     // o tempo pulou (dormiu, viajou): a polícia cansou de procurar
     const passou = clock.minutes - this.relogio;
     this.relogio = clock.minutes;
-    if (passou > 45 && this.nivel && !this.rendido && !ocupado()) this.solta();
+    if (passou > 45 && this.nivel && !this.cena && !ocupado()) this.solta();
     if (clock.day !== this.dia) {
       if (clock.day > this.dia && !this.nivel) this.reputacao = Math.min(Math.max(REPUTACAO.comeco, this.reputacao), this.reputacao + REPUTACAO.porDia * (clock.day - this.dia));
       this.dia = clock.day;
     }
+    if (this.cena) return this.cena.update(dt);
     if (this.preso) return this.naCela(dt);
 
     const eu = this.eu();
@@ -519,7 +541,7 @@ export class Crime {
       }
     } else if ((this.apontam -= dt) > 0) this.ultimo.set(eu.x, eu.y, eu.z);
     else this.despista(dt);
-    if (pegou && !this.rendido && (!ctx.player.anchor || m.garage.driving)) this.prende();
+    if (pegou && !this.cena && (!ctx.player.anchor || m.garage.driving)) this.prende();
   }
 
   private despista(dt: number): void {
@@ -590,8 +612,8 @@ export class Crime {
   }
   volta(d: Dados): void {
     this.solta();
-    this.rendido?.larga();
-    this.rendido = null;
+    this.cena?.larga();
+    this.cena = null;
     this.reputacao = num(d.fama, REPUTACAO.comeco, 0, 100);
     this.ficha = inteiro(d.ficha, 0, 0, 99);
     this.preso = inteiro(d.preso, 0, 0, 5);

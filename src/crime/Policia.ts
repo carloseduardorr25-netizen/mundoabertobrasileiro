@@ -57,7 +57,7 @@ interface Alvo {
   z: number;
 }
 
-function farda(): Look {
+export function farda(): Look {
   const l = freguesLook({ nome: `sd ${Math.floor(Math.random() * 99)}`, jeito: 'moço' });
   l.outfit = { name: 'polícia', shirt: '#59677c', stripe: '#1d2430', shorts: '#232a38', cap: '#1d2430', estampa: 'botoes', sandal: '#141414', calca: true };
   return l;
