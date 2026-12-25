@@ -583,6 +583,8 @@ export class EmpregoOficios {
     if (!this.licao) {
       t.passou += dt * 0.5;
       needs?.add('energia', (-2.2 * dt) / 120);
+      // não cabe mais nada e as mãos estão livres: acabou
+      if (!this.cabeMais && !t.dia.ocupado && !this.escolhendo && !this.fazendo) return this.encerra('fim');
       if (t.passou > t.dura) {
         if ((!t.dia.ocupado || t.passou > t.dura + 60) && !this.escolhendo) return this.encerra('fim');
         if (!t.avisou) (t.avisou = true), this.diz('Deu a hora! Termina esse aí e tá liberado.', 5);

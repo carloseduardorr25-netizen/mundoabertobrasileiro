@@ -1172,7 +1172,7 @@ const fabrica: Tipo = {
     for (const x of [-4.6, -2.2, 0.4]) p.fregues(x, -8.35, 0, 'joga');
     for (const [x, z] of [[5.0, -3.0], [5.0, -4.6], [6.8, -3.0], [6.8, -4.6]]) p.movel(x, z, 0, [1.1, 1.4, 1.0], () => palete(m, 4 - (z < -4 ? 1 : 0), carga[Math.abs(Math.round(x)) % carga.length], false));
     // a cidade para onde vai cada palete
-    for (const q of PALETES) p.placa([q.cidade], 1.0, 0.3, q.x, q.z < -4 ? 2.35 : 1.72, q.z + 0.1, 0, '#f4efe2', '#1d1d1f');
+    for (const q of PALETES) p.placa([q.cidade], 1.1, 0.36, q.x, q.z < -4 ? 2.35 : 1.72, q.z + 0.1, 0, '#f4efe2', '#1d1d1f');
     p.movel(5.4, -D + 0.7, 0, [4.4, 4.0, 1.0], () => estanteDeDeposito(m, 4.4, 1.0, 4.2, 3, k));
     if (p.s.id === 83) for (const z of [-6, -9]) p.poe(-W / 2 + 0.3, z, PI / 2, () => { m.mat('panos', PANO.croche, { brilho: 0 }); m.quad([-1.2, 1.2, 0.05], [1.2, 1.2, 0.05], [1.2, 3.2, 0.05], [-1.2, 3.2, 0.05], '#ffffff'); });
     p.movel(-W / 2 + 0.4, -2.6, PI / 2, [2.6, 1.85, 0.45], () => armarios(m, 7, '#4a7a86'));

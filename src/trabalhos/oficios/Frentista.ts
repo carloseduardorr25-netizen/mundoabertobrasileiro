@@ -116,7 +116,7 @@ export class DiaDeFrentista implements Dia {
       return q ? [{ label: q[0], run: q[1] }] : [];
     } }));
     poe(c.nome, v.janela(), 1.5, () => (this.mao ? null : c.fase === 'espera' ? ['Atender', () => this.atende(c)] : c.fase === 'paga' ? ['Receber', () => this.recebe(c)] : c.fase === 'pediu' ? ['Repetir o pedido', () => this.fala(c)] : null));
-    poe('Bomba', this.naBomba(c), 1.3, () => (this.mao === c ? ['Devolver o bico', () => (this.guarda(), (c.fase = 'pediu'))] : c.fase === 'pediu' && !this.mao ? ['Pegar o bico', () => this.escolhe(c)] : null));
+    poe('Bomba', this.naBomba(c), 1.3, () => (this.mao === c && this.longeDoTanque(boca.pe) ? ['Devolver o bico', () => (this.guarda(), (c.fase = 'pediu'))] : c.fase === 'pediu' && !this.mao ? ['Pegar o bico', () => this.escolhe(c)] : null));
     poe('Tanque', boca.pe, 1.2, () => (this.mao === c ? ['Pôr no tanque', () => this.enche(c)] : null));
     if (c.vidro) poe('Vidro', v.aoLado(v.meia[1] * 0.55, v.meia[0] + 0.55), 1.15, () => (c.vidro && !this.mao && c.fase !== 'espera' ? ['Limpar o vidro', () => this.limpa(c)] : null));
     if (c.pneu) poe('Pneu', v.aoLado(-v.meia[1] * 0.62, v.meia[0] + 0.5), 1.1, () => (c.pneu && !this.mao && c.fase !== 'espera' ? ['Calibrar os pneus', () => this.calibra(c)] : null));
@@ -127,6 +127,11 @@ export class DiaDeFrentista implements Dia {
     const l = lugarDoBico(this.p, c.bico, 0);
     const [x, z] = noPosto(this.p, ...l.pe);
     return new THREE.Vector3(x, data.heightAt(x, z) + 0.05, z);
+  }
+  /** Mais perto da bomba do que do tanque (os dois ficam a um passo um do outro). */
+  private longeDoTanque(pe: THREE.Vector3): boolean {
+    const p = this.e.ctx.player.position;
+    return Math.hypot(p.x - pe.x, p.z - pe.z) > 1.35;
   }
   private fala(c: Freguesia): void {
     this.e.ctx.hud.toast(`${c.nome}: "${this.pedido(c)}"`, 6);

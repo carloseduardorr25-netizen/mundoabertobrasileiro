@@ -50,7 +50,7 @@ Todo emprego novo tem três coisas:
 | 1 | Supermercado (o modelo dos outros) | **Feito e aprovado** |
 | 2 | Entregas: pizza, gás, água e fretes (arrumar a carga, rota, não estragar, prazo) | **Feito e aprovado** |
 | 3 | Cozinha e balcão: padaria melhorada, pizzaria, restaurante e bar | Pronto, falta o teste de quem joga |
-| 4 | Rua e mão na massa: táxi, frentista, mecânico, pintor, fábrica e construção | Em andamento |
+| 4 | Rua e mão na massa: táxi, frentista, mecânico, pintor, fábrica e construção | Pronto, falta o teste de quem joga |
 
 Os bicos pequenos que sobrarem usam o sistema do emprego mais parecido.
 
@@ -78,6 +78,15 @@ Os bicos pequenos que sobrarem usam o sistema do emprego mais parecido.
 - **Bar** (os sete que não são lanchonete): cerveja na torneira, drinques, espetinho na brasa, fiado com limite no caderno e identidade de quem parece novo. Vender bebida para menor dá desconto e bronca.
 - As receitas ficam abertas nos dois primeiros níveis; do terceiro em diante, são de cabeça (dá para espiar).
 - Os bicos antigos do bar, do restaurante e da pizzaria saíram, porque viraram estes empregos. Lanchonetes e as outras padarias continuam com bico.
+
+**Rua e mão na massa, como ficou** (seis trabalhos, cada um com cinco cargos, aula no primeiro dia, turno e estrelas):
+- **Táxi:** fala-se com o Seu Nonato, no ponto da rua de casa, ao lado do Santino. O rádio oferece corridas (distância, valor e jeito do passageiro), as setas mostram o caminho, o passageiro reclama de freada e curva brusca, e no fim tem troco. Pressa, enjoo, bagagem e turista mudam a gorjeta. Quem já tinha corridas no jogo antigo entra com experiência.
+- **Frentista** (os cinco postos): os veículos chegam da rua e param na bomba. Atender, escolher o bico certo, parar no valor pedido, limpar o vidro, calibrar e receber. O que passa do valor sai do bolso.
+- **Mecânico** (as três oficinas): ouvir a queixa, achar a peça ruim no motor, pegar a nova no carrinho, trocar e testar.
+- **Pintor:** lixar, misturar as tintas até dar a cor pedida e pintar sem escorrer. O carro muda de cor de verdade.
+- **Fábrica** (as seis): tirar o defeituoso da esteira, embalar pela nota e levar ao palete da cidade certa.
+- **Construção:** três lotes vazios (perto de casa, da Pau-Brasil e da Constrular). A casa sobe serviço por serviço, do alicerce à pintura, e fica de pé para sempre.
+- Os bicos de carregar na oficina, na fábrica e na loja de material saíram; no lugar entrou o emprego (a loja de material marca a obra no mapa).
 
 **Escola (depois dos empregos).** O personagem tem 18 anos e termina o 3º ano do ensino médio.
 - Rotina: sino, chamada, matérias diferentes por dia, recreio, merenda e saída.

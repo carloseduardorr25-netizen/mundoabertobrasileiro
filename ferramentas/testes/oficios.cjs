@@ -116,6 +116,7 @@ const [, , parte = 'aula', oficio = 'frentista', xp = '0', id = '0'] = process.a
         v.place(new V(f.x, g.cityData.heightAt(f.x, f.z) + 0.5, f.z), v.heading);
         T.longe = Math.max(T.longe, Math.hypot(f.x - p.x, f.z - p.z));
         g.player.teleport(v.position.clone());
+        if (!O.turno) return;
         O.turno.dia.vel.rumo = v.heading;
         T.anda(0.6);
       },
@@ -157,7 +158,8 @@ const [, , parte = 'aula', oficio = 'frentista', xp = '0', id = '0'] = process.a
       if (!O.trabalhando) return 'fim';
       const t = O.turno;
       T.fim = { t: Math.round(t.passou), feitas: t.feitas, foi: t.perdidas, notas: [...t.notas], gor: t.gorjetas, desc: t.faltou, extra: t.dia.resumo?.() };
-      T.log.push(`${Math.round(t.passou)}' ${T.passo()}`);
+      const antes = Math.round(t.passou);
+      T.log.push(`${antes}' ${T.passo()}`);
       return '';
     });
     const f = await page.evaluate(() => ({ ...T.fim, sem: T.sem, longe: T.longe, telas: T.telas, trocos: T.trocos, log: T.log, placar: document.querySelector('.placar:not(.hidden)')?.innerText, xp: __game.oficios.carreiras[T.of].xp, roupa: __game.player.look.outfit.name, mao: __game.player.carregando }));

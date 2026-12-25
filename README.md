@@ -153,7 +153,8 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
 - **Emprego no supermercado**: peça a vaga na gerência. Tem aula no primeiro dia, turno com estoque, prateleiras, caixa, troco e entrega, estrelas e cinco cargos.
 - **Empregos de entregador** (pizza, gás, água e fretes): peça a vaga ao dono ou no quadro ao lado da porta. Tem aula, rota para montar no mapa, carga para arrumar ou conferir, caminho pintado na rua, prazo, carga que estraga com freada e batida, campainha, troco e cinco cargos em cada um.
 - **Empregos de cozinha e balcão** (padaria, pizzaria, restaurante e bar): peça a vaga ao dono. Tem aula, comandas, massa para abrir, pratos para montar pela receita, ponto certo no fogo, conta para fechar, fiado, identidade para conferir, mesas para limpar e cinco cargos em cada um.
-- **Bicos**: carregar, servir, repor, levar pão e dirigir o **táxi**. Peça no balcão.
+- **Bicos**: carregar, servir, repor, levar pão. Peça no balcão.
+- **Rua e mão na massa**: táxi (ponto do Seu Nonato, na rua de casa), frentista, mecânico, pintor, fábrica e construção. Fale com quem está no lugar; tem aula, turno, estrelas e cinco cargos. Na obra, a casa que você levanta fica de pé.
 - **Restaurante da ilha** e **barcos** para alugar ou comprar com o Seu Zequinha, no cais da lagoa.
 - **Moradores** na cidade inteira, com a rotina de cada região e hora. Dá para conversar e pedir informação, que fica marcada no mapa.
 - **Dinheiro**: começa com R$ 37,50; fica sempre na tela, e o fiado aparece na pausa e na sacola.
@@ -168,13 +169,13 @@ src/core         loop, física (Rapier), teclado e mouse, relógio, som e jogo s
 src/world        casa do jogador, bodega, padaria, lojas, céu, dia e noite, texturas desenhadas em código
 src/world/dentro    como os interiores são feitos: móveis, produtos, texturas e a luz calculada em cada cômodo
 src/world/comercio  as sete lojas da avenida e quem fica dentro delas
-src/world/servicos  os serviços da cidade: plantas, portas, horários, bicos, táxi, ilha, feira e quadras
+src/world/servicos  os serviços da cidade: plantas, portas, horários, bicos, ilha, feira e quadras
 src/world/moradores quem anda pela rua, a rotina de cada região e o racha
 src/world/city   a cidade: lê o mapa, monta chão, ruas, casas, muros, árvores, água e luz por bloco
 src/world/natureza  o mar, a praia, as cachoeiras, a mata, a serra e a cidade vista de longe
 src/player       personagem (corpo, roupa e poses) e câmera
 src/interaction  sistema de interação e objetos usáveis da casa
-src/trabalhos    os empregos novos: aula passo a passo, seta, o supermercado (loja, fregueses, caixa, entrega) e os entregadores (rota, carga, trilha, turno), a cozinha e o balcão (dados, comandas, fogo, aulas)
+src/trabalhos    os empregos novos: aula passo a passo, seta, o supermercado (loja, fregueses, caixa, entrega) e os entregadores (rota, carga, trilha, turno), a cozinha e o balcão (dados, comandas, fogo, aulas) e os ofícios de rua (`oficios`: fregueses de carro, táxi, posto, oficina, pintura, fábrica, obra)
 src/economy      carteira, fiado, contas, emprego, necessidades e horários
 src/data         dados editáveis (horários, produtos, itens e efeitos, receitas, empregos, contas, falas)
 src/vehicles     os 29 veículos, o trânsito e as linhas de ônibus

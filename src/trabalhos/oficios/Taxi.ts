@@ -24,7 +24,7 @@ type Tipo = 'calmo' | 'pressa' | 'enjoo' | 'mala' | 'turista';
 const TIPOS: Record<Tipo, { nivel: number; peso: number; aviso: string; diz: string; gorjeta: number }> = {
   calmo: { nivel: 1, peso: 5, aviso: 'Tranquilo', diz: 'Sem pressa, viu?', gorjeta: 1 },
   enjoo: { nivel: 1, peso: 2, aviso: 'Enjoa fácil: vá macio', diz: 'Vai devagarinho, que eu enjoo em carro.', gorjeta: 1.5 },
-  pressa: { nivel: 2, peso: 3, aviso: 'Com pressa: paga bem', diz: 'Pisa, motorista! Tô atrasado!', gorjeta: 2.2 },
+  pressa: { nivel: 2, peso: 3, aviso: 'Com pressa: paga bem', diz: 'Pisa, motorista, que eu tô com pressa!', gorjeta: 2.2 },
   mala: { nivel: 2, peso: 2, aviso: 'Com bagagem', diz: 'Essa mala vai no porta-malas, tá?', gorjeta: 1.4 },
   turista: { nivel: 3, peso: 2, aviso: 'Turista: gorjeta boa', diz: 'É a minha primeira vez no Ceará! Que lugar lindo!', gorjeta: 2.8 },
 };
@@ -189,6 +189,9 @@ export class DiaDeTaxi implements Dia {
       const v = data.viaAt(px, pz);
       if (!v || v.via.pedestre || !v.via.calcada || v.via.pista < 5) continue;
       if (v.d < v.via.pista / 2 + 0.4 || v.d > v.via.largura / 2 - 0.3 || data.onCarriageway(px, pz)) continue;
+      // (o lugar em que o carro para tem de ficar perto)
+      const r = this.e.m.rotas.perto(px, pz);
+      if (Math.hypot(r.x - px, r.z - pz) > 9) continue;
       return new THREE.Vector3(px, data.pisoEm(px, pz), pz);
     }
     return null;
@@ -205,7 +208,7 @@ export class DiaDeTaxi implements Dia {
     const p = v.position;
     const out: Corrida[] = [];
     const gente = [...GENTE].sort(() => Math.random() - 0.5);
-    const max = e.aula ? 520 : [800, 900, 1100, 1500, 1500][n - 1];
+    const max = e.aula ? 520 : [600, 700, 800, 1000, 1000][n - 1];
     const tipos = (Object.keys(TIPOS) as Tipo[]).filter((q) => TIPOS[q].nivel <= n && (!e.aula || q === 'calmo'));
     for (let k = 0; k < 24 && out.length < quantas; k++) {
       // a primeira é sempre pertinho
@@ -221,7 +224,7 @@ export class DiaDeTaxi implements Dia {
       const para = this.calcada(f.x, f.z, 3, 26);
       if (!para) continue;
       const [busca, viagem] = [this.pelasRuas(p, de), this.pelasRuas(de, para)];
-      if (busca > 900 || viagem > max * 2.2 || viagem < 120) continue;
+      if (busca > 900 || viagem > max * 1.6 || viagem < 120) continue;
       let r = Math.random() * tipos.reduce((q, w) => q + TIPOS[w].peso, 0);
       const tipo = tipos.find((q) => (r -= TIPOS[q].peso) <= 0) ?? 'calmo';
       const [nome, jeito] = gente[out.length];
@@ -391,7 +394,7 @@ export class DiaDeTaxi implements Dia {
     const { trilha } = e.m;
     const resta = this.prazo - this.t;
     const prazo = e.aula ? {} : { barra: Math.max(0, resta / this.prazo), urgente: resta < this.prazo * 0.2 };
-    if (c && this.fase === 'busca') return { texto: Math.hypot(v.position.x - c.de.x, v.position.z - c.de.z) < 13 ? `Pare do lado de ${c.nome}` : `Busque ${c.nome} · ${metros(trilha.falta)}`, icone: 'volante', ...prazo, alvo: { pos: c.de, alto: 2.5, raio: 2.4 } };
+    if (c && this.fase === 'busca') return { texto: Math.hypot(v.position.x - c.de.x, v.position.z - c.de.z) < 14 ? `Pare do lado de ${c.nome}` : `Busque ${c.nome} · ${metros(trilha.falta)}`, icone: 'volante', ...prazo, alvo: { pos: c.de, alto: 2.5, raio: 2.4 } };
     if (this.fase === 'embarca') return { texto: `Fique parado: ${c!.nome} está entrando`, icone: 'freio' };
     if (c && this.fase === 'leva') return { texto: Math.hypot(v.position.x - c.para.x, v.position.z - c.para.z) < 16 ? 'É aqui! Pare na beira da rua' : `${c.destino} · ${metros(trilha.falta)} · ${resta >= 0 ? relogio(resta) : 'atrasado'} · ${this.conforto > 0.8 ? 'contente' : this.conforto > 0.5 ? 'assustado' : 'com medo!'}`, icone: 'volante', ...prazo, alvo: { pos: c.para, alto: 2.8, raio: 2.8 } };
     return { texto: e.cabeMais ? (Math.abs(v.speed) < 1.5 ? 'Atenda o rádio' : 'Pare para atender o rádio') : 'O turno está acabando', icone: 'telefone' };
@@ -441,7 +444,7 @@ export class DiaDeTaxi implements Dia {
           this.pessoa!.armR.rotation.set(-2.7, 0, 0.35 + Math.sin(e.t * 7) * 0.22);
           this.pessoa!.elbowR.rotation.x = -0.35;
         });
-      if (this.dirige && parado && Math.hypot(p.x - c.de.x, p.z - c.de.z) < 12) {
+      if (this.dirige && parado && Math.hypot(p.x - c.de.x, p.z - c.de.z) < 14) {
         this.fase = 'embarca';
         if (c.tipo === 'mala') v.tampas.tampa.alvo = 1;
       }

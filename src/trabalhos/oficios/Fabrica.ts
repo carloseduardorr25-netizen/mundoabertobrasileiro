@@ -96,8 +96,8 @@ export class DiaDeFabrica implements Dia {
     const n = e.nivel;
     const quantos = e.aula || n === 1 ? 2 : n >= 4 ? 4 : 3;
     const ids = [0, 1, 2, 3].sort(() => Math.random() - 0.5).slice(0, quantos).sort();
-    const itens = ids.map((i) => ({ nome: this.faz.caixa[i], quer: 1 + Math.floor(Math.random() * (n >= 3 ? 4 : 3)), pinta: (g: CanvasRenderingContext2D) => (g.translate(50, 50), desenho.produto(g, this.id, i, 0)) }));
-    const pedido = itens.map((q) => `${q.quer} ${q.nome.toLowerCase()}`).join(', ');
+    const itens = ids.map((i) => ({ nome: this.faz.caixa[i], quer: 1 + Math.floor(Math.random() * (n >= 3 ? 4 : 3)), pinta: (g: CanvasRenderingContext2D) => (g.translate(50, 50), g.scale(1.35, 1.35), desenho.produto(g, this.id, i, 0)) }));
+    const pedido = itens.map((q) => `${q.quer} × ${q.nome.toLowerCase()}`).join(', ');
     e.tela.conta({ titulo: `Pedido para ${PALETES[this.vai].cidade}`, dica: `Na nota: ${pedido}.`, itens, mostra: e.mostra, botao: 'Fechar a caixa', som: () => e.ctx.audio.oneShot('click', e.ctx.player.position) }, (q) => {
       if (q === null || e.turno?.dia !== this) return;
       this.nota -= (1 - q) * 2.6;
