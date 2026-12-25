@@ -78,7 +78,7 @@ export function lookDe(g: Gente): Look {
 export function roupaDoEsporte(g: Gente, a: Atividade): Outfit | null {
   const mulher = g.jeito === 'moça';
   const base = { name: 'esporte', cap: null, sandal: '#f2f2ee' };
-  if (a === 'futebol' || a === 'volei' || a === 'basquete') return { ...base, shirt: g.turma === 3 ? '#1f8f5a' : '#f2c12e', stripe: '#ffffff', shorts: '#f2f2ee', estampa: 'time', numero: String(2 + (g.nome.length * 3 + g.id.charCodeAt(1)) % 17) };
+  if (a === 'futebol' || a === 'volei' || a === 'basquete') return { ...base, tenis: true, shirt: g.turma === 3 ? '#1f8f5a' : '#f2c12e', stripe: '#ffffff', shorts: '#f2f2ee', estampa: 'time', numero: String(2 + (g.nome.length * 3 + g.id.charCodeAt(1)) % 17) };
   if (a === 'natacao') return mulher ? { ...base, shirt: '#1f4f8a', stripe: '#ffffff', shorts: '#1f4f8a', estampa: 'regata' } : { ...base, shirt: '#b07a52', stripe: '#b07a52', shorts: '#1f4f8a', shirtless: true };
   if (a === 'luta') return { ...base, shirt: '#fbfbf7', stripe: g.id === 'tonhao' ? '#1d1d1f' : '#e0a030', shorts: '#fbfbf7', calca: true, estampa: 'faixa' };
   return null;

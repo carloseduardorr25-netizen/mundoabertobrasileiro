@@ -52,6 +52,9 @@ export interface NaCaderneta {
   notas: Record<Materia, { certas: number; feitas: number; presencas: number; atrasos: number; faltas: number }>;
   atividades: Record<Atividade, number>;
   diasCompletos: number;
+  /** Nome do nível em cada atividade, e o time e o clube do jogador. */
+  niveis: Record<Atividade, string>;
+  partes: (Atividade | null)[];
 }
 const MARCA: Record<string, [string, string]> = { p: ['Presente', 'bom'], a: ['Atrasado', 'medio'], f: ['Falta', 'ruim'] };
 
@@ -94,11 +97,14 @@ export class Caderneta {
         return `<tr><th><i style="background:${MATERIAS[m].cor}"></i>${MATERIAS[m].nome}</th><td class="${nota === null ? '' : nota >= 7 ? 'bom' : nota >= 5 ? 'medio' : 'ruim'}">${nota === null ? '–' : nota.toFixed(1).replace('.', ',')}</td><td>${n.presencas}</td><td>${n.atrasos}</td><td>${n.faltas}</td></tr>`;
       })
       .join('');
-    const feitas = (Object.keys(ATIVIDADES) as Atividade[]).filter((a) => d.atividades[a]).map((a) => `${ATIVIDADES[a].nome} (${d.atividades[a]})`).join(', ');
+    const feitas = (Object.keys(ATIVIDADES) as Atividade[])
+      .filter((a) => d.atividades[a])
+      .map((a) => `<li><i style="background:${d.partes.includes(a) ? '#2f9a55' : '#b9b3a2'}"></i><b>${ATIVIDADES[a].nome}</b><span>${d.niveis[a]} · ${d.atividades[a]} ${d.atividades[a] > 1 ? 'vezes' : 'vez'}</span>${d.partes.includes(a) ? `<em class="bom">${ATIVIDADES[a].esporte ? 'Seu time' : 'Seu clube'}</em>` : ''}</li>`)
+      .join('');
     this.root.innerHTML = `<div class="panel-box"><div class="panel-head"><div class="panel-title">CADERNETA DO LICEU</div><button class="panel-close" aria-label="Fechar">✕</button></div>
       <div class="cad-corpo"><section><h3>${DIAS[d.dia]}</h3>${util ? `<ol>${manha}<li class="almoco${d.minuto >= 720 && d.minuto < 840 ? ' agora' : ''}"><time>12:00</time><i style="background:#e0a030"></i><b>Almoço</b><span>Cantina</span></li>${tarde}</ol>` : '<p>Hoje não tem aula. De segunda a sexta, a primeira começa às 8:05.</p>'}</section>
       <section><h3>Boletim</h3><table><thead><tr><th>Matéria</th><td>Nota</td><td title="Presenças">Pres.</td><td title="Atrasos">Atr.</td><td title="Faltas">Falt.</td></tr></thead><tbody>${notas}</tbody></table>
-      <p>Dias completos: <b>${d.diasCompletos}</b>${feitas ? ` · ${feitas}` : ''}</p></section></div>
+      <p>Dias completos: <b>${d.diasCompletos}</b></p>${feitas ? `<h3>Esportes e clubes</h3><ul class="cad-tarde">${feitas}</ul>` : ''}</section></div>
       <div class="panel-foot"><button class="cad-ok">Fechar</button></div></div>`;
     for (const q of ['.panel-close', '.cad-ok']) this.root.querySelector(q)!.addEventListener('click', () => this.fecha());
     this.root.classList.remove('hidden');

@@ -23,6 +23,8 @@ export interface Outfit {
   saia?: boolean;
   /** Calça comprida e sapato fechado no lugar da bermuda e do chinelo. */
   calca?: boolean;
+  /** Tênis fechado e meia no lugar do chinelo (nos esportes de quadra). */
+  tenis?: boolean;
 }
 
 export interface Look {

@@ -36,6 +36,8 @@ export interface Forma {
   saia: boolean;
   /** Calça comprida e sapato fechado. */
   calca?: boolean;
+  /** Tênis e meia no lugar do chinelo. */
+  tenis?: boolean;
   /** Camisa com manga curta (sem ela aparece o ombro). */
   manga: boolean;
   /** Cabeça: cabelo curto, boné com aba, touca, cabelo preso ou solto. */
@@ -252,7 +254,7 @@ export function corpo(f: Forma, leve: 0 | 1 | 2 = 0): THREE.BufferGeometry {
   return g;
 }
 
-function monta({ mulher, barriga, saia, calca, manga, cabeca }: Forma): THREE.BufferGeometry {
+function monta({ mulher, barriga, saia, calca, tenis, manga, cabeca }: Forma): THREE.BufferGeometry {
   const m = new Malha();
   const J = JUNTA;
   const O = OSSO;
@@ -497,8 +499,10 @@ function monta({ mulher, barriga, saia, calca, manga, cabeca }: Forma): THREE.Bu
       [0.155, 0.038, 0.01, 0.026],
       [0.178, 0.02, 0.006, 0.023],
     ];
-    const sapato = calca ? 1.14 : 1;
-    m.tubo(comprido.map(([t, rx, ry, cy]) => ({ y: t, rx: rx * sapato, rz: ry * sapato, z: cy + (calca ? 0.004 : 0), o: pe, k: 0.97 })), calca ? 9 : 7, calca ? 'tira' : 'pele', { gira: deita, tampas: true });
+    if (tenis && !calca) m.tubo(L.slice(5).map(([y, rx, rz, z, p, k]) => ({ y: y + (y > 0.3 ? -0.03 : 0), rx: rx + 0.005, rz: rz + 0.005, x: px, z, k, o: y < 0.08 ? ca : cx, o2: y < 0.08 ? pe : ca, p2: y < 0.08 ? 0.6 : p })), 8, 'tira');
+    const fechado = calca || tenis;
+    const sapato = fechado ? 1.14 : 1;
+    m.tubo(comprido.map(([t, rx, ry, cy]) => ({ y: t, rx: rx * sapato, rz: ry * sapato, z: cy + (fechado ? 0.004 : 0), o: pe, k: 0.97 })), fechado ? 9 : 7, fechado ? 'tira' : 'pele', { gira: deita, tampas: true });
     // sandália: sola e a tira em V
     m.tubo(
       [
@@ -507,7 +511,7 @@ function monta({ mulher, barriga, saia, calca, manga, cabeca }: Forma): THREE.Bu
       ],
       10, 'sola', { e: 2.6, tampas: true },
     );
-    if (!calca) for (const d of [-1, 1]) {
+    if (!fechado) for (const d of [-1, 1]) {
       const a: [number, number, number] = [px + s * 0.008, 0.044, 0.122];
       const c: [number, number, number] = [px + d * 0.041, 0.022, 0.02];
       const q: [number, number, number][] = [a, [px + d * 0.024, 0.056, 0.078], [px + d * 0.034, 0.058, 0.05], c, [px + d * 0.043, 0.024, 0.044], [px + s * 0.008 + d * 0.004, 0.038, 0.13]];

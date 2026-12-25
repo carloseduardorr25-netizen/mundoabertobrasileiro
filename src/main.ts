@@ -865,6 +865,7 @@ async function start(): Promise<void> {
     cam.update(real, input, drv ? drv.miraDaCamera(alvo.clone(), real) : alvo);
     if ([postos, oficinas].some((q) => q.camera(dt) && !q.filmando)) cam.snap();
     if (mercado.camera(camera) && !mercado.escolhendo) cam.snap();
+    if (escola.camera(camera, dt)) cam.snap();
     city.mostra(alvo, !drv ? 1.3 : drv.kind === 'car' ? 2.4 : drv.kind === 'heli' ? 3 : 1.6);
     nivelaFeitos(camera.position, touch);
     // câmera colada no personagem (parede atrás): esconde o boneco para não tapar a visão
@@ -926,7 +927,7 @@ async function start(): Promise<void> {
     });
     meter.update(hours);
     household.update(clock);
-    player.speedMul = needs.speedFactor() * (interiores.dentro ? 1 : terrainAt(p.x, p.z).walk);
+    player.speedMul = needs.speedFactor() * escola.daTarde.folego * (interiores.dentro ? 1 : terrainAt(p.x, p.z).walk);
     servicos.update(dt, hours);
     mercado.update(anyPanel() ? 0 : dt, camera);
     entregas.update(anyPanel() ? 0 : dt, camera);

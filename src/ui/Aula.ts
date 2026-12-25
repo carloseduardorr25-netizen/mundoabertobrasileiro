@@ -1,5 +1,6 @@
-import { MAPA, type Jogo, type Licao, type Rodada } from '../escola/aulas';
+import { MAPA, type Folha, type Jogo, type Licao, type Rodada } from '../escola/aulas';
 import { GIZ, LOUSA, LUGARES, MAO, ORGAOS, PARTES, balanca, casaNoMapa, coisa, corpo, escreve, joga, mapa, molecula, planta, puxa, quintal, risca, type G } from '../escola/lousa';
+import { LADO, alcance, circuito, foguete, vulcao } from '../escola/desenhosDosClubes';
 import { embaralha } from '../escola/sorte';
 import { TelaDoOficio, misturada, parecidas } from './Oficios';
 
@@ -110,6 +111,25 @@ export class TelaDaAula extends TelaDoOficio {
     folha(0);
   }
 
+  /** Só a explicação (como se joga um esporte): folha por folha, e depois segue. */
+  explica(o: { titulo: string; prof: string; cor: string; folhas: Folha[]; botao: string }, fim: (vai: boolean) => void): void {
+    this.r = this.abre('aula', o.titulo, '<p class="aula-texto"></p><canvas class="aula-lousa"></canvas><div class="aula-jogo"></div><div class="aula-pe"></div>', () => (this.fecha(), fim(false)));
+    this.q('.bancada-caixa').style.setProperty('--cor', o.cor);
+    const folha = (i: number) => {
+      this.passo = `folha ${i}`;
+      this.limpa();
+      const ultima = i + 1 >= o.folhas.length;
+      this.diz(`${o.prof}: "${o.folhas[i].texto}"`);
+      o.folhas[i].pinta(this.g);
+      const vai = () => (this.fecha(), fim(true));
+      this.pe(
+        ...(i ? [this.botao('Voltar', () => folha(i - 1))] : [this.botao('Pular explicação', vai, 'aula-pula')]),
+        this.principal(this.botao(ultima ? o.botao : 'Entendi, próxima', () => (this.som('click'), ultima ? vai() : folha(i + 1)))),
+      );
+    };
+    folha(0);
+  }
+
   private estrela(g: G, x: number, y: number, r: number, cheia: boolean): void {
     g.beginPath();
     for (let i = 0; i < 10; i++) {
@@ -160,6 +180,11 @@ export class TelaDaAula extends TelaDoOficio {
     else if (j.tipo === 'mistura') this.tintas(j, fim);
     else if (j.tipo === 'molecula') this.atomos(j, fim);
     else if (j.tipo === 'lanca') this.lanca(j, fim);
+    else if (j.tipo === 'leitura') this.leitura(j, fim);
+    else if (j.tipo === 'cordel') this.cordel(j, fim);
+    else if (j.tipo === 'vulcao') this.vulcao(j, fim);
+    else if (j.tipo === 'circuito') this.circuito(j, fim);
+    else if (j.tipo === 'foguete') this.foguete(j, fim);
     else this.aponta(j, fim);
   }
   private naFolha(fn: (x: number, y: number, e: PointerEvent) => void, ev = 'pointerdown'): void {
@@ -346,8 +371,8 @@ export class TelaDaAula extends TelaDoOficio {
       g.clearRect(0, 0, W, H);
       risca(g, [[20, 112], [535, 112]], GIZ.branco, 5);
       risca(g, [[522, 100], [538, 112], [522, 124]], GIZ.branco, 5);
-      escreve(g, 'mais antigo', 20, 200, 20, GIZ.azul, 'left');
-      escreve(g, 'mais novo', 540, 200, 20, GIZ.azul, 'right');
+      escreve(g, j.historia ? 'começo' : 'mais antigo', 20, 200, 20, GIZ.azul, 'left');
+      escreve(g, j.historia ? 'fim' : 'mais novo', 540, 200, 20, GIZ.azul, 'right');
       j.fatos.forEach((_, k) => {
         const x = 20 + w * (k + 0.5);
         const i = ordem[k];
@@ -359,7 +384,7 @@ export class TelaDaAula extends TelaDoOficio {
         g.lineWidth = 3;
         g.stroke();
         escreve(g, String(k + 1), x, 114, 24);
-        if (anos) escreve(g, String(j.fatos[certa[k]][0]), x, 62, 38, GIZ.amarelo);
+        if (anos && !j.historia) escreve(g, String(j.fatos[certa[k]][0]), x, 62, 38, GIZ.amarelo);
       });
     };
     const l = j.fatos.map(([, t], i) => this.botao(t, () => {
@@ -675,6 +700,299 @@ export class TelaDaAula extends TelaDoOficio {
     pinta();
     this.resolve = (certo) => {
       for (const k of certo ? j.certos : Object.keys(zonas).filter((q) => !j.certos.includes(q)).slice(0, 2)) toca(zonas[k][0][0], zonas[k][0][1]);
+    };
+  }
+
+  // ------------------------------------------------------------------ as dos clubes
+
+  /** Clube do Livro: ler em voz alta, dando força nas palavras certas. */
+  private leitura(j: J<'leitura'>, fim: Fim): void {
+    const g = this.g;
+    const ARCO = 130;
+    const V = 118;
+    g.font = '700 36px "Barlow Condensed", Arial';
+    // a distância entre as palavras acompanha o tamanho delas
+    let x = 330;
+    const l = j.palavras.map((t, i) => {
+      const w = g.measureText(t).width;
+      const q = { t, x: x + w / 2, w, forte: j.fortes.includes(i), foi: 0 };
+      x += w + 34;
+      return q;
+    });
+    const total = j.fortes.length;
+    let [t, certas, erros] = [0, 0, 0];
+    let pulsa = 0;
+    const onde = (q: (typeof l)[0]) => q.x - t * V;
+    const pinta = () => {
+      g.clearRect(0, 0, W, H);
+      g.beginPath();
+      g.arc(ARCO, 100, 46 + pulsa * 10, 0, 7);
+      g.fillStyle = 'rgba(154,212,255,.14)';
+      g.fill();
+      g.strokeStyle = GIZ.azul;
+      g.lineWidth = 5;
+      g.stroke();
+      for (const q of l) {
+        const p = onde(q);
+        if (p < -80 || p > W + 80) continue;
+        escreve(g, q.t, p, 100 + (q.foi > 0 ? -10 : 0), q.foi > 0 ? 42 : 36, q.foi > 0 ? GIZ.verde : q.foi < 0 ? '#ff8a7a' : q.forte ? GIZ.amarelo : GIZ.branco);
+      }
+      escreve(g, `palavras fortes: ${certas} de ${total}`, 280, 200, 24, GIZ.azul);
+      escreve(g, erros ? `tropeços: ${erros}` : '', 545, 24, 22, GIZ.rosa, 'right');
+    };
+    const toca = () => {
+      if (!this.resolve) return;
+      pulsa = 1;
+      const q = l.filter((k) => !k.foi).sort((a, b) => Math.abs(onde(a) - ARCO) - Math.abs(onde(b) - ARCO))[0];
+      const f = l.find((k) => k.forte && !k.foi && Math.abs(onde(k) - ARCO) < 34 + k.w / 2);
+      if (f) (f.foi = 1), certas++, this.som('bip');
+      else (erros++, this.som('erro'), q && Math.abs(onde(q) - ARCO) < q.w / 2 + 10 && (q.foi = -1));
+    };
+    this.anda = (dt) => {
+      t += dt;
+      pulsa = Math.max(0, pulsa - dt * 4);
+      for (const q of l) if (q.forte && !q.foi && onde(q) < ARCO - 34 - q.w / 2) (q.foi = -1), this.som('click');
+      pinta();
+      if (onde(l[l.length - 1]) < ARCO - 60) fim(certas >= Math.ceil(total * 0.7) && erros <= Math.ceil(total / 2));
+    };
+    this.naFolha(() => toca());
+    const b = this.principal(this.botao('Dar força!', () => undefined));
+    // (vale na hora em que aperta, não quando solta)
+    b.addEventListener('pointerdown', toca);
+    this.bate = (desce) => desce && toca();
+    this.confirma = toca;
+    this.pe(this.dica(), b);
+    pinta();
+    this.resolve = (certo) => {
+      for (let i = 0; i < 4000 && this.resolve; i++) {
+        if (certo && l.some((q) => q.forte && !q.foi && Math.abs(onde(q) - ARCO) < 8)) toca();
+        this.anda?.(0.02);
+      }
+    };
+  }
+
+  /** Clube do Livro: a palavra que falta no cordel. */
+  private cordel(j: J<'cordel'>, fim: Fim): void {
+    const g = this.g;
+    const pinta = (palavra: string, cor: string) => {
+      g.fillStyle = '#ecd9a4';
+      g.beginPath();
+      g.roundRect(70, 8, 420, 214, 6);
+      g.fill();
+      g.strokeStyle = '#8a5a34';
+      g.lineWidth = 5;
+      g.strokeRect(80, 18, 400, 194);
+      j.versos.forEach((v, i) => {
+        const y = 48 + i * 45;
+        if (i !== j.falta) return escreve(g, v, 280, y, 31, '#2a2018');
+        const [a, b] = v.split('____');
+        g.font = '700 31px "Barlow Condensed", Arial';
+        const la = g.measureText(a).width;
+        const lp = g.measureText(palavra).width;
+        const x = 280 - (la + lp + g.measureText(b).width) / 2;
+        escreve(g, a, x, y, 31, '#2a2018', 'left');
+        escreve(g, palavra, x + la, y, 31, cor, 'left');
+        escreve(g, b, x + la + lp, y, 31, '#2a2018', 'left');
+      });
+    };
+    pinta('______', '#c0392b');
+    const op = embaralha([j.certa, ...j.outras]).map((o) => this.botao(o, () => {
+      const certo = o === j.certa;
+      pinta(j.certa, certo ? '#1f7a3a' : '#c0392b');
+      fim(certo);
+    }, 'aula-opcao'));
+    this.pe(this.dica(), ...op);
+    this.resolve = (certo) => op.find((b) => (b.textContent === j.certa) === certo)!.click();
+  }
+
+  /** Clube de Ciência: a medida certa para a espuma chegar na faixa. */
+  private vulcao(j: J<'vulcao'>, fim: Fim): void {
+    const g = this.g;
+    let [b, v, t, vidas] = [0, 0, -1, 2];
+    const pinta = (k: number) => {
+      g.clearRect(0, 0, W, H);
+      vulcao(g, b, v, k, j.alvo);
+      for (let i = 0; i < 2; i++) this.estrela(g, 505 + i * 34, 206, 13, i < vidas);
+    };
+    const poe = (fn: () => void) => () => {
+      if (t >= 0) return;
+      fn();
+      this.som('click');
+      pinta(0);
+      ok.disabled = !b || !v;
+    };
+    const ok = this.principal(this.botao('Misturar!', () => {
+      if (t >= 0) return;
+      t = 0;
+      ok.disabled = true;
+      this.som('bip');
+    }));
+    ok.disabled = true;
+    this.q('.aula-jogo').append(
+      this.botao('+ colher de bicarbonato', poe(() => (b = Math.min(8, b + 1)))),
+      this.botao('+ medida de vinagre', poe(() => (v = Math.min(8, v + 1)))),
+      this.botao('Esvaziar', poe(() => (b = v = 0))),
+    );
+    this.anda = (dt) => {
+      if (t < 0) return;
+      t += dt;
+      pinta(Math.min(1, t / 1.3));
+      if (t < 1.9) return;
+      const n = Math.min(b, v);
+      if (n === j.alvo) return fim(true);
+      vidas--;
+      this.som('erro');
+      this.diz(n < j.alvo ? (b === v ? 'Ficou baixo. Ponha mais dos dois!' : `Só ${n} reagiram: o ${b > v ? 'bicarbonato' : 'vinagre'} sobrou. Iguale os dois.`) : 'Transbordou! Ponha menos.', 'errado');
+      t = -1;
+      if (!vidas) return fim(false);
+      b = v = 0;
+      pinta(0);
+    };
+    this.pe(this.dica(), ok);
+    pinta(0);
+    this.resolve = (certo) => {
+      const l = this.r.querySelectorAll<HTMLButtonElement>('.aula-jogo button');
+      for (let q = 0; q < 2 && this.resolve; q++) {
+        for (let i = 0; i < (certo ? j.alvo : 1); i++) (l[0].click(), l[1].click());
+        ok.click();
+        for (let i = 0; i < 60 && this.anda && t >= 0; i++) this.anda(0.05);
+      }
+    };
+  }
+
+  /** Clube de Ciência: girar os fios até fechar o circuito. */
+  private circuito(j: J<'circuito'>, fim: Fim): void {
+    const g = this.g;
+    // caminhos prontos: a pilha fica embaixo no meio e a lâmpada em cima no meio
+    const [larg, certas] = ([
+      [3, [6, 10, 12, 5, 0, 5, 3, 10, 9]],
+      [5, [0, 6, 10, 10, 12, 6, 9, 0, 0, 5, 3, 10, 10, 10, 9]],
+      [5, [6, 12, 6, 10, 12, 5, 3, 9, 0, 5, 3, 10, 10, 10, 9]],
+      [5, [6, 10, 10, 12, 0, 3, 12, 0, 3, 12, 0, 3, 10, 10, 9]],
+      [5, [6, 10, 10, 10, 12, 3, 12, 0, 6, 9, 0, 3, 10, 9, 0]],
+    ] as [number, number[]][])[j.n];
+    const alt = certas.length / larg;
+    const meio = Math.floor(larg / 2);
+    const fixa = (i: number) => i === meio || i === (alt - 1) * larg + meio;
+    const gira = (c: number) => ((c << 1) & 15) | (c >> 3);
+    const casas = certas.map((c, i) => {
+      if (fixa(i) || !c) return c;
+      let q = c;
+      // (as curvas começam sempre fora do lugar)
+      for (let k = 1 + Math.floor(Math.random() * 3); k > 0; k--) q = gira(q);
+      return q === c ? gira(q) : q;
+    });
+    let gasto = 0;
+    let t = 60;
+    const fechado = () => {
+      // segue o fio da pilha até voltar nela, passando pela lâmpada
+      let [i, lado] = [(alt - 1) * larg + meio, 2];
+      let viu = false;
+      for (let n = 0; n < 40; n++) {
+        if (!(casas[i] & lado)) return false;
+        const x = (i % larg) + (lado === 2 ? 1 : lado === 8 ? -1 : 0);
+        const y = Math.floor(i / larg) + (lado === 4 ? 1 : lado === 1 ? -1 : 0);
+        if (x < 0 || y < 0 || x >= larg || y >= alt) return false;
+        i = y * larg + x;
+        const volta = lado > 2 ? lado >> 2 : lado << 2;
+        if (!(casas[i] & volta)) return false;
+        if (i === meio) viu = true;
+        if (i === (alt - 1) * larg + meio) return viu;
+        lado = casas[i] & ~volta;
+      }
+      return false;
+    };
+    const pinta = (aceso = false) => {
+      g.clearRect(0, 0, W, H);
+      circuito(g, casas, larg, aceso);
+      escreve(g, `${Math.ceil(t)} s`, 548, 24, 26, t < 12 ? GIZ.rosa : GIZ.amarelo, 'right');
+      escreve(g, `giros: ${gasto}`, 12, 24, 22, GIZ.azul, 'left');
+    };
+    const toca = (i: number) => {
+      if (!this.resolve || !casas[i]) return;
+      if (fixa(i)) return this.som('erro');
+      casas[i] = gira(casas[i]);
+      gasto++;
+      this.som('click');
+      const ok = fechado();
+      pinta(ok);
+      if (ok) fim(true);
+    };
+    this.naFolha((x, y) => {
+      const [i, k] = [Math.floor((x - 280 + (larg * LADO) / 2) / LADO), Math.floor((y - 115 + (alt * LADO) / 2) / LADO)];
+      if (i >= 0 && k >= 0 && i < larg && k < alt) toca(k * larg + i);
+    });
+    this.anda = (dt) => {
+      const antes = Math.ceil(t);
+      t -= dt;
+      if (t <= 0) return fim(false);
+      if (Math.ceil(t) !== antes) pinta();
+    };
+    this.pe(this.dica());
+    pinta();
+    this.resolve = (certo) => {
+      if (!certo) return void this.anda?.(99);
+      for (let i = 0; i < casas.length; i++) for (let k = 0; k < 4 && this.resolve && casas[i] !== certas[i]; k++) toca(i);
+    };
+  }
+
+  /** Clube de Ciência: água e pressão na medida para chegar na nuvem. */
+  private foguete(j: J<'foguete'>, fim: Fim): void {
+    const g = this.g;
+    let [agua, pressao, t, vidas] = [0, 0, -1, 3];
+    const pinta = (alto: number | null) => {
+      g.clearRect(0, 0, W, H);
+      foguete(g, agua, pressao, j.alvo, alto);
+      escreve(g, `tentativas: ${vidas}`, 548, 24, 22, GIZ.amarelo, 'right');
+    };
+    const mexe = (fn: () => void) => () => {
+      if (t >= 0) return;
+      fn();
+      this.som('click');
+      pinta(null);
+      ok.disabled = !agua || !pressao;
+    };
+    const ok = this.principal(this.botao('Lançar!', () => {
+      if (t >= 0) return;
+      t = 0;
+      ok.disabled = true;
+      this.som('estrela');
+    }));
+    ok.disabled = true;
+    this.q('.aula-jogo').append(
+      this.botao('+ água', mexe(() => (agua = Math.min(0.99, agua + 0.11)))),
+      this.botao('− água', mexe(() => (agua = Math.max(0, agua - 0.11)))),
+      this.botao('Bombear', mexe(() => (pressao = Math.min(1, pressao + 0.1)))),
+      this.botao('Soltar ar', mexe(() => (pressao = Math.max(0, pressao - 0.05)))),
+    );
+    this.anda = (dt) => {
+      if (t < 0) return;
+      t += dt;
+      const topo = alcance(agua, pressao);
+      pinta(topo * Math.sin(Math.min(1, t / 1.5) * Math.PI * 0.5));
+      if (t < 2) return;
+      t = -1;
+      if (Math.abs(topo - j.alvo) <= 5) return fim(true);
+      vidas--;
+      this.som('erro');
+      const muda = Math.abs(agua - 0.33) > 0.12;
+      this.diz(`Subiu ${Math.round(topo)} metros. ${topo < j.alvo ? (muda ? `Tem água ${agua < 0.33 ? 'de menos' : 'demais'}: tente um terço.` : 'Bombeie mais.') : 'Passou! Solte um pouco de ar.'}`, 'errado');
+      ok.disabled = false;
+      if (!vidas) fim(false);
+      else pinta(null);
+    };
+    this.pe(this.dica(), ok);
+    pinta(null);
+    this.resolve = (certo) => {
+      const l = this.r.querySelectorAll<HTMLButtonElement>('.aula-jogo button');
+      for (let i = 0; i < (certo ? 3 : 1); i++) l[0].click();
+      l[2].click();
+      while (certo && alcance(agua, pressao) < j.alvo - 4 && pressao < 1) l[2].click();
+      if (certo && alcance(agua, pressao) > j.alvo + 5) l[3].click();
+      for (let q = 0; q < 3 && this.resolve; q++) {
+        ok.click();
+        for (let i = 0; i < 60 && this.anda && t >= 0; i++) this.anda(0.05);
+      }
     };
   }
 }

@@ -11,6 +11,7 @@ export function formaDe(look: Look): Forma {
     barriga: !!look.belly,
     saia: !!o.saia,
     calca: !!o.calca && !o.saia,
+    tenis: !!o.tenis,
     manga: !o.shirtless && o.estampa !== 'regata',
     cabeca: o.cap && (o.touca || !look.semBone) ? (o.touca ? 'touca' : 'bone') : mulher ? (look.solto ? 'solto' : 'coque') : 'curto',
   };

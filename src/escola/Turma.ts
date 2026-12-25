@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import falas from '../data/escola.json';
-import { CharacterModel, SENTADO } from '../player/CharacterModel';
+import { CharacterModel, SENTADO, type Outfit } from '../player/CharacterModel';
 import { sorteia } from '../world/comercio/util';
 import { Rede, type Pt } from '../trabalhos/cozinha/Rede';
 import type { Planta } from '../world/servicos/Planta';
 import { ALUNOS, FUNCIONARIOS, lookDe, roupaDoEsporte, type Gente } from './elenco';
-import { ATIVIDADES, GRADE, MATERIAS, type Agora } from './horario';
+import { ATIVIDADES, GRADE, MATERIAS, type Agora, type Atividade } from './horario';
 import type { Lugar, Mobilia } from './liceu';
 import { FRENTE, FUNDO, LARGO, TANQUE, alaEm, type Id } from './planta';
 
@@ -76,13 +76,16 @@ export class Figura {
   private vestindo = '';
   private n = 0;
   readonly pos = new THREE.Vector3();
+  /** Está numa partida: quem manda no corpo é o jogo. */
+  emJogo = false;
+  private escondido = false;
 
   constructor(
     readonly g: Gente,
     private turma: Turma,
   ) {
     this.vel = g.turma ? 1.35 + ((g.id.charCodeAt(0) * 7 + g.id.length) % 10) * 0.035 : 1.2;
-    turma.p.cena.itens.push({ name: g.nome, pos: this.pos, radius: g.turma ? 1.35 : 1.8, actions: () => (this.aqui && !this.rota.length && this.modelo?.group.visible ? turma.acoes(this) : []) });
+    turma.p.cena.itens.push({ name: g.nome, pos: this.pos, radius: g.turma ? 1.35 : 1.8, actions: () => (this.aqui && !this.emJogo && !this.rota.length && this.modelo?.group.visible ? turma.acoes(this) : []) });
   }
 
   get andando(): boolean {
@@ -141,12 +144,26 @@ export class Figura {
   conversa(): void {
     this.falaT = 4;
   }
+  /** Entra na partida com esta roupa (`ve` falso: só sai de cena enquanto dura o jogo). */
+  entraNoJogo(roupa: Outfit | null, ve = true): void {
+    this.emJogo = true;
+    this.escondido = !ve;
+    this.aqui = true;
+    if (!ve) return void (this.modelo && (this.modelo.group.visible = false));
+    if (!this.modelo) this.nasce();
+    if (roupa) this.modelo!.setOutfit(roupa);
+    this.vestindo = '?';
+  }
+  saiDoJogo(): void {
+    this.emJogo = this.escondido = false;
+  }
   /** Rebate a bola do jogo. */
   bate(): void {
     this.bateu = 0;
   }
 
   update(dt: number, jogador: Pt, ve: boolean): void {
+    if (this.emJogo) return;
     if (!this.aqui) {
       if (this.modelo) this.modelo.group.visible = false;
       return;
@@ -271,12 +288,13 @@ export class Figura {
       m.head.add(o);
     }
     this.turma.p.raiz.add(m.group);
-    this.turma.m.predio.soltos.push({ obj: m.group, x: () => this.x, z: () => this.z, quer: () => this.aqui });
+    this.turma.m.predio.soltos.push({ obj: m.group, x: () => this.x, z: () => this.z, quer: () => this.aqui && !this.escondido });
   }
   /** Farda na aula, roupa de esporte na hora do esporte (troca quando chega). */
   private veste(): void {
     const { g } = this;
-    const quer = g.tarde && this.turma.deTarde && !this.rota.length && !this.pedido ? g.tarde : '';
+    const tarde = this.turma.tardeDe(g);
+    const quer = tarde && this.turma.deTarde && !this.rota.length && !this.pedido ? tarde : '';
     if (!g.turma || quer === this.vestindo) return;
     const o = quer ? roupaDoEsporte(g, quer) : null;
     this.vestindo = quer;
@@ -380,6 +398,10 @@ export class Turma {
   readonly bola: Pt & { y: number } = { x: -22.5, y: 0.12, z: -37.3 };
   pressa = false;
   deTarde = false;
+  /** Tem partida acontecendo: a bola da quadra é a do jogo. */
+  emJogo = false;
+  /** Quem mudou de esporte ou de clube por causa do jogador. */
+  mudou: Record<string, Atividade> = {};
   private bolas: THREE.Mesh;
   private voo: { de: Pt; ate: Figura; t: number } | null = null;
   private pratos: THREE.InstancedMesh;
@@ -401,6 +423,10 @@ export class Turma {
     this.pratos.count = 0;
     p.raiz.add(this.bolas, this.pratos);
     m.predio.soltos.push({ obj: this.bolas, x: () => this.bola.x, z: () => this.bola.z }, { obj: this.pratos, x: () => 0, z: () => -34, quer: () => this.pratos.count > 0 });
+  }
+
+  tardeDe(g: Gente): Atividade | undefined {
+    return this.mudou[g.id] ?? g.tarde;
   }
 
   /** Primeiro lugar livre a partir do preferido de cada um. */
@@ -425,7 +451,7 @@ export class Turma {
     const meia = a.fase === 'almoco' ? (minuto >= 13 * 60 ? 1 : 0) : a.fase === 'cedo' ? Math.floor((minuto - 390) / 8) : 0;
     // (no intervalo já se vai para a próxima sala; a chamada e a aula são no mesmo lugar)
     const fase = a.fase === 'intervalo' || a.fase === 'chamada' ? 'aula' : a.fase === 'troca' ? 'atividade' : a.fase;
-    const chave = [dia, fase, fase === 'atividade' ? 0 : a.n, meia].join('|');
+    const chave = [dia, fase, fase === 'atividade' ? Object.values(this.mudou).join() : a.n, meia].join('|');
     if (chave === this.chave && !ja) return;
     this.chave = chave;
     this.deTarde = fase === 'atividade';
@@ -445,8 +471,8 @@ export class Turma {
         // a Rita almoça sozinha, na ponta; o Tonhão, no meio da mesa dele
         const pref = g.id === 'rita' ? 29 : g.id === 'tonhao' ? 7 : (k * 11) % 26;
         vai(f, this.livre(lugares.cantina, pref, f), 'come');
-      } else if (fase === 'atividade' && g.tarde) {
-        const s = ATIVIDADES[g.tarde].sala;
+      } else if (fase === 'atividade' && this.tardeDe(g)) {
+        const s = ATIVIDADES[this.tardeDe(g)!].sala;
         vai(f, this.livre(lugares[s], s === 'biblioteca' ? k % 6 : (k * 5) % lugares[s].length, f), s === 'quadra' ? 'joga' : s === 'luta' ? 'luta' : s === 'piscina' ? 'nada' : s === 'lab' ? 'escreve' : 'le');
       } else if (fase === 'saida' || fase === 'fora' || (fase === 'cedo' && meia < (k * 5) % 9)) {
         vai(f, null, 'some');
@@ -512,6 +538,8 @@ export class Turma {
   /** A bola vai de um para o outro. */
   private jogo(dt: number): void {
     const { bola } = this;
+    this.bolas.scale.setScalar(this.emJogo ? 0 : 1);
+    if (this.emJogo) return;
     const jogando = [...this.gente.values()].filter((f) => f.faz === 'joga' && !f.andando && !f.pedido && f.aqui);
     if (jogando.length < 2) this.voo = null;
     else {

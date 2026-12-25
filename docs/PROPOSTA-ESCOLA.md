@@ -87,3 +87,19 @@ Sugestão mantida: trabalho depois das 16h e no sábado; trabalhar no horário d
 | Química | Montar a molécula contando as "mãos" de cada átomo |
 | Física | Arremessar na cesta com ângulo e força (até na Lua) |
 | Biologia | Tocar no órgão, na parte da planta ou no foco do mosquito da dengue |
+
+## Entrega 3: como ficou
+
+(A entrega 2 foi aprovada.) De tarde são três horários, e em cada um o jogador escolhe um esporte ou um clube. A primeira vez abre a explicação com desenho (3 folhas, com os botões do celular ou as teclas do computador); depois é só pedir "Como se joga?" ao professor. O relógio para enquanto se joga. Parar no meio não conta e dá para tentar de novo.
+
+- **Futebol**: 3 contra 3 com goleiro, 100 segundos ou 3 gols. Conduzir, passar, segurar para chutar forte, tomar a bola.
+- **Basquete**: 2 contra 2 numa cesta só, até 11. Soltar no verde, passar, pular para tocar, roubar. Cada ataque tem 14 segundos.
+- **Vôlei**: 3 contra 3, até 5. Saque na régua, correr para o círculo e bater quando os anéis se juntam, cortada para onde apontar e largadinha.
+- **Natação**: 4 voltas contra 4. Braço esquerdo e direito no ritmo, fôlego, virada na parede.
+- **Luta** (caratê e capoeira, por toques): soco se defende, rasteira se pula, chute alto se abaixa; defendeu, é a hora de tocar. Sem sangue, com cumprimento no começo e no fim.
+- **Clube do Livro**: ler em voz alta, completar verso de cordel, pôr a história em ordem.
+- **Clube de Ciência**: vulcão de cozinha, acender a lâmpada, foguete de garrafa.
+- Cinco níveis por atividade (Iniciante, Reserva, Titular, Destaque, Craque; nos clubes, de Visitante a Mestre). Os rivais melhoram junto, e o treino dá fôlego: até 8% mais rápido a pé.
+- **Lívia** treina no esporte que o jogador escolher para o time, e **Beatriz** vai para o clube escolhido. Cada uma tem três conversas com resposta (no 1º, 3º e 6º treino juntos) e a história dela muda conforme a atividade: Lívia quer a bolsa de estudo e o pai quer ela na loja; Beatriz veio de Quixadá e guarda um projeto que não mostrou a ninguém. O namoro é da entrega 5.
+
+Os jogos estão em `src/escola/esportes/`, as lições dos clubes em `clubes.ts`, as conversas em `lacos.ts` e a tarde inteira em `Tarde.ts`.

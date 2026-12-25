@@ -87,7 +87,7 @@ export class Servicos {
       { touch: m.touch, input: m.input, canvas: c.renderer.domElement, extra: () => (this.ficha.diploma ? 0.1 : 0) },
     );
     ctx.salvo.parte('oficios', this.oficios, { importante: true });
-    this.escola = ctx.escola = new Escola(ctx, { touch: m.touch, input: m.input, canvas: c.renderer.domElement });
+    this.escola = ctx.escola = new Escola(ctx, { touch: m.touch, input: m.input, canvas: c.renderer.domElement, camera: c.camera });
     ctx.salvo.parte('escola', this.escola, { importante: true });
     // (quem já fazia corrida por conta própria leva a experiência para a cooperativa)
     let corridas: Dados = {};

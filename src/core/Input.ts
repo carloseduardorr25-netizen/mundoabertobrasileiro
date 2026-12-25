@@ -111,7 +111,10 @@ export class Input {
 
   /** Movimento desejado: x = lado (direita +), y = frente (+), de -1 a 1. */
   move(): { x: number; y: number; run: boolean } {
-    if (this.mudo) return { x: 0, y: 0, run: false };
+    return this.mudo ? { x: 0, y: 0, run: false } : this.direcao();
+  }
+  /** O mesmo, valendo também quando os comandos estão mudos (nas partidas da escola). */
+  direcao(): { x: number; y: number; run: boolean } {
     let x = this.axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']) + this.virtualMove.x;
     let y = this.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']) + this.virtualMove.y;
     const len = Math.hypot(x, y);

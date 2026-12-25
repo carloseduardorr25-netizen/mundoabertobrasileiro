@@ -23,12 +23,19 @@ export type Jogo =
   | { tipo: 'balanca'; a: number; b: number; c: number; d: number; lances: number }
   | { tipo: 'caca'; palavras: string[]; errada: number; certa: string; outras: string[] }
   | { tipo: 'pedido'; fala: string; coisas: Coisa[]; quer: number[] }
-  | { tipo: 'ordena'; fatos: [number, string][] }
+  /** (`historia`: páginas de um conto, sem datas) */
+  | { tipo: 'ordena'; fatos: [number, string][]; historia?: boolean }
   | { tipo: 'mapa'; de: [number, number]; ate: [number, number]; coordenadas: boolean }
   | { tipo: 'mistura'; potes: { nome: string; cor: string }[]; certa: number[] }
   | { tipo: 'molecula'; atomos: [string, number, number][]; liga: [number, number, number][]; paleta: string[] }
   | { tipo: 'lanca'; alvo: number; alto: number; lua: boolean; muro: number }
-  | { tipo: 'aponta'; cena: 'corpo' | 'planta' | 'quintal'; certos: string[] };
+  | { tipo: 'aponta'; cena: 'corpo' | 'planta' | 'quintal'; certos: string[] }
+  // ---- dos clubes
+  | { tipo: 'leitura'; palavras: string[]; fortes: number[] }
+  | { tipo: 'cordel'; versos: string[]; falta: number; certa: string; outras: string[] }
+  | { tipo: 'vulcao'; alvo: number }
+  | { tipo: 'circuito'; n: number }
+  | { tipo: 'foguete'; alvo: number };
 export interface Rodada {
   pede: string;
   jogo: Jogo;

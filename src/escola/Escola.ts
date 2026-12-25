@@ -22,6 +22,7 @@ import { AULAS } from './aulas';
 import { VAGA_DO_ONIBUS, mobiliaDe, type Lugar, type Mobilia } from './liceu';
 import type { OnibusEscolar } from './OnibusEscolar';
 import { alaEm, nomeDaSala, type Id } from './planta';
+import { Tarde } from './Tarde';
 import { LOUCA, Turma, bandeja, type Figura } from './Turma';
 
 interface Nota {
@@ -69,6 +70,7 @@ export class Escola {
   readonly caderneta = new Caderneta();
   readonly lousa: TelaDaAula;
   readonly aulas = AULAS;
+  readonly daTarde: Tarde;
   /** O ônibus escolar (posto pelo jogo). */
   onibus: OnibusEscolar | null = null;
   private turmas = new WeakMap<Planta, Turma>();
@@ -91,10 +93,11 @@ export class Escola {
 
   constructor(
     private ctx: CtxServico,
-    private o: { touch: boolean; input: Input; canvas: HTMLElement },
+    private o: { touch: boolean; input: Input; canvas: HTMLElement; camera: THREE.PerspectiveCamera },
   ) {
     this.lousa = new TelaDaAula(o.touch);
     this.lousa.som = (s) => this.som(s);
+    this.daTarde = new Tarde(ctx, this, o.touch, () => o.input.direcao());
     this.cartao = new CartaoDaLicao(o.touch, () => this.licao?.pula());
   }
 
@@ -103,7 +106,7 @@ export class Escola {
   guarda(): Dados {
     return {
       matriculado: this.matriculado, aula: this.aula, notas: structuredClone(this.notas), atividades: { ...this.atividades }, amizade: { ...this.amizade }, dias: this.diasCompletos,
-      dia: this.dia, hoje: this.hoje.map((q) => q ?? ''), tarde: this.tarde.map((q) => q ?? ''), comeu: this.comeu, perguntou: this.perguntou, desde: this.desde, visto: Math.floor(this.visto), roupa: this.roupa?.name ?? '',
+      dia: this.dia, hoje: this.hoje.map((q) => q ?? ''), tarde: this.tarde.map((q) => q ?? ''), comeu: this.comeu, perguntou: this.perguntou, desde: this.desde, visto: Math.floor(this.visto), roupa: this.roupa?.name ?? '', daTarde: this.daTarde.guarda(),
     };
   }
   volta(d: Dados): void {
@@ -120,6 +123,7 @@ export class Escola {
     }
     const at = objetoDe(d.atividades);
     for (const a of ATVS) this.atividades[a] = inteiro(at[a], 0, 0, 9999);
+    this.daTarde.volta(objetoDe(d.daTarde), this.atividades);
     const am = objetoDe(d.amizade);
     this.amizade = Object.fromEntries(ALUNOS.map((g) => [g.id, inteiro(am[g.id], 0, 0, 999)]).filter(([, v]) => v));
     this.diasCompletos = inteiro(d.dias, 0, 0, 9999);
@@ -140,22 +144,29 @@ export class Escola {
 
   /** Está com uma tela da escola aberta (o mouse fica solto e o personagem parado)? */
   get escolhendo(): boolean {
-    return this.placar.aberto || this.caderneta.aberta || this.lousa.aberta;
+    return this.placar.aberto || this.caderneta.aberta || this.lousa.aberta || this.daTarde.jogando;
+  }
+  get camera3d(): THREE.PerspectiveCamera {
+    return this.o.camera;
+  }
+  /** Partida em andamento: a câmera é a do jogo. */
+  camera(c: THREE.PerspectiveCamera, dt: number): boolean {
+    return this.daTarde.camera(c, dt);
   }
   get agora(): Agora {
     return agora(this.ctx.clock.weekday, this.ctx.clock.minuteOfDay);
   }
-  private diz(quem: string, t: string, s = 5): void {
+  diz(quem: string, t: string, s = 5): void {
     this.ctx.hud.toast(`${quem}: "${t}"`, s);
   }
-  private som(s: Parameters<CtxServico['audio']['oneShot']>[0]): void {
+  som(s: Parameters<CtxServico['audio']['oneShot']>[0]): void {
     this.ctx.audio.oneShot(s, this.ctx.player.position);
   }
-  private abreMouse(): void {
+  abreMouse(): void {
     this.prendeu ||= this.o.input.pointerLocked;
     if (document.pointerLockElement) document.exitPointerLock();
   }
-  private fechaMouse(): void {
+  fechaMouse(): void {
     if (this.prendeu && !this.o.touch && !this.escolhendo) this.o.input.lockPointer(this.o.canvas);
     this.prendeu = false;
   }
@@ -195,6 +206,7 @@ export class Escola {
   saiu(): void {
     this.ctx.clock.ritmo = 1;
     if (!this.p) return;
+    this.daTarde.para();
     this.p = this.m = this.turma = null;
     this.licao?.larga();
     this.licao = null;
@@ -299,7 +311,7 @@ export class Escola {
     this.abreMouse();
     this.naAula.viu = true;
     this.caderneta.abre(
-      { dia: clock.weekday, minuto: clock.minuteOfDay, hoje: this.dia === clock.day ? this.hoje : Array(6).fill(null), tarde: this.tarde, notas: this.notas, atividades: this.atividades, diasCompletos: this.diasCompletos },
+      { dia: clock.weekday, minuto: clock.minuteOfDay, hoje: this.dia === clock.day ? this.hoje : Array(6).fill(null), tarde: this.tarde, notas: this.notas, atividades: this.atividades, diasCompletos: this.diasCompletos, niveis: Object.fromEntries(ATVS.map((a) => [a, this.daTarde.nomeDoNivel(a)])) as Record<Atividade, string>, partes: [this.daTarde.time, this.daTarde.clube] },
       () => this.fechaMouse(),
     );
   }
@@ -375,7 +387,7 @@ export class Escola {
   }
 
   /** Pula para um minuto do dia, com a tela escura. */
-  private passaAte(minuto: number, texto: string, depois?: () => void): void {
+  passaAte(minuto: number, texto: string, depois?: () => void): void {
     if (ocupado()) return;
     ocupa();
     this.ctx.hud.fade(texto, () => {
@@ -526,35 +538,14 @@ export class Escola {
   private comMestre(a: Atividade, f: Figura): Action[] {
     const g = this.agora;
     if (ocupado() || (g.fase !== 'atividade' && g.fase !== 'troca')) return [];
-    const { sala } = ATIVIDADES[a];
     const diz = (t: string) => () => this.diz(f.g.nome, t);
     if (!this.matriculado) return [{ label: 'Participar', run: diz('Só com a matrícula feita. Fala com a Lúcia, na entrada!') }];
     if (this.tarde[g.n]) return [{ label: 'Participar', run: diz('Por agora já deu. A próxima começa depois do sino!') }];
     if (g.fase === 'atividade' && this.ctx.clock.minuteOfDay - g.de > 20) return [{ label: 'Participar', run: diz(g.n < 2 ? 'Já estamos quase acabando. Volta na próxima, depois do sino.' : 'Por hoje acabou. Amanhã tem mais!') }];
-    const daqui = ATVS.filter((q) => ATIVIDADES[q].sala === sala && (sala !== 'lab' || q === 'ciencia'));
-    if (daqui.length === 1) return [{ label: ATIVIDADES[a].faz, run: () => this.participa(a, g) }];
-    return [{ label: 'Escolher o esporte', run: () => this.ctx.escolha.open('QUADRA DO LICEU', `${f.g.nome}: "Vai entrar em qual?"`, daqui.map((q) => ({ nome: ATIVIDADES[q].nome, detalhe: this.atividades[q] ? `Você já treinou ${this.atividades[q]} ${this.atividades[q] > 1 ? 'vezes' : 'vez'}` : 'Primeiro treino', cor: '#1f8f5a', botao: 'Jogar', faz: () => this.participa(q, this.agora) }))) }];
+    return this.daTarde.acoes(a, f);
   }
 
-  private participa(a: Atividade, g: Agora): void {
-    const { esporte, nome } = ATIVIDADES[a];
-    const fim = TARDE[g.n][1];
-    this.passaAte(fim, `${nome}...`, () => {
-      this.tarde[g.n] = a;
-      this.atividades[a]++;
-      const { needs } = this.ctx;
-      needs?.add('diversao', esporte ? 18 : 14);
-      needs?.add('energia', esporte ? -10 : -3);
-      if (a === 'natacao') needs?.add('calor', -30);
-      else if (esporte) needs?.add('higiene', -10);
-      const junto = ALUNOS.filter((q) => q.tarde && ATIVIDADES[q.tarde].sala === ATIVIDADES[a].sala);
-      const quem = sorteia(junto);
-      this.conhece(quem.id);
-      this.ctx.hud.toast(RESULTADO[a](quem.nome), 7);
-    });
-  }
-
-  private conhece(id: string): void {
+  conhece(id: string): void {
     if (this.falouCom.has(id)) return;
     this.falouCom.add(id);
     this.amizade[id] = Math.min(999, (this.amizade[id] ?? 0) + 1);
@@ -629,7 +620,8 @@ export class Escola {
     }
     const { p, turma } = this;
     // (o relógio espera a brincadeira da aula)
-    clock.ritmo = this.respondendo ? 0 : 1;
+    const espera = !!this.respondendo || this.daTarde.jogando || (!!this.p && this.placar.aberto);
+    clock.ritmo = espera ? 0 : 1;
     if (!p || !turma) return;
     const a = this.agora;
     this.sairT -= dt;
@@ -647,8 +639,11 @@ export class Escola {
       this.toque = toque;
     }
     turma.pressa = a.fase === 'chamada' || a.fase === 'intervalo' || a.fase === 'troca';
-    turma.rotina(a, clock.weekday, clock.minuteOfDay, false);
+    turma.mudou = this.daTarde.mudou;
+    if (!this.daTarde.partida) turma.rotina(a, clock.weekday, clock.minuteOfDay, false);
     turma.update(dt, this.jogador);
+    this.daTarde.update(dt);
+    if (this.daTarde.partida) return;
     if (dt <= 0) return;
     this.portaErrada();
     if (this.matriculado) {
@@ -657,8 +652,9 @@ export class Escola {
       const q = this.sala;
       const naSala = !!q && l?.ala === q.sala;
       // devagar para dar tempo de trocar de sala; depressa para quem já está pronto
-      if (turma.pressa) clock.ritmo = naSala ? 1.5 : DEVAGAR;
-      else if (a.fase === 'aula' && naSala && this.perguntou && !this.respondendo) clock.ritmo = 6;
+      if (espera) clock.ritmo = 0;
+      else if (turma.pressa) clock.ritmo = naSala ? 1.5 : DEVAGAR;
+      else if (a.fase === 'aula' && naSala && this.perguntou) clock.ritmo = 6;
       if (q && a.fase === 'aula' && naSala && this.hoje[q.n] && !this.perguntou && clock.minuteOfDay - a.de >= PERGUNTA && !ocupado() && !this.escolhendo && !this.ctx.escolha.isOpen) this.daAula();
       if (input.apertou('KeyH') && !this.escolhendo) this.abreCaderneta();
       if (this.licao && input.apertou('KeyP')) this.licao.pula();
@@ -713,16 +709,6 @@ export class Escola {
     this.seta.aponta(alvo.pos, alvo.alto, rota.map((r) => new THREE.Vector3(o.x + r.x, o.y, o.z + r.z)));
   }
 }
-
-const RESULTADO: Record<Atividade, (quem: string) => string> = {
-  futebol: (q) => `Jogo pegado! ${q} fez a jogada e você marcou. O time saiu suado e rindo.`,
-  volei: (q) => `Você e ${q} seguraram um rali comprido. A quadra inteira gritou!`,
-  basquete: (q) => `Bola de três no fim! ${q} deu o passe.`,
-  natacao: () => 'Oito idas e voltas na piscina. O braço cansa, mas a água está uma beleza.',
-  luta: () => 'Mestre Bezerra: "Boa base! Aqui a gente aprende a não precisar brigar."',
-  livro: (q) => `O clube leu um capítulo em voz alta. ${q} fez a voz do vilão.`,
-  ciencia: (q) => `Você e ${q} fizeram um vulcão de bicarbonato. Só sujou a mesa.`,
-};
 
 const FALA_DE: Record<string, string[]> = {
   professor: ['Já fez a tarefa de hoje?', 'Café de sala de professor é o combustível da escola.', 'Qualquer dúvida, me procura depois da aula.', 'Tenho trinta provas para corrigir...'],

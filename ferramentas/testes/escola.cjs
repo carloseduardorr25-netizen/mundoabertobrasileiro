@@ -1,6 +1,6 @@
 // O Liceu por dentro: dá para chegar em todo lugar, um dia inteiro de aluno (matrícula, passo a passo, seis
 // aulas, merenda, atividades da tarde, auxílio) e o que dá errado (atraso, sair no meio, faltar, jogo salvo).
-// uso: node escola.cjs <lugares | dia | erros | aulas | onibus>
+// uso: node escola.cjs <lugares | dia | erros | aulas | onibus | esportes [qual...] | clubes>
 const { chromium } = require('playwright');
 let falhas = 0;
 const confere = (nome, ok, mais = '') => {
@@ -44,7 +44,7 @@ const parte = process.argv[2] || 'dia';
           agora += dt * 1000;
           g.clock.update(dt);
           for (const f of T.p?.cena.cada ?? []) f(dt);
-          E.update(g.escolha.isOpen || E.escolhendo ? 0 : dt, cam);
+          E.update(g.escolha.isOpen ? 0 : dt, cam);
           I.update(dt, 0);
           g.input.endFrame();
         }
@@ -80,6 +80,17 @@ const parte = process.argv[2] || 'dia';
       },
       acaoSentado: () => { const it = T.p.cena.itens.find((k) => k.pos === g.player.anchor?.pos); return it ? it.actions() : []; },
       /** Vê a explicação e joga as três rodadas (certo ou errado), pelos mesmos botões. */
+      /** Escolhe na telinha de opções pelo começo do nome. */
+      escolhe(nome) { const q = [...document.querySelectorAll('.escolha:not(.hidden) .row')].find((k) => k.textContent.includes(nome)); q?.querySelector('button').click(); T.anda(0.1); return !!q; },
+      /** Atividade da tarde até o fim: explicação, partida parada (ou o clube certo), placar e volta. */
+      treina(certa = true) {
+        for (let i = 0; i < 40 && E.lousa.aberta; i++) E.lousa.faz(certa);
+        const jogou = E.daTarde.partida?.esporte ?? '';
+        for (let i = 0; i < 600 && E.daTarde.partida; i++) T.anda(0.5);
+        const placar = E.placar.aberto; if (placar) { T.anda(1); E.placar.fecha(); }
+        T.anda(0.2);
+        return { jogou, placar };
+      },
       responde(certa) { for (let i = 0; i < 40 && E.lousa.aberta; i++) E.lousa.faz(certa); T.anda(0.1); },
     });
   });
@@ -122,6 +133,129 @@ P.update(DT, { move: () => ({ x: 0, y: 1, run: true }), justPressed: () => false
     confere('anda pelas 22 salas sem ficar preso', !r.preso.length, r.preso.slice(0, 6).join(' | '));
     confere('os pés no chão no fim', Math.abs(r.y - 0.95) < 0.12, r.y.toFixed(2));
     console.log(JSON.stringify(r.alas));
+  }
+
+  if (parte === 'clubes') {
+    const r = await page.evaluate(() => {
+      const g = window.__game; const E = g.escola; const T = window.T; const D = E.daTarde; const o = { licoes: {} };
+      Object.assign(E, { matriculado: true, aula: true });
+      T.hora(1, 14.1); T.entra();
+      Object.assign(E, { desde: g.clock.minutes, visto: g.clock.minutes }); T.anda(1);
+      // as seis brincadeiras dos clubes, certas e erradas
+      for (const a of ['livro', 'ciencia']) for (let n = 0; n < 3; n++) for (const certa of [true, false]) {
+        const nota = []; const antes = E.passaAte; E.passaAte = () => undefined; D.ganha = (_, q) => { nota.push(q); return {}; };
+        for (let k = 0; k < 3; k++) { E.atividades[a] = n; D.encontro(a); T.responde(certa); }
+        delete D.ganha; E.passaAte = antes; E.atividades[a] = 0;
+        (o.licoes[`${a} ${n + 1}`] ??= []).push(nota.join(''));
+      }
+      D.viu.clear();
+      const chega = (id) => { const f = E.turma.gente.get(id); T.ate(() => !f.andando && !f.pedido, 60); T.vai(f.x + Math.sin(f.yaw) * 0.9, f.z + Math.cos(f.yaw) * 0.9); T.p.predio.ve = () => true; T.ate(() => f.modelo, 5); f.modelo.group.visible = true; };
+      const painel = () => document.querySelector('.escolha:not(.hidden) .panel-title')?.textContent ?? '';
+      // vôlei: explicação na primeira vez, partida, conversa, convite e time
+      chega('valdir'); T.usa('Escolher o esporte'); T.escolhe('Basquete'); o.explica = E.lousa.aberta; const m0 = g.clock.minutes; T.anda(2); o.parado = g.clock.minutes - m0;
+      o.treino = T.treina(); o.conversa = painel(); T.escolhe('Aprendi na rua'); o.convite = painel(); T.escolhe('Entrar no time'); o.time = D.time; o.fala = T.falas.slice(-1)[0];
+      T.anda(1); o.salaLivia = E.turma.tardeDe({ id: 'livia', tarde: 'volei' }); o.gente = E.turma.na('quadra').length; o.emJogo = [...E.turma.gente.values()].filter((f) => f.emJogo).length;
+      o.mesma = E.tarde.join(); 
+      // clube
+      T.ate(() => E.agora.fase === 'atividade', 60); chega('nilo'); T.usa('Participar do Clube de Ciência'); o.clubeAberto = E.lousa.aberta; T.treina(); o.conversaB = painel(); T.escolhe('Como é Quixadá'); T.escolhe('Entrar no Clube'); o.clube = D.clube; T.anda(3);
+      // troca para a luta: a Lívia vai junto; e parar no meio não conta
+      T.ate(() => E.agora.fase === 'atividade', 60); chega('bezerra'); T.usa('Treinar luta'); T.responde(true);
+      const p0 = D.pontos.luta; D.partida?.para(); T.anda(0.3); o.parou = !D.partida && !E.tarde[2] && D.pontos.luta === p0 && !g.player.anchor;
+      T.usa('Treinar luta'); o.segunda = !!D.partida && !E.lousa.aberta; T.treina(); g.escolha.close(); T.anda(0.3);
+      o.tarde = [...E.tarde]; o.dias = E.diasCompletos;
+      // as três conversas de cada uma só aparecem com treino no time dela
+      const cenas = []; for (const [par, a] of [['livia', 'basquete'], ['beatriz', 'ciencia']]) for (let k = 0; k < 9; k++) { D.juntos[par]++; const n = D.cenas[par]; D.depois(par, a); if (D.cenas[par] > n) { cenas.push(`${par}@${D.juntos[par]}`); T.escolhe('"'); } g.escolha.close(); }
+      o.cenas = cenas.join(' ');
+      // guardar e voltar
+      const foto = () => { const q = E.guarda().daTarde; q.viu.sort(); return JSON.stringify([q, E.guarda().atividades, E.guarda().amizade]); };
+      const a1 = JSON.stringify(E.guarda()); const f1 = foto(); E.volta(JSON.parse(a1)); o.igual = foto() === f1;
+      const velho = JSON.parse(a1); delete velho.daTarde; velho.atividades.volei = 3; E.volta(velho); o.velho = D.time === null && D.pontos.volei === 3 && D.nivel('volei') === 1;
+      E.volta({ matriculado: true, daTarde: { pontos: 'x', time: 'xadrez', juntos: 5, cenas: { livia: 99 }, viu: 3 } }); o.estragado = D.time === null && D.cenas.livia === 3 && D.pontos.luta === 0;
+      return o;
+    });
+    for (const [k, v] of Object.entries(r.licoes)) confere(`clube ${k}: dá para acertar tudo e dá para errar`, v[0] === '333' && !/3/.test(v[1]), v.join(' '));
+    confere('primeira vez explica, com o relógio parado', r.explica && r.parado === 0);
+    confere('partida, placar e conversa da Lívia', r.treino.jogou === 'basquete' && r.treino.placar && r.conversa === 'LÍVIA', JSON.stringify(r.treino) + r.conversa);
+    confere('convite e entrada no time', r.convite === 'ENTRAR NO TIME?' && r.time === 'basquete', r.fala);
+    confere('Lívia treina no mesmo esporte', r.salaLivia === 'basquete' && r.gente >= 6 && !r.emJogo, `${r.gente} na quadra`);
+    confere('clube de ciência com a Beatriz', r.clubeAberto && r.conversaB === 'BEATRIZ' && r.clube === 'ciencia');
+    confere('parar no meio não conta e dá para voltar', r.parou && r.segunda);
+    confere('três atividades na tarde', r.tarde.join() === 'basquete,ciencia,luta', r.tarde.join());
+    confere('três conversas com cada uma', r.cenas === 'livia@3 livia@6 beatriz@3 beatriz@6', r.cenas);
+    confere('guarda e volta igual; jogo antigo e dados estragados abrem', r.igual && r.velho && r.estragado, `${r.igual} ${r.velho} ${r.estragado}`);
+  }
+
+  if (parte === 'esportes') {
+    // um robô que joga bem, um que joga mal e um parado, em três níveis: dá para ganhar, e parado não ganha
+    const r = await page.evaluate((quais) => {
+      const g = window.__game; const E = g.escola; const T = window.T; const D = E.daTarde;
+      Object.assign(E, { matriculado: true, aula: true });
+      T.hora(1, 14.2); T.entra(); T.anda(0.5);
+      Object.assign(E, { desde: g.clock.minutes, visto: g.clock.minutes });
+      const tela = D.tela;
+      const aperta = (id) => { tela.toca(id, true); tela.toca(id, false); };
+      const ROBO = {
+        futebol(J, m) {
+          const { eu, b } = J;
+          if (J.dono === eu) {
+            m.x = 1; m.y = eu.w > 0 ? 0.7 : -0.7;
+            if (eu.u > 4.2) { if (J.forca < 0) tela.toca('a', true); else if (J.forca > 0.6) tela.toca('a', false); }
+          } else { const d = Math.hypot(b.u - eu.u, b.w - eu.w) || 1; m.x = (b.u - eu.u) / d; m.y = -(b.w - eu.w) / d; tela.toca('a', false); if (J.dono?.lado === 1 && d < 1.1) aperta('a'); }
+        },
+        basquete(J, m) {
+          const { eu } = J;
+          if (J.dono === eu) {
+            const d = Math.hypot(10.1 - eu.u, eu.w);
+            if (J.forca >= 0) { if (J.forca >= J.faixa[0] + 0.03) tela.toca('a', false); }
+            else if (d < 3) tela.toca('a', true); else { m.x = 1; m.y = eu.w > 0 ? 0.5 : -0.5; }
+          } else if (J.ataque === 1 && J.dono) {
+            const q = J.dono; const d = Math.hypot(10.1 - q.u, q.w) || 1; const [u, w] = [q.u + (10.1 - q.u) / d, q.w - q.w / d];
+            m.x = (u - eu.u) * 2; m.y = -(w - eu.w) * 2; if (J.sobe && J.sobe.t > 0.12) aperta('a');
+          } else if (J.ataque === 0) { m.x = 0; aperta('b'); }
+        },
+        volei(J, m) {
+          const { eu } = J;
+          if (J.sacando) { const f = 1 - Math.abs((J.forca % 2) - 1); if (f > 0.65 && f < 0.78) aperta('a'); return; }
+          const v = J.voo;
+          if (v?.quem === eu) { const falta = v.dura - v.t; m.x = (v.ate[0] - eu.u) * 3; m.y = -(v.ate[2] - eu.w) * 3; if (falta < 0.1 && !J._b) { J._b = 1; m.y = J.gente[3].w > 0 ? 1 : -1; aperta('a'); } } else { J._b = 0; m.x = (-4 - eu.u); m.y = -(1 - eu.w); }
+        },
+        natacao(J) {
+          if (!J.saiu) { if (J.conta0 > 3.1) aperta('a'); return; }
+          const f = 0.5 - 0.5 * Math.cos(J.fase); const r = J.raias[J.vez]; const falta = 8 - r.a.u * (r.volta % 2 ? -1 : 1);
+          if (falta < 0.8 && r.volta < 3) { if (J.virou !== r.volta) aperta('c'); } else if (J.folego < 0.35) aperta('c');
+          else if (f < 0.12 && J.ladoFeito !== 0) aperta('a'); else if (f > 0.88 && J.ladoFeito !== 1) aperta('b');
+        },
+        luta(J) { if (J.aberto > 0) aperta('a'); else if (J.vem && J.vem.t > J.vem.aviso - 0.4 && !J.resposta) aperta(['b', 'c', 'd'][J.vem.i]); },
+      };
+      const o = {};
+      for (const a of Object.keys(ROBO).filter((q) => !quais.length || quais.includes(q))) for (const [nivel, jeito] of [[1, 'bom'], [3, 'bom'], [5, 'bom'], [1, 'parado'], [1, 'doido']]) {
+        const res = [];
+        for (let k = 0; k < 8; k++) {
+          D.pontos[a] = [0, 0, 0, 13, 0, 42][nivel];
+          let r = null;
+          D.placar = (_, q) => { r = q; };
+          D.joga(a);
+          const J = D.partida.jogo; const m = { x: 0, y: 0 };
+          J.c.move = () => { const d = Math.hypot(m.x, m.y); return d > 1 ? { x: m.x / d, y: m.y / d } : m; };
+          let i = 0;
+          for (; i < 240 * 30 && D.partida; i++) {
+            if (jeito === 'bom') (m.x = m.y = 0, ROBO[a](J, m));
+            else if (jeito === 'doido' && i % 7 === 0) { m.x = Math.random() * 2 - 1; m.y = Math.random() * 2 - 1; aperta('abcd'[Math.floor(Math.random() * 4)]); }
+            D.partida.update(1 / 30);
+          }
+          const solto = J.gente.some((q) => !isFinite(q.u + q.w) || Math.abs(q.u) > 13 || Math.abs(q.w) > 7.5);
+          res.push({ e: r?.estrelas ?? -1, v: !!r?.venceu, s: Math.round(i / 30), p: J.gols?.join('x') ?? J.pontos?.join('x') ?? r?.linhas[0][1], solto });
+        }
+        delete D.placar;
+        o[`${a} ${nivel} ${jeito}`] = { venceu: res.filter((q) => q.v).length, media: res.reduce((s, q) => s + q.e, 0) / 8, tempo: Math.max(...res.map((q) => q.s)), min: Math.min(...res.map((q) => q.s)), placares: res.slice(0, 4).map((q) => q.p).join(' '), ruim: res.some((q) => q.e < 0 || q.solto) };
+      }
+      return { o, roupa: g.player.look.outfit.name, preso: !!g.player.anchor };
+    }, process.argv.slice(3));
+    for (const [k, q] of Object.entries(r.o)) {
+      const jeito = k.split(' ')[2];
+      confere(`${k}: ganhou ${q.venceu} de 8`, !q.ruim && q.tempo <= 200 && (jeito === 'bom' ? q.venceu >= (k.includes(' 1 ') ? 5 : k.includes(' 3 ') ? 3 : 1) : jeito === 'parado' ? q.venceu === 0 : q.venceu <= 5), `${q.media.toFixed(1)} estrelas · ${q.min} a ${q.tempo} s · ${q.placares}`);
+    }
+    confere('volta de farda e em pé', r.roupa === 'Farda do Liceu' && !r.preso, r.roupa);
   }
 
   if (parte === 'dia') {
@@ -169,10 +303,10 @@ P.update(DT, { move: () => ({ x: 0, y: 1, run: true }), justPressed: () => false
       T.ate(() => ![...E.turma.gente.values()].some((f) => f.faz !== 'ronda' && (f.andando || f.pedido)), 30);
       o.quadra = E.turma.na('quadra').map((f) => f.g.id); o.piscina = E.turma.na('piscina').map((f) => f.g.id);
       const chega = (id) => { const f = E.turma.gente.get(id); T.vai(f.x + 1, f.z + 0.4); { T.ate(() => f.modelo, 5); f.modelo.group.visible = true; } };
-      chega('valdir'); o.esporte = T.usa('Escolher o esporte'); [...document.querySelectorAll('.escolha .row button')][0].click(); T.anda(0.3);
+      chega('valdir'); o.esporte = T.usa('Escolher o esporte'); T.escolhe('Futebol'); o.jogo = T.treina(); g.escolha.close(); T.anda(0.3);
       o.t1 = [...E.tarde];
-      T.ate(() => E.agora.fase === 'atividade', 60); chega('lena'); T.usa('Treinar natação'); T.anda(0.3);
-      T.ate(() => E.agora.fase === 'atividade', 60); chega('celia'); T.usa('Participar'); T.anda(0.5);
+      T.ate(() => E.agora.fase === 'atividade', 60); chega('lena'); T.usa('Treinar natação'); T.treina(); g.escolha.close(); T.anda(0.3);
+      T.ate(() => E.agora.fase === 'atividade', 60); chega('celia'); T.usa('Participar'); T.treina(); g.escolha.close(); T.anda(0.5);
       o.tarde = [...E.tarde]; o.dias = E.diasCompletos; o.ganhou = g.wallet.cents - din;
       T.anda(60); o.ficaram = [...E.turma.gente.values()].filter((f) => f.aqui && f.g.turma).length;
       T.sai(); o.roupa = g.player.look.outfit.name; o.ritmo = g.clock.ritmo;
