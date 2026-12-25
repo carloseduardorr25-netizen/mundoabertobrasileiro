@@ -50,7 +50,7 @@ Todo emprego novo tem três coisas:
 | 1 | Supermercado (o modelo dos outros) | **Feito e aprovado** |
 | 2 | Entregas: pizza, gás, água e fretes (arrumar a carga, rota, não estragar, prazo) | **Feito e aprovado** |
 | 3 | Cozinha e balcão: padaria melhorada, pizzaria, restaurante e bar | Pronto, falta o teste de quem joga |
-| 4 | Rua e mão na massa: táxi, frentista, mecânico, pintor, fábrica e construção | Pronto, falta o teste de quem joga |
+| 4 | Rua e mão na massa: táxi, frentista, mecânico, pintor, fábrica e construção | Pronto e aprovado |
 
 Os bicos pequenos que sobrarem usam o sistema do emprego mais parecido.
 
@@ -88,7 +88,7 @@ Os bicos pequenos que sobrarem usam o sistema do emprego mais parecido.
 - **Construção:** três lotes vazios (perto de casa, da Pau-Brasil e da Constrular). A casa sobe serviço por serviço, do alicerce à pintura, e fica de pé para sempre.
 - Os bicos de carregar na oficina, na fábrica e na loja de material saíram; no lugar entrou o emprego (a loja de material marca a obra no mapa).
 
-**Escola (depois dos empregos).** O personagem tem 18 anos e termina o 3º ano do ensino médio.
+**Escola (em conversa: ver `PROPOSTA-ESCOLA.md`).** O personagem tem 18 anos e termina o 3º ano do ensino médio.
 - Rotina: sino, chamada, matérias diferentes por dia, recreio, merenda e saída.
 - As matérias são minijogos que dão vantagem fora dela (matemática ajuda no troco, educação física no fôlego).
 - Aprontar: bombinha, matar aula, pular o muro, fugir do inspetor e parar na diretoria.
