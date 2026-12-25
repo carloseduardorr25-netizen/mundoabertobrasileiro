@@ -226,7 +226,7 @@ export class Crime {
     this.policia.apressa();
     const { hud, audio, player } = this.ctx;
     audio.oneShot('apito', player.position);
-    if (!antes) this.apontam = 14;
+    if (!antes) this.apontam = this.m.garage.driving ? 26 : 14;
     if (!antes) hud.toast(this.ensinou ? 'A polícia está atrás de você!' : 'A polícia está atrás de você! Os pontos azuis no mapa são as viaturas. Saia da vista delas e espere as estrelas apagarem.', this.ensinou ? 3 : 8);
     this.ensinou = true;
   }

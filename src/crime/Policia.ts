@@ -476,7 +476,7 @@ export class Policia {
         const f = c && Math.hypot(alvo.x - eu.x, alvo.z - eu.z) < 60 ? c.speed * 6 : 0;
         this.manda(f ? { x: alvo.x + Math.sin(c!.heading) * f, y: alvo.y, z: alvo.z + Math.cos(c!.heading) * f } : alvo, emServico.length ? 110 : 80);
       }
-      this.chamaEm = emServico.length ? 5 : 1.2;
+      this.chamaEm = !emServico.length ? 1.2 : eu.dirige ? 2.5 : 5;
     }
     if (!nivel) {
       for (const v of this.viaturas) v.embora = true;
