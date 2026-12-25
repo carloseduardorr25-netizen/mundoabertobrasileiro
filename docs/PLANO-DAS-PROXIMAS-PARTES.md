@@ -49,8 +49,8 @@ Todo emprego novo tem três coisas:
 |---|---|---|
 | 1 | Supermercado (o modelo dos outros) | **Feito e aprovado** |
 | 2 | Entregas: pizza, gás, água e fretes (arrumar a carga, rota, não estragar, prazo) | **Feito e aprovado** |
-| 3 | Cozinha e balcão: padaria melhorada, pizzaria, restaurante e bar | Pronto, esperando aprovação |
-| 4 | Rua e mão na massa: táxi, frentista, mecânico, pintor, fábrica e construção | |
+| 3 | Cozinha e balcão: padaria melhorada, pizzaria, restaurante e bar | Pronto, falta o teste de quem joga |
+| 4 | Rua e mão na massa: táxi, frentista, mecânico, pintor, fábrica e construção | Em andamento |
 
 Os bicos pequenos que sobrarem usam o sistema do emprego mais parecido.
 

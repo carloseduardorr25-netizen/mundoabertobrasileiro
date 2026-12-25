@@ -32,7 +32,7 @@ const FALAS_PINTOR = ['Azul calcinha tá saindo que é uma beleza.', 'Pintura bo
  * Onde cada oficina fica e onde o veículo para. `u` sai da porta para a rua, `v` corre para o lado.
  * `ao`: 0 = de frente para a porta; 1 = encostado na rua, ao comprido.
  */
-interface Lugar {
+export interface Lugar {
   id: number;
   nome: string;
   camisa: [string, string];
@@ -42,7 +42,7 @@ interface Lugar {
   area: [number, number, number, number];
   vaga: { u: number; ao: 0 | 1 };
 }
-const LUGARES: Lugar[] = [
+export const LUGARES: Lugar[] = [
   { id: 78, nome: 'Tonho', camisa: ['#27476b', '#e8b01c'], casa: [1.2, 2.7], area: [0, 16, -9, 9], vaga: { u: 2.2, ao: 0 } },
   { id: 79, nome: 'Cícero', camisa: ['#5b2f2a', '#e8e4d4'], casa: [1.1, 3.4], area: [0, 13, -11, 11], vaga: { u: 8.6, ao: 1 } },
   { id: 89, nome: 'Valdemar', camisa: ['#33513b', '#e0701f'], casa: [1.1, 3.6], area: [0, 13, -13, 13], vaga: { u: 6.6, ao: 1 } },
@@ -106,7 +106,7 @@ export class Oficinas {
           if (this.cena || ocupado() || !f.modelo?.group.visible || ctx.player.anchor || ctx.player.carregando) return [];
           const v = this.parados(uma)[0];
           const a = v && this.acao(uma, v, true);
-          return [...(a ? [a] : []), { label: 'Conversar', run: papo }];
+          return [...(a ? [a] : []), { label: 'Conversar / trabalho', run: () => ctx.oficios?.conversa(l.id === PINTURA.id ? 'pintor' : 'mecanico', { s, chefe: f.nome, onde: () => f.pos }, s.nome, papo) }];
         },
       });
       ctx.ix.onUpdate(() => item.pos.copy(f.pos).setY(f.pos.y + 1.2));

@@ -778,3 +778,62 @@ body.touch.na-cozinha .tbtn-fly, body.na-cozinha .hud-top-left { display: none; 
   .modo-monta .bancada-meio canvas { width: 44vw; height: 44vw; max-width: 250px; max-height: 250px; }
   .bancada-bandejas { grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); }
 }
+
+/* telas dos ofícios: rádio do táxi, bomba, pano e pistola, mistura, esteira, motor e roda */
+.bancada-dica { margin: 0; font-size: 18px; line-height: 1.2; }
+.bancada-lista canvas, .bancada-bandejas canvas { width: 64px; height: 64px; }
+.bancada-lista small { font-size: 14px; line-height: 1.15; font-weight: 500; }
+.modo-cartoes .bancada-lista { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.bancada-bandejas.conta { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); }
+.bancada-bandejas.conta b { font-size: 18px; }
+.bancada-bandejas .demais { background: #f3b6a8; }
+.bancada-caixa > footer .bancada-pronto:disabled { opacity: .5; }
+.bomba-visor { display: grid; justify-items: end; min-width: 190px; padding: 10px 16px; border-radius: 10px; background: #20262a; color: #ffb347; font-variant-numeric: tabular-nums; }
+.bomba-visor small { color: #cfd6da; font-size: 13px; }
+.bomba-reais { font-size: 44px; line-height: 1; }
+.bomba-litros { font-size: 28px; line-height: 1; }
+.bomba-reais.certo { color: #7be07f; }
+.bomba-reais.passou { color: #ff7a66; }
+.bancada-dois { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
+.bancada-dois .bancada-pronto { border-radius: 12px; background: #8f8a78; color: #fff; }
+.bancada-dois .bancada-pronto.vale { background: #1d7a2b; }
+.esfrega { display: block; width: 100%; max-height: 56vh; object-fit: contain; border-radius: 10px; touch-action: none; cursor: crosshair; }
+.modo-esteira .esfrega { cursor: pointer; }
+.bancada-caixa > .esfrega-pe { align-items: center; }
+.esfrega-pe .bancada-regua { flex: 1; height: 18px; }
+.esteira-conta { font-size: 18px; white-space: nowrap; }
+.mistura { display: flex; align-items: center; justify-content: center; gap: 0; position: relative; padding-bottom: 28px; }
+.mistura > div { flex: 1; max-width: 220px; text-align: center; }
+.mistura i { display: block; height: min(110px, 20vh); }
+.mistura > div:first-child i { border-radius: 14px 0 0 14px; }
+.mistura > div:nth-child(2) i { border-radius: 0 14px 14px 0; }
+.mistura small { font-size: 15px; }
+.mistura b { position: absolute; bottom: 0; font-size: 20px; }
+.pote { width: 46px; height: 46px; border-radius: 50%; border: 4px solid #9aa0a4; }
+.motor { position: relative; align-self: center; width: min(100%, 86vh); max-width: 520px; }
+.motor canvas { display: block; width: 100%; border-radius: 10px; }
+.motor button { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255,199,46,.35); box-shadow: inset 0 0 0 4px #ffc72e, 0 0 0 2px rgba(0,0,0,.55); }
+.motor button.visto { box-shadow: inset 0 0 0 4px #fff, 0 0 0 2px rgba(0,0,0,.55); background: rgba(255,255,255,.18); }
+.motor button.agora { background: rgba(80,200,90,.55); }
+.motor button.dica { animation: pisca .8s infinite alternate; }
+@keyframes pisca { to { transform: scale(1.25); } }
+.motor-visto { margin: 0; min-height: 44px; font-size: 18px; line-height: 1.2; font-weight: 700; }
+.roda { position: relative; flex: none; width: min(270px, 56vh); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #6f7579 0 9%, #c5cacc 10% 46%, #8f9599 47% 52%, #1f2123 53% 69%, #2c2f31 70%); }
+.bancada .roda button { position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: #5d6366; color: #fff; box-shadow: inset 0 0 0 4px #393d40; font-size: 20px; }
+.bancada .roda button.dica { box-shadow: inset 0 0 0 4px #ffc72e; background: #8d7434; }
+.bancada .roda button.feito { background: #1d7a2b; }
+.bancada .roda button.errou { animation: mau .25s; background: #b3201e; }
+@media (max-height: 430px) {
+  .bancada-dica { font-size: 16px; }
+  .modo-esfrega .bancada-caixa, .modo-esteira .bancada-caixa { width: min(780px, 100%); }
+  .esfrega { max-height: 52vh; }
+  .motor { width: min(100%, 78vh); }
+  .motor-visto { min-height: 22px; font-size: 16px; }
+  .modo-motor .bancada-caixa { gap: 4px; }
+  .modo-motor .bancada-caixa > footer { margin-top: -2px; }
+  .bancada-lista canvas, .bancada-bandejas canvas { width: 46px; height: 46px; }
+  .modo-cartoes .bancada-lista button { min-height: 92px; }
+}
+@media (orientation: portrait) {
+  .modo-bomba .bancada-meio, .modo-cruz .bancada-meio { flex-direction: column; }
+}

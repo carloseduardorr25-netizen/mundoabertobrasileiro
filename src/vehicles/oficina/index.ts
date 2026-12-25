@@ -233,6 +233,12 @@ export class Feito {
     todos.push(this);
   }
 
+  /** Joga fora (o freguês foi embora). As malhas são de todos e ficam. */
+  descarta(): void {
+    todos.splice(todos.indexOf(this), 1);
+    for (const m of [this.pintura.chapa, this.pintura.vidro, this.pintura.sombra]) m.dispose();
+  }
+
   /** Distância da câmera até o veículo (até a parte mais perto dele, nos compridos). */
   distancia(camera: THREE.Vector3): number {
     const m = this.pai.matrixWorld;

@@ -28,7 +28,6 @@ const CARGA: Record<string, [string, string, number, number, Volume]> = {
   eletronicos: ['Arrumar as televisões', 'a televisão', 4, 650, 'caixa'],
   sorveteria: ['Buscar o gelo', 'o saco de gelo', 4, 450, 'saco'],
   acougue: ['Descarregar a carne', 'a peça de carne', 4, 650, 'saco'],
-  material: ['Carregar cimento', 'o saco de cimento', 6, 1000, 'saco'],
   locadora: ['Devolver as fitas às prateleiras', 'a pilha de fitas', 4, 450, 'caixa'],
   shows: ['Levar bebida às mesas', 'o engradado', 5, 800, 'engradado'],
   hospital: ['Levar a roupa de cama', 'os lençóis', 4, 600, 'pano'],
@@ -36,10 +35,8 @@ const CARGA: Record<string, [string, string, number, number, Volume]> = {
   escola: ['Distribuir a merenda', 'a caixa da merenda', 4, 500, 'caixa'],
   igreja: ['Ajudar na quermesse', 'a caixa de doações', 3, 400, 'caixa'],
   evangelica: ['Arrumar o bazar', 'a caixa de doações', 3, 400, 'caixa'],
-  oficina: ['Levar as peças ao mecânico', 'a peça', 4, 700, 'caixa'],
   borracharia: ['Carregar pneu', 'o pneu', 4, 600, 'pneu'],
   deposito: ['Arrumar o estoque', 'o engradado', 6, 900, 'engradado'],
-  fabrica: ['Diária na expedição', 'a caixa', 8, 1400, 'caixa'],
   casa_farinha: ['Levar mandioca para a prensa', 'o saco de mandioca', 5, 700, 'saco'],
   bombeiros: ['Enrolar as mangueiras', 'a mangueira', 3, 400, 'pneu'],
 };
@@ -178,7 +175,7 @@ export class Bicos {
   /** O que o dono oferece agora. */
   opcoes(s: Servico, planta: Planta): Opcao[] {
     const { ctx } = this;
-    if (ctx.entregas?.trabalhando || ctx.cozinha?.trabalhando) return [];
+    if (ctx.entregas?.trabalhando || ctx.cozinha?.trabalhando || ctx.oficios?.trabalhando) return [];
     const { ficha } = this.m;
     const hoje = ctx.clock.day;
     const out: Opcao[] = [];

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CharacterModel, type Look } from '../../player/CharacterModel';
 import type { Garage, Vehicle } from '../../vehicles/Vehicle';
+import { visitas } from '../../vehicles/visitas';
 import type { CityData } from '../city/CityData';
 import { caminho, type Caixa } from '../postos/caminho';
 
@@ -64,6 +65,7 @@ export class Atendente {
   private caixas(): Caixa[] {
     const out = [...this.fixas];
     for (const v of this.m.garage.list) if (v.position.distanceToSquared(this.pos) < 900) out.push(...v.caixas());
+    for (const w of visitas) out.push(w.caixa());
     return out;
   }
 

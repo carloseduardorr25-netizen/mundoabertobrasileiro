@@ -76,7 +76,7 @@ export class Postos {
         actions: () => {
           if (this.cena || ocupado() || !um.f.modelo?.group.visible || ctx.player.anchor || ctx.player.carregando) return [];
           const v = this.parados(um)[0];
-          return [...(v ? [this.acaoDeAbastecer(um, v)] : []), { label: 'Conversar', run: papo }];
+          return [...(v ? [this.acaoDeAbastecer(um, v)] : []), { label: 'Conversar / trabalho', run: () => ctx.oficios?.conversa('frentista', { s, chefe: um.f.nome, onde: () => um.f.pos }, p.nome, papo) }];
         },
       });
       ctx.ix.onUpdate(() => item.pos.copy(pos).setY(pos.y + 1.2));

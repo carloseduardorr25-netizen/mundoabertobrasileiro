@@ -1,3 +1,4 @@
+import { visitas } from './visitas';
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { EngineSound } from '../core/Audio';
@@ -626,6 +627,11 @@ export class Transito {
           l.push({ x: x + sx * e, z: z + sz * e, r: hx, hx: sx, hz: sz, v: v.driven ? v.speed : 0, dono: v, jogador: v.driven, fixo: !v.driven });
         }
       }
+    }
+    for (const w of visitas) {
+      const { x, z, rumo, hx, hz } = w.caixa();
+      const [sx, sz] = [Math.sin(rumo), Math.cos(rumo)];
+      for (const k of [-1, 0, 1]) l.push({ x: x + sx * (hz - hx) * k, z: z + sz * (hz - hx) * k, r: hx, hx: sx, hz: sz, v: w.vel, dono: w, jogador: false, fixo: !w.vel });
     }
     for (const e of this.estacionados) l.push(...e.corpo);
     for (const q of this.pedestres) l.push({ x: q.x, z: q.z, r: 0.35, hx: 0, hz: 1, v: 0, dono: q, jogador: false, fixo: false });

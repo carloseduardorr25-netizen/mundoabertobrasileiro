@@ -4,6 +4,7 @@ import { Cena, type Action, type Interactable, type Interactions } from '../../i
 import { seat } from '../../interaction/props';
 import type { Bicos } from './Bicos';
 import type { EmpregoEntregas } from '../../trabalhos/entregas/Entregas';
+import type { EmpregoOficios } from '../../trabalhos/oficios/Oficios';
 import type { EmpregoCozinha } from '../../trabalhos/cozinha/Emprego';
 import type { Movel } from '../../trabalhos/cozinha/Rede';
 import type { EmpregoMercado } from '../../trabalhos/mercado/Mercado';
@@ -31,6 +32,8 @@ export interface CtxServico extends LojaCtx {
   entregas?: EmpregoEntregas;
   /** Os empregos de cozinha e balcão. */
   cozinha?: EmpregoCozinha;
+  /** Os trabalhos de rua e de mão na massa. */
+  oficios?: EmpregoOficios;
 }
 
 type Faixas = { ate?: number; mat: Material; cor: Cor }[];

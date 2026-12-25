@@ -55,21 +55,21 @@ export class Comandas {
   }
 }
 
-type Fim<T> = (r: T | null) => void;
+export type Fim<T> = (r: T | null) => void;
 const PEDE = 280;
 
 /** A tela de trabalhar de perto: escolher o que vai ao fogo, montar, abrir a massa, cortar e encher o copo. */
 export class TelaDaCozinha {
-  private root = document.createElement('div');
+  protected root = document.createElement('div');
   aberta = false;
-  modo: '' | 'escolhe' | 'monta' | 'toque' | 'enche' = '';
-  private anda: ((dt: number) => void) | null = null;
-  private bate: ((desce: boolean) => void) | null = null;
-  private volta: (() => void) | null = null;
-  private confirma: (() => void) | null = null;
+  modo = '';
+  protected anda: ((dt: number) => void) | null = null;
+  protected bate: ((desce: boolean) => void) | null = null;
+  protected volta: (() => void) | null = null;
+  protected confirma: (() => void) | null = null;
   private aperto = false;
 
-  constructor(private touch: boolean) {
+  constructor(protected touch: boolean) {
     this.root.className = 'bancada hidden';
     document.body.appendChild(this.root);
     segura(this.root);
@@ -89,7 +89,7 @@ export class TelaDaCozinha {
     });
   }
 
-  private abre(modo: TelaDaCozinha['modo'], titulo: string, miolo: string, volta: (() => void) | null): HTMLElement {
+  protected abre(modo: string, titulo: string, miolo: string, volta: (() => void) | null): HTMLElement {
     this.fecha();
     this.aberta = true;
     this.modo = modo;
@@ -112,7 +112,7 @@ export class TelaDaCozinha {
   update(dt: number): void {
     this.anda?.(dt);
   }
-  private folha(q: HTMLCanvasElement, pinta: (g: CanvasRenderingContext2D) => void): void {
+  protected folha(q: HTMLCanvasElement, pinta: (g: CanvasRenderingContext2D) => void): void {
     q.width = q.height = PEDE;
     const g = q.getContext('2d')!;
     g.scale(PEDE / 100, PEDE / 100);
