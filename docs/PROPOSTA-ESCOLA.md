@@ -51,9 +51,9 @@ Sugestão mantida: trabalho depois das 16h e no sábado; trabalhar no horário d
 1. Escola por dentro, horário, sino, chamada, almoço e gente. **Pronta: "gostei no geral", com correções já feitas (abaixo).**
 2. As aulas da manhã. **Aprovada.**
 3. Esportes e clubes. **Aprovada.**
-4. Aprontar, fugir, brigas de escola e grupos. **Pronta, esperando aprovação.**
+4. Aprontar, fugir, brigas de escola e grupos. **Pronta e aprovada.**
    - Pedido depois da entrega 1: se for **visto entrando no banheiro feminino**, chama suspeita; ele tem que **fugir e se esconder**. As lixeiras e caçambas do pátio de trás já estão no lugar para servir de esconderijo. Por enquanto só leva bronca. Lá dentro só há pias e cabines fechadas; a graça é a fuga.
-5. Relacionamentos e missões, do primeiro dia à formatura.
+5. Relacionamentos e missões, do primeiro dia à formatura. **Pronta, esperando aprovação.**
    - Pedido depois da entrega 1: **história mais funda**. Cada personagem com passado, motivo e escolhas; cenas no ônibus, no pátio antes da aula e no pátio de trás.
 
 ## Entrega 1: como ficou
@@ -119,3 +119,35 @@ Tudo que é novo abre uma explicação com desenho na primeira vez. O relógio p
 - **Cinco grupos**, cada um com chefe, três tarefas pagas e uma vantagem (respeito 40): Valentões (Tonhão), Atletas (Wesley), Turma do Fundão (Dudu), Estudiosos (Patrícia) e Grêmio (Keila). O respeito aparece na caderneta, em "Grupos da escola".
 
 O código está em `src/escola/Encrenca.ts`, com as cenas e os grupos em `src/escola/encrenca/`.
+
+## Entrega 5: como ficou
+
+(A entrega 4 foi aprovada.) A história é contada em conversas em 3D, com câmera de perto, falas que aparecem aos poucos e respostas do jogador. "Pular" vai até a próxima escolha. O relógio para enquanto se conversa.
+
+**12 capítulos, do primeiro dia à formatura.** A seta e a faixa mostram onde ir; a caderneta ganhou a página "Minha história", com o que já aconteceu.
+
+1. **A cadeira de volta**: o Dudu, primeiro amigo, e o motivo de voltar a estudar.
+2. **O dono do corredor**: o "pedágio" do Tonhão.
+3. **A carta da Secretaria**: querem fechar o Liceu em dezembro.
+4. **O aluno de 79**: por que o Seu Osvaldo é inspetor.
+5. **Dez assinaturas**: convencer cada colega pelo motivo certo.
+6. **O que o Tonhão esconde**: ele trabalha de noite. Dá para estudar com ele.
+7. **A caixinha sumiu**: três pistas e uma acusação.
+8. **O amigo que ficou calado**: o que fazer com quem errou.
+9. **O mutirão**: arrumar a escola com a turma.
+10. **As provas finais**: 5 de 9 para passar, com segunda chamada.
+11. **A Mostra do Liceu**: o futuro da escola depende de amigos, notas e escolhas.
+12. **A formatura**: diploma e R$ 200,00.
+
+Mais quatro conversas no banco do ônibus escolar, já parado no pátio.
+
+**Namoro** (todos com 18 anos ou mais, só romance leve):
+
+- Começa depois das três conversas de cada uma: Lívia no time, Beatriz no clube, Rita no almoço. A primeira vez abre uma explicação com desenho.
+- Convidar de manhã ou no almoço, encontrar no portão às 16:00 e sair: píer, praia, mirante da serra, praças, quadra, biblioteca ou pátio de trás. São três encontros de história com cada uma, e o texto muda com o esporte e o clube. Depois, passeio livre.
+- Ficar juntos (cada uma tem o cantinho dela, que vale o dobro) e dar presente, um por dia.
+- Dá para namorar as três, escondido. Colega que vê faz fofoca e a desconfiança sobe. Desconfiada, ela cobra: mentir segura uma vez; contar a verdade acaba o namoro e guarda a amizade.
+- Duas no mesmo lugar é flagrante: elas brigam, o Seu Osvaldo separa e o jogador escolhe. Quem fica magoada só aceita desculpa depois de dois dias.
+- Marcar e não aparecer dá bilhete e perde carinho.
+
+O código está em `src/escola/historia/` (textos em `capitulos.ts` e `namoro.ts`, cena em `Cena.ts`, regras em `Historia.ts`) e a tela em `src/ui/Conversa.ts`.
