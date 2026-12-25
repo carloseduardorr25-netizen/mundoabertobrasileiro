@@ -1,9 +1,10 @@
 // Passa por todas as telas do jogo num tamanho de celular, tira um print de cada uma e confere se
 // algum botão, cartão ou texto cobre outro, sai da tela ou não cabe.
-// uso: node telas.cjs [largura altura] [escala] [servicos | mercado | entregas]
+// uso: node telas.cjs [largura altura] [escala] [servicos | mercado | entregas | cozinha]
 //      sem nada: 809 317, a área que sobra para o jogo dentro do aplicativo num celular deitado
 //      com "servicos" no fim: só as telas dos serviços da cidade (interior, bico, barco, informação, mapa)
 //      com "entregas" no fim: só as dos empregos de entregador (aula, rota, carga, dirigindo, troco, conferência, resumo)
+//      com "cozinha" no fim: só as dos empregos de cozinha (comandas, montar, abrir a massa, encher, escolher, conta, resumo)
 //      com "mercado" no fim: só as do emprego no supermercado (aula, turno, caixa, balança, troco, entrega, resumo)
 const { chromium } = require('playwright');
 const SAIDA = process.env.SAIDA || require('os').tmpdir(); // onde ficam os prints
@@ -11,6 +12,7 @@ const args = process.argv.slice(2);
 const servicos = args.at(-1) === 'servicos' && !!args.pop();
 const mercado = args.at(-1) === 'mercado' && !!args.pop();
 const entregas = args.at(-1) === 'entregas' && !!args.pop();
+const cozinha = args.at(-1) === 'cozinha' && !!args.pop();
 const [w = '809', h = '317', escala = '1'] = args;
 const NO_JOGO = ['.minimap', '.hud-top-left', '.hud-top-right', '.tbtn', '.hud-needs', '.hud-vehicle', '.hud-work', '.hud-toast.show', '.medidor', '.hud-ponto'];
 const NO_MAPA = ['.bm-title', '.bm-hint', '.so-serv', '.bm-close', '.bm-tools button', '.bm-info.show'];
@@ -94,6 +96,53 @@ const NO_MAPA = ['.bm-title', '.bm-hint', '.so-serv', '.bm-close', '.bm-tools bu
   const vai = (x, z) => E(([a, b]) => { const g = window.__game, V = g.player.position.constructor; g.player.teleport(new V(a, g.cityData.pisoEm(a, b) + 1.2, b)); g.cam.yaw = 0; g.cam.snap(); }, [x, z]);
   const fecha = () => E(() => [...document.querySelectorAll('.panel .leave, .panel .panel-close')].find((b) => b.getClientRects().length)?.click());
 
+  if (cozinha) {
+    const TRABALHO = [...NO_JOGO, '.licao.show', '.turno.show', '.comandas .comanda'];
+    await page.tap('#hud-overlay');
+    await espera(800);
+    const entra = (id, hora) => E(([id, hora]) => {
+      const g = window.__game, C = g.cozinha;
+      g.needs.update = () => {};
+      g.clock.minutes = 3 * 1440 + hora * 60;
+      const s = g.servicos.lista.find((q) => q.id === id);
+      g.servicos.interiores.poe(s, s.portas[0]);
+      const p = g.servicos.interiores.dentro;
+      window.L = { p, coz: C.cozinhas.get(p), gente: (pedidos, i, n) => { const q = C.chega(pedidos, L.coz.postos[i], n); q.estado = 'espera'; return q; } };
+    }, [id, hora]);
+    await entra(63, 18);
+    await E(() => window.__game.cozinha.pede(L.p, L.coz));
+    await espera(500);
+    await cabe('cozinha-emprego', '.placar .panel-box', ['.placar-ok']);
+    await E(() => document.querySelector('.placar:not(.hidden) .placar-ok').click());
+    await espera(4500);
+    await confere('cozinha-aula', TRABALHO);
+    await E(() => { const C = window.__game.cozinha; C.licao.pula(); });
+    await espera(300);
+    await E(() => { const C = window.__game.cozinha; C.turno.nivel = 5; C.turno.proximo = 999; L.gente([['portuguesa', 1], ['guarana', 2]], 1, 2); L.gente([['banana', 1]], 2, 1); L.gente([['calabresa', 1], ['laranja', 1]], 3, 1); });
+    await espera(1200);
+    await confere('cozinha-comandas', TRABALHO);
+    await E(() => window.__game.cozinha.monta());
+    await espera(300);
+    await cabe('cozinha-escolher', '.bancada-caixa', ['.bancada-volta', '.pedido']);
+    await E(() => { const C = window.__game.cozinha; C.tela.acerta(); });
+    await espera(300);
+    await cabe('cozinha-massa', '.bancada-caixa', ['.bancada-volta', '.bancada-bate']);
+    await E(() => { const C = window.__game.cozinha; C.tela.fecha(); C.tela.monta('portuguesa', { bandejas: ['molho', 'queijo', 'azeitona', 'calabresa', 'cebola', 'frango', 'requeijao', 'tomate', 'manjericao', 'presunto', 'ovo', 'carne', 'banana', 'canela'], receita: true, som: () => {} }, () => {}); });
+    await espera(300);
+    await cabe('cozinha-montar', '.bancada-caixa', ['.bancada-volta', '.bancada-pronto', '.bancada-desfaz', '.bancada-bandejas button:last-child']);
+    await E(() => { const C = window.__game.cozinha; C.tela.fecha(); C.enche('cafe'); });
+    await espera(300);
+    await cabe('cozinha-encher', '.bancada-caixa', ['.bancada-volta', '.bancada-bate']);
+    await E(() => { const C = window.__game.cozinha, g = C.turno.grupos[1]; C.tela.fecha(); g.estado = 'conta'; C.conta(g); });
+    await espera(400);
+    await cabe('cozinha-conta', '.escolha .panel-box', ['.panel-close']);
+    await fecha();
+    await espera(300);
+    await E(() => { const C = window.__game.cozinha, t = C.turno; t.passou = 240; t.notas = [5, 4, 5]; t.atendidos = 14; t.gorjetas = 185; t.desconto = 100; t.estragou = 2; C.carreiras.pizzaria.xp = 330; t.nivel = 2; C.encerra('fim'); });
+    await espera(1800);
+    await cabe('cozinha-resumo', '.placar .panel-box', ['.placar-ok']);
+    return fim();
+  }
   if (mercado) {
     const TRABALHO = [...NO_JOGO, '.licao.show', '.turno.show'];
     const CAIXA = ['.licao.show', '.caixa-visor', '.caixa-fala', '.caixa-paciencia.show', '.caixa-frutas.show', '.caixa-troco.show', '.caixa-dica', '.caixa-sai'];
@@ -324,8 +373,8 @@ const NO_MAPA = ['.bm-title', '.bm-hint', '.so-serv', '.bm-close', '.bm-tools bu
   // (na hora do turno, para o cartão com o pedido aparecer)
   await E(() => { const g = window.__game; g.clock.minutes = (3 * 24 + 6.2) * 60; g.job.turnoPerto = () => null; g.job.firstDay = 0; g.job.start(g.clock); });
   await espera(7000);
-  if (!(await E(() => document.querySelector('.hud-work').classList.contains('show')))) diz('cartão do trabalho', ['não apareceu']);
-  await confere('trabalho', NO_JOGO);
+  if (!(await E(() => document.querySelector('.licao').classList.contains('show')))) diz('aula do trabalho', ['não apareceu']);
+  await confere('trabalho', [...NO_JOGO, '.licao.show', '.turno.show', '.comandas .comanda']);
   await E(() => window.__game.input.press('KeyM'));
   await espera(1200);
   await confere('mapa', NO_MAPA);

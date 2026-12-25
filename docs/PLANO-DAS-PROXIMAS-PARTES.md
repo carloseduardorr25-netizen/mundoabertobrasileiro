@@ -48,8 +48,8 @@ Todo emprego novo tem três coisas:
 | Ordem | Grupo | Situação |
 |---|---|---|
 | 1 | Supermercado (o modelo dos outros) | **Feito e aprovado** |
-| 2 | Entregas: pizza, gás, água e fretes (arrumar a carga, rota, não estragar, prazo) | Pronto, esperando aprovação |
-| 3 | Cozinha e balcão: padaria melhorada, pizzaria, restaurante e bar | |
+| 2 | Entregas: pizza, gás, água e fretes (arrumar a carga, rota, não estragar, prazo) | **Feito e aprovado** |
+| 3 | Cozinha e balcão: padaria melhorada, pizzaria, restaurante e bar | Pronto, esperando aprovação |
 | 4 | Rua e mão na massa: táxi, frentista, mecânico, pintor, fábrica e construção | |
 
 Os bicos pequenos que sobrarem usam o sistema do emprego mais parecido.
@@ -68,6 +68,16 @@ Os bicos pequenos que sobrarem usam o sistema do emprego mais parecido.
 - O caminho fica pintado na rua, no minimapa e no mapa grande. Freada forte, curva fechada e batida estragam a carga, mais ainda se ela ficou solta.
 - Na porta: tocar a campainha, entregar, dar o troco e, no gás e na água, levar o vazio de volta. Carga destruída é recusada.
 - Os bicos antigos de pizza, gás, água e frete saíram, porque viraram estes empregos.
+
+**Cozinha e balcão, como ficou** (padaria, pizzaria, restaurante e bar, cada um com cinco cargos):
+- Um sistema só para as quatro casas. Cada pedido vira uma comanda no canto da tela, com o desenho do prato e a paciência do freguês. O painel diz o próximo passo e a seta mostra onde.
+- Preparo com as mãos: abrir a massa, montar pela receita, assar, cortar, encher o copo. No fogo, um relógio em cima de cada coisa: amarelo assando, verde no ponto, vermelho queimando. Queimou, vai para o lixo.
+- **Padaria Pão Quente:** o horário, o ponto, as faltas e as advertências continuam iguais, e jogo salvo antigo funciona. O balcão atende até quatro pessoas ao mesmo tempo, o pão acaba (fornada no forno) e o cardápio cresce: pão na chapa, misto, tapioca e cuscuz.
+- **Pizzaria** (as duas da cidade): sete sabores no forno a lenha.
+- **Restaurante:** anotar na mesa, carne na chapa, montar o prato feito, servir, fechar a conta somando os preços e limpar a mesa.
+- **Bar** (os sete que não são lanchonete): cerveja na torneira, drinques, espetinho na brasa, fiado com limite no caderno e identidade de quem parece novo. Vender bebida para menor dá desconto e bronca.
+- As receitas ficam abertas nos dois primeiros níveis; do terceiro em diante, são de cabeça (dá para espiar).
+- Os bicos antigos do bar, do restaurante e da pizzaria saíram, porque viraram estes empregos. Lanchonetes e as outras padarias continuam com bico.
 
 **Escola (depois dos empregos).** O personagem tem 18 anos e termina o 3º ano do ensino médio.
 - Rotina: sino, chamada, matérias diferentes por dia, recreio, merenda e saída.

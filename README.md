@@ -84,10 +84,10 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
   café passado (café + açúcar) e baião de dois (arroz + feijão). Esqueceu no fogo? Queima.
 - **Orelhão** da praça: com cartão telefônico (da bodega) dá para ligar para a mãe e para o primo.
 - **Primeiro emprego: Padaria Pão Quente.** Peça emprego à Dona Fátima. Balconista de segunda a sábado,
-  das 6h às 10h, R$ 15 por dia + R$ 0,50 por freguês bem atendido.
-  - Bata o ponto no relógio do fundo (veste o uniforme). Fregueses chegam e fazem fila com pedidos
-    ("5 pães franceses e 1 café com leite"). Pegue no cesto, na bandeja, no bolo, na máquina de café e
-    na geladeira, e entregue. Errou? Lixeira. Demorou? O freguês vai embora.
+  das 6h às 10h, de R$ 15 a R$ 30 por dia conforme o cargo + R$ 0,50 por freguês atendido.
+  - Bata o ponto no relógio do fundo (veste o uniforme). No primeiro dia tem aula passo a passo. Até quatro
+    fregueses pedem no balcão ao mesmo tempo, e cada pedido vira uma comanda. Pegue o pão no cesto, tire o café,
+    cuide da fornada e da chapa e sirva. Demorou? O freguês vai embora.
   - No fim do turno, bata o ponto de saída e receba. Atraso, falta, sair mais cedo, largar o posto ou
     deixar muito freguês ir embora dá advertência; 3 advertências = demissão.
   - Com emprego, a cama acorda você às 5h.
@@ -152,6 +152,7 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
 - **Feira** aos sábados de manhã na Praça da Matriz, **racha** nas quadras e nos campos, postos com frentista, terminal e mirante.
 - **Emprego no supermercado**: peça a vaga na gerência. Tem aula no primeiro dia, turno com estoque, prateleiras, caixa, troco e entrega, estrelas e cinco cargos.
 - **Empregos de entregador** (pizza, gás, água e fretes): peça a vaga ao dono ou no quadro ao lado da porta. Tem aula, rota para montar no mapa, carga para arrumar ou conferir, caminho pintado na rua, prazo, carga que estraga com freada e batida, campainha, troco e cinco cargos em cada um.
+- **Empregos de cozinha e balcão** (padaria, pizzaria, restaurante e bar): peça a vaga ao dono. Tem aula, comandas, massa para abrir, pratos para montar pela receita, ponto certo no fogo, conta para fechar, fiado, identidade para conferir, mesas para limpar e cinco cargos em cada um.
 - **Bicos**: carregar, servir, repor, levar pão e dirigir o **táxi**. Peça no balcão.
 - **Restaurante da ilha** e **barcos** para alugar ou comprar com o Seu Zequinha, no cais da lagoa.
 - **Moradores** na cidade inteira, com a rotina de cada região e hora. Dá para conversar e pedir informação, que fica marcada no mapa.
@@ -173,7 +174,7 @@ src/world/city   a cidade: lê o mapa, monta chão, ruas, casas, muros, árvores
 src/world/natureza  o mar, a praia, as cachoeiras, a mata, a serra e a cidade vista de longe
 src/player       personagem (corpo, roupa e poses) e câmera
 src/interaction  sistema de interação e objetos usáveis da casa
-src/trabalhos    os empregos novos: aula passo a passo, seta, o supermercado (loja, fregueses, caixa, entrega) e os entregadores (rota, carga, trilha, turno)
+src/trabalhos    os empregos novos: aula passo a passo, seta, o supermercado (loja, fregueses, caixa, entrega) e os entregadores (rota, carga, trilha, turno), a cozinha e o balcão (dados, comandas, fogo, aulas)
 src/economy      carteira, fiado, contas, emprego, necessidades e horários
 src/data         dados editáveis (horários, produtos, itens e efeitos, receitas, empregos, contas, falas)
 src/vehicles     os 29 veículos, o trânsito e as linhas de ônibus

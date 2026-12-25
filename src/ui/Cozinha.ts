@@ -75,11 +75,15 @@ export class TelaDaCozinha {
     segura(this.root);
     // Espaço e E valem como o toque; Esc volta
     addEventListener('keydown', (e) => {
-      if (!this.aberta || e.repeat) return;
+      if (!this.aberta || !['Escape', 'Enter', 'Space', 'KeyE'].includes(e.code)) return;
+      // (a tecla é só daqui: fechar a tela não pode abrir o menu nem fazer pular)
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.repeat) return;
       if (e.code === 'Escape') this.volta?.();
-      else if (e.code === 'Enter') (e.preventDefault(), this.confirma ? this.confirma() : this.bate?.(true));
-      else if (e.code === 'Space' || e.code === 'KeyE') (e.preventDefault(), (this.aperto = true), this.bate?.(true));
-    });
+      else if (e.code === 'Enter') this.confirma ? this.confirma() : this.bate?.(true);
+      else (this.aperto = true), this.bate?.(true);
+    }, true);
     addEventListener('keyup', (e) => {
       if (this.aberta && this.aperto && (e.code === 'Space' || e.code === 'KeyE')) (this.aperto = false), this.bate?.(false);
     });

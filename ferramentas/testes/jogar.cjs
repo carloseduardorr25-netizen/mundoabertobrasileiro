@@ -426,54 +426,31 @@ async function trabalho(browser) {
   await page.waitForTimeout(500);
   await poe(page, -31, 0.2, -15.6);
   confere('bate o ponto e veste o uniforme', (r = await usa(page, 'Relógio de ponto', 'entrada')).ok && (await page.evaluate(() => __game.job.onDuty)), texto(r));
-  // no primeiro turno a Dona Fátima explica o serviço e uma seta mostra cada passo
-  const explicou = await page.evaluate(() => { const b = [...document.querySelectorAll('.opcao')].find((e) => /Me mostra/.test(e.textContent)); b?.querySelector('button').click(); return !!b; });
-  confere('no primeiro turno vem a explicação do serviço', explicou && !(await page.evaluate(() => __game.escolha.isOpen)));
-  const onde = { pao: [-28.8, -17.1], paodoce: [-27.3, -17.1], bolo: [-25.8, -17.1], cafe: [-24.2, -17.1], leite: [-24.3, -16.2] };
-  const nomes = { pao: 'Cesto de pão francês', paodoce: 'Pão doce', bolo: 'Bolo de milho', cafe: 'Máquina de café', leite: 'Geladeira de leite' };
-  const acoes = { pao: 'Pegar 1', paodoce: 'Pegar', bolo: 'Cortar', cafe: 'Tirar café', leite: 'Pegar saco' };
-  for (let k = 1; k <= 2; k++) {
-    // espera o freguês chegar ao balcão (o relógio anda, os passos dele não)
-    const pedido = await page.evaluate(async () => {
-      const g = __game;
-      for (let i = 0; i < 300; i++) {
-        const c = g.padaria.customers.find((q) => !q.leaving && q.slot === 0 && !q.path.length);
-        if (c) { c.patience = c.max = 500; return { nome: c.name, itens: [...c.order] }; }
-        if (!g.padaria.customers.length) g.clock.minutes += 1;
-        await T.dorme(60);
+  // no primeiro turno vem a aula: cada passo com a seta, a ação no lugar e as telas de trabalhar
+  await page.waitForTimeout(2500);
+  confere('no primeiro turno vem a aula', await page.evaluate(() => !!__game.cozinha.licao && getComputedStyle(document.querySelector('.licao')).display !== 'none'));
+  const aula = await page.evaluate(async () => {
+    const g = __game, C = g.cozinha, V = g.player.position.constructor, feitos = [], t0 = performance.now();
+    while (C.licao && performance.now() - t0 < 150000) {
+      const n = C.licao.n, q = C.licao.passo, alvo = q.alvo?.()?.pos;
+      if (alvo && !(q.titulo.startsWith('Tire no ponto') && !C.fogo.some((f) => f.t > 26))) {
+        await T.poe(alvo.x, 0.2, alvo.z);
+        const re = { 'Pegue os pães': /^Pegar/, 'Tire o café': /^Tirar/, 'Entregue no balcão': /^Servir/, 'Ponha uma fornada': /^Pôr uma/, 'Tire no ponto certo': /^Tirar/ }[q.titulo];
+        const a = g.ix.list.filter((i) => Math.hypot(i.pos.x - alvo.x, i.pos.z - alvo.z) < (i.radius ?? 1.3)).flatMap((i) => i.actions()).find((o) => re?.test(o.label));
+        if (a) (a.run(), feitos.push(a.label));
+        if (C.tela.aberta) (await T.dorme(300), C.tela.acerta());
       }
-      return null;
-    });
-    if (!pedido) { confere(`freguês ${k} chega ao balcão`, false); break; }
-    const pegou = [];
-    for (const [id, n] of pedido.itens) {
-      await poe(page, onde[id][0], 0.2, onde[id][1]);
-      for (let i = 0; i < n; i++) {
-        r = await usa(page, nomes[id], acoes[id]);
-        if (!r.ok) pegou.push(`${id}: ${texto(r)}`);
-        if (id === 'cafe') await page.waitForTimeout(2600);
-      }
+      for (let k = 0; k < 20 && C.licao?.n === n; k++) await T.dorme(100);
     }
-    if (k === 1) {
-      // pegou o que não era: devolve no próprio balcão, sem ir à lixeira
-      await page.evaluate((id) => __game.padaria.hand.set(id, (__game.padaria.hand.get(id) ?? 0) + 3), pedido.itens[0][0]);
-      const guia = await page.evaluate(async () => { await T.dorme(200); return document.querySelector('.hud-work')?.textContent ?? ''; });
-      await poe(page, -26.5, 0.2, -14.4);
-      r = await usa(page, 'Freguês', 'Devolver 3');
-      const certo = await page.evaluate((itens) => itens.every(([i, n]) => __game.padaria.hand.get(i) === n), pedido.itens);
-      confere('devolve no balcão o que pegou a mais', r.ok && certo && /não é do pedido/.test(guia), `${texto(r)} · guia: ${guia.split('➜')[1] ?? 'nenhum'}`);
-    }
-    const mao = await page.evaluate(() => [...__game.padaria.hand].map(([i, n]) => `${n}× ${i}`).join(', '));
-    await poe(page, -26.5, 0.2, -14.4);
-    r = await usa(page, 'Freguês', 'Entregar');
-    const s = await page.evaluate(() => __game.job.served);
-    confere(`atende o freguês ${k}`, r.ok && s === k, `${pedido.nome} pediu ${pedido.itens.map(([i, n]) => `${n}× ${i}`).join(', ')}; na mão ${mao || 'nada'}${pegou.length ? ' · ' + pegou.join('; ') : ''} · ${texto(r)}`);
-  }
+    return { fim: !C.licao, feitos, atendidos: g.job.served, passo: C.licao?.passo.titulo };
+  });
+  confere('faz a aula inteira e atende o primeiro freguês', aula.fim && aula.atendidos >= 1, `${aula.feitos.join(', ')} ${aula.passo ?? ''}`);
   // deu a hora: bate o ponto e recebe
   await hora(page, 10.05, 1);
   const c0 = await page.evaluate(() => __game.wallet.cents);
   await poe(page, -31, 0.2, -15.6);
   confere('bate o ponto na saída', (r = await usa(page, 'Relógio de ponto', 'saída')).ok && !(await page.evaluate(() => __game.job.onDuty)), texto(r));
+  await page.evaluate(() => document.querySelector('.placar:not(.hidden) .placar-ok')?.click());
   const g1 = await page.evaluate(() => ({ c: __game.wallet.cents, roupa: __game.player.look.outfit.name, adv: __game.job.warnings }));
   confere('recebe a diária e volta a roupa de antes', g1.c > c0 + 1000, `ganhou ${(g1.c - c0) / 100}; roupa ${g1.roupa}; advertências ${g1.adv}`);
   await page.context().close();
