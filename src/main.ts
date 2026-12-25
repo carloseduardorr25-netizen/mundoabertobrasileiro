@@ -45,6 +45,8 @@ import { Garage, FRACO, FUMACA, RESERVA, type Vehicle } from './vehicles/Vehicle
 import { novoVeiculo } from './vehicles/novo';
 import { Transito } from './vehicles/Transito';
 import { Onibus } from './vehicles/Onibus';
+import { OnibusEscolar } from './escola/OnibusEscolar';
+import { LICEU } from './world/servicos/Planta';
 import { Escolha } from './ui/Escolha';
 import { fabrica, nivelaFeitos, type NomeFeito } from './vehicles/oficina';
 import { reflexoDoCeu } from './vehicles/oficina/pintura';
@@ -383,6 +385,29 @@ async function start(): Promise<void> {
   const servicos = new Servicos(ctx, household, { scene, renderer, camera, city, dayNight, cam, player }, { garage, minimap, bigMap, job, touch, input });
   const { mercado, entregas, cozinha, oficios, escola } = servicos;
   const { interiores } = servicos;
+  const olhaPara = onibus.onChegou!;
+  const escolar = (escola.onibus = new OnibusEscolar(
+    ctx, traffic, escola, onibus.rotas.map((r) => r.linha.rota),
+    () => {
+      const liceu = servicos.lista.find((s) => s.id === LICEU)!;
+      interiores.poe(liceu, liceu.portas[0]);
+      return interiores.dentro!;
+    },
+    (onde, olha) => {
+      interiores.larga();
+      city.prime(onde.x, onde.z);
+      physics.step();
+      player.teleport(onde);
+      player.facing = olha;
+      player.syncVisual(1);
+      olhaPara(olha);
+    },
+  ));
+  escolar.onChegou = (yaw) => {
+    cam.yaw = yaw;
+    player.facing = yaw + Math.PI;
+    cam.snap();
+  };
 
   const praia = city.agua.costa ? new Praia(ctx, city, scene, city.agua.costa) : null;
 
@@ -542,7 +567,7 @@ async function start(): Promise<void> {
     {
       guarda: () => {
         const drv = garage.driving;
-        const p = onibus.calcada() ?? servicos.calcada() ?? (drv ? drv.position : player.flying || (player.grounded && !player.anchor) ? player.position : safeFoot);
+        const p = onibus.calcada() ?? escolar.calcada() ?? servicos.calcada() ?? (drv ? drv.position : player.flying || (player.grounded && !player.anchor) ? player.position : safeFoot);
         return { x: p.x, y: p.y, z: p.z, olha: drv ? drv.heading : player.facing, camera: [cam.yaw, cam.pitch], voando: player.flying, veiculo: drv?.id ?? null };
       },
       volta: (d) => {
@@ -821,7 +846,7 @@ async function start(): Promise<void> {
     const drv = garage.driving;
     const alt = drv ? drv.altura : player.flying ? player.altitude() : 0;
     const { porta } = interiores;
-    const bus = onibus.carona?.carro ?? null;
+    const bus = onibus.carona?.carro ?? (escolar.dentro ? escolar.carro : null);
     cam.follow = drv?.puxaCamera ? drv.heading + Math.PI : bus && !player.emCena ? bus.rumo + Math.PI : null;
     // (durante a cena de entrar ela fica perto, para dar para ver)
     cam.minDistance = bus && !player.emCena ? 9.5 : drv && !player.emCena ? (drv.kind === 'car' ? (drv.modelo.camera ?? 6.8) : drv.modelo.camera ?? (drv.kind === 'moto' ? 5.0 : 4.6)) : player.flying ? 6 : 0;
@@ -908,6 +933,7 @@ async function start(): Promise<void> {
     cozinha.update(anyPanel() ? 0 : dt, camera);
     oficios.update(anyPanel() ? 0 : dt, camera);
     escola.update(anyPanel() ? 0 : dt, camera);
+    escolar.update(anyPanel() ? 0 : dt);
     aoAr.update(dt);
     postos.update(anyPanel() ? 0 : dt, input);
     oficinas.update(anyPanel() ? 0 : dt, input, dayNight.daylight);
@@ -922,7 +948,7 @@ async function start(): Promise<void> {
     }
     if (drv) {
       hud.setVehicle(drv.kmh(), drv.kind === 'heli' ? { cor: '', texto: `${Math.round(alt)} m de altura` } : drv.kind === 'barco' ? null : traffic.ahead(), drv.tanque && { cheio: drv.cheio, reserva: drv.cheio <= RESERVA, motor: drv.quebrado ? 'parou' : drv.dano > FUMACA ? 'ruim' : drv.dano > FRACO ? 'fraco' : '' });
-    } else if (bus) hud.setVehicle(onibus.kmh);
+    } else if (bus) hud.setVehicle(escolar.dentro ? escolar.kmh : onibus.kmh);
     else if (player.flying) hud.setVehicle(player.speed * 3.6, { cor: '', texto: `${Math.round(alt)} m de altura` });
     else hud.setVehicle(null);
     hud.setNeeds(asNecessidades());
@@ -1037,7 +1063,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, postos, oficinas, moradores, cachoeiras, serra, praia, mar, poeMira: ligaMira };
+  (window as unknown as { __game: unknown }).__game = { player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, cachoeiras, serra, praia, mar, poeMira: ligaMira };
 }
 
 start().catch((err) => {

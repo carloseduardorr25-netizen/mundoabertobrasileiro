@@ -122,6 +122,20 @@ function lotacao(n: number, assento: THREE.Vector3): THREE.BufferGeometry {
   return f.pronta();
 }
 
+/** Lugares dos alunos no ônibus escolar: [x, z] (o do jogador fica sempre livre). */
+const TURMA: [number, number][] = [[0.79, 1.2], [-0.44, 1.2], [-0.79, 0.44], [0.79, -0.32], [-0.79, -1.08], [-0.44, -1.08], [0.44, -1.84]];
+/** O motorista e os alunos de farda, num desenho só. */
+function turmaSentada(): THREE.BufferGeometry {
+  const f = new Forja();
+  const ficha = FICHAS.escolar as Ficha;
+  const m = Array.from({ length: 16 }, () => new THREE.Matrix4());
+  ficha.mexe(m, { ...FECHADO, parado: 0 });
+  const assento = MODELOS.escolar.spec.seat;
+  f.em(a3(assento), [0, 0, 0], () => corpo(f, ficha.apoio(m, assento), false, false, [{ cor: '#9fc0d8', rug: 0.85 }, { cor: PELES[2], rug: 0.7 }, JEANS]));
+  TURMA.forEach(([x, z], k) => f.em([x, 1.315, z], [0, 0, 0], () => corpo(f, PASSAGEIRO, false, false, [{ cor: '#eef1ec', rug: 0.85 }, { cor: PELES[(k * 2) % PELES.length], rug: 0.7 }, { cor: '#24304f', rug: 0.9 }])));
+  return f.pronta();
+}
+
 /** Os bonecos de que o trânsito precisa: quem dirige carro e quem pilota cada moto (de perto e de longe). */
 export function bonecos(motos: NomeFeito[]): [Boneco, THREE.BufferGeometry][] {
   const o: [Boneco, THREE.BufferGeometry][] = [];
@@ -129,6 +143,7 @@ export function bonecos(motos: NomeFeito[]): [Boneco, THREE.BufferGeometry][] {
   corpo(f, { pes: [[0.12, -0.24, 0.62], [-0.12, -0.24, 0.62]], maos: [[0.17, 0.33, 0.42], [-0.17, 0.33, 0.42]], tronco: -0.16 }, false, false);
   o.push(['motorista', f.pronta()]);
   LOTACOES.forEach((_, n) => o.push([`lotacao:${n}`, lotacao(n, MODELOS.circular.spec.seat)]));
+  o.push(['turma', turmaSentada()]);
   for (const n of motos) {
     const ficha = FICHAS[n] as Ficha;
     const m = Array.from({ length: 16 }, () => new THREE.Matrix4());

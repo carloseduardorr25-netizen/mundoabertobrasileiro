@@ -69,7 +69,7 @@ export class Predio implements CuidaDoPredio {
     const buracos: Record<Lado, Buraco[]> = { oeste: [], leste: [], norte: [], sul: [] };
     const vaos: Vao[] = [];
     if (!a.teto) vaos.push({ eixo: 'y', p: o.y + a.H, a0: o.x + x0, a1: o.x + x1, y0: o.z + z0, y1: o.z + z1 });
-    if (id === 'hall') {
+    if (id === 'frente') {
       const [pl, pa] = p.o.porta;
       buracos.sul.push([-pl / 2, pl / 2, 0, pa]);
       vaos.push({ eixo: 'z', p: o.z + z1, a0: o.x - pl / 2, a1: o.x + pl / 2, y0: o.y, y1: o.y + pa });
@@ -204,14 +204,45 @@ export class Predio implements CuidaDoPredio {
       for (let i = 0; i <= k; i++) m.bloco([w, i % k ? 0.022 : 0.05, 0.08], [0, y0 + ((y1 - y0) * i) / k - 0.02, -0.05], ferro, { faces: 'ftbc', tapa: false });
       m.bloco([w + 0.16, 0.04, 0.16], [0, y0 - 0.04, 0.05], '#e4dccb', { faces: 'fdecb', tapa: false });
       if (alta) return;
-      // o muro lá fora
+      // o muro lá fora, sem entrar no terreno das outras salas (o que passasse apareceria no meio delas)
+      const livre = this.foraDaJanela(id, lado, a0, a1);
+      if (!livre) {
+        // dá para outro pátio: vidro fosco
+        m.quad([-w / 2, y0, -0.07], [w / 2, y0, -0.07], [w / 2, y1, -0.07], [-w / 2, y1, -0.07], '#d3e4ea');
+        return;
+      }
+      // (à esquerda e à direita de quem olha de dentro para fora... no desenho, −x e +x)
+      const [e, d] = lado === 'oeste' || lado === 'sul' ? [livre[1], livre[0]] : [livre[0], livre[1]];
+      const [xe, xd] = [-w / 2 - e, w / 2 + d];
       m.mat('tinta');
-      m.quad([-w / 2 - 4, 0, -5], [w / 2 + 4, 0, -5], [w / 2 + 4, 1.75, -5], [-w / 2 - 4, 1.75, -5], '#e3cfa2');
-      m.quad([-w / 2 - 4, 1.75, -5], [w / 2 + 4, 1.75, -5], [w / 2 + 4, 1.85, -5.05], [-w / 2 - 4, 1.85, -5.05], '#b98d62');
+      m.quad([xe, 0, -5], [xd, 0, -5], [xd, 1.75, -5], [xe, 1.75, -5], '#e3cfa2');
+      m.quad([xe, 1.75, -5], [xd, 1.75, -5], [xd, 1.85, -5.05], [xe, 1.85, -5.05], '#b98d62');
+      if (e < 4) m.quad([xe, 0, -0.1], [xe, 0, -5], [xe, 3.6, -5], [xe, 3.6, -0.1], '#eadfbf');
+      if (d < 4) m.quad([xd, 0, -5], [xd, 0, -0.1], [xd, 3.6, -0.1], [xd, 3.6, -5], '#eadfbf');
       m.mat('tecido');
-      for (let i = 0; i < 5; i++) m.fofo([1.7, 1.3 + ((i * 7) % 3) * 0.3, 0.8], [-w / 2 - 2.4 + i * (w / 5 + 1), 0, -4.3], ['#4f8f3a', '#3f7a34', '#6aa544'][i % 3], { m: 3, quina: 2.4, tapa: false });
+      const n2 = Math.max(1, Math.round((xd - xe) / 2));
+      for (let i = 0; i < n2; i++) m.fofo([Math.min(1.7, (xd - xe) / n2), 1.3 + ((i * 7) % 3) * 0.3, 0.8], [xe + ((i + 0.5) * (xd - xe)) / n2, 0, -4.3], ['#4f8f3a', '#3f7a34', '#6aa544'][i % 3], { m: 3, quina: 2.4, tapa: false });
     });
-    void id;
+  }
+
+  /** Quanto espaço livre tem lá fora para cada lado da janela (até 4 m), ou nulo se já dá em outro lugar da escola. */
+  private foraDaJanela(id: Id, lado: Lado, a0: number, a1: number): [number, number] | null {
+    const [x0, z0, x1, z1] = ALAS[id].r;
+    const naX = lado === 'norte' || lado === 'sul';
+    const plano = lado === 'norte' ? z0 : lado === 'sul' ? z1 : lado === 'oeste' ? x0 : x1;
+    const s = lado === 'norte' || lado === 'oeste' ? -1 : 1;
+    const [f0, f1] = [Math.min(plano, plano + s * 5.1), Math.max(plano, plano + s * 5.1)];
+    let [antes, depois] = [4, 4];
+    for (const k in ALAS) {
+      if (k === id) continue;
+      const [bx0, bz0, bx1, bz1] = ALAS[k as Id].r;
+      const [fundo0, fundo1, l0, l1] = naX ? [bz0, bz1, bx0, bx1] : [bx0, bx1, bz0, bz1];
+      if (fundo1 <= f0 + 0.01 || fundo0 >= f1 - 0.01) continue;
+      if (l1 > a0 && l0 < a1) return null;
+      if (l1 <= a0) antes = Math.min(antes, Math.max(0, a0 - l1 - 0.15));
+      else depois = Math.min(depois, Math.max(0, l0 - a1 - 0.15));
+    }
+    return [antes, depois];
   }
 
   // ------------------------------------------------------------------ luz, aos poucos
@@ -228,7 +259,7 @@ export class Predio implements CuidaDoPredio {
   }
   /** Montou tudo: a luz da entrada fica pronta já, com a tela escura. */
   fecha(): void {
-    for (const id of ['hall', 'corS', 'patio'] as const) this.acaba(id);
+    for (const id of ['frente', 'hall', 'corS', 'patio'] as const) this.acaba(id);
   }
   /** Quantas salas ainda faltam (para os testes). */
   get falta(): number {

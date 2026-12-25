@@ -128,6 +128,7 @@ void main() {
     const { x, y, z } = planta.origem;
     const { W, D, H } = planta.o;
     const [pl, pa] = planta.o.porta;
+    const rua = z + (planta.o.frente ?? 0);
     this.c.scene.add(planta.raiz);
     for (const c of planta.colisores) c.setEnabled(true);
     this.ctx.ix.cena = planta.cena;
@@ -136,17 +137,17 @@ void main() {
     this.lampada.position.set(x, y + H - 0.4, z - D * 0.45);
     this.lampada.color.set(planta.o.lampada ?? '#f4f7ff');
     this.lampada.intensity = 8 + D * 1.1;
-    this.quarto.set(x - W / 2, z - D, x + W / 2, z + 2);
-    this.fechado.q.set(x - W / 2 - 0.5, z - D - 0.5, x + W / 2 + 0.5, z + 2);
+    this.quarto.set(x - W / 2, z - D, x + W / 2, rua + 2);
+    this.fechado.q.set(x - W / 2 - 0.5, z - D - 0.5, x + W / 2 + 0.5, rua + 2);
     this.fechado.teto = y + H + 0.5;
     this.vista.scale.set(pl + 0.1, pa + 0.1, 1);
-    this.vista.position.set(x, y + pa / 2, z + 0.29);
-    this.vista.material.uniforms.uPorta.value.set(x, y, z + 0.29);
+    this.vista.position.set(x, y + pa / 2, rua + 0.29);
+    this.vista.material.uniforms.uPorta.value.set(x, y, rua + 0.29);
     planta.raiz.add(this.vista);
     this.toca(true);
     this.ctx.b.physics.step();
     player.noInterior = true;
-    player.teleport(new THREE.Vector3(x, y + FOOT_OFFSET + 0.02, z - 0.8));
+    player.teleport(new THREE.Vector3(x, y + FOOT_OFFSET + 0.02, rua - 0.8));
     player.facing = Math.PI;
     cam.yaw = 0;
     cam.pitch = -0.18;
@@ -162,7 +163,7 @@ void main() {
     if (!this.dentro || !porta || ocupado()) return;
     if (!texto && ((this.ctx.mercado && !this.ctx.mercado.podeSair()) || (this.ctx.cozinha && !this.ctx.cozinha.podeSair()) || (this.ctx.oficios && !this.ctx.oficios.podeSair()) || (this.ctx.escola && !this.ctx.escola.podeSair()))) return;
     ocupa();
-    ctx.audio.oneShot('door', this.dentro.em(0, 1, 0));
+    ctx.audio.oneShot('door', this.dentro.em(0, 1, this.dentro.o.frente ?? 0));
     ctx.hud.fade(texto, () => this.volta(), 600);
   }
 
@@ -225,7 +226,7 @@ void main() {
     );
     tipo.monta(planta, this.jogo);
     this.ctx.entregas?.quadro(planta);
-    planta.ponto('Porta da rua', 0, 1.1, -0.1, Math.max(1.1, planta.o.porta[0] / 2), () => [{ label: 'Sair', run: () => this.sai() }]);
+    planta.ponto('Porta da rua', 0, 1.1, (medida.frente ?? 0) - 0.1, Math.max(1.1, planta.o.porta[0] / 2), () => [{ label: 'Sair', run: () => this.sai() }]);
     planta.fecha();
     physics.coleta = null;
     planta.colisores.push(...colisores);

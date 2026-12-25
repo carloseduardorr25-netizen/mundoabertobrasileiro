@@ -300,3 +300,47 @@ export function bandejaDaMerenda(m: M): void {
   m.cilindro(0.03, 0.035, 0.1, [0.13, 0.02, -0.06], '#e8b03a', { lados: 8, tapa: false });
   m.fofo([0.06, 0.06, 0.06], [0.13, 0.02, 0.07], '#c0392b', { m: 3, quina: 2.4, tapa: false });
 }
+
+/** Latão de lixo de 200 litros, amassado, com sacos saindo por cima. */
+export function latao(m: M, cor: Cor, cheio = true): void {
+  m.mat('liso', 0, { brilho: 0.25 });
+  m.torno([[0.27, 0], [0.29, 0.03], [0.285, 0.28], [0.3, 0.3], [0.285, 0.32], [0.285, 0.58], [0.3, 0.6], [0.285, 0.62], [0.29, 0.88], [0.3, 0.9], [0.27, 0.9], [0.265, 0.7]], [0, 0, 0], cor, 14);
+  m.disco(0.27, [0, 0.72, 0], '#1a1a1e', 12);
+  if (cheio) for (let i = 0; i < 3; i++) m.fofo([0.3, 0.3, 0.3], [Math.sin(i * 2.1) * 0.1, 0.72, Math.cos(i * 2.1) * 0.1], ['#1d1d1f', '#2a2a30', '#2c4a7a'][i], { m: 3, quina: 2.2, tapa: false });
+  m.tapa(-0.24, 0, -0.24, 0.24, 0.85, 0.24);
+}
+
+/** Caçamba de lixo de ferro com tampa, da altura do peito: dá para se esconder atrás. */
+export function cacamba(m: M, cor: Cor): void {
+  m.mat('liso', 0, { brilho: 0.2 });
+  m.bloco([1.9, 0.95, 1.0], [0, 0.18, 0], cor);
+  for (const x of [-0.7, -0.23, 0.23, 0.7]) m.bloco([0.06, 0.85, 0.05], [x, 0.22, 0.51], cor, { faces: 'ftdec', tapa: false });
+  m.bloco([2.0, 0.08, 1.1], [0, 1.1, 0], '#2b2e31');
+  m.em(0, 1.18, -0.45, 0, () => m.bloco([1.94, 0.05, 1.05], [0, 0, 0.5], '#33383c'), -0.22);
+  for (const s of [-1, 1]) for (const z of [-0.38, 0.38]) m.cilindro(0.09, 0.09, 0.16, [s * 0.8, 0.01, z], '#141414', { lados: 10, tapa: false });
+}
+
+/** Bicicletário com `n` vagas e algumas bicicletas paradas. */
+export function bicicletario(m: M, n: number): void {
+  m.mat('inox');
+  const w = n * 0.42;
+  m.cano([[-w / 2, 0.05, 0], [w / 2, 0.05, 0]], 0.02, ACO, 5);
+  m.cano([[-w / 2, 0.05, 0.45], [w / 2, 0.05, 0.45]], 0.02, ACO, 5);
+  for (let i = 0; i <= n; i++) m.cano([[-w / 2 + i * 0.42, 0.05, 0.45], [-w / 2 + i * 0.42, 0.42, 0.3], [-w / 2 + i * 0.42, 0.42, 0.12], [-w / 2 + i * 0.42, 0.05, 0]], 0.012, ACO, 4);
+  const C = ['#c0392b', '#2c63b8', '#1d1d1f', '#2f8f3a'];
+  for (let i = 0; i < n; i++) {
+    if (i % 3 === 2) continue;
+    const x = -w / 2 + (i + 0.5) * 0.42;
+    const roda = (z: number) => m.cano(Array.from({ length: 15 }, (_, k) => [x, 0.33 + Math.sin(k * 0.4488) * 0.31, z + Math.cos(k * 0.4488) * 0.31] as [number, number, number]), 0.018, '#17181a', 4);
+    roda(0.25);
+    roda(1.28);
+    const c = C[i % 4];
+    m.mat('liso', 0, { brilho: 0.4 });
+    m.cano([[x, 0.33, 1.28], [x, 0.78, 1.05], [x, 0.8, 0.48], [x, 0.33, 0.85], [x, 0.78, 1.05]], 0.017, c, 5);
+    m.cano([[x, 0.33, 1.28], [x, 0.33, 0.85]], 0.012, c, 4);
+    m.cano([[x, 0.33, 0.25], [x, 0.95, 0.5]], 0.016, c, 5);
+    m.cano([[x - 0.25, 1.0, 0.56], [x, 0.95, 0.5], [x + 0.25, 1.0, 0.56]], 0.013, ACO, 5);
+    m.bloco([0.14, 0.05, 0.24], [x, 0.86, 1.1], '#1d1d1f', { tapa: false });
+    m.mat('inox');
+  }
+}

@@ -8,13 +8,13 @@ import type { Planta } from '../world/servicos/Planta';
 import { ALUNOS, FUNCIONARIOS, lookDe, roupaDoEsporte, type Gente } from './elenco';
 import { ATIVIDADES, GRADE, MATERIAS, type Agora } from './horario';
 import type { Lugar, Mobilia } from './liceu';
-import { FUNDO, LARGO, TANQUE, alaEm, type Id } from './planta';
+import { FRENTE, FUNDO, LARGO, TANQUE, alaEm, type Id } from './planta';
 
 type Faz = 'parado' | 'conversa' | 'escreve' | 'come' | 'le' | 'ensina' | 'joga' | 'luta' | 'nada' | 'ronda' | 'some';
 
 const SALAS: Id[] = ['sala1', 'sala2', 'sala3', 'sala4', 'lab'];
 const RONDA: Pt[] = [[0, -8.5], [-12.2, -8.6], [-12.5, -26], [-12.4, -27.6], [0, -27.4], [12.5, -27.4], [12.4, -9], [5, -8.6]].map(([x, z]) => ({ x, z }));
-const PORTA: Pt = { x: 0, z: -0.45 };
+const PORTA: Pt = { x: 0, z: FRENTE - 0.5 };
 const solta = (x: number, z: number, ry: number): Lugar => ({ ala: 'hall', x, z, ry, h: 0, quem: null });
 
 let ultima = 0;
@@ -119,6 +119,15 @@ export class Figura {
     this.pedido = true;
   }
 
+  /** Aparece em pé aqui e vai a pé para o lugar dele. */
+  surge(x: number, z: number, atraso: number): void {
+    [this.x, this.z, this.rota] = [x, z, []];
+    this.aqui = this.pedido = true;
+    this.sentado = false;
+    this.desce = 0;
+    this.atraso = atraso;
+  }
+
   /** Acha o caminho (um por vez: custa um pouco). */
   acha(): void {
     this.pedido = false;
@@ -153,7 +162,7 @@ export class Figura {
       this.desce = Math.max(0, this.desce - dt * 2.6);
       if (!this.desce) this.sentado = false;
     } else if (this.rota.length) {
-      v = this.turma.pressa ? this.vel * 1.25 : this.vel;
+      v = this.turma.pressa ? this.vel * 1.4 : this.vel;
       andou = this.anda(dt, v, jogador);
       if (!this.rota.length) {
         if (this.faz === 'some') return void (this.aqui = false);
@@ -384,7 +393,7 @@ export class Turma {
     /** Onde o jogador está sentado: ninguém tira o lugar dele. */
     private doJogador: () => Lugar | null,
   ) {
-    this.rede = new Rede(LARGO, FUNDO, p.moveis, (q) => alaEm(q.x, q.z) !== null);
+    this.rede = new Rede(LARGO, FUNDO + FRENTE, p.moveis, (q) => alaEm(q.x, q.z) !== null, FRENTE);
     for (const g of [...ALUNOS, ...FUNCIONARIOS]) this.gente.set(g.id, new Figura(g, this));
     this.bolas = new THREE.Mesh(new THREE.IcosahedronGeometry(0.12, 2), new THREE.MeshLambertMaterial({ color: '#f4f1e6' }));
     this.pratos = new THREE.InstancedMesh(bandeja(), LOUCA, 24);
@@ -441,8 +450,12 @@ export class Turma {
         vai(f, this.livre(lugares[s], s === 'biblioteca' ? k % 6 : (k * 5) % lugares[s].length, f), s === 'quadra' ? 'joga' : s === 'luta' ? 'luta' : s === 'piscina' ? 'nada' : s === 'lab' ? 'escreve' : 'le');
       } else if (fase === 'saida' || fase === 'fora' || (fase === 'cedo' && meia < (k * 5) % 9)) {
         vai(f, null, 'some');
-      } else if (g.id === 'rita') vai(f, this.livre(lugares.patio, 9, f), 'le');
-      else vai(f, this.livre(rodas, (k * 7 + (fase === 'cedo' ? 0 : 4)) % rodas.length, f), 'conversa');
+      } else if (g.id === 'rita') vai(f, this.livre(fase === 'cedo' ? lugares.quintal : lugares.patio, fase === 'cedo' ? 0 : 9, f), 'le');
+      else {
+        // antes da aula a turma fica no pátio de trás e na frente da escola
+        const onde = fase === 'cedo' ? rodas.filter((q) => q.ala === (k % 3 ? 'quintal' : 'frente')) : rodas;
+        vai(f, this.livre(onde, (k * 7 + 4) % onde.length, f), 'conversa');
+      }
     }
     // professores: na sala da vez, ou na sala dos professores
     const dando = new Map<string, Id>();
@@ -461,7 +474,7 @@ export class Turma {
       else if (g.id === 'marta') vai(f, fase === 'cedo' ? solta(1.6, -5.6, 0.2) : fase === 'almoco' ? solta(-7.4, -30.2, 0.4) : mestre.diretoria!, 'parado');
       else if (g.id === 'osvaldo') {
         if (fase === 'aula' || fase === 'atividade') f.manda(solta(-3, -8.6, 0), 'ronda', ja, 1);
-        else vai(f, fase === 'almoco' ? solta(7.6, -30, -0.6) : solta(-2.4, -7.9, Math.PI), 'parado');
+        else vai(f, fase === 'almoco' ? solta(7.6, -30, -0.6) : fase === 'cedo' ? solta(2.6, 1.6, 0) : solta(-2.4, -7.9, Math.PI), 'parado');
       } else if (g.id === 'valdir' && fase === 'atividade') vai(f, solta(-12.2, -32.4, -2), 'parado');
       else if (g.id === 'lena' && fase === 'atividade') vai(f, mestre.piscina!, 'parado');
       else if (g.id === 'bezerra' && fase === 'atividade') vai(f, solta(-26.2, -21.6, -2.2), 'parado');

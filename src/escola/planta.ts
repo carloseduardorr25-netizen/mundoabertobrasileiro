@@ -8,7 +8,7 @@ import type { Material } from '../world/dentro/texturas';
  */
 export type Id =
   | 'hall' | 'corS' | 'corN' | 'corO' | 'corL' | 'patio' | 'diretoria' | 'professores' | 'sala1' | 'sala2' | 'sala3' | 'sala4'
-  | 'lab' | 'biblioteca' | 'banheiro' | 'cantina' | 'quadra' | 'luta' | 'piscina';
+  | 'lab' | 'biblioteca' | 'banheiro' | 'banheiroF' | 'frente' | 'quintal' | 'cantina' | 'quadra' | 'luta' | 'piscina';
 
 export interface Ala {
   nome: string;
@@ -49,16 +49,20 @@ export const ALAS: Record<Id, Ala> = {
   sala3: sala('Sala 3 · História e Geografia', [-22.9, -24.9, -14.1, -17.1], '#7a8f45'),
   sala4: sala('Sala 4 · Artes', [14.1, -16.9, 22.9, -8.7], '#a0629a'),
   lab: { ...sala('Laboratório · Clube de Ciência', [14.1, -8.5, 22.9, 0], '#4a95a0'), paredes: [{ ate: 1.6, mat: 'azulejo', cor: '#ffffff' }, { ate: 1.68, mat: 'azulejo', cor: '#4a95a0' }, { mat: 'tinta', cor: '#f1f5f2' }] },
-  biblioteca: { ...sala('Biblioteca · Clube do Livro', [14.1, -28.9, 22.9, -17.1], '#7a4a3a'), piso: ['madeira', '#b98a5c'], luzes: [2, 3], forca: 3.6 },
-  banheiro: { nome: 'Banheiro', r: [-22.9, -28.9, -14.1, -25.1], H: 3.2, piso: ['ceramica', '#dfe6e4'], paredes: [{ ate: 1.9, mat: 'azulejo', cor: '#ffffff' }, { ate: 2, mat: 'azulejo', cor: '#4a7fb0' }, { mat: 'tinta', cor: '#f4f4ee' }], teto: FORRO, luzes: [2, 1], forca: 3.6 },
+  biblioteca: { ...sala('Biblioteca · Clube do Livro', [14.1, -24.9, 22.9, -17.1], '#7a4a3a'), piso: ['madeira', '#b98a5c'], luzes: [2, 2], forca: 3.6 },
+  frente: { nome: 'Entrada da rua', r: [-17.9, 0.2, 17.9, 16], H: 4.2, piso: ['granilite', '#c4b89f'], paredes: [{ ate: 1.25, mat: 'tinta', cor: VERDE }, { ate: 1.36, mat: 'tinta', cor: '#ffffff' }, { mat: 'tinta', cor: '#f0e6c8' }], teto: null, luzes: [0, 0], passo: 0.95 },
+  quintal: { nome: 'Pátio de trás', r: [-13.9, -62, 13.9, -46.2], H: 3.2, piso: ['granilite', '#b9ad98'], paredes: [{ ate: 0.5, mat: 'tinta', cor: '#7f7564' }, { mat: 'tinta', cor: '#d9cba6' }], teto: null, luzes: [0, 0], passo: 0.95 },
+  banheiro: { nome: 'Banheiro · Masculino', r: [-22.9, -28.9, -14.1, -25.1], H: 3.2, piso: ['ceramica', '#dfe6e4'], paredes: [{ ate: 1.9, mat: 'azulejo', cor: '#ffffff' }, { ate: 2, mat: 'azulejo', cor: '#4a7fb0' }, { mat: 'tinta', cor: '#f4f4ee' }], teto: FORRO, luzes: [2, 1], forca: 3.6 },
+  banheiroF: { nome: 'Banheiro · Feminino', r: [14.1, -28.9, 22.9, -25.1], H: 3.2, piso: ['ceramica', '#eadfe2'], paredes: [{ ate: 1.9, mat: 'azulejo', cor: '#ffffff' }, { ate: 2, mat: 'azulejo', cor: '#b0508a' }, { mat: 'tinta', cor: '#f4f4ee' }], teto: FORRO, luzes: [2, 1], forca: 3.6 },
   cantina: { nome: 'Cantina', r: [-8.9, -42, 8.9, -29.1], H: 3.8, piso: ['ceramica', '#e6d3b4'], paredes: [{ ate: 1.5, mat: 'azulejo', cor: '#ffffff' }, { ate: 1.6, mat: 'azulejo', cor: '#e0a030' }, { mat: 'tinta', cor: '#fbf1d8' }], teto: FORRO, luzes: [3, 3], forca: 4.6, passo: 0.7 },
   quadra: { nome: 'Quadra', r: [-35.9, -46, -9.1, -29.1], H: 7.6, piso: ['tinta', '#4f86b0'], paredes: [{ ate: 2.2, mat: 'tinta', cor: VERDE }, { ate: 2.32, mat: 'tinta', cor: '#f2c12e' }, { mat: 'tinta', cor: '#eee8d6' }], teto: ['liso', '#c3c9cc'], luzes: [4, 2], forca: 17, passo: 0.95 },
   luta: { nome: 'Sala de luta', r: [-35.9, -28.9, -23.1, -19], H: 3.6, piso: ['madeira', '#a87a4e'], paredes: barra('#a8322a'), teto: FORRO, luzes: [2, 2], forca: 5, passo: 0.7 },
   piscina: { nome: 'Piscina', r: [9.1, -46, 34.9, -29.1], H: 3.4, piso: ['ceramica', '#d9d2c0'], paredes: [{ ate: 1.5, mat: 'azulejo', cor: '#ffffff' }, { ate: 1.65, mat: 'azulejo', cor: '#2f86c0' }, { mat: 'tinta', cor: '#f1f5f2' }], teto: null, luzes: [0, 0], passo: 0.95 },
 };
-/** Retângulo do prédio inteiro. */
+/** O terreno inteiro: largura, até onde vai o fundo e o z do portão da rua. */
 export const LARGO = 72;
-export const FUNDO = 47;
+export const FUNDO = 62.4;
+export const FRENTE = 16;
 
 /** Passagem entre duas salas. No plano z = p vai de a0 a a1 no x; no plano x = p, de a0 a a1 no z. */
 export interface Passagem {
@@ -81,6 +85,7 @@ const vaos = (b: Id, eixo: 'x' | 'z', p: number, de: number, ate: number, n: num
 };
 
 export const PASSAGENS: Passagem[] = [
+  P('frente', 'hall', 'z', 0.1, -1.7, 1.7, 2.6, false),
   P('hall', 'corS', 'z', -7, -3, 3, 2.7, false),
   P('corS', 'corO', 'z', -10, -13.75, -11.25, 2.9, false),
   P('corS', 'corL', 'z', -10, 11.25, 13.75, 2.9, false),
@@ -99,6 +104,9 @@ export const PASSAGENS: Passagem[] = [
   P('corO', 'sala3', 'x', -14, -24.4, -23.4),
   P('corL', 'biblioteca', 'x', 14, -20.4, -19.0),
   P('corN', 'banheiro', 'x', -14, -28.1, -27.1),
+  P('corN', 'banheiroF', 'x', 14, -28.1, -27.1),
+  P('quadra', 'quintal', 'z', -46.1, -11, -9.6, 2.3),
+  P('piscina', 'quintal', 'z', -46.1, 9.6, 11, 2.3),
   P('corN', 'cantina', 'z', -29, -1.7, 1.7, 2.5, false),
   P('corN', 'quadra', 'z', -29, -13.4, -11.4, 2.5, false),
   P('corN', 'piscina', 'z', -29, 11.4, 13.4, 2.5, false),
@@ -112,10 +120,9 @@ export const JANELAS: [Id, 'oeste' | 'leste' | 'norte' | 'sul', number, number, 
   ['sala3', 'oeste', -18.7, -17.5, 1.15, 2.55],
   ['sala4', 'leste', -15.9, -13.2, 1.15, 2.55], ['sala4', 'leste', -12.5, -9.8, 1.15, 2.55],
   ['lab', 'leste', -7.4, -4.7, 1.15, 2.55], ['lab', 'leste', -4.1, -1.4, 1.15, 2.55],
-  ['biblioteca', 'leste', -27.5, -24.8, 1.15, 2.55], ['biblioteca', 'leste', -24.2, -21.5, 1.15, 2.55], ['biblioteca', 'leste', -20.9, -18.2, 1.15, 2.55],
+  ['biblioteca', 'leste', -24.2, -21.5, 1.15, 2.55], ['biblioteca', 'leste', -20.9, -18.2, 1.15, 2.55],
   ['diretoria', 'sul', -12.2, -9.6, 1.1, 2.4], ['professores', 'sul', 9.2, 11.8, 1.1, 2.4],
   ['luta', 'oeste', -27.6, -24.6, 1.7, 2.9], ['luta', 'oeste', -23.4, -20.4, 1.7, 2.9],
-  ['cantina', 'oeste', -35.2, -32.2, 1.9, 2.9], ['cantina', 'leste', -35.2, -32.2, 1.9, 2.9],
   ['quadra', 'norte', -34.5, -26.6, 4.4, 6.6], ['quadra', 'norte', -26, -19, 4.4, 6.6], ['quadra', 'norte', -18.4, -10.5, 4.4, 6.6],
   ['quadra', 'oeste', -44.5, -38.2, 4.4, 6.6], ['quadra', 'oeste', -37.4, -31, 4.4, 6.6],
 ];

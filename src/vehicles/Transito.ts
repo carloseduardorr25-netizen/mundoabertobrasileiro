@@ -1164,6 +1164,7 @@ export class Transito {
       if (c.dist > 190) this.frota.gente(c.vaga, null);
       else this.frota.gente(c.vaga, `${n <= 2 ? 'piloto' : 'piloto-longe'}:${c.nome}`, M.makeTranslation(seat).premultiply(c.group.matrixWorld), c.roupa);
     } else if (c.nome === 'circular') this.frota.gente(c.vaga, n <= 2 ? `lotacao:${c.lotacao}` : null, c.group.matrixWorld, '#ffffff');
+    else if (c.guia && c.nome === 'escolar') this.frota.gente(c.vaga, n <= 2 ? 'turma' : null, c.group.matrixWorld, '#ffffff');
     else if (n === 1) this.frota.gente(c.vaga, 'motorista', M.makeTranslation(seat).premultiply(c.group.matrixWorld), c.roupa);
     else this.frota.gente(c.vaga, null);
   }

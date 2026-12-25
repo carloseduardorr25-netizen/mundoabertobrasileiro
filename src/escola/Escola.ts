@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Input } from '../core/Input';
 import { dados as objetoDe, inteiro, lista, type Dados } from '../core/Salvo';
 import dados from '../data/escola.json';
@@ -17,7 +18,8 @@ import { ALUNOS, FARDA, MESTRES } from './elenco';
 import {
   ATIVIDADES, GRADE, MANHA, MATERIAS, NOMES_DAS_MATERIAS, TARDE, TOLERANCIA, agora, hora, type Agora, type Atividade, type Materia,
 } from './horario';
-import { mobiliaDe, type Lugar, type Mobilia } from './liceu';
+import { VAGA_DO_ONIBUS, mobiliaDe, type Lugar, type Mobilia } from './liceu';
+import type { OnibusEscolar } from './OnibusEscolar';
 import { alaEm, nomeDaSala, type Id } from './planta';
 import { LOUCA, Turma, bandeja, type Figura } from './Turma';
 
@@ -64,7 +66,10 @@ export class Escola {
   licao: Licao | null = null;
   readonly placar = new Placar();
   readonly caderneta = new Caderneta();
+  /** O ônibus escolar (posto pelo jogo). */
+  onibus: OnibusEscolar | null = null;
   private turmas = new WeakMap<Planta, Turma>();
+  private vagas = new WeakMap<Planta, RAPIER.Collider>();
   private p: Planta | null = null;
   private m: Mobilia | null = null;
   private faixa = new FaixaDaEscola(() => this.abreCaderneta());
@@ -160,6 +165,10 @@ export class Escola {
     const antes = p.predio!.descarta.bind(p.predio);
     p.predio!.descarta = () => (t.descarta(), antes());
     p.ponto('Quadro de horários', 4.95, 1.5, -6.6, 1.6, () => (this.escolhendo ? [] : [{ label: this.matriculado ? 'Ver horário e boletim' : 'Ver o horário', run: () => this.abreCaderneta() }]));
+    const [bx, bz] = VAGA_DO_ONIBUS;
+    const onde = p.em(bx, 1.4, bz);
+    this.vagas.set(p, this.ctx.b.physics.addStaticBox([2.2, 2.8, 7.3], [onde.x, onde.y, onde.z]));
+    p.ponto('Ônibus escolar', bx + 1.5, 1.2, bz - 2.7, 2, () => this.onibus?.noPatioFaz() ?? []);
     p.ponto('Merenda', -3.6, 1, -36.9, 2.2, () => this.naMerenda());
   }
 
@@ -190,6 +199,30 @@ export class Escola {
     if (this.roupa) this.ctx.player.look.setOutfit(this.roupa);
     this.roupa = null;
     this.respondendo = null;
+  }
+
+  /** O prédio em que o jogador está agora. */
+  get planta(): Planta | null {
+    return this.p;
+  }
+  /** Tem ônibus parado no pátio da frente: ele fica sólido. */
+  vaga(tem: boolean): void {
+    const c = this.p && this.vagas.get(this.p);
+    if (c && c.isEnabled() !== tem) c.setEnabled(tem);
+  }
+  /** Desceu do ônibus às 8:00, com a turma dele em volta. */
+  chegouDeOnibus(): void {
+    const { turma } = this;
+    if (!turma) return;
+    this.toque = 'cedo|0';
+    let k = 0;
+    for (const id of ['dudu', 'rita', 'livia', 'wesley', 'jessica']) {
+      const f = turma.gente.get(id);
+      if (!f) continue;
+      const [x, z] = VAGA_DO_ONIBUS;
+      f.surge(x + 2 + (k % 2) * 0.9, z - 1.4 + k * 0.9, 1 + k * 0.7);
+      k++;
+    }
   }
 
   /** Sair no meio da aula: o inspetor avisa antes. */
@@ -234,6 +267,7 @@ export class Escola {
           ['Almoço', 'Das 12:00 às 14:00, na cantina'],
           ['À tarde', 'Das 14:05 às 16:00: esporte ou clube, você escolhe'],
           ['Auxílio do estudante', `${brl(AUXILIO)} por dia completo (seis aulas e uma atividade)`],
+          ['Ônibus escolar', 'De graça: passa na frente da sua casa às 7:55 e chega às 8:00'],
           ['Se faltar', 'Fica marcado na caderneta'],
         ],
         botao: 'Fazer a matrícula',
@@ -549,7 +583,7 @@ export class Escola {
     const m = clock.minuteOfDay;
     if (!this.matriculado || this.p || clock.weekday < 1 || clock.weekday > 5 || m < 360 || m >= 720) return [];
     const i = MANHA.findIndex(([, b]) => m < b);
-    return i < 0 ? [] : [{ texto: i || m >= MANHA[0][0] ? `Aula no Liceu agora: ${MATERIAS[GRADE[clock.weekday][i]].nome}` : 'Aula no Liceu às 8:05', grave: m >= MANHA[0][0] }];
+    return i < 0 ? [] : [{ texto: i || m >= MANHA[0][0] ? `Aula no Liceu agora: ${MATERIAS[GRADE[clock.weekday][i]].nome}` : m >= 480 ? 'Aula no Liceu às 8:05' : 'Ônibus escolar às 7:55, na frente de casa', grave: m >= MANHA[0][0] }];
   }
 
   private naFaixa(a: Agora): NaFaixa {
@@ -586,7 +620,7 @@ export class Escola {
     this.confere();
     if (this.matriculado && !this.p && clock.weekday >= 1 && clock.weekday <= 5 && clock.minuteOfDay >= 420 && clock.minuteOfDay < 470 && this.lembrou !== clock.day) {
       this.lembrou = clock.day;
-      this.ctx.hud.toast('Hoje tem aula: o sino do Liceu toca às 8:00.', 6);
+      this.ctx.hud.toast('Hoje tem aula: o ônibus escolar passa na frente da sua casa às 7:55.', 7);
     }
     const { p, turma } = this;
     // (o relógio espera a resposta da pergunta)

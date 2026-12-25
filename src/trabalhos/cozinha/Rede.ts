@@ -20,22 +20,22 @@ export class Rede {
   private nz: number;
   private tapado: Uint8Array;
 
-  /** `vale`: num prédio de várias salas, os pontos que são chão de verdade. */
-  constructor(private W: number, D: number, moveis: Movel[], vale?: (p: Pt) => boolean) {
+  /** `vale`: num prédio de várias salas, os pontos que são chão de verdade. `frente`: até que z o terreno vai (D conta daí). */
+  constructor(private W: number, D: number, moveis: Movel[], vale?: (p: Pt) => boolean, private frente = 0) {
     this.nx = Math.round(W / L);
     this.nz = Math.round(D / L);
     this.tapado = new Uint8Array(this.nx * this.nz);
     for (let i = 0; i < this.nx * this.nz; i++) {
       const p = this.ponto(i);
-      const beira = Math.min(W / 2 - Math.abs(p.x), D + p.z) < 0.26;
+      const beira = Math.min(W / 2 - Math.abs(p.x), D + p.z - frente) < 0.26;
       if (beira || (vale && !vale(p))) this.tapado[i] = 1;
     }
     for (const m of moveis) {
       const fx = m.w / 2 + (m.leve ? 0.13 : 0.26);
       const fz = m.d / 2 + (m.leve ? 0.13 : 0.26);
       const x1 = Math.min(this.nx - 1, Math.ceil((m.x + fx + W / 2) / L));
-      const z1 = Math.min(this.nz - 1, Math.ceil((fz - m.z) / L));
-      for (let z = Math.max(0, Math.floor((-m.z - fz) / L)); z <= z1; z++) {
+      const z1 = Math.min(this.nz - 1, Math.ceil((fz + frente - m.z) / L));
+      for (let z = Math.max(0, Math.floor((frente - m.z - fz) / L)); z <= z1; z++) {
         for (let x = Math.max(0, Math.floor((m.x - fx + W / 2) / L)); x <= x1; x++) {
           const p = this.ponto(z * this.nx + x);
           if (Math.abs(p.x - m.x) < fx && Math.abs(p.z - m.z) < fz) this.tapado[z * this.nx + x] = 1;
@@ -44,11 +44,11 @@ export class Rede {
     }
   }
   private ponto(i: number): Pt {
-    return { x: ((i % this.nx) + 0.5) * L - this.W / 2, z: -(Math.floor(i / this.nx) + 0.5) * L };
+    return { x: ((i % this.nx) + 0.5) * L - this.W / 2, z: this.frente - (Math.floor(i / this.nx) + 0.5) * L };
   }
   private casa(p: Pt): number {
     const x = Math.min(this.nx - 1, Math.max(0, Math.floor((p.x + this.W / 2) / L)));
-    const z = Math.min(this.nz - 1, Math.max(0, Math.floor(-p.z / L)));
+    const z = Math.min(this.nz - 1, Math.max(0, Math.floor((this.frente - p.z) / L)));
     return z * this.nx + x;
   }
   /** A casa livre mais perto (com o que está encostado num móvel). */

@@ -13,7 +13,7 @@ import { COLUNAS, PECAS, pinturaDaFrota } from './pintura';
 
 /** Uma malha a mais além das quatro da oficina: bem simples, para quem está longe. */
 type Versao = Nivel | 4;
-export type Boneco = 'motorista' | `lotacao:${number}` | `piloto:${NomeFeito}` | `piloto-longe:${NomeFeito}`;
+export type Boneco = 'motorista' | 'turma' | `lotacao:${number}` | `piloto:${NomeFeito}` | `piloto-longe:${NomeFeito}`;
 
 /** Junta os pontos vizinhos (a menos de `passo` m) que olham para o mesmo lado e joga fora o que some. */
 function simplifica(g: THREE.BufferGeometry, passo: number): THREE.BufferGeometry {

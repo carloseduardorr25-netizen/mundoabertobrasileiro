@@ -45,6 +45,8 @@ export interface MedidaDaPlanta {
   /** Largura, fundo e pé-direito (m). */
   W: number;
   D: number;
+  /** O terreno começa antes do prédio: a porta da rua fica neste z (0 = na parede da frente). O fundo continua em −D. */
+  frente?: number;
   H: number;
   /** Vão da porta da rua: largura e altura; o meio fica em x = 0. */
   porta: [number, number];

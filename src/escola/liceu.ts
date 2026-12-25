@@ -8,12 +8,12 @@ import type { Tipo } from '../world/servicos/plantas';
 import type { Planta } from '../world/servicos/Planta';
 import { letreiros, type Letreiro } from './letreiros';
 import { dono, fala } from '../world/servicos/usos';
-import { ALAS, FUNDO, LARGO, PASSAGENS, TANQUE, type Id } from './planta';
+import { ALAS, FRENTE, FUNDO, LARGO, PASSAGENS, TANQUE, type Id } from './planta';
 import { Predio } from './Predio';
 import { DIAS, GRADE, MANHA, MATERIAS, hora } from './horario';
 import {
   arco, arquibancada, arvore, bancadaDeLab, bancoDePatio, bandejaDaMerenda, bebedouroComprido, beiral, blocoDeSaida, cavalete, cesta, estanteDeLivros, globo, grade, linha, mastro, mesaDeRefeitorio, microscopio, saco,
-  tatame, trave,
+  tatame, trave, latao, cacamba, bicicletario,
 } from './moveis';
 
 const PI = Math.PI;
@@ -47,7 +47,7 @@ const mobilias = new WeakMap<Planta, Mobilia>();
 export const mobiliaDe = (p: Planta | null): Mobilia | null => (p && mobilias.get(p)) ?? null;
 
 export const liceu: Tipo = {
-  medida: () => ({ W: LARGO, D: FUNDO, H: 9, predio: true, piso: ['granilite', '#ffffff'], paredes: [], teto: ['forro', '#ffffff'], luzes: [], lampada: '#f6faff', fresco: true }),
+  medida: () => ({ W: LARGO, D: FUNDO, frente: FRENTE, H: 9, predio: true, piso: ['granilite', '#ffffff'], paredes: [], teto: ['forro', '#ffffff'], luzes: [], lampada: '#f6faff', fresco: true }),
   monta: (p) => {
     const predio = new Predio(p);
     const placas: Letreiro[] = [];
@@ -70,6 +70,8 @@ export const liceu: Tipo = {
       return l;
     };
     const S: Sinal = { p, placa, lugar, assento, M };
+    predio.em('frente', () => frente(S));
+    predio.em('quintal', () => quintal(S));
     predio.em('hall', () => hall(S));
     for (const id of ['corS', 'corN', 'corO', 'corL'] as const) predio.em(id, () => corredor(S, id));
     predio.em('patio', () => patio(S));
@@ -84,14 +86,15 @@ export const liceu: Tipo = {
     predio.em('sala4', () => artes(S));
     predio.em('lab', () => laboratorio(S));
     predio.em('biblioteca', () => biblioteca(S));
-    predio.em('banheiro', () => banheiro(S));
+    predio.em('banheiro', () => banheiro(S, 1));
+    predio.em('banheiroF', () => banheiro(S, -1));
     predio.em('cantina', () => cantina(S));
     predio.em('quadra', () => quadra(S));
     predio.em('luta', () => luta(S));
     predio.em('piscina', () => piscina(S));
     // o nome em cima de cada porta, do lado do corredor
     for (const q of PASSAGENS) {
-      if (q.a === 'patio' || q.a === 'hall' || ['corO', 'corL', 'corN'].includes(q.b)) continue;
+      if (q.a === 'patio' || q.a === 'hall' || q.a === 'frente' || ['corO', 'corL', 'corN'].includes(q.b)) continue;
       const [nome, resto] = ALAS[q.b].nome.toUpperCase().split(' · ');
       const w = Math.max(1.5, Math.max(nome.length, (resto ?? '').length) * 0.105);
       const meio = (q.a0 + q.a1) / 2;
@@ -124,7 +127,7 @@ function chao(p: Planta): void {
     const q = p.em(x, y, z);
     f.addStaticBox([w, h, d], [q.x, q.y, q.z]);
   };
-  caixa(LARGO, 0.4, FUNDO + 4, 0, -0.2, -FUNDO / 2 + 1);
+  caixa(LARGO, 0.4, FUNDO + FRENTE + 4, 0, -0.2, (FRENTE - FUNDO) / 2 + 1);
   for (const id in ALAS) {
     const a = ALAS[id as Id];
     const [x0, z0, x1, z1] = a.r;
@@ -132,8 +135,8 @@ function chao(p: Planta): void {
   }
   // do lado de fora da porta da rua ninguém passa
   const [pl] = p.o.porta;
-  caixa(pl + 2, 4, 0.3, 0, 2, 1.5);
-  for (const s of [-1, 1]) caixa(0.3, 4, 1.4, s * (pl / 2 + 0.15), 2, 0.8);
+  caixa(pl + 2, 4, 0.3, 0, 2, FRENTE + 1.5);
+  for (const s of [-1, 1]) caixa(0.3, 4, 1.4, s * (pl / 2 + 0.15), 2, FRENTE + 0.8);
 }
 
 // ------------------------------------------------------------------ entrada, corredores e pátio
@@ -471,12 +474,12 @@ function biblioteca({ p, assento, placa, M }: Sinal): void {
   const { m } = p;
   const [x0, z0, x1] = ALAS.biblioteca.r;
   p.movel(18.5, z0 + 0.17, 0, [8.2, 2.3, 0.3], () => estanteDeLivros(m, 8.2, 2.3, false, 1));
-  for (const [i, z] of [-26.9, -25.1, -23.3].entries()) p.movel(20.3, z, 0, [4.4, 1.9, 0.56], () => estanteDeLivros(m, 4.4, 1.9, true, 2 + i));
+  p.movel(20.3, -23.2, 0, [4.4, 1.9, 0.56], () => estanteDeLivros(m, 4.4, 1.9, true, 2));
   // a roda de leitura do Clube do Livro
-  p.poe(16.1, -25.4, 0, () => tapete(m, 2.7, 2.9, PANO_TAPETE));
+  p.poe(16.1, -22.4, 0, () => tapete(m, 2.7, 2.9, PANO_TAPETE));
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * 2 * PI + 0.3;
-    const [x, z] = [16.1 + Math.sin(a) * 1.05, -25.4 + Math.cos(a) * 1.05];
+    const [x, z] = [16.1 + Math.sin(a) * 1.05, -22.4 + Math.cos(a) * 1.05];
     p.poe(x, z, a, () => { m.mat('tecido'); m.fofo([0.56, 0.42, 0.56], [0, 0, 0], ['#c0392b', '#2c63b8', '#e0a030', '#2f8f3a', '#a0629a', '#e0813a'][i], { m: 4, quina: 3 }); });
     p.coluna(0.24, 0.3, x, z);
     assento('Pufe', 'biblioteca', x, z, a + PI, 0.42, -0.6);
@@ -496,36 +499,157 @@ function biblioteca({ p, assento, placa, M }: Sinal): void {
   }
   p.movel(16.2, -18.0, PI, [1.9, 1.1, 0.7], () => recepcao(m, 1.9, '#7a4a3a', '#d8c49a'));
   M.mestre.biblioteca = { ala: 'biblioteca', x: 16.2, z: -17.45, ry: PI, h: 0, quem: null };
-  placa(['SILÊNCIO,', 'POR FAVOR'], 1.4, 0.56, x0 + 0.02, 2.0, -22.2, PI / 2, '#7a1f1a');
-  placa(['CLUBE DO LIVRO', 'TODA TARDE NA RODA'], 1.8, 0.6, x0 + 0.02, 2.0, -25.4, PI / 2, '#c79a3a', '#1d1d1f');
+  placa(['SILÊNCIO,', 'POR FAVOR'], 1.4, 0.56, x0 + 0.02, 2.0, -18.1, PI / 2, '#7a1f1a');
+  placa(['CLUBE DO LIVRO', 'TODA TARDE NA RODA'], 1.8, 0.6, x0 + 0.02, 2.0, -22.6, PI / 2, '#c79a3a', '#1d1d1f');
   p.poe(x1 - 0.5, -17.6, 0, () => planta(m, 1.0));
 }
 
-function banheiro({ p, placa }: Sinal): void {
+/** Os dois banheiros são iguais, um de cada lado: `l` 1 é o masculino (oeste), -1 o feminino (leste). */
+function banheiro({ p, placa }: Sinal, l: 1 | -1): void {
   const { m } = p;
+  const [cor, porta] = l > 0 ? ['#4a7fb0', '#5f93c0'] : ['#b0508a', '#c56a9e'];
   for (let i = 0; i < 5; i++) {
-    const x = -22.3 + i * 1.15;
+    const x = l * (-22.3 + i * 1.15);
     p.poe(x, -25.75, PI, () => vasoSanitario(m));
     p.solido(0.4, 0.8, 0.6, x, -25.5);
-    p.movel(x + 0.575, -25.85, 0, [0.05, 2.0, 1.5], () => { m.mat('liso', 0, { brilho: 0.2 }); m.bloco([0.05, 1.8, 1.5], [0, 0.2, 0], '#4a7fb0'); });
+    p.movel(x + l * 0.575, -25.85, 0, [0.05, 2.0, 1.5], () => { m.mat('liso', 0, { brilho: 0.2 }); m.bloco([0.05, 1.8, 1.5], [0, 0.2, 0], cor); });
     // a portinha entreaberta
-    p.poe(x - 0.45, -26.6, -0.9 + (i % 2) * 0.5, () => { m.mat('liso', 0, { brilho: 0.2 }); m.em(0.4, 0.2, 0, 0, () => m.bloco([0.8, 1.7, 0.03], [0, 0, 0], '#5f93c0', { faces: 'ftdecb', tapa: false })); });
+    p.poe(x - l * 0.45, -26.6, l * (-0.9 + (i % 2) * 0.5), () => { m.mat('liso', 0, { brilho: 0.2 }); m.em(l * 0.4, 0.2, 0, 0, () => m.bloco([0.8, 1.7, 0.03], [0, 0, 0], porta, { faces: 'ftdecb', tapa: false })); });
   }
   for (let i = 0; i < 4; i++) {
-    const x = -21.8 + i * 1.5;
+    const x = l * (-21.8 + i * 1.5);
     p.poe(x, -28.6, 0, () => lavatorio(m));
     p.solido(0.5, 0.86, 0.5, x, -28.6);
     p.poe(x, -28.88, 0, () => quadro(m, QUADRO.espelho, 0.5, 0.65), 1.5);
   }
-  p.ponto('Pia', -19.5, 1, -28.2, 2.6, () => [{ label: 'Lavar o rosto', run: () => { p.ctx.needs?.add('higiene', 6); p.ctx.needs?.add('calor', -12); p.ctx.audio.oneShot('drink', p.em(-19.5, 1, -28.4)); p.ctx.hud.toast('Que água boa! Refrescou.', 2.5); } }]);
-  placa(['LAVE AS MÃOS'], 1.3, 0.3, -19.5, 2.35, -28.88, 0, '#4a7fb0');
+  p.poe(l * -14.5, -25.5, 0, () => lixeira(m, '#8a8f96', 0.18, 0.5));
+  const xp = l * -19.5;
+  p.ponto('Pia', xp, 1, -28.2, 2.6, () => [{ label: 'Lavar o rosto', run: () => { p.ctx.needs?.add('higiene', 6); p.ctx.needs?.add('calor', -12); p.ctx.audio.oneShot('drink', p.em(xp, 1, -28.4)); p.ctx.hud.toast('Que água boa! Refrescou.', 2.5); } }]);
+  placa(['LAVE AS MÃOS'], 1.3, 0.3, xp, 2.35, -28.88, 0, cor);
+}
+
+// ------------------------------------------------------------------ os pátios da frente e de trás
+
+/** Onde o ônibus escolar para, no pátio da frente (x, z), com a frente para a escola. */
+export const VAGA_DO_ONIBUS: [number, number] = [-13, 8.4];
+
+/** Do portão da rua até a porta: o caminho, os canteiros, as bicicletas e a vaga do ônibus escolar. */
+function frente({ p, placa, assento, M }: Sinal): void {
+  const { m } = p;
+  const roda = (cx: number, cz: number, n: number) => { for (let i = 0; i < n; i++) { const a = (i / n) * 2 * PI + cx; M.rodas.push({ ala: 'frente', x: cx + Math.sin(a) * 0.62, z: cz + Math.cos(a) * 0.62, ry: a + PI, h: 0, quem: null }); } };
+  // o caminho de ladrilho até a porta
+  p.poe(0, 8.1, 0, () => {
+    m.mat('ceramica', 0, { brilho: 0.2 });
+    for (let i = 0; i < 10; i++) for (let j = 0; j < 3; j++) {
+      const [x, z] = [-1.8 + j * 1.2, 7.8 - i * 1.56];
+      m.quad([x, 0.006, z], [x + 1.2, 0.006, z], [x + 1.2, 0.006, z - 1.56], [x, 0.006, z - 1.56], (i + j) % 2 ? '#a8553c' : '#d8c8a4');
+    }
+  });
+  // a marquise da porta, com as colunas
+  p.poe(0, 1.4, 0, () => {
+    m.mat('tinta');
+    m.bloco([6.4, 0.22, 2.4], [0, 3.0, 0], '#f4efdc');
+    m.bloco([6.5, 0.3, 0.06], [0, 2.96, 1.22], '#3f8f76');
+  });
+  for (const s of [-1, 1]) {
+    p.poe(s * 2.9, 2.3, 0, () => { m.mat('tinta'); m.bloco([0.3, 3, 0.3], [0, 0, 0], '#f4efdc'); m.bloco([0.32, 1.1, 0.32], [0, 0, 0], '#3f8f76', { tapa: false }); });
+    p.solido(0.3, 3, 0.3, s * 2.9, 2.3);
+  }
+  placa(['LICEU DO BAIRRO'], 6.2, 0.62, 0, 3.66, 0.22, 0, '#1f4f3f', '#f2d27a');
+  placa(['SEJAM BEM-VINDOS', 'ANO LETIVO DE 2004'], 2.2, 0.5, -4.6, 2.2, 0.22, 0, '#f2c12e', '#1d3f2f');
+  placa(['ENTRADA DOS ALUNOS', 'O SINO TOCA ÀS 8:00'], 2.2, 0.5, 4.6, 2.2, 0.22, 0, '#2f5f8a');
+  // canteiros compridos com árvore, dos dois lados do caminho
+  for (const s of [-1, 1]) {
+    const [x, z] = [s * 5.2, 8.2];
+    p.poe(x, z, 0, () => {
+      m.mat('granito');
+      m.bloco([3.2, 0.42, 6.2], [0, 0, 0], '#d8d2c4', { faces: 'ftdec' });
+      m.mat('tecido');
+      m.bloco([2.8, 0.02, 5.8], [0, 0.42, 0], '#5a8f3e', { faces: 'c', tapa: false });
+      for (let i = 0; i < 12; i++) m.fofo([0.5, 0.36, 0.5], [((i % 2) * 2 - 1) * 1.05, 0.4, -2.5 + Math.floor(i / 2)], i % 3 ? '#4f8f3a' : ['#d0508a', '#e0a030', '#c0392b', '#e8e0f0'][i / 3], { m: 2, quina: 2.4, tapa: false });
+      m.em(0, 0.38, 0, 0, () => arvore(m, 4.4, 2.3, s + 2));
+    });
+    p.solido(3.2, 0.42, 6.2, x, z);
+    p.coluna(0.3, 3, x, z);
+    for (const q of [-1.8, 0, 1.8]) assento('Beira do canteiro', 'frente', x - s * 1.46, z + q, (-s * PI) / 2, 0.44, 0.6);
+  }
+  p.movel(11.6, 1.0, 0, [4.2, 1.0, 1.5], () => bicicletario(m, 9));
+  for (const [x, z, ry] of [[9.4, 6.2, PI / 2], [9.4, 10.4, PI / 2], [16.6, 8.4, -PI / 2], [-8, 15.3, PI]] as const) {
+    p.movel(x, z, ry, [2, 0.45, 0.45], () => bancoDePatio(m, 2));
+    for (const s of [-0.5, 0.5]) assento('Banco', 'frente', x + Math.cos(ry) * s, z - Math.sin(ry) * s, ry, 0.46);
+  }
+  // a vaga do ônibus escolar e o portão grande
+  p.poe(-13, 8.4, 0, () => {
+    m.mat('tinta');
+    for (const [x0, z0, x1, z1] of [[-1.8, -5, -1.8, 5.4], [1.8, -5, 1.8, 5.4], [-1.8, -5, 1.8, -5]] as const) linha(m, x0, z0, x1, z1, '#f2c12e', 0.12);
+  });
+  // (quem anda pela escola sempre dá a volta na vaga)
+  p.moveis.push({ x: VAGA_DO_ONIBUS[0], z: VAGA_DO_ONIBUS[1], w: 2.4, d: 7.6 });
+  p.poe(-13, 15.96, PI, () => {
+    m.mat('liso', 0, { brilho: 0.2 });
+    for (const s of [-1, 1]) m.bloco([2.1, 2.7, 0.06], [s * 1.06, 0.05, 0], '#2f6f58', { faces: 'ftdec', tapa: false });
+    for (let i = 0; i < 9; i++) m.bloco([0.05, 2.6, 0.05], [-2 + i * 0.5, 0.1, 0.05], '#3f8f76', { faces: 'ftde', tapa: false });
+  });
+  placa(['ÔNIBUS ESCOLAR', 'PARADA DOS ALUNOS'], 1.7, 0.46, -13, 3.2, 15.98, PI, '#f2c12e', '#1d1d1f');
+  placa(['ESTUDAR É UM DIREITO.', 'CUIDE DA SUA ESCOLA.'], 3.4, 0.7, 7.5, 2.4, 15.98, PI, '#1f4f3f', '#f7f1d0');
+  p.poe(2.4, 15.4, 0, () => lixeira(m, '#2f8f3a', 0.22, 0.65));
+  p.poe(-2.4, 3.6, 0, () => lixeira(m, '#c0392b', 0.22, 0.65));
+  roda(12.6, 6.6, 3);
+  roda(13, 11.4, 4);
+  roda(-8.4, 4.2, 3);
+  roda(-8.8, 11.8, 3);
+}
+
+/** Atrás da escola: onde a turma se junta antes do sino. Caçambas, latões e carteiras velhas dão esconderijo. */
+function quintal({ p, placa, assento, M }: Sinal): void {
+  const { m } = p;
+  const roda = (cx: number, cz: number, n: number) => { for (let i = 0; i < n; i++) { const a = (i / n) * 2 * PI + cx; M.rodas.push({ ala: 'quintal', x: cx + Math.sin(a) * 0.62, z: cz + Math.cos(a) * 0.62, ry: a + PI, h: 0, quem: null }); } };
+  // (a primeira ponta de banco é o canto quieto da Rita)
+  for (const [x, z, ry] of [[-13.3, -58.6, PI / 2], [-4.6, -61.4, 0], [3.2, -61.4, 0], [0, -46.8, PI]] as const) {
+    p.movel(x, z, ry, [2, 0.45, 0.45], () => bancoDePatio(m, 2));
+    for (const s of [-0.5, 0.5]) assento('Banco', 'quintal', x + Math.cos(ry) * s, z - Math.sin(ry) * s, ry, 0.46);
+  }
+  // a mangueira grande no meio
+  p.poe(-1, -54, 0, () => {
+    m.mat('granito');
+    m.torno([[1.5, 0], [1.5, 0.4], [1.15, 0.42], [1.13, 0.32], [0.01, 0.32]], [0, 0, 0], '#c9c0ae', 18);
+    m.mat('tecido');
+    m.disco(1.13, [0, 0.34, 0], '#6a4a30', 14);
+    m.em(0, 0.28, 0, 0, () => arvore(m, 4.8, 3.2, 5.3));
+  });
+  p.coluna(1.5, 0.41, -1, -54);
+  p.coluna(0.32, 3, -1, -54);
+  for (let i = 0; i < 5; i++) { const a = i * 1.257; assento('Banco da mangueira', 'quintal', -1 + Math.sin(a) * 1.35, -54 + Math.cos(a) * 1.35, a, 0.43, 0.6); }
+  // o canto do lixo
+  for (const [x, z, c] of [[11.6, -60.9, '#2f6f45'], [8.9, -60.9, '#2f6f45'], [-11.6, -48.2, '#35587a']] as const) p.movel(x, z, z < -60 ? 0 : PI, [2, 1.2, 1.1], () => cacamba(m, c));
+  for (const [x, z, c] of [[6.9, -61.3, '#3a6fa0'], [6.2, -60.7, '#7a5a3a'], [13.3, -58.9, '#3a6fa0'], [-13.4, -51.4, '#7a5a3a'], [-12.7, -51.5, '#6a7075'], [7.4, -46.8, '#6a7075'], [6.7, -46.8, '#3a6fa0']] as const) {
+    p.poe(x, z, x, () => latao(m, c, x > 0));
+    p.coluna(0.3, 0.95, x, z);
+  }
+  // carteiras quebradas empilhadas num canto
+  for (const [x, z, ry, y] of [[-11.9, -61, 0.3, 0], [-10.7, -61.2, -0.2, 0], [-11.3, -61.1, 0.8, 0.76]] as const) p.poe(x, z, ry, () => carteira(m, '#c9a26a'), y);
+  p.solido(2.6, 1.5, 1.2, -11.3, -61);
+  // trave de tijolo riscada na parede e o muro grafitado
+  placa([], 3.2, 2.1, 13.86, 1.1, -53.5, -PI / 2, '#d9cba6', '#ffffff', (g, w, h) => { g.strokeStyle = '#ffffff'; g.lineWidth = 0.1; g.strokeRect(0.1, 0.1, w - 0.2, h); });
+  placa([], 8.4, 2.3, 0, 1.45, -61.96, 0, '#2f9a8a', '#ffffff', (g, w, h) => {
+    const cores = ['#e0813a', '#f2c12e', '#d0508a', '#2c63b8', '#8a4fb0', '#1f8f5a'];
+    for (let i = 0; i < 16; i++) { g.fillStyle = cores[i % 6]; g.beginPath(); g.arc(((i * 0.618) % 1) * w, ((i * 0.37) % 1) * h, 0.25 + (i % 4) * 0.16, 0, 7); g.fill(); }
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.font = '900 1.05px Arial'; g.strokeStyle = '#1d1d1f'; g.lineWidth = 0.22; g.strokeText('LICEU É NÓIS', w / 2, h / 2); g.fillStyle = '#fff6d8'; g.fillText('LICEU É NÓIS', w / 2, h / 2);
+  });
+  placa(['PROIBIDO JOGAR LIXO', 'FORA DA CAÇAMBA'], 1.8, 0.46, 10.2, 2.4, -61.96, 0, '#c0392b');
+  roda(-6.6, -50, 4);
+  roda(6, -51, 4);
+  roda(-7, -57.4, 3);
+  roda(7.6, -56.4, 4);
+  roda(2.6, -49.4, 2);
 }
 
 // ------------------------------------------------------------------ cantina
 
 function cantina({ p, assento, placa, M }: Sinal): void {
   const { m, vidro } = p;
-  for (const [i, z] of [-31.0, -33.0, -35.0].entries()) for (const s of [-1, 1]) {
+  for (const [i, z] of [-31.4, -34.7].entries()) for (const s of [-1, 1]) {
     const x = s * 4.45;
     p.poe(x, z, 0, () => mesaDeRefeitorio(m, 5, (i + (s > 0 ? 1 : 0)) % 2 ? '#e0a030' : '#3f8f76'));
     p.solido(5, 0.74, 0.72, x, z);
