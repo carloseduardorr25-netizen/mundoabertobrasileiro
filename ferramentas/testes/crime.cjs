@@ -675,6 +675,7 @@ const PARTES = {
     g.clock.minutes = Math.floor(g.clock.minutes / 1440) * 1440 + 10 * 60;
     C.relogio = g.clock.minutes;
     if (quer('vizinho')) {
+      B.chamou = 0;
       vai(0, 27, -1.5);
       await anda(1.2);
       confere(B.viz, 'o vizinho está na calçada');

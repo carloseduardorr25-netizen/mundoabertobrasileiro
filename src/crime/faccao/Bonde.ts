@@ -54,7 +54,8 @@ export class Bonde {
   /** A turma rival perdeu a paciência (0 calma, até 1 brava). */
   raiva = 0;
   private avisou = 0;
-  private chamou = 0;
+  /** Segundos até o vizinho chamar (ao abrir o jogo, os avisos importantes vêm antes). */
+  private chamou = 12;
   private saudou = false;
   private saindo: { m: Membro; t: number }[] = [];
   private conversa: TelaDaConversa;
@@ -563,6 +564,7 @@ export class Bonde {
     this.respeito = inteiro(d.respeito, 0, 0, 1e6);
     this.raiva = 0;
     this.recado = '';
+    this.chamou = 12;
     this.saudou = false;
     this.poeNoMapa();
   }
