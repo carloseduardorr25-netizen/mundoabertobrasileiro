@@ -43,16 +43,6 @@ export const ARMA: Record<NomeArma, Arma> = {
 };
 export const ORDEM = Object.keys(ARMA) as NomeArma[];
 
-/** O que falta para o vendedor confiar esta arma a quem joga: a de antes, e quantos acertos já deu na vida. */
-export const PEDE: Partial<Record<NomeArma, { antes: NomeArma; acertos: number }>> = {
-  mini: { antes: 'pistola', acertos: 20 },
-  sub: { antes: 'mini', acertos: 60 },
-  fuzil: { antes: 'sub', acertos: 130 },
-  precisao: { antes: 'fuzil', acertos: 220 },
-  fumaca: { antes: 'pistola', acertos: 10 },
-  granada: { antes: 'sub', acertos: 100 },
-};
-
 /** Segundos do pino puxado até acontecer, raio da explosão (m) e quanto a fumaça dura. */
 export const GRANADA = { pavio: 2.6, raio: 7.5, fumaca: 15, nuvem: 5 };
 

@@ -1,0 +1,569 @@
+import * as THREE from 'three';
+import { inteiro, type Dados } from '../../core/Salvo';
+import { brl } from '../../economy/Wallet';
+import { lookDe } from '../../escola/elenco';
+import { Cena, DE_FORA, quemE, type Linhas } from '../../escola/historia/Cena';
+import type { Look } from '../../player/CharacterModel';
+import { Seta } from '../../trabalhos/Seta';
+import { Trilha } from '../../trabalhos/entregas/Trilha';
+import { TelaDaConversa } from '../../ui/Conversa';
+import { PainelDaMissao } from '../../ui/Missao';
+import type { NomeFeito } from '../../vehicles/oficina';
+import type { Vehicle } from '../../vehicles/Vehicle';
+import { ocupa, ocupado, sorteia } from '../../world/comercio/util';
+import type { Planta } from '../../world/servicos/Planta';
+import { atende, type Servico } from '../../world/servicos/dados';
+import type { Interactable } from '../../interaction/Interaction';
+import type { Crime } from '../Crime';
+import type { Corpo } from '../armas/Arsenal';
+import { ARMA, ORDEM, type NomeArma } from '../armas/dados';
+import { BONDE, CARRO, MISSOES, PONTO, POSTOS, POSTOS_DO_TRILHO, PRACA, TRILHO, VENDE, VIZINHO, cargo, doBonde, doTrilho, type FichaDaMissao, type Lugar, type NomeMissao } from './dados';
+import { Membro, type Lado, type Rival } from './Membro';
+import { PEDIDO, ROTEIRO, falaDoChefe, falaDoVizinho, type Etapa, type Roteiro } from './missoes';
+
+type P2 = { x: number; z: number };
+
+DE_FORA.push(
+  { id: 'cadim', nome: 'Cadim', jeito: 'rapaz', turma: 0, look: { skin: '#8a5a3b', mustache: false }, roupa: { shirt: '#2f8f5a', stripe: '#f4efe2', estampa: 'faixa', shorts: '#4a5568', cap: '#f2c12e', sandal: '#1d1d1d' } },
+  { id: 'corisco', nome: 'Corisco', jeito: 'rapaz', turma: 0, look: { skin: '#6b4430', mustache: true }, roupa: { shirt: '#f1efe8', stripe: '#1f4f8f', estampa: 'botoes', shorts: '#1f2937', calca: true, cap: null, sandal: '#e9e9e4' } },
+  { id: 'piaba', nome: 'Piaba', jeito: 'rapaz', turma: 0, look: { skin: '#a06a44' }, roupa: { shirt: '#1d1f24', stripe: '#3a86d0', estampa: 'regata', shorts: '#3a4c66', cap: '#1f4f8f', sandal: '#e9e9e4' } },
+);
+export const cara = (id: string): Look => lookDe(quemE(id)!);
+
+const PAPO_DO_MORRO = ['"Tudo na paz, cria."', '"Se os homem aparecer, tu ouve o assobio."', '"Fica na sombra que hoje tá quente demais."', '"O Corisco gosta de gente que cumpre o que fala."', '"Aqui em cima ninguém mexe com tu."', '"Já viu o jogo ontem? Que vergonha."'];
+const PAPO_DE_FORA = ['"Perdeu alguma coisa aqui, foi?"', '"Quem é tu? Nunca te vi por aqui."', '"Quer falar com o Corisco? Ele tá ali na barraca."'];
+
+/** A facção da Vila do Morro: o vizinho que apresenta, o chefe, quem fica no ponto, o rival e as missões. */
+export class Bonde {
+  /** Já ouviu o vizinho, já entrou para o Bonde, quantas missões fez e o respeito que tem. */
+  ouviu = false;
+  entrou = false;
+  feitas = 0;
+  respeito = 0;
+  readonly painel = new PainelDaMissao();
+  cena: Cena<Bonde> | null = null;
+  missao: { ficha: FichaDaMissao; r: Roteiro; i: number } | null = null;
+  /** Quem está na missão de agora. */
+  readonly turma: Membro[] = [];
+  /** O que o chefe ofereceu e quem joga aceitou, quando a conversa acabar. */
+  quer: NomeMissao | null = null;
+  chefe: Membro | null = null;
+  private viz: Membro | null = null;
+  private morro = new Map<number, Membro>();
+  private praca = new Map<number, Membro>();
+  /** A turma rival perdeu a paciência (0 calma, até 1 brava). */
+  raiva = 0;
+  private avisou = 0;
+  private chamou = 0;
+  private saudou = false;
+  private saindo: { m: Membro; t: number }[] = [];
+  private conversa: TelaDaConversa;
+  private trilha: Trilha;
+  private seta = new Seta();
+  private indo: P2 | null = null;
+  private recado = '';
+  private prendeu = false;
+  private noMapa = false;
+  private pertoDe: Membro | null = null;
+
+  constructor(readonly c: Crime) {
+    const { ctx, m } = c;
+    this.conversa = new TelaDaConversa(m.celular);
+    this.trilha = new Trilha(m.city.data, m.rotas, m);
+    this.trilha.malha.name = 'caminho da missão';
+    ctx.b.scene.add(this.trilha.malha);
+    this.seta.grupo.userData.dentro = true;
+    c.arsenal.outros = () => this.corpos();
+    const it: Interactable = ctx.ix.add({ name: '', pos: new THREE.Vector3(0, -99, 0), radius: 2.1, actions: () => {
+      const q = this.pertoDe;
+      if (!q || c.preso || c.filmando || this.escolhendo || ctx.player.anchor || ocupado()) return [];
+      if (q === this.viz) return [{ label: 'Conversar', run: () => this.comVizinho() }];
+      if (q === this.chefe) return this.missao ? [] : [{ label: 'Falar com o Corisco', run: () => this.comChefe() }];
+      return [{ label: 'Conversar', run: () => this.papo(q) }];
+    } });
+    ctx.ix.onUpdate(() => {
+      const eu = ctx.player.feet();
+      let m2: Membro | null = null;
+      let d = 2.1;
+      for (const q of [this.viz, this.chefe, ...this.morro.values(), ...this.praca.values()]) if (q && !q.caiu && q.como === 'posto' && q.q.longe(eu) < d) [d, m2] = [q.q.longe(eu), q];
+      this.pertoDe = m2;
+      if (!m2) return void (it.pos.y = -99);
+      it.name = m2 === this.chefe || m2 === this.viz ? m2.nome : m2.lado === 'trilho' ? TRILHO : BONDE;
+      it.pos.set(m2.q.x, m2.q.y + 1.1, m2.q.z);
+    });
+  }
+
+  get escolhendo(): boolean {
+    return !!this.cena;
+  }
+  get cargo(): string {
+    return cargo(this.feitas);
+  }
+  get proxima(): FichaDaMissao | null {
+    return MISSOES[this.feitas] ?? null;
+  }
+  /** O Catraca já vende isto? (vazio = vende) */
+  falta(n: NomeArma): string {
+    if (this.c.arsenal.tem.has(n)) return '';
+    const i = MISSOES.findIndex((q) => q.arma === n);
+    const pede = i >= 0 ? i + 1 : (VENDE[n] ?? 0);
+    if (this.feitas >= pede) return '';
+    return !this.entrou ? 'Só para quem é do Bonde. Fale com o Corisco' : `Você ganha na missão "${MISSOES[pede - 1].nome}"`.replace('Você ganha na', i >= 0 ? 'Você ganha na' : 'Só depois da');
+  }
+
+  // ------------------------------------------------------------ conversas
+
+  private abreMouse(): void {
+    this.prendeu ||= this.c.m.input.pointerLocked;
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+  /** `quem` fica à direita, você à esquerda, no lugar onde ele está. */
+  private fala(quem: Membro, id: string, titulo: string, linhas: Linhas<Bonde>, fim: () => void): void {
+    const { ctx, m } = this.c;
+    if (this.cena || ocupado()) return;
+    this.c.arsenal.guardaNaCintura();
+    this.abreMouse();
+    const { rumo } = quem.casa;
+    const [x, z] = [quem.q.x + Math.sin(rumo) * 0.75, quem.q.z + Math.cos(rumo) * 0.75];
+    quem.q.raiz.visible = false;
+    quem.ocupadoEmCena = true;
+    this.cena = new Cena<Bonde>(
+      { titulo, gente: [{ id: 'eu', u: -0.75, w: 0 }, { id, u: 0.75, w: 0 }], linhas },
+      { meio: new THREE.Vector3(x, m.city.data.pisoEm(x, z), z), ry: rumo + Math.PI / 2, raiz: ctx.b.scene, longe: 3.2 }, this,
+      { player: ctx.player, camera: m.camera, tela: this.conversa, turma: null, origem: null, fim: () => {
+        this.acabaFala(quem);
+        fim();
+      } },
+    );
+  }
+  private acabaFala(quem: Membro | null): void {
+    this.cena = null;
+    for (const q of [quem, this.viz, this.chefe]) if (q) (q.q.raiz.visible = true), (q.ocupadoEmCena = false);
+    if (this.prendeu && !this.c.m.celular) this.c.m.input.lockPointer(this.c.m.tela);
+    this.prendeu = false;
+  }
+
+  comVizinho(): void {
+    if (!this.viz) return;
+    const antes = this.ouviu;
+    this.fala(this.viz, 'cadim', antes ? '' : 'O VIZINHO', falaDoVizinho(this), () => {
+      this.ouviu = true;
+      this.poeNoMapa();
+      if (this.entrou) return;
+      this.c.m.marca(PONTO.x, PONTO.z);
+      this.c.ctx.hud.toast('O ponto do Corisco está marcado no mapa: Vila do Morro, do lado da barraca do Catraca.', 7);
+    });
+  }
+  comChefe(): void {
+    const { chefe, c } = this;
+    if (!chefe || this.missao) return;
+    if (c.nivel) return c.ctx.hud.toast('Corisco: "Com a polícia na tua cola? Despista primeiro e depois volta."', 4);
+    if (c.m.ocupado()) return c.ctx.hud.toast('Corisco: "Termina o teu serviço e volta aqui."', 4);
+    const p = this.proxima;
+    if (!p) return c.ctx.hud.toast(`Corisco: "${sorteia(['Por hoje o morro tá em paz. Vem coisa grande por aí, fica ligado.', 'Tu já provou o teu valor. Logo eu te chamo pra algo maior.'])}"`, 5);
+    this.quer = null;
+    const linhas: Linhas<Bonde> = [
+      ...falaDoChefe(this),
+      ...PEDIDO[p.id],
+      { escolha: [{ diz: 'Tô dentro.', detalhe: `${p.nome}: ganha ${ARMA[p.arma].nome} e ${brl(p.dinheiro)}`, faz: (b) => (b.quer = p.id) }, { diz: 'Agora não.', detalhe: 'Volte quando quiser' }] },
+    ];
+    this.fala(chefe, 'corisco', this.entrou ? '' : 'O CHEFE DO MORRO', linhas, () => {
+      if (!this.entrou) {
+        this.entrou = this.ouviu = true;
+        this.poeNoMapa();
+      }
+      if (this.quer) this.comeca(this.quer);
+      else c.ctx.hud.toast('Corisco: "Sem pressa. Quando quiser, eu tô aqui."', 4);
+    });
+  }
+  private papo(q: Membro): void {
+    const { hud } = this.c.ctx;
+    if (q.lado === 'trilho') return hud.toast(this.entrou ? `${TRILHO}: "Tu é do Bonde? Vaza daqui agora!"` : `${TRILHO}: "Aqui é nosso. Passa reto."`, 4);
+    hud.toast(`${BONDE}: ${sorteia(this.entrou ? PAPO_DO_MORRO : PAPO_DE_FORA)}`, 4);
+  }
+  private poeNoMapa(): void {
+    if (this.noMapa || !this.ouviu) return;
+    this.noMapa = true;
+    this.c.m.bigMap.servicos.push({ x: PONTO.x, z: PONTO.z, nome: `Corisco (${BONDE})`, cor: '#1f4f8f', aberto: () => true, hora: () => 'Toda hora' });
+  }
+
+  // ------------------------------------------------------------ gente
+
+  /** Quem `m` quer acertar agora. */
+  private rivaisDe = (q: Membro): Rival[] => {
+    const { c } = this;
+    const l: Rival[] = [];
+    if (q.lado === 'trilho') {
+      if (!c.arsenal.vida.caiu && !c.cena && !c.preso && !c.m.interiores.dentro) l.push(this.eu);
+      for (const o of this.turma) if (o.lado === 'bonde' && !o.caiu && o.como === 'luta') l.push(this.vivo(o));
+    } else {
+      for (const o of [...this.turma, ...this.praca.values()]) if (o.lado === 'trilho' && !o.caiu && o.como === 'luta') l.push(this.vivo(o));
+      if (c.policia.operacao) for (const o of c.policia.oficiais) if (!o.volta) l.push({ get x() { return o.q.x; }, get y() { return o.q.y; }, get z() { return o.q.z; }, alto: 1.78, raio: 0.29, leva: (n, de) => c.policia.oficiais.includes(o) && c.arsenal.noPolicial(o, n, de, true) });
+    }
+    return l;
+  };
+  private vivo(o: Membro): Rival {
+    return { get x() { return o.q.x; }, get y() { return o.q.y; }, get z() { return o.q.z; }, alto: 1.76, raio: 0.29, leva: (n, de) => o.leva(n, de, false) };
+  }
+  private eu: Rival = ((c: () => Crime): Rival => ({
+    get x() { return c().ctx.player.position.x; }, get y() { return c().ctx.player.feet().y; }, get z() { return c().ctx.player.position.z; }, alto: 1.75, raio: 0.3, eu: true, leva: () => undefined,
+  }))(() => this.c);
+
+  private todos(): Membro[] {
+    return [...this.turma, ...this.morro.values(), ...this.praca.values(), ...this.saindo.map((q) => q.m), ...[this.chefe, this.viz].filter((q): q is Membro => !!q)];
+  }
+  private corpos(): Corpo[] {
+    return this.todos().filter((q) => !q.caiu && q.como !== 'carro' && q.como !== 'some' && !q.ocupadoEmCena).map((q) => q.corpo);
+  }
+
+  private novo(nome: string, lado: Lado, look: Look, x: number, z: number, rumo: number, vida?: number): Membro {
+    const q = new Membro(this.c, nome, lado, look, x, z, rumo, this.rivaisDe, vida);
+    if (lado === 'bonde') q.aoLevar = (eu) => {
+      if (!eu || performance.now() - this.avisou < 4000) return;
+      this.avisou = performance.now();
+      this.c.ctx.hud.toast(`${nome}: "Tá doido? Eu sou do teu lado!"`, 3);
+    };
+    return q;
+  }
+  /** Alguém para a missão de agora. */
+  nasce(nome: string, lado: Lado, look: Look, x: number, z: number, rumo: number, vida?: number): Membro {
+    const q = this.novo(nome, lado, look, x, z, rumo, vida);
+    this.turma.push(q);
+    return q;
+  }
+  /** Alguém sai da missão: vai andando (ou correndo) e some fora da vista. */
+  solta(q: Membro, para?: P2): void {
+    const k = this.turma.indexOf(q);
+    if (k >= 0) this.turma.splice(k, 1);
+    if (q.caiu) return;
+    if (q.como === 'some') return q.fim();
+    q.pega(null);
+    if (para) q.vai(para, 2.4, 1.5);
+    else q.corre();
+    this.saindo.push({ m: q, t: 0 });
+  }
+  /** Cria quem está perto e desfaz quem ficou longe. */
+  private povoa(lugares: readonly Lugar[], mapa: Map<number, Membro>, max: number, ate: number, cria: (l: Lugar, i: number) => Membro, some: boolean): void {
+    const c = this.c.m.camera.position;
+    for (const [i, q] of mapa) if (q.caiu || some || Math.hypot(q.q.x - c.x, q.q.z - c.z) > ate + 25) {
+      if (q.caiu && !some && Math.hypot(lugares[i].x - c.x, lugares[i].z - c.z) < ate + 25) continue; // (quem caiu não volta enquanto se está por perto)
+      mapa.delete(i);
+      q.fim();
+    }
+    if (some) return;
+    for (let i = 0; i < Math.min(max, lugares.length); i++) {
+      if (mapa.has(i) || Math.hypot(lugares[i].x - c.x, lugares[i].z - c.z) > ate) continue;
+      mapa.set(i, cria(lugares[i], i));
+      return; // (um por quadro)
+    }
+  }
+  private umSo(q: Membro | null, l: Lugar, ate: number, aqui: boolean, nome: string, id: string): Membro | null {
+    const c = this.c.m.camera.position;
+    const d = Math.hypot(l.x - c.x, l.z - c.z);
+    if (q && !q.ocupadoEmCena && (d > ate + 20 || (!aqui && d > 14))) {
+      q.fim();
+      return null;
+    }
+    if (q || !aqui || d > ate) return q;
+    return this.novo(nome, 'bonde', cara(id), l.x, l.z, l.rumo);
+  }
+
+  // ------------------------------------------------------------ ajuda para os roteiros
+
+  perto(p: P2, r: number): boolean {
+    const v = this.c.m.garage.driving;
+    const q = v ? v.position : this.c.ctx.player.position;
+    return !this.c.m.interiores.dentro && Math.hypot(q.x - p.x, q.z - p.z) < r;
+  }
+  get longeDe(): (p: P2) => number {
+    const v = this.c.m.garage.driving;
+    const q = v ? v.position : this.c.ctx.player.position;
+    return (p) => Math.hypot(q.x - p.x, q.z - p.z);
+  }
+  private carro: Vehicle | null = null;
+  /** O carro da missão, no acostamento (o da tentativa de antes some). */
+  poeCarro(nome: NomeFeito, cor: string): Vehicle {
+    const { c } = this;
+    if (this.carro && c.roubados.has(this.carro) && !this.carro.driven) c.some(this.carro);
+    // (outro veículo parado bem no lugar dele)
+    for (const v of c.roubados.keys()) if (!v.driven && Math.hypot(v.position.x - CARRO.x, v.position.z - CARRO.z) < 5) c.some(v);
+    const y = c.m.city.data.pisoEm(CARRO.x, CARRO.z);
+    return (this.carro = c.roubo.nasce(nome, cor, new THREE.Vector3(CARRO.x, y + 0.3, CARRO.z), CARRO.rumo, false));
+  }
+  private espera = new Map<Membro, number>();
+  /** Manda cada um para o seu lugar no carro, atrás dele se ele andar. Devolve se já entraram todos. */
+  embarca(l: Membro[], v: Vehicle, dt: number): boolean {
+    let falta = 0;
+    l.forEach((q, i) => {
+      if (q.caiu || q.noCarro) return;
+      falta++;
+      const t = (this.espera.get(q) ?? 0) + dt;
+      this.espera.set(q, t);
+      if (q.como !== 'vai' || (Math.abs(v.speed) > 1 && t % 0.6 < dt)) q.entraNoCarro(v, i);
+      // (enroscou num muro no caminho)
+      if (t > 9 && Math.abs(v.speed) < 1 && q.q.longe(v.position) < 14) q.senta(v, i);
+    });
+    if (!falta) this.espera.clear();
+    return !falta;
+  }
+  /** Se a loja está fechada (ou quase fechando), o tempo passa até ela abrir. */
+  ateAbrir(s: Servico, pronto: () => void): void {
+    const { clock } = this.c.ctx;
+    const daqui = (min: number) => ({ weekday: (clock.weekday + Math.floor((clock.minuteOfDay + min) / 1440)) % 7, hour: ((clock.minuteOfDay + min) % 1440) / 60 });
+    const boa = (min: number) => [0, 60, 120].every((k) => atende(s, daqui(min + k) as typeof clock));
+    let m = 0;
+    while (!boa(m) && m < 3000) m += 15;
+    this.passa(m, `Esperando abrir: ${s.nome}`, pronto);
+  }
+  /** O tempo passa com a tela escura (0 = nem escurece). */
+  passa(min: number, texto: string, pronto: () => void): void {
+    if (!min) return pronto();
+    ocupa();
+    this.c.ctx.hud.fade(texto, () => {
+      this.c.ctx.clock.advance(min);
+      this.c.m.pulou();
+      pronto();
+    });
+  }
+  /** Lugares livres no chão da loja, longe uns dos outros. */
+  cantos(p: Planta, n: number): THREE.Vector3[] {
+    const { physics } = this.c.ctx.b;
+    const livres: THREE.Vector3[] = [];
+    const forma = new physics.R.Capsule(0.5, 0.3);
+    const { W, D } = p.o;
+    for (let x = -W / 2 + 0.6; x < W / 2 - 0.5; x += 0.4) for (let z = -1.6; z > -D * 0.56; z -= 0.4) {
+      const q = p.em(x, 0, z);
+      if (!physics.world.intersectionWithShape({ x: q.x, y: q.y + 0.95, z: q.z }, { x: 0, y: 0, z: 0, w: 1 }, forma, physics.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.c.ctx.player.collider, undefined, (k) => k.isEnabled())) livres.push(q);
+    }
+    const l: THREE.Vector3[] = [];
+    while (l.length < n && livres.length) {
+      const de = l.length ? l : [this.c.ctx.player.feet()];
+      livres.sort((a, b) => Math.min(...de.map((q) => q.distanceTo(b))) - Math.min(...de.map((q) => q.distanceTo(a))));
+      l.push(livres.shift()!);
+    }
+    return l;
+  }
+  /** Quem chega sem bala para um tiroteio recebe um pouco. */
+  municia(n: NomeArma, balas: number): void {
+    const { arsenal } = this.c;
+    const tem = ORDEM.filter((q) => ARMA[q].jeito !== 'joga').reduce((s, q) => s + arsenal.balas(q) * ARMA[q].dano, 0);
+    if (tem < 1600) arsenal.ganha(arsenal.tem.has(n) ? n : 'pistola', balas);
+  }
+
+  // ------------------------------------------------------------ a missão
+
+  comeca(id: NomeMissao): void {
+    const ficha = MISSOES.find((q) => q.id === id)!;
+    if (this.missao) this.larga(false);
+    this.painel.abre(ficha.nome, ficha.resumo);
+    this.c.ctx.audio.oneShot('estrela', this.c.ctx.player.position);
+    this.missao = { ficha, r: ROTEIRO[id](this), i: -1 };
+    this.c.ctx.b.scene.add(this.seta.grupo);
+    this.anda();
+  }
+  private anda(): void {
+    const m = this.missao;
+    if (!m) return;
+    m.i++;
+    const e = m.r.etapas[m.i];
+    if (!e) return this.cumpriu();
+    this.indo = null;
+    e.comeca?.();
+    if (m.i && this.missao === m) this.c.ctx.audio.oneShot('bip', this.c.ctx.player.position);
+  }
+  private larga(ok: boolean): void {
+    const m = this.missao;
+    if (!m) return;
+    this.missao = null;
+    m.r.larga?.(ok);
+    for (const q of [...this.turma]) {
+      if (q.noCarro) q.desce(0);
+      this.solta(q);
+    }
+    const { c } = this;
+    c.calmo = false;
+    c.fixo = 0;
+    c.policia.operacao = false;
+    c.arsenal.aoCair = null;
+    c.arsenal.aumento = 1;
+    this.espera.clear();
+    this.painel.mostra(null);
+    this.seta.some();
+    this.trilha.some();
+    c.m.minimap.paradas = c.m.bigMap.paradas = [];
+    this.indo = null;
+  }
+  private falhou(motivo: string): void {
+    const nome = this.missao!.ficha.nome;
+    this.larga(false);
+    this.c.ctx.audio.oneShot('erro', this.c.ctx.player.position);
+    this.recado = `${motivo} A missão "${nome}" falhou. Fale com o Corisco para tentar de novo.`;
+  }
+  private cumpriu(): void {
+    const { ficha } = this.missao!;
+    const { c } = this;
+    this.larga(true);
+    const antes = this.cargo;
+    this.feitas = Math.max(this.feitas, MISSOES.indexOf(ficha) + 1);
+    this.respeito += ficha.respeito;
+    c.ctx.wallet.earn(ficha.dinheiro);
+    c.arsenal.ganha(ficha.arma, ficha.municao);
+    const primeira = !c.arsenal.leu;
+    if (primeira) c.arsenal.atual = ficha.arma;
+    c.ctx.audio.oneShot('estrela', c.ctx.player.position);
+    const p = this.proxima;
+    c.placar.abre({
+      titulo: 'MISSÃO CUMPRIDA',
+      estrelas: null,
+      explica: true,
+      fala: `Corisco: "${ficha.id === 'fuga' ? 'Dirigiu como gente grande! Toma, isso aqui agora é teu.' : ficha.id === 'alvo' ? 'De longe assim? Tu é diferente. Fica com o rifle.' : 'Trabalho bonito! O morro sabe quem é tu agora.'}"`,
+      linhas: [
+        ['Arma nova', ARMA[ficha.arma].nome],
+        ['Dinheiro', brl(ficha.dinheiro)],
+        ['Respeito', `+${ficha.respeito} (agora ${this.respeito})`],
+        ['Cargo', this.cargo === antes ? this.cargo : `${this.cargo}. Você subiu!`],
+        ['E agora', p ? `Assalte lojas por conta própria ou pegue a próxima com o Corisco: ${p.nome}` : 'As próximas missões ainda vão chegar. As lojas continuam por aí'],
+      ],
+      botao: 'Boa!',
+    }, () => {
+      if (primeira) c.arsenal.vendedor.ensina();
+    });
+  }
+
+  private naMissao(dt: number): void {
+    const m = this.missao;
+    if (!m) return;
+    const { c } = this;
+    const { player } = c.ctx;
+    if (c.preso || c.cena) return this.falhou(c.preso ? 'Você foi preso.' : 'Você se lascou.');
+    m.r.cada?.(dt);
+    const ruim = m.r.vigia?.() ?? '';
+    if (ruim) return this.falhou(ruim);
+    const e: Etapa | undefined = m.r.etapas[m.i];
+    if (!e) return;
+    e.cada?.(dt);
+    if (e.feito()) return this.anda();
+    const de = <T,>(q: T | (() => T) | undefined): T | undefined => (typeof q === 'function' ? (q as () => T)() : q);
+    this.painel.mostra({ titulo: m.ficha.nome, texto: de(e.texto)!, dica: de(e.dica), barra: e.barra?.() ?? null, urgente: e.urgente?.() });
+    // para onde ir
+    const a = e.alvo?.() ?? null;
+    const v = c.m.garage.driving;
+    const p = v ? v.position : player.position;
+    const fora = !c.m.interiores.dentro;
+    if (!a) {
+      this.seta.aponta(null);
+      if (this.indo) (this.trilha.some(), (this.indo = null));
+    } else {
+      const y = a.y ?? c.m.city.data.pisoEm(a.x, a.z);
+      this.seta.aponta(new THREE.Vector3(a.x, y, a.z), e.alto ?? 2.3);
+      const longe = Math.hypot(a.x - p.x, a.z - p.z);
+      if (fora && !e.semRua && longe > 45 && (!this.indo || Math.hypot(this.indo.x - a.x, this.indo.z - a.z) > 12)) {
+        this.indo = { x: a.x, z: a.z };
+        this.trilha.vai(p, a, v ? { x: Math.sin(v.heading), z: Math.cos(v.heading) } : null);
+      } else if (this.indo && longe < 25) (this.trilha.some(), (this.indo = null));
+    }
+    c.m.minimap.paradas = c.m.bigMap.paradas = !fora ? [] : [...(e.pontos?.() ?? []).map((q) => ({ x: q.x, z: q.z, n: '', cor: '#e8741c' })), ...(a ? [{ x: a.x, z: a.z, n: '!', cor: '#1f4f8f' }] : [])];
+    this.seta.update(dt, c.m.camera, c.arsenal.luneta ? 45 : 22);
+    if (this.indo) this.trilha.update(dt, p, v ? { x: Math.sin(v.heading), z: Math.cos(v.heading) } : null, fora);
+  }
+
+  // ------------------------------------------------------------ cada quadro
+
+  camera(dt: number): boolean {
+    if (!this.cena) return false;
+    this.cena.camera(this.c.m.camera, dt);
+    return true;
+  }
+
+  update(dt: number): void {
+    const { c } = this;
+    const { ctx, m } = c;
+    const cel = m.celular;
+    const dentro = !!m.interiores.dentro;
+    const h = ctx.clock.hour;
+    this.viz = this.umSo(this.viz, VIZINHO, 45, h >= 6.5 && h < 21.5 && !dentro, 'Cadim', 'cadim');
+    this.chefe = this.umSo(this.chefe, PONTO, 60, !dentro, 'Corisco', 'corisco');
+    const op = this.missao?.ficha.id === 'resiste';
+    this.povoa(POSTOS, this.morro, op ? 0 : cel ? 2 : 5, 55, (l, i) => this.novo('Bonde', 'bonde', doBonde(i), l.x, l.z, l.rumo), op || dentro);
+    this.povoa(POSTOS_DO_TRILHO, this.praca, cel ? 3 : 5, 75, (l, i) => {
+      const q = this.novo('Trilho', 'trilho', doTrilho(i), l.x, l.z, l.rumo, 60);
+      q.aoLevar = (eu) => eu && (this.raiva = 1);
+      q.aoCair = (eu) => eu && c.fez('baleou', q.q.pos, 1);
+      return q;
+    }, this.missao?.ficha.id === 'trilho' || dentro);
+    this.cena?.update(dt);
+    if (this.cena) return;
+    for (const q of this.todos()) q.update(dt);
+    if (cel) for (const q of [...this.todos().map((o) => o.q), ...c.policia.oficiais.map((o) => o.q)]) q.sombra(q.longe(m.camera.position) < 9);
+    for (const s of [...this.saindo]) {
+      s.t += dt;
+      const d = s.m.q.longe(m.camera.position);
+      if (s.m.caiu || d > 75 || (s.t > 5 && d > 18 && m.transito.escondido(s.m.q.x, s.m.q.z)) || s.t > 40) (s.m.fim(), this.saindo.splice(this.saindo.indexOf(s), 1));
+    }
+    this.naMissao(dt);
+    if (this.recado && !c.cena && !c.placar.aberto) {
+      ctx.hud.toast(this.recado, 8);
+      this.recado = '';
+    }
+    if (dentro || c.preso || c.cena) return;
+    const eu = ctx.player.position;
+    // o vizinho chama quem passa
+    if (!this.ouviu && this.viz && (this.chamou -= dt) < 0 && this.viz.q.longe(eu) < 16 && !m.garage.driving && !c.nivel) {
+      this.chamou = 90;
+      ctx.hud.toast('Cadim, o vizinho: "Ei! Chega aqui um instante, deixa eu te contar uma coisa."', 6);
+    }
+    // o olheiro vê quem chega no morro
+    const noMorro = Math.hypot(eu.x - PONTO.x, eu.z - PONTO.z);
+    if (noMorro > 120) this.saudou = false;
+    else if (noMorro < 34 && !this.saudou && !this.missao) {
+      this.saudou = true;
+      ctx.audio.oneShot('apito', new THREE.Vector3(POSTOS[1].x, eu.y, POSTOS[1].z));
+      ctx.hud.toast(this.entrou ? 'Olheiro: "É dos nosso! Pode chegar."' : 'Olheiro: "Tem gente nova subindo. Quer o quê aqui? Fala com o Corisco."', 4);
+    }
+    this.noRival(dt, eu);
+  }
+
+  /** Quem é do Bonde na praça da Turma do Trilho: primeiro o aviso, depois o tiro. */
+  private noRival(dt: number, eu: THREE.Vector3): void {
+    const d = Math.hypot(eu.x - PRACA.x, eu.z - PRACA.z);
+    if (this.missao?.ficha.id === 'trilho' || !this.praca.size) return void (this.raiva = 0);
+    if (d > 85) this.raiva = 0;
+    else if (this.entrou && d < PRACA.raio && this.raiva < 1) {
+      if (!this.raiva) this.c.ctx.hud.toast(`${TRILHO}: "Olha o moleque do Bonde! Some da nossa praça!"`, 4);
+      this.raiva = Math.min(1, this.raiva + dt / 5);
+    } else if (this.raiva < 1) this.raiva = Math.max(0, this.raiva - dt / 8);
+    for (const q of this.praca.values()) if (!q.caiu) {
+      if (this.raiva >= 1 && q.como !== 'luta') q.luta('pistola');
+      else if (this.raiva <= 0 && q.como === 'luta') (q.pega(null), (q.como = 'posto'));
+    }
+  }
+
+  /** Um tiro da polícia que ia em quem joga pode ir em quem está do lado dele. */
+  desvia(o: { q: { x: number; z: number }; arma: Parameters<Crime['arsenal']['atiraNo']>[0] | null }, dano: number): boolean {
+    if (!this.c.policia.operacao || !o.arma || Math.random() > 0.45) return false;
+    const l = this.turma.filter((q) => q.lado === 'bonde' && !q.caiu && q.como === 'luta' && q.q.longe(o.q) < 30);
+    if (!l.length) return false;
+    this.c.arsenal.atiraNo(o.arma, this.vivo(sorteia(l)), dano, 0.35);
+    return true;
+  }
+
+  // ------------------------------------------------------------ jogo salvo
+
+  guarda(): Dados {
+    return { ouviu: this.ouviu, entrou: this.entrou, feitas: this.feitas, respeito: this.respeito };
+  }
+  volta(d: Dados): void {
+    this.cena?.larga(false);
+    this.acabaFala(null);
+    this.larga(false);
+    for (const s of this.saindo.splice(0)) s.m.fim();
+    this.ouviu = d.ouviu === true;
+    this.entrou = d.entrou === true;
+    this.feitas = inteiro(d.feitas, 0, 0, MISSOES.length);
+    this.respeito = inteiro(d.respeito, 0, 0, 1e6);
+    this.raiva = 0;
+    this.recado = '';
+    this.saudou = false;
+    this.poeNoMapa();
+  }
+}

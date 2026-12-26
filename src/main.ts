@@ -487,7 +487,11 @@ async function start(): Promise<void> {
   });
 
   crime = new Crime(ctx, {
-    city, garage, transito: traffic, rotas: entregas.rotas, cinema: mundoDaRua.cinema, camera, celular: touch, moradores, servicos: servicos.lista, interiores, cam, input,
+    city, garage, transito: traffic, rotas: entregas.rotas, cinema: mundoDaRua.cinema, camera, celular: touch, moradores, servicos: servicos.lista, interiores, cam, input, minimap, bigMap, tela: renderer.domElement,
+    marca: (x, z) => {
+      bigMap.mark = { x, z };
+      bigMap.onMark?.(bigMap.mark);
+    },
     ocupado: () => !!onibus.carona || !!escolar.dentro || postos.filmando || oficinas.filmando || job.onDuty || mercado.trabalhando || entregas.trabalhando || cozinha.trabalhando || oficios.trabalhando,
     pulou: () => (lastNeedMin = clock.minutes),
   });

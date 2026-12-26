@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { inteiro, lista, num, type Dados } from '../core/Salvo';
+import { dados, inteiro, lista, num, type Dados } from '../core/Salvo';
 import { brl } from '../economy/Wallet';
 import { FOOT_OFFSET } from '../player/Player';
 import { Placar } from '../ui/Trabalho';
@@ -7,6 +7,8 @@ import { MODELOS } from '../vehicles/catalogo';
 import type { NomeFeito } from '../vehicles/oficina';
 import type { Garage, Vehicle } from '../vehicles/Vehicle';
 import type { Input } from '../core/Input';
+import type { BigMap } from '../ui/BigMap';
+import type { Minimap } from '../ui/Minimap';
 import type { ThirdPersonCamera } from '../player/ThirdPersonCamera';
 import { FERRO_VELHO } from '../world/marcos/dados';
 import type { Moradores } from '../world/moradores/Moradores';
@@ -17,6 +19,8 @@ import type { Action, Interactable } from '../interaction/Interaction';
 import { ocupa, ocupado } from '../world/comercio/util';
 import { ADVOGADA, DESMANCHE_POR_DIA, FIANCA, PENA, PRECO_DA_CHAVE, REPUTACAO, SOME_EM, fama } from './dados';
 import { Arsenal } from './armas/Arsenal';
+import { AssaltoLoja } from './AssaltoLoja';
+import { Bonde } from './faccao/Bonde';
 import { PM } from './armas/dados';
 import { CenaDoHospital } from './Hospital';
 import { TelaDaFechadura } from './Fechadura';
@@ -33,6 +37,12 @@ export interface MundoDoCrime extends MundoDaPrisao {
   interiores: Interiores;
   cam: ThirdPersonCamera;
   input: Input;
+  minimap: Minimap;
+  bigMap: BigMap;
+  /** Onde o jogo é desenhado (para prender o mouse de novo). */
+  tela: HTMLElement;
+  /** Marca um lugar no mapa. */
+  marca: (x: number, z: number) => void;
   /** Está no turno de algum emprego, no ônibus, numa cena...: aqui não se rouba nada. */
   ocupado: () => boolean;
   /** O relógio pulou: as necessidades não contam essas horas. */
@@ -66,6 +76,12 @@ export class Crime {
   readonly tela: TelaDaFechadura;
   readonly placar = new Placar();
   readonly arsenal: Arsenal;
+  readonly loja: AssaltoLoja;
+  readonly bonde: Bonde;
+  /** Guerra entre facções: por enquanto ninguém chama a polícia. */
+  calmo = false;
+  /** Operação: as estrelas não saem deste número (0 = normal). */
+  fixo = 0;
   visto = false;
   /** Há quantos segundos ninguém o vê. */
   sumido = 0;
@@ -95,8 +111,10 @@ export class Crime {
     this.arsenal = new Arsenal(this, m.cam, m.input);
     this.policia.fumaca = (p) => this.arsenal.efeitos.motor(p);
     this.policia.tapa = (a, b) => this.arsenal.tapa(a, b);
-    this.policia.dispara = (o) => this.arsenal.atiraEm(o.arma!, PM.dano, PM.mira[0], !!m.garage.driving);
-    if (m.moradores) m.moradores.aoLado = (p) => (this.arsenal.podeAssaltar() && this.livre() ? [{ label: 'Assaltar', run: () => this.arsenal.assalta(p) }] : []);
+    this.loja = new AssaltoLoja(this);
+    this.bonde = new Bonde(this);
+    this.policia.dispara = (o) => this.bonde.desvia(o, PM.dano * 2) || this.arsenal.atiraEm(o.arma!, PM.dano, PM.mira[0], !!m.garage.driving);
+    if (m.moradores) m.moradores.aoLado = (p) => (this.arsenal.podeAssaltar(p) && this.livre() ? [{ label: 'Assaltar', run: () => this.arsenal.assalta(p) }] : []);
     this.dia = ctx.clock.day;
     this.relogio = ctx.clock.minutes;
     const antes = m.garage.extra;
@@ -142,7 +160,7 @@ export class Crime {
   }
   /** Tela da fechadura: os botões do jogo não valem. */
   get escolhendo(): boolean {
-    return this.tela.aberta;
+    return this.tela.aberta || this.bonde.escolhendo;
   }
   /** Quadro de explicação: o jogo para. */
   get lendo(): boolean {
@@ -182,6 +200,7 @@ export class Crime {
   fez(que: Feito, onde: THREE.Vector3, barulho: number): void {
     const { hud } = this.ctx;
     this.m.moradores?.assusta(onde.x, onde.z, 5 + 17 * barulho);
+    if (this.calmo) return;
     const eu = this.eu();
     if (que === 'tiro') {
       // tiro ao ar: com muitas estrelas não muda nada
@@ -230,7 +249,7 @@ export class Crime {
 
   /** Alguém vai ligar para a polícia daqui a `em` segundos (mal falado: mais depressa). */
   denuncia(onde: THREE.Vector3, em: number, certo = false, nivel = 1): void {
-    if (!certo && !this.testemunhas(onde, 24)) return;
+    if (this.calmo || (!certo && !this.testemunhas(onde, 24))) return;
     const ja = this.denuncias.find((d) => d.onde.distanceTo(onde) < 30);
     const t = em * (0.75 + this.reputacao / 200) * (0.85 + Math.random() * 0.3);
     if (ja) return void ([ja.em, ja.nivel] = [Math.min(ja.em, t), Math.max(ja.nivel, nivel)]);
@@ -410,6 +429,7 @@ export class Crime {
       this.cena.camera(dt);
       return true;
     }
+    if (this.bonde.camera(dt)) return true;
     if (!this.lente.fov) return false;
     const c = this.m.camera;
     [c.fov, c.near] = [this.lente.fov, this.lente.near];
@@ -421,6 +441,12 @@ export class Crime {
     this.cena?.pula();
   }
 
+  /** A polícia desiste e vai embora por conta própria. */
+  acalma(): void {
+    this.nivel = this.fixo = 0;
+    this.sumido = 0;
+    this.denuncias = [];
+  }
   /** Zera a perseguição (sem prender). */
   private solta(): void {
     this.nivel = 0;
@@ -536,6 +562,9 @@ export class Crime {
     this.policia.armado = this.arsenal.sacada;
     this.arsenal.update(dt, !this.cena && !this.preso && !this.escolhendo && !this.lendo);
     this.roubo.update(dt);
+    this.bonde.update(dt);
+    this.loja.update(dt);
+    if (!this.bonde.missao) this.bonde.painel.mostra(this.loja.tela);
     const { clock } = ctx;
     // o tempo pulou (dormiu, viajou): a polícia cansou de procurar
     const passou = clock.minutes - this.relogio;
@@ -564,7 +593,12 @@ export class Crime {
       r.quente = false;
       ctx.hud.toast('De cor nova, a polícia não reconhece mais esse carro.', 5);
     }
-    if (!this.nivel) this.passeando(dt, eu);
+    if (!this.nivel && !this.calmo) this.passeando(dt, eu);
+    if (this.fixo) {
+      this.nivel = this.fixo;
+      this.sumido = 0;
+      this.ultimo.set(eu.x, eu.y, eu.z);
+    }
     if (eu.some) {
       // lá dentro ninguém o vê, e a rua não existe
       this.visto = false;
@@ -606,7 +640,7 @@ export class Crime {
     if (this.sumido < SOME_EM[this.nivel]) return;
     this.nivel = 0;
     this.sumido = 0;
-    this.ctx.hud.toast(this.arsenal.tem.size ? 'Você despistou a polícia!' : 'Você despistou a polícia! O povo diz que um tal de Catraca, na Vila do Morro, vende de tudo. A barraca dele está no mapa.', this.arsenal.tem.size ? 4 : 8);
+    this.ctx.hud.toast(this.arsenal.tem.size ? 'Você despistou a polícia!' : 'Você despistou a polícia! O povo fala que na Vila do Morro tem serviço para quem dirige assim. O Cadim, seu vizinho, conhece alguém lá.', this.arsenal.tem.size ? 4 : 8);
     this.ctx.audio.oneShot('estrela', this.ctx.player.position);
   }
 
@@ -646,8 +680,10 @@ export class Crime {
   }
   /** Linhas da tela de pausa. */
   contas(): { texto: string; grave: boolean }[] {
-    if (!this.ficha && this.reputacao === REPUTACAO.comeco) return [];
-    return [{ texto: `Fama no bairro: ${fama(this.reputacao).toLowerCase()}`, grave: this.reputacao < REPUTACAO.fiado }, ...(this.ficha ? [{ texto: 'Ficha suja na polícia', grave: true }] : [])];
+    const b = this.bonde;
+    const dele = b.entrou ? [{ texto: `Bonde do Mirante: ${b.cargo}, respeito ${b.respeito}`, grave: false }] : [];
+    if (!this.ficha && this.reputacao === REPUTACAO.comeco) return dele;
+    return [...dele, { texto: `Fama no bairro: ${fama(this.reputacao).toLowerCase()}`, grave: this.reputacao < REPUTACAO.fiado }, ...(this.ficha ? [{ texto: 'Ficha suja na polícia', grave: true }] : [])];
   }
 
   /** Os veículos roubados: precisa voltar antes da parte dos veículos, que põe cada um no lugar. */
@@ -665,7 +701,7 @@ export class Crime {
   };
 
   guarda(): Dados {
-    return { fama: Math.round(this.reputacao * 10) / 10, ficha: this.ficha, preso: this.preso, chave: this.sabeAChave, leu: this.explicou, vendas: [this.vendas.dia, this.vendas.n], armas: this.arsenal.guarda() };
+    return { fama: Math.round(this.reputacao * 10) / 10, ficha: this.ficha, preso: this.preso, chave: this.sabeAChave, leu: this.explicou, vendas: [this.vendas.dia, this.vendas.n], armas: this.arsenal.guarda(), bonde: this.bonde.guarda(), lojas: this.loja.guarda() };
   }
   volta(d: Dados): void {
     this.solta();
@@ -681,6 +717,8 @@ export class Crime {
     this.dia = this.ctx.clock.day;
     this.relogio = this.ctx.clock.minutes;
     this.menuEm = 1.6;
+    this.bonde.volta(dados(d.bonde));
+    this.loja.volta(dados(d.lojas));
     this.arsenal.volta(typeof d.armas === 'object' && d.armas ? (d.armas as Dados) : undefined);
   }
 }

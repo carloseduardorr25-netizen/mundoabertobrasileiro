@@ -56,6 +56,8 @@ export interface OpcoesPessoa {
  */
 export class Pessoa {
   modelo: CharacterModel | null = null;
+  /** Outra parte do jogo manda no corpo agora (rendido num assalto). */
+  manda: ((m: CharacterModel, dt: number) => void) | null = null;
   private t = Math.random() * 20;
 
   constructor(
@@ -91,6 +93,7 @@ export class Pessoa {
     m.group.visible = aqui;
     if (!aqui || d > 26) return;
     const t = (this.t += dt);
+    if (this.manda) return this.manda(m, dt);
     if (o.jeito === 'atende' || o.jeito === 'olha') {
       m.idle(t);
       // quem atende se vira para quem chega perto

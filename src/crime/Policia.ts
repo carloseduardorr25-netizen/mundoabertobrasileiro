@@ -367,6 +367,8 @@ export class Policia {
   tapa: ((a: Alvo, b: Alvo) => boolean) | null = null;
   /** Quem joga está com uma arma na mão? */
   armado = false;
+  /** Operação grande: sabe onde ele está, e a viatura que ficou sem ninguém não conta. */
+  operacao = false;
   /** Há poucos segundos ouviu tiro (s que faltam). */
   ouviu = 0;
 
@@ -515,9 +517,12 @@ export class Policia {
     const cam = transito.camera.position;
     const alvo = this.visto ? eu : ultimo;
     // reforço conforme o nível
-    const emServico = this.viaturas.filter((v) => !v.embora);
+    const vazia = (v: Viatura) => this.operacao && v.desceu && !v.fora.length && v.encostou > 2;
+    const emServico = this.viaturas.filter((v) => !v.embora && !vazia(v));
+    const vazias = this.viaturas.filter(vazia);
+    if (vazias.length > (this.m.celular ? 1 : 2) || vazias.some((v) => v.longe(eu) > 70 && transito.escondido(v.x, v.z))) this.solta(vazias.sort((a, b) => b.longe(eu) - a.longe(eu))[0]);
     this.chamaEm -= dt;
-    if (nivel && !eu.some && emServico.length < VIATURAS_POR_NIVEL[nivel] && this.chamaEm <= 0) {
+    if (nivel && !eu.some && emServico.length < Math.min(VIATURAS_POR_NIVEL[nivel], this.operacao && this.m.celular ? 2 : 9) && this.chamaEm <= 0) {
       const calma = this.viaturas.find((v) => v.embora);
       if (calma) calma.embora = false;
       else {
@@ -531,7 +536,7 @@ export class Policia {
     if (!nivel) {
       for (const v of this.viaturas) v.embora = true;
       for (const o of this.oficiais) o.volta = true;
-    } else while (this.viaturas.filter((v) => !v.embora).length > VIATURAS_POR_NIVEL[nivel]) this.viaturas.filter((v) => !v.embora).at(-1)!.embora = true;
+    } else if (!this.operacao) while (this.viaturas.filter((v) => !v.embora).length > VIATURAS_POR_NIVEL[nivel]) this.viaturas.filter((v) => !v.embora).at(-1)!.embora = true;
 
     // quem está vendo (cada um olha umas quatro vezes por segundo)
     this.olhaEm -= dt;
@@ -555,7 +560,7 @@ export class Policia {
         this.chamaEm = 1;
         continue;
       }
-      if (v.desceu && v.dano < 1 && !v.fora.length && (v.embora || v.longe(alvo) > 22 || (eu.dirige && vEu > 5))) v.desceu = false;
+      if (v.desceu && v.dano < 1 && !v.fora.length && !this.operacao && (v.embora || v.longe(alvo) > 22 || (eu.dirige && vEu > 5))) v.desceu = false;
       // sabe onde ele está: corta caminho para onde ele vai passar
       const sabe = this.visto || Math.hypot(ultimo.x - eu.x, ultimo.z - eu.z) < 4;
       const f = sabe && eu.dirige && vEu > 5 && longe > 35 ? eu.dirige.speed * Math.min(4, longe / 22) : 0;

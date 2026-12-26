@@ -3,7 +3,8 @@ import type { Look } from '../../player/CharacterModel';
 import { sorteia } from '../../world/comercio/util';
 import { Alguem } from '../Alguem';
 import type { Crime } from '../Crime';
-import { ArmaFeita } from './modelos';
+import type { NomeArma } from './dados';
+import { ArmaFeita, MEDIDA } from './modelos';
 import { empunha, novaPosse, type Posse } from './pose';
 
 const suave = (t: number) => THREE.MathUtils.smoothstep(t, 0, 1);
@@ -16,8 +17,11 @@ export class NaMao {
   /** Está apontando? */
   mira = false;
 
-  constructor(readonly q: Alguem) {
-    this.a = new ArmaFeita('pistola', true);
+  constructor(
+    readonly q: Alguem,
+    readonly nome: NomeArma = 'pistola',
+  ) {
+    this.a = new ArmaFeita(nome, true);
   }
   /** Depois da pose do corpo: põe as mãos na arma. `alto` = quanto o alvo está acima (rad). */
   update(dt: number, alto: number): void {
@@ -29,7 +33,7 @@ export class NaMao {
   }
   get boca(): THREE.Vector3 {
     this.a.raiz.updateWorldMatrix(true, false);
-    return this.a.raiz.localToWorld(new THREE.Vector3(0, 0.0515, 0.15));
+    return this.a.raiz.localToWorld(new THREE.Vector3(...MEDIDA[this.nome].boca));
   }
   fim(): void {
     this.a.descarta();
@@ -155,7 +159,7 @@ export class Envolvido {
     this.arma?.update(dt, Math.atan2(eu.y - q.y, Math.max(1, longe)));
     const { transito } = c.m;
     // some quando ninguém está olhando (quem caiu, a ambulância já levou)
-    const some = this.como === 'caido' ? (this.t > 25 && (longe > 26 || transito.escondido(q.x, q.z))) || longe > 90 || this.t > 90 : longe > 80 || (longe > 24 && this.t > 4 && transito.escondido(q.x, q.z));
+    const some = this.como === 'caido' ? (this.t > 25 && (longe > 26 || transito.escondido(q.x, q.z))) || (longe > 90 && this.t > 20) || this.t > 90 : longe > 80 || (longe > 24 && this.t > 4 && transito.escondido(q.x, q.z));
     if (!some) return true;
     this.fim();
     return false;
@@ -181,6 +185,12 @@ export class Gente {
   }
   /** O motorista, ou um policial, passa a ser cuidado aqui. */
   recebe(q: Alguem, como: Situacao): Envolvido {
+    // (muita gente caída no chão: os mais antigos somem)
+    const caidos = this.lista.filter((e) => e.como === 'caido');
+    if (caidos.length >= (this.c.m.celular ? 3 : 7)) {
+      this.lista.splice(this.lista.indexOf(caidos[0]), 1);
+      caidos[0].fim();
+    }
     const e = new Envolvido(this.c, q, como);
     this.lista.push(e);
     return e;

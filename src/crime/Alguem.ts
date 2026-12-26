@@ -53,6 +53,13 @@ export class Alguem {
   get pos(): THREE.Vector3 {
     return new THREE.Vector3(this.a.u, this.y, this.a.w);
   }
+  /** Faz sombra ou não (no celular, só quem está perto: a sombra é outro desenho inteiro da pessoa). */
+  sombra(sim: boolean): void {
+    if (this.comSombra === sim) return;
+    this.comSombra = sim;
+    this.corpo.traverse((o) => (o.castShadow = sim));
+  }
+  private comSombra = true;
   longe(p: { x: number; z: number }): number {
     return Math.hypot(p.x - this.a.u, p.z - this.a.w);
   }

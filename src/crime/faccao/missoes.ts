@@ -1,0 +1,531 @@
+import * as THREE from 'three';
+import type { Fala, Linha, Linhas } from '../../escola/historia/Cena';
+import type { Vehicle } from '../../vehicles/Vehicle';
+import type { Bonde } from './Bonde';
+import { cara } from './Bonde';
+import { BOCA } from '../armas/dados';
+import { BONDE, PONTO, PRACA, TRILHO, VOLTA, doBonde, doTrilho, visual, type NomeMissao } from './dados';
+import type { Membro } from './Membro';
+
+type P2 = { x: number; z: number };
+type Texto = string | (() => string);
+/** Um passo da missão: o que fazer, como se faz, para onde ir e quando está feito. */
+export interface Etapa {
+  texto: Texto;
+  dica?: Texto;
+  alvo?: () => (P2 & { y?: number }) | null;
+  /** Gente para mostrar no mapinha (os rivais). */
+  pontos?: () => P2[];
+  /** Altura da seta (m), e se o caminho não é pela rua. */
+  alto?: number;
+  semRua?: boolean;
+  comeca?: () => void;
+  cada?: (dt: number) => void;
+  feito: () => boolean;
+  barra?: () => number | null;
+  urgente?: () => boolean;
+}
+export interface Roteiro {
+  etapas: Etapa[];
+  /** Por que falhou (vazio = vai bem). */
+  vigia?: () => string;
+  cada?: (dt: number) => void;
+  larga?: (cumpriu: boolean) => void;
+}
+
+// ------------------------------------------------------------------ conversas
+
+/** O vizinho explica como a favela funciona e com quem falar. */
+export const falaDoVizinho = (b: Bonde): Linhas<Bonde> => {
+  const perguntas: Linha<Bonde> = {
+    escolha: [
+      { diz: 'Como funciona a favela?', linhas: [
+        ['cadim', `Quem manda na Vila do Morro é o ${BONDE}. Azul é a cor deles. Lá em cima ninguém entra sem os olheiros verem.`, 'aponta'],
+        ['cadim', `Do outro lado da cidade, na Praça do Conjunto, é a ${TRILHO}. Laranja. Os dois lados não se bicam.`],
+      ] },
+      { diz: 'E o que se faz lá?', linhas: [
+        ['cadim', 'Dirigir pra fuga, entrar em loja, segurar o morro... Cada serviço paga, e quem cumpre ganha arma melhor e sobe de cargo.'],
+        ['cadim', 'Só não esquece: a polícia atira de volta, e quem é preso perde a munição. É dinheiro rápido, mas custa caro.', '=cruza'],
+      ] },
+      { diz: 'Com quem eu falo?', linhas: [['cadim', 'Com o Corisco. Ele fica no mato do lado da barraca do Catraca. Diz que foi o Cadim que mandou.', 'aponta']] },
+    ],
+  };
+  if (b.entrou) return [['cadim', b.feitas ? `Ouvi falar de tu lá no morro. ${b.cargo}, foi? Se cuida, vizinho.` : 'E aí, já foi falar com o Corisco? Ele não gosta de esperar.']];
+  return [
+    ...(b.ouviu ? [['cadim', 'Voltou, foi? Pergunta aí.'] as Fala] : ([
+      ['cadim', 'Ei, vizinho! Tu é o que chegou agora na rua, né? Eu sou o Cadim, moro aqui do lado.', 'acena'],
+      ['cadim', 'O aluguel tá apertado, eu sei. Trabalho honesto tem, e tem o outro caminho também. Se quiser saber do morro, eu te conto.'],
+    ] as Fala[])),
+    perguntas,
+    ['cadim', 'Quer saber mais alguma coisa?'],
+    perguntas,
+    ['cadim', 'Vou marcar o lugar no teu mapa. Vai se tu quiser. E eu não te disse nada, hein?', '=cruza'],
+  ];
+};
+
+export const falaDoChefe = (b: Bonde): Linha<Bonde>[] => {
+  if (!b.entrou) return [
+    ['corisco', b.ouviu ? 'Então tu é o vizinho do Cadim. Ele falou de tu.' : 'Quem é tu? Subiu o morro sozinho, foi? Tem coragem.', '=cruza'],
+    ['corisco', `Eu sou o Corisco, e isso aqui é o ${BONDE}. Quem entra começa de Novato. Cumpriu, sobe. Vacilou, desce.`],
+    ['eu', 'E o que eu preciso fazer?'],
+  ];
+  return [['corisco', b.feitas ? `Olha ele aí, o meu ${b.cargo}!` : 'Pensou direito no que eu te falei?', b.feitas ? 'acena' : '']];
+};
+
+/** O que o chefe pede em cada missão. */
+export const PEDIDO: Record<NomeMissao, Linha<Bonde>[]> = {
+  fuga: [
+    ['corisco', 'Primeiro serviço é simples: tu só dirige. Leva o Piaba e o Sagui até um mercadinho e espera na porta.', 'aponta'],
+    ['corisco', 'Eles entram, fazem o deles e voltam correndo. Aí é contigo: some com a polícia e traz todo mundo de volta pro morro.'],
+    ['corisco', 'Fez direito, a primeira arma é tua.'],
+  ],
+  assalto: [
+    ['corisco', 'Dirigir tu sabe. Agora eu quero ver tu lá dentro.'],
+    ['corisco', 'Mercadinho Dois Irmãos. O Piaba segura a porta, e tu aponta pro dono até ele encher a sacola. Depois pega o que tiver de valor.', 'aponta'],
+    ['corisco', 'Sem atirar em ninguém. E não demora: cada minuto lá dentro é mais polícia na rua.'],
+  ],
+  trilho: [
+    ['corisco', `A ${TRILHO} andou subindo o nosso morro de noite. Isso não fica assim.`, '=cruza'],
+    ['corisco', 'Minha turma tá esperando perto da Praça do Conjunto. Vai lá, junta com eles e bota aquele povo pra correr.'],
+    ['corisco', 'Usa árvore e banco pra se proteger. Quem fica parado no aberto não volta.'],
+  ],
+  resiste: [
+    ['corisco', 'Um passarinho me contou: hoje a polícia sobe. Operação grande, várias viaturas.'],
+    ['corisco', 'A gente segura aqui, do lado da barraca. Fica atrás de alguma coisa, atira de pouco em pouco e não corre pra longe.', 'aponta'],
+    ['corisco', 'Toma umas granadas de fumaça. Na fumaça eles não enxergam.'],
+  ],
+  alvo: [
+    ['corisco', `Descobri quem banca a ${TRILHO}: um empresário, o Doutor Haroldo Fontes. Terno branco, dois seguranças, se acha dono da cidade.`, '=cruza'],
+    ['corisco', 'De perto ninguém chega. Mas da ladeira do Bairro Alto dá pra ver a calçada onde ele passa.'],
+    ['corisco', 'Leva o rifle. É um tiro só: errou, ele some. Acertou, a cidade inteira vai atrás de tu. Aí corre.'],
+  ],
+};
+
+// ------------------------------------------------------------------ roteiros
+
+/** Voltar para o morro, sem ninguém atrás. */
+const volta = (b: Bonde, onde: P2, comeca?: () => void, cada?: (dt: number) => void): Etapa => ({
+  texto: () => (b.c.nivel ? 'Despiste a polícia' : 'Volte para a Vila do Morro'),
+  dica: () => (b.c.nivel ? 'Saia da vista das viaturas (os pontos azuis no mapinha) até as estrelas apagarem' : 'Pare do lado da barraca do Catraca'),
+  alvo: () => onde,
+  comeca, cada,
+  urgente: () => b.c.nivel > 0 && b.c.visto,
+  feito: () => !b.c.nivel && b.perto(onde, 16) && Math.abs(b.c.m.garage.driving?.speed ?? 0) < 1.5,
+});
+/** O carro no acostamento e quem vai junto. */
+function noCarro(b: Bonde, nomes: string[]): { v: () => Vehicle; turma: Membro[]; etapas: Etapa[]; fora: (e: Etapa) => Etapa; vigia: () => string } {
+  let v: Vehicle | null = null;
+  const turma: Membro[] = [];
+  let saiu = 0;
+  const c0 = b.c.ctx;
+  const etapas: Etapa[] = [
+    {
+      texto: 'Entre no carro preto',
+      dica: 'Ele está no acostamento, do lado da barraca. Chegue na porta do motorista e use o botão de entrar',
+      alvo: () => v!.position,
+      comeca: () => {
+        v = b.poeCarro('golaco', '#17191d');
+        nomes.forEach((n, i) => turma.push(b.nasce(n, 'bonde', n === 'Piaba' ? cara('piaba') : doBonde(i + 2), PONTO.x - 2.2 + i * 1.3, PONTO.z + 6.4 + i * 0.3, 0.3)));
+      },
+      feito: () => v!.driven && !c0.player.emCena,
+    },
+    { texto: nomes.length > 1 ? 'Espere a turma entrar' : `Espere o ${nomes[0]} entrar`, dica: 'Fique com o carro parado', cada: (dt) => void b.embarca(turma, v!, dt), feito: () => turma.every((q) => q.noCarro) },
+  ];
+  return {
+    v: () => v!, turma, etapas,
+    // fora do carro, primeiro volta para ele
+    fora: (e) => ({ ...e, texto: () => (v!.driven ? (typeof e.texto === 'function' ? e.texto() : e.texto) : 'Volte para o carro'), alvo: () => (v!.driven ? (e.alvo?.() ?? null) : v!.position), feito: () => v!.driven && e.feito() }),
+    vigia: () => {
+      if (!v) return '';
+      if (v.quebrado) return 'O carro da fuga quebrou.';
+      saiu = v.driven || turma.every((q) => !q.noCarro) ? 0 : b.longeDe(v.position);
+      return saiu > 70 ? 'Você largou a turma no carro.' : '';
+    },
+  };
+}
+
+const MERCADINHO = 110;
+const DOIS_IRMAOS = 104;
+
+export const ROTEIRO: Record<NomeMissao, (b: Bonde) => Roteiro> = {
+  /** 1: dirigir, esperar o assalto, fugir e voltar. */
+  fuga: (b) => {
+    const { c } = b;
+    const s = c.m.servicos.find((q) => q.id === MERCADINHO)!;
+    const p = s.portas[0];
+    const porta = { x: p.x + Math.cos(p.ang) * 0.9, z: p.z + Math.sin(p.ang) * 0.9 };
+    const rua = { x: p.x + Math.cos(p.ang) * 5.4, z: p.z + Math.sin(p.ang) * 5.4 };
+    const k = noCarro(b, ['Piaba', 'Sagui']);
+    let t = 0;
+    let feitos = 0;
+    let voltando = false;
+    const lado = () => new THREE.Vector3(porta.x, p.y + 1.2, porta.z);
+    return {
+      etapas: [
+        ...k.etapas,
+        k.fora({ texto: `Leve a turma ao ${s.nome}`, dica: 'Siga as setas amarelas no chão e no mapinha. Pare na frente da porta', alvo: () => rua, feito: () => b.perto(rua, 11) && Math.abs(k.v().speed) < 1 }),
+        {
+          texto: () => (voltando ? 'Eles estão voltando!' : 'Espere a turma na porta'),
+          dica: () => (voltando ? 'Não ande antes de todo mundo entrar' : 'Fique no carro. Dá tempo de virar ele para a saída, sem sair de perto'),
+          urgente: () => voltando,
+          barra: () => (voltando ? null : t / 20),
+          comeca: () => {
+            k.turma.forEach((q, i) => {
+              q.desce(i);
+              q.pega('pistola');
+              q.vai(porta, 4.8, 0.9, () => q.mostra(false));
+            });
+          },
+          cada: (dt) => {
+            t += dt;
+            const { audio, hud } = c.ctx;
+            if (feitos === 0 && t > 8) {
+              feitos++;
+              audio.tiro('pistola', lado());
+              c.m.moradores?.assusta(porta.x, porta.z, 22);
+              hud.toast('Um tiro lá dentro! O povo da rua correu.', 3);
+            }
+            if (feitos === 1 && t > 14) {
+              feitos++;
+              audio.oneShot('alarme', lado());
+              hud.toast('O alarme tocou. Liga o motor!', 3);
+            }
+            if (t > 20 && !voltando) {
+              voltando = true;
+              k.turma.forEach((q, i) => q.mostra(true, { x: porta.x + i * 0.8 - 0.4, z: porta.z, rumo: Math.atan2(Math.cos(p.ang), Math.sin(p.ang)) }));
+              hud.toast('Piaba: "Bora, bora, bora! Pisa!"', 3);
+            }
+            if (voltando) b.embarca(k.turma, k.v(), dt);
+          },
+          feito: () => voltando && k.v().driven && k.turma.every((q) => q.noCarro),
+        },
+        k.fora(volta(b, VOLTA, () => {
+          c.sobe(2, lado());
+          c.policia.apressa();
+        })),
+      ],
+      vigia: () => k.vigia() || (t > 0 && !k.turma.every((q) => q.noCarro) && b.longeDe(porta) > 60 ? 'Você deixou a turma para trás.' : ''),
+      larga: (ok) => k.turma.forEach((q, i) => {
+        if (q.noCarro) q.desce(i);
+        b.solta(q, ok ? PONTO : undefined);
+      }),
+    };
+  },
+
+  /** 2: entrar na loja e assaltar com as próprias mãos. */
+  assalto: (b) => {
+    const { c } = b;
+    const { loja, arsenal, m } = c;
+    const cel = m.celular;
+    const s = m.servicos.find((q) => q.id === DOIS_IRMAOS)!;
+    const p = s.portas[0];
+    const em = (d: number) => ({ x: p.x + Math.cos(p.ang) * d, z: p.z + Math.sin(p.ang) * d });
+    const rua = em(6);
+    const k = noCarro(b, ['Piaba']);
+    const piaba = () => k.turma[0];
+    let pontos: THREE.Vector3[] = [];
+    let n = 0;
+    let parado = 0;
+    let entrou = false;
+    /** O que ainda falta pegar antes de sair. */
+    let falta = 'dinheiro';
+    let embarca = false;
+    const dentro = () => m.interiores.dentro?.s.id === s.id;
+    return {
+      etapas: [
+        { ...k.etapas[0], comeca: () => {
+          k.etapas[0].comeca!();
+          loja.libera(s.id);
+          b.municia('pistola', 24);
+          b.ateAbrir(s, () => undefined);
+        } },
+        k.etapas[1],
+        k.fora({ texto: `Vá até o ${s.nome}`, dica: 'Siga as setas amarelas. Pare o carro na porta: você vai precisar dele na saída', alvo: () => rua, feito: () => b.perto(rua, 13) && Math.abs(k.v().speed) < 1 }),
+        {
+          texto: 'Entre na loja', dica: 'Saia do carro e entre pela porta. O Piaba vai com você', alvo: () => em(0.6),
+          comeca: () => {
+            piaba().desce(0);
+            piaba().vai(em(0.9), 4.6, 0.9, () => piaba().mostra(false));
+          },
+          feito: dentro,
+        },
+        {
+          texto: 'Saque a pistola', dica: cel ? 'Toque no desenho da arma' : 'Tecla F (ou os números de 1 a 7)',
+          comeca: () => {
+            entrou = true;
+            const o = m.interiores.dentro!;
+            const q = o.em(o.o.W / 2 - 1.1, 0, -1.0);
+            piaba().ficaDentro(q, Math.PI);
+          },
+          feito: () => arsenal.sacada || loja.fase !== 'quieta',
+        },
+        { texto: 'Aponte para o dono da loja', dica: 'Chegue perto do balcão e continue virado para ele até a sacola encher', barra: () => loja.enche, feito: () => loja.fase === 'foi' && !!(falta = 'mercadorias') },
+        {
+          texto: () => `Pegue as mercadorias: ${n} de 3`, dica: 'Vá até a seta amarela e fique parado um instante', barra: () => parado / 1.4, alto: 1.7,
+          alvo: () => pontos[n] ?? null,
+          comeca: () => (pontos = b.cantos(m.interiores.dentro!, 3)),
+          cada: (dt) => {
+            const q = pontos[n];
+            const eu = c.ctx.player.feet();
+            if (!q) return;
+            parado = Math.hypot(eu.x - q.x, eu.z - q.z) < 0.95 ? parado + dt : 0;
+            if (parado < 1.4) return;
+            parado = 0;
+            n++;
+            c.ctx.audio.oneShot('moeda', eu);
+            c.ctx.wallet.earn(1500);
+          },
+          feito: () => n >= Math.min(3, pontos.length),
+        },
+        { texto: 'Saia da loja', comeca: () => void (falta = ''), dica: 'A porta fica atrás de você. Lá fora a polícia já foi chamada', urgente: () => true, alvo: () => m.interiores.dentro?.em(0, 0, -0.5) ?? null, alto: 2, feito: () => !dentro() },
+        volta(b, VOLTA, () => {
+          piaba().saiDeDentro();
+          piaba().mostra(true, { ...em(1.2), rumo: 0 });
+          embarca = b.longeDe(k.v().position) < 40;
+          c.ctx.hud.toast('Piaba: "Vambora, vambora! Pro carro!"', 3);
+        }, (dt) => {
+          if (embarca && !piaba().noCarro) b.embarca(k.turma, k.v(), dt);
+        }),
+      ],
+      vigia: () => (!entrou ? k.vigia() : falta && !dentro() ? `Vocês saíram sem ${falta === 'dinheiro' ? 'o dinheiro' : 'as mercadorias'}.` : ''),
+      larga: (ok) => k.turma.forEach((q) => {
+        if (q.noCarro) q.desce(0);
+        q.saiDeDentro();
+        b.solta(q, ok ? PONTO : undefined);
+      }),
+    };
+  },
+
+  /** 3: o confronto na praça da turma rival. */
+  trilho: (b) => {
+    const { c } = b;
+    const { arsenal, m } = c;
+    const cel = m.celular;
+    const reuniao = { x: 1520, z: 262 };
+    const total = cel ? 7 : 9;
+    const aoMesmoTempo = cel ? 3 : 4;
+    const DE = [[1566, 252], [1574, 262], [1558, 268], [1586, 246], [1600, 270], [1604, 240], [1580, 274], [1590, 262], [1598, 254]];
+    const nossos: Membro[] = [];
+    const deles: Membro[] = [];
+    let caidos = 0;
+    let vem = 0;
+    let briga = false;
+    const manda = () => {
+      const [x, z] = DE[deles.length % DE.length];
+      const q = b.nasce(TRILHO, 'trilho', doTrilho(deles.length), x, z, -Math.PI / 2, 62);
+      q.aoCair = () => void caidos++;
+      q.luta(deles.length % 3 === 2 ? 'mini' : 'pistola');
+      deles.push(q);
+    };
+    return {
+      etapas: [
+        {
+          texto: 'Encontre a turma perto da Praça do Conjunto', dica: 'É do outro lado da cidade: vá de carro ou de moto. Pare antes da praça e desça', alvo: () => reuniao,
+          comeca: () => b.municia('mini', 120),
+          cada: () => {
+            if (nossos.length || b.longeDe(reuniao) > 110) return;
+            for (let i = 0; i < (cel ? 2 : 3); i++) nossos.push(b.nasce(['Piaba', 'Sagui', 'Bonde'][i], 'bonde', i ? doBonde(i + 1) : cara('piaba'), reuniao.x - 1.5 + (i % 2) * 1.8, reuniao.z - 2 + i * 1.9, Math.PI / 2, 130));
+          },
+          feito: () => nossos.length > 0 && b.perto(reuniao, 12) && !m.garage.driving,
+        },
+        {
+          texto: 'Saque a arma', dica: cel ? 'Toque no desenho da arma. O Piaba avança quando você sacar' : 'Tecla F. O Piaba avança quando você sacar',
+          comeca: () => {
+            c.calmo = true;
+            for (let i = 0; i < aoMesmoTempo; i++) manda();
+            deles.forEach((q) => (q.como = 'posto'));
+          },
+          feito: () => arsenal.sacada || arsenal.vida.agora < 90,
+        },
+        {
+          texto: () => `Bote a ${TRILHO} para correr: ${caidos} de ${total}`, dica: 'Fique atrás das árvores, pare para atirar e recarregue escondido', barra: () => caidos / total,
+          pontos: () => deles.filter((q) => !q.caiu).map((q) => q.q),
+          comeca: () => {
+            briga = true;
+            nossos.forEach((q, i) => q.luta(i ? 'pistola' : 'mini'));
+            deles.forEach((q) => (q.como = 'luta'));
+          },
+          cada: (dt) => {
+            const vivos = deles.length - caidos;
+            if (deles.length < total && vivos < aoMesmoTempo && (vem -= dt) <= 0) {
+              vem = 1.6;
+              manda();
+            }
+          },
+          feito: () => caidos >= total,
+        },
+        volta(b, VOLTA, () => {
+          briga = false;
+          c.calmo = false;
+          for (const q of nossos) b.solta(q);
+          c.ctx.hud.toast('Piaba: "Ganhamos! Ouve a sirene... cada um pro seu lado!"', 4);
+          c.sobe(2);
+        }),
+      ],
+      vigia: () => (briga && b.longeDe(PRACA) > 125 ? 'Você abandonou a turma no meio da briga.' : ''),
+    };
+  },
+
+  /** 4: segurar a operação da polícia no morro. */
+  resiste: (b) => {
+    const { c } = b;
+    const { arsenal, policia, m } = c;
+    const cel = m.celular;
+    const total = cel ? 6 : 8;
+    const lugar = { x: BOCA.x - 3.5, z: BOCA.z - 2.5 };
+    const PO = [{ x: 121, z: -500 }, { x: 126, z: -512 }, { x: 123, z: -491 }];
+    let caidos = 0;
+    let t = 0;
+    let longe = 0;
+    let op = false;
+    return {
+      etapas: [
+        {
+          texto: 'Tome posição perto da barraca', dica: 'Tenha a arma na mão e alguma coisa sólida na sua frente', alvo: () => lugar,
+          comeca: () => {
+            // (a rua fica quase vazia: ninguém passa no meio de uma operação)
+            m.transito.densidade = 0.2;
+            b.municia('sub', 120);
+            arsenal.ganha('fumaca', 2);
+            PO.slice(0, cel ? 2 : 3).forEach((q, i) => b.nasce(['Piaba', 'Sagui', 'Bonde'][i], 'bonde', i ? doBonde(i + 1) : cara('piaba'), q.x, q.z, Math.PI / 2, 160).luta(i ? 'pistola' : 'sub'));
+          },
+          feito: () => b.perto(lugar, 7) && !m.garage.driving && arsenal.sacada,
+        },
+        {
+          texto: 'A polícia está subindo!', dica: () => (cel ? 'Troque de arma tocando no desenho dela. A granada de fumaça esconde você' : 'Tecla 6: granada de fumaça, para se esconder'), urgente: () => true, barra: () => t / 7,
+          comeca: () => {
+            c.ctx.audio.oneShot('apito', c.ctx.player.position);
+            c.ctx.hud.toast('Olheiro: "Eles tão vindo! São muitos!"', 4);
+          },
+          cada: (dt) => void (t += dt),
+          feito: () => t > 7,
+        },
+        {
+          texto: () => `Segure o morro: ${caidos} de ${total}`, dica: 'Não se afaste da barraca. Ferido? Fique escondido até a vida voltar', barra: () => caidos / total,
+          comeca: () => {
+            op = true;
+            policia.operacao = true;
+            c.fixo = 4;
+            arsenal.aoCair = () => void caidos++;
+            c.sobe(4, c.ctx.player.position);
+          },
+          cada: (dt) => (longe = b.longeDe(BOCA) > 75 ? longe + dt : 0),
+          feito: () => caidos >= total,
+        },
+        {
+          texto: 'Eles recuaram! Fale com o Corisco', dica: 'Ele está no lugar de sempre, do lado da barraca', alvo: () => PONTO,
+          comeca: () => {
+            op = false;
+            policia.operacao = false;
+            arsenal.aoCair = null;
+            c.acalma();
+            c.ctx.hud.toast('Rádio da polícia: "Recua, recua! Todas as viaturas, recuar!"', 5);
+          },
+          feito: () => b.perto(PONTO, 4.5) && !m.garage.driving,
+        },
+      ],
+      vigia: () => (op && longe > 7 ? 'Você largou o morro no meio da operação.' : ''),
+      larga: (ok) => {
+        m.transito.densidade = 1;
+        if (op) c.acalma();
+        for (const q of [...b.turma]) b.solta(q, ok ? PONTO : undefined);
+      },
+    };
+  },
+
+  /** 5: um tiro de longe. */
+  alvo: (b) => {
+    const { c } = b;
+    const { arsenal, m } = c;
+    const cel = m.celular;
+    const lugar = { x: 572, z: -609.5 };
+    const PASSA = [{ x: 696.6, z: -579.6 }, { x: 696.6, z: -576.8 }];
+    const TEMPO = 100;
+    let emprestado = false;
+    let doutor: Membro | null = null;
+    const guardas: Membro[] = [];
+    let t = 0;
+    let anda = 3;
+    let vai = 0;
+    let fugiu = 0;
+    let caiu = false;
+    let naMira = false;
+    const seAssusta = () => {
+      if (fugiu || caiu || !doutor) return;
+      fugiu = 0.01;
+      doutor.corre();
+      for (const q of guardas) q.corre();
+      c.ctx.hud.toast('Ele percebeu e está correndo!', 3);
+    };
+    return {
+      etapas: [
+        {
+          texto: 'Vá até a ladeira do Bairro Alto', dica: 'O rifle está com você. Pare onde a seta mostra e desça do veículo', alvo: () => lugar,
+          comeca: () => {
+            // (com a avenida cheia, a fila de carros tapa o alvo)
+            m.transito.densidade = 0.12;
+            emprestado = !arsenal.tem.has('precisao');
+            if (arsenal.balas('precisao') < 5) arsenal.ganha('precisao', 5);
+            const { clock } = c.ctx;
+            const h = clock.hour;
+            const ruim = h < 6.5 || h > 16.5;
+            b.passa(ruim ? (((8 - h + 24) % 24) * 60) : 0, 'Ele só aparece de dia...', () => undefined);
+          },
+          feito: () => b.perto(lugar, 5) && !m.garage.driving,
+        },
+        {
+          texto: 'Olhe pela luneta do Rifle Teju', dica: cel ? 'Toque no desenho da arma até aparecer o rifle. Depois, o botão do ponto' : 'Tecla 5 para sacar e botão direito do mouse para mirar',
+          comeca: () => {
+            naMira = true;
+            arsenal.aumento = 2.2;
+            c.calmo = true;
+            doutor = b.nasce('Doutor Haroldo', 'alvo', visual('doutor haroldo', { shirt: '#f3f1ea', stripe: '#8a1f2a', estampa: 'botoes', shorts: '#efece2', calca: true, sandal: '#3a2416' }, { belly: true, mustache: true, hair: '#9a9690' }), PASSA[0].x, PASSA[0].z, -Math.PI / 2, 60);
+            doutor.aoCair = () => (caiu = true);
+            doutor.aoLevar = () => !caiu && seAssusta();
+            for (let i = 0; i < (cel ? 1 : 2); i++) guardas.push(b.nasce('Segurança', 'alvo', visual(`seguranca ${i}`, { shirt: '#1b1d22', stripe: '#0f1013', estampa: 'botoes', shorts: '#15171b', calca: true, sandal: '#101010' }), PASSA[i].x + 1.2, PASSA[i].z + (i ? 1.6 : -1.6), -Math.PI / 2));
+          },
+          feito: () => arsenal.luneta,
+        },
+        {
+          texto: 'Acerte o homem de terno branco', dica: 'Ele está embaixo da seta, do outro lado da avenida. Espere ele parar e atire. É um tiro só', alto: 2.5, semRua: true,
+          alvo: () => (doutor ? { x: doutor.q.x, z: doutor.q.z, y: doutor.q.y } : null),
+          barra: () => 1 - t / TEMPO,
+          urgente: () => fugiu > 0 || t > TEMPO * 0.75,
+          cada: (dt) => {
+            t += dt;
+            if (fugiu) return void (fugiu += dt);
+            // anda um pouco e para, conversando
+            if ((anda -= dt) <= 0 && doutor && !doutor.caiu) {
+              anda = 5 + Math.random() * 3;
+              doutor.vai(PASSA[(vai = 1 - vai)], 1.3, 0.3);
+            }
+            // o tiro que errou passa zunindo
+            if (arsenal.desdeOTiro > 0.35 && arsenal.desdeOTiro < 1 && !caiu) seAssusta();
+          },
+          feito: () => caiu,
+        },
+        volta(b, VOLTA, () => {
+          naMira = false;
+          arsenal.aumento = 1;
+          m.transito.densidade = 1;
+          c.calmo = false;
+          for (const q of guardas) q.corre();
+          c.ctx.hud.toast('Foi ele! Agora a cidade inteira está atrás de você.', 4);
+          c.sobe(3, c.ctx.player.position);
+        }),
+      ],
+      vigia: () => {
+        if (!naMira) return '';
+        if (caiu) return '';
+        if (t > TEMPO) return 'O Doutor Haroldo foi embora.';
+        if (fugiu > 9) return 'O Doutor Haroldo escapou.';
+        if (doutor && b.longeDe(doutor.q) < 65) return 'Você chegou perto demais e os seguranças viram.';
+        return b.longeDe(lugar) > 70 ? 'Você saiu do lugar combinado.' : '';
+      },
+      larga: (ok) => {
+        m.transito.densidade = 1;
+        if (!ok && emprestado) arsenal.devolve('precisao');
+      },
+    };
+  },
+};

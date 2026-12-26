@@ -12,8 +12,8 @@ Plano combinado com o dono do jogo. Tudo inventado: facções, nomes e marcas. O
 
 ## Entregas
 1. **Polícia, procurado, prisão, fiança, reputação e roubo de veículos** (feita).
-2. **Armas, mira, tiro e hospital** (feita, esperando aprovação).
-3. Vizinho, favela, facções e primeiras missões.
+2. **Armas, mira, tiro e hospital** (feita).
+3. **Vizinho, favela, facções e as cinco primeiras missões** (feita, esperando aprovação).
 4. Missões grandes até o topo.
 5. Concurso e carreira de policial.
 6. Polícia de trânsito, blitz, multa e carro apreendido (ficou por último, a pedido).
@@ -58,21 +58,11 @@ Pagar a fiança solta na hora, com a ficha suja. Cumprir a pena passa o tempo e 
 
 ## Entrega 2: armas e hospital
 
-**Catraca.** A barraca dele fica na beira da rua da Vila do Morro e aparece no mapa. As armas se abrem aos poucos: ter a de antes e um número de alvos acertados. Na primeira compra vem a explicação dos controles e o treino das cinco latinhas; ali ninguém chama a polícia.
-
-| Arma | Preço | Abre com |
-|---|---|---|
-| Pistola Jangada | R$ 90 | desde o começo |
-| Mini Urutu | R$ 220 | pistola e 20 acertos |
-| MP Carcará | R$ 450 | mini e 60 acertos |
-| AK Mandacaru | R$ 900 | MP e 130 acertos |
-| Rifle Teju (luneta) | R$ 1.400 | AK e 220 acertos |
-| Granada de fumaça | R$ 15 | pistola e 10 acertos |
-| Granada explosiva | R$ 60 | MP e 100 acertos |
+**Catraca.** A barraca dele fica na beira da rua da Vila do Morro e aparece no mapa. Arma nova só se ganha em missão (entrega 3); ele vende a munição das que o jogador já tem e, com o tempo, as granadas. Depois da primeira missão vêm a explicação dos controles e o treino das cinco latinhas; ali ninguém chama a polícia.
 
 **Controles.** Computador: F saca e guarda, 1 a 7 escolhem, botão direito mira, esquerdo atira, R troca o pente; na granada, segurar puxa o pino e soltar joga. Celular: botões da arma, de atirar (arrastar nele gira a vista), mirar, trocar o pente e guardar.
 
-**Onde não pode.** Dentro de qualquer prédio, em serviço, e a menos de 28 m de escola, igreja, posto de saúde, hospital e delegacia. A arma continua com o jogador. Quem usa farda da escola nunca pode ser acertado nem assaltado.
+**Onde não pode.** Dentro de prédio (menos nas lojas que se pode assaltar), em serviço, e a menos de 28 m de escola, igreja, posto de saúde, hospital e delegacia. A arma continua com o jogador. Quem usa farda da escola nunca pode ser acertado nem assaltado.
 
 **O que o tiro faz.** Assusta quem está perto e traz a polícia. Acertar alguém ou um policial sobe as estrelas. Com a arma na mão dá para assaltar quem passa. O efeito de sangue é só uma névoa e poucas gotas que somem.
 
@@ -84,7 +74,30 @@ Pagar a fiança solta na hora, com a ficha suja. Cumprir a pena passa o tempo e 
 
 **Perseguição de carro.** As viaturas seguem quem foge dirigindo em vez de descer a pé quando o perdem de vista, desviam sem bater na esquina e chegam mais perto.
 
+## Entrega 3: Bonde do Mirante e as primeiras missões
+
+**Cadim, o vizinho.** Fica na calçada perto da casa, das 6h30 às 21h30. Chama quem passa, explica a favela, o crime e com quem falar, e marca o chefe no mapa. Dá para ir direto ao morro sem falar com ele.
+
+**Corisco, o chefe.** Fica no mato do lado da barraca do Catraca. A primeira conversa põe o jogador no Bonde como Novato. As missões vêm em ordem; pode-se dizer "agora não" e voltar depois. Ele não dá missão a quem chega com a polícia atrás ou em serviço.
+
+| Missão | O que se faz | Ganha |
+|---|---|---|
+| 1. Piloto de fuga | dirigir, esperar o assalto na porta, despistar a polícia e voltar ao morro | Pistola Jangada e R$ 120 |
+| 2. Mão na massa | entrar na loja, apontar para o dono, pegar três mercadorias e fugir | Mini Urutu e R$ 100, mais o que levou |
+| 3. Acerto na praça | enfrentar a Turma do Trilho com a turma do Bonde | MP Carcará e R$ 200 |
+| 4. O morro não desce | segurar a operação da polícia na barraca | AK Mandacaru e R$ 250 |
+| 5. Um tiro só | acertar de longe o Doutor Haroldo, que paga o rival, só de dia | Rifle Teju e R$ 400 |
+
+Cada passo aparece na tela com a dica de como se faz, seta, caminho no chão e ponto no mapa. Quem falha vê o motivo e tenta de novo com o Corisco. Cargos: Novato, Piloto (1 missão), Soldado (3 missões).
+
+**Assaltar sozinho.** Com arma, dá para assaltar qualquer loja com dono no balcão: apontar de perto até a sacola encher. O caixa esvazia até o dia seguinte. A polícia espera na saída; um tiro lá dentro piora.
+
+**Turma do Trilho.** Fica na Praça do Conjunto, do outro lado da cidade. Quem é do Bonde recebe um aviso e, se continuar ali, leva tiro.
+
+**Missão nova.** Uma linha em `MISSOES` (`src/crime/faccao/dados.ts`), o pedido em `PEDIDO` e o roteiro em `ROTEIRO` (`missoes.ts`).
+
 ## Onde está
+`src/crime/faccao/`: `dados.ts` (lugares, prêmios, cargos), `Bonde.ts` (vizinho, chefe, quem fica na rua, andamento da missão), `missoes.ts` (falas e roteiros), `Membro.ts` (corpo e tiro de cada um). `src/crime/AssaltoLoja.ts` (assalto às lojas) e `src/ui/Missao.ts` (o quadro da missão).
 `src/crime/`: `dados.ts` (todos os valores e falas), `Crime.ts` (estrelas, ficha, prisão), `Prisao.ts` (cena da prisão), `Policia.ts` (viaturas e policiais), `Roubo.ts` (veículos e reações), `Fechadura.ts` (chave mestra), `Alguem.ts` e `Gesto.ts` (corpo), `Cena.ts` (o comum das cenas na rua), `Hospital.ts` (cena da ambulância).
 `src/crime/armas/`: `dados.ts` (preços, dano, regras), `modelos.ts` (desenho), `pose.ts` (corpo com a arma), `Arsenal.ts` (atirar, trocar, granadas), `Efeitos.ts`, `Gente.ts` (feridos, assaltados e armados), `Tela.ts`, `Vendedor.ts`, `Vida.ts`. Os sons ficam em `src/core/Audio.ts`.
 A cela e quem está preso ficam em `src/world/servicos/plantas.ts` (`cela` e `PRESOS`).

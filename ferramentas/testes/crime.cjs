@@ -1,6 +1,6 @@
 // Crime: roubo de veículos, polícia, fuga, prisão, ficha e fama. O jogo anda sem desenhar, para ser rápido.
-// uso: node crime.cjs [celular] <roubo|parados|policia|fuga|prisao|salvo|armas|tiroteio|hospital> ...   (sem nomes: todos)
-// pedaços, para rodar ao mesmo tempo: roubo:1 a roubo:5, parados:lugar, parados:vidro, parados:chave, parados:errar, fuga:carro, fuga:pe, policia:centro, policia:casa, policia:avenida, policia:morro, armas:compra, armas:treino, armas:granada, armas:proibido, tiroteio:policia, tiroteio:arma, hospital:casa, hospital:centro, hospital:praia, hospital:morro
+// uso: node crime.cjs [celular] <roubo|parados|policia|fuga|prisao|salvo|armas|tiroteio|hospital|missao> ...   (sem nomes: todos)
+// pedaços, para rodar ao mesmo tempo: roubo:1 a roubo:5, parados:lugar, parados:vidro, parados:chave, parados:errar, fuga:carro, fuga:pe, policia:centro, policia:casa, policia:avenida, policia:morro, armas:compra, armas:treino, armas:granada, armas:proibido, tiroteio:policia, tiroteio:arma, missao:vizinho, missao:fuga, missao:falha, missao:assalto, missao:loja, missao:trilho, missao:resiste, missao:alvo, hospital:casa, hospital:centro, hospital:praia, hospital:morro
 const { chromium } = require('playwright');
 
 const PARTES = {
@@ -167,6 +167,7 @@ const PARTES = {
       for (let k = 0; k < 120 && !g.servicos.interiores.dentro; k++) { await espera(40); await anda(0.25); }
       await anda(0.5);
       confere(C.preso > 0 && g.servicos.interiores.dentro, `${nome}: foi para a cela`);
+      await anda(20, () => !C.cena); // (a cena termina dentro da cela)
       C.preso = 0;
       g.escolha.close();
       g.servicos.interiores.volta();
@@ -247,14 +248,21 @@ const PARTES = {
       await anda(1);
       A.vendedor.abre();
       confere(document.querySelectorAll('.opcao').length === 7, 'o vendedor mostra as sete');
-      confere(document.querySelectorAll('.opcao.apagada').length >= 5, 'no começo quase tudo está fechado', document.querySelectorAll('.opcao.apagada').length);
+      confere(document.querySelectorAll('.opcao.apagada').length === 7, 'sem ser do Bonde, tudo fechado', document.querySelectorAll('.opcao.apagada').length);
+      C.bonde.entrou = true; C.bonde.feitas = 1;
+      A.ganha('pistola', 12);
+      A.vendedor.abre();
+      confere(document.querySelectorAll('.opcao.apagada').length === 6, 'com a pistola, vende a munição dela', document.querySelectorAll('.opcao.apagada').length);
       g.wallet.cents = 100;
       document.querySelectorAll('.opcao button')[0].click();
-      confere(!A.tem.size, 'sem dinheiro não leva');
+      confere(A.balas('pistola') === 12, 'sem dinheiro não leva');
       A.vendedor.abre();
-      g.wallet.cents = 10000;
+      g.wallet.cents = 1600;
       document.querySelectorAll('.opcao button')[0].click();
-      confere(A.tem.has('pistola') && g.wallet.cents === 1000 && C.lendo, 'comprou a pistola e veio a explicação', [g.wallet.cents, C.lendo]);
+      confere(A.balas('pistola') === 36 && g.wallet.cents === 1000, 'comprou munição', [g.wallet.cents, A.balas('pistola')]);
+      g.escolha.close();
+      A.vendedor.ensina();
+      confere(C.lendo, 'e a explicação de como se atira');
       document.querySelector('.placar button, .resultado button, .panel:not(.hidden) .placar-ok')?.click();
       if (C.lendo) g.menu.confirma();
       await anda(0.5);
@@ -265,7 +273,7 @@ const PARTES = {
       const d = JSON.parse(JSON.stringify(C.guarda()));
       A.tem.clear();
       C.volta(d);
-      confere(A.tem.get('fuzil').pente === 30 && A.tem.get('pistola').guarda === 12, 'salva e volta com a munição', [...A.tem]);
+      confere(A.tem.get('fuzil').pente === 30 && A.tem.get('pistola').guarda === 24, 'salva e volta com a munição', [...A.tem]);
       const velho = JSON.parse(JSON.stringify(C.guarda()));
       delete velho.armas;
       C.volta(velho);
@@ -611,6 +619,333 @@ const PARTES = {
     await anda(0.5);
     confere(!C.preso && !C.ficha && C.reputacao === 50 && g.garage.list.length === inicio, 'jogo salvo antigo abre limpo', [C.preso, C.ficha, C.reputacao, g.garage.list.length, inicio]);
     return {};
+  },
+  /** O vizinho, o chefe e as cinco missões do Bonde do Mirante, do começo ao fim. */
+  async missao() {
+    const r = {}, B = C.bonde, A = C.arsenal, I = C.m.interiores;
+    const quer = (q) => !parte || parte === q;
+    const D = { ponto: [123.5, -501], volta: [134, -494] };
+    const fecha = async () => { await espera(250); for (let k = 0; k < 3 && C.lendo; k++) { document.querySelector('.placar:not(.hidden) .placar-ok')?.click(); await anda(0.1); } };
+    const pula = async (qual) => {
+      // passa a conversa e escolhe a resposta que tem este texto (ou a última)
+      for (let k = 0; k < 60 && B.cena; k++) {
+        const op = [...document.querySelectorAll('.conversa:not(.hidden) .cv-opcoes button')];
+        if (op.length) (op.find((b) => b.textContent.includes(qual)) ?? op.at(-1)).click();
+        else document.querySelector('.conversa:not(.hidden) .cv-pular').click();
+        await espera(20);
+        await anda(0.2);
+      }
+      confere(!B.cena, 'a conversa acaba');
+    };
+    const noChefe = async (feitas) => {
+      if (feitas) { B.ouviu = B.entrou = true; B.feitas = feitas; }
+      vai(D.ponto[0] + 1.6, D.ponto[1] + 0.6, -1.9);
+      await anda(1);
+      confere(B.chefe, 'o Corisco está no ponto');
+      B.comChefe();
+      await anda(0.3);
+      confere(B.cena, 'a conversa com o chefe abre');
+      await pula('Tô dentro');
+      await espera(2300);
+      await anda(1);
+      confere(B.missao, 'a missão começou');
+    };
+    const passo = () => (B.missao ? B.missao.i : -1);
+    const ate = async (f, s, que) => { const h = () => !B.missao || f(); await anda(s, h); const ok = !!B.missao && f(); confere(ok, que, [passo(), document.querySelector('.missao b').textContent, B.recado]); if (!B.missao) throw new Error(`acabou: ${B.recado} ${!!C.preso} ${!!C.cena} ${C.nivel} ${B.feitas} ` + document.querySelector('.toast, .hud-toast')?.textContent); return ok; };
+    /** Leva o carro de uma vez até perto do lugar e anda o resto. */
+    const leva = async (x, z, f = 9) => {
+      const v = g.garage.driving;
+      const q = C.m.rotas.perto(x, z), pt = { x: q.x, z: q.z };
+      g.city.prime(pt.x, pt.z); g.physics.step();
+      v.place(g.player.position.clone().set(pt.x, g.cityData.pisoEm(pt.x, pt.z) + 0.3, pt.z), 0);
+      v.speed = 0; g.cam.snap();
+      await anda(0.6);
+    };
+    const some = async () => { C.nivel = 0; C.policia.limpa(); await anda(0.2); };
+    const entraNoCarro = async () => {
+      confere(passo() === 0, 'primeiro passo: entrar no carro', passo());
+      const v = B.carro; confere(v && Math.abs(v.position.y - g.cityData.pisoEm(v.position.x, v.position.z)) < 0.6, 'o carro está no acostamento');
+      v.entra();
+      await ate(() => passo() === 1, 9, 'entrou no carro');
+      await ate(() => passo() === 2, 14, 'a turma entrou no carro');
+      confere(B.turma.every((q) => q.noCarro && q.q.raiz.parent === v.group), 'cada um no seu banco');
+      return v;
+    };
+    const mira = (x, y, z) => { const c = g.traffic.camera.position; g.cam.yaw = Math.atan2(c.x - x, c.z - z); g.cam.pitch = Math.atan2(y - c.y, Math.hypot(x - c.x, z - c.z)); };
+    g.clock.minutes = Math.floor(g.clock.minutes / 1440) * 1440 + 10 * 60;
+    C.relogio = g.clock.minutes;
+    if (quer('vizinho')) {
+      vai(0, 27, -1.5);
+      await anda(1.2);
+      confere(B.viz, 'o vizinho está na calçada');
+      confere(B.viz && B.viz.q.longe(g.player.position) < 6 && B.viz.q.y > -1 && B.viz.q.y < 1, 'perto de casa, no chão', B.viz && B.viz.q.pos);
+      confere(document.querySelector('.toast, .hud-toast').textContent.includes('Cadim'), 'ele chama');
+      vai(B.viz.q.x + 1.3, B.viz.q.z, -1.5);
+      await anda(0.4);
+      confere(g.ix.current && g.ix.current.name === 'Cadim', 'dá para conversar', g.ix.current && g.ix.current.name);
+      B.comVizinho();
+      await anda(0.5);
+      confere(B.cena && document.body.classList.contains('no-jogo'), 'abre em tela de conversa');
+      await pula('Com quem');
+      confere(B.ouviu && g.bigMap.mark && Math.hypot(g.bigMap.mark.x - D.ponto[0], g.bigMap.mark.z - D.ponto[1]) < 2, 'marcou o chefe no mapa', g.bigMap.mark);
+      await anda(0.5);
+      confere(!g.player.anchor && g.player.root.visible !== undefined && !document.body.classList.contains('no-jogo'), 'e o jogo volta');
+      // recusa a missão: entra para o Bonde, mas nada começa
+      vai(D.ponto[0] + 1.6, D.ponto[1] + 0.6, -1.9);
+      await anda(1.5);
+      B.comChefe();
+      await anda(0.3);
+      await pula('Agora não');
+      confere(B.entrou && !B.missao && B.cargo === 'Novato', 'entrou como Novato sem missão', [B.entrou, !!B.missao, B.cargo]);
+      await anda(2);
+      r.morro = B.morro.size;
+      confere(B.morro.size >= 2, 'a turma está no ponto', B.morro.size);
+      // salvar e voltar
+      B.feitas = 2; B.respeito = 25;
+      const d = JSON.parse(JSON.stringify(C.guarda()));
+      B.feitas = 0; B.entrou = false;
+      C.volta(d);
+      confere(B.feitas === 2 && B.entrou && B.respeito === 25 && B.cargo === 'Piloto', 'salva o cargo e as missões', B.guarda());
+      delete d.bonde; delete d.lojas;
+      C.volta(d);
+      confere(!B.entrou && !B.feitas, 'jogo antigo abre sem facção');
+    }
+    if (quer('fuga')) {
+      await noChefe(0);
+      const v = await entraNoCarro();
+      await leva(566, -110);
+      confere(await ate(() => passo() === 3, 3, 'chegou no mercadinho'), 'parou na porta', [v.position.x, v.position.z]);
+      await ate(() => B.turma.every((q) => q.como === 'some'), 9, 'os dois entraram na loja');
+      confere(passo() === 3, 'espera');
+      await ate(() => passo() === 4, 30, 'voltaram e entraram no carro');
+      confere(C.nivel >= 2, 'a polícia vem atrás', C.nivel);
+      await leva(...D.volta);
+      confere(passo() === 4 && B.missao, 'com polícia atrás não vale');
+      await some();
+      await leva(...D.volta);
+      await anda(1);
+      confere(!B.missao && B.feitas === 1 && A.tem.has('pistola') && B.cargo === 'Piloto', 'missão cumprida: pistola e cargo', [passo(), B.feitas, [...A.tem.keys()], B.recado, v.position]);
+      confere(C.lendo, 'mostra o que ganhou');
+      await fecha();
+      confere(A.leu, 'e explica como se atira');
+      await anda(4);
+      confere(!B.turma.length, 'a turma foi embora', B.turma.length);
+    }
+    if (quer('falha')) {
+      await noChefe(0);
+      const v = await entraNoCarro();
+      await leva(566, -110);
+      await ate(() => passo() === 3, 3, 'chegou');
+      await anda(6);
+      await leva(700, -110);
+      await anda(1);
+      confere(!B.missao && !B.feitas, 'largar a turma faz a missão falhar');
+      confere(!B.turma.length && !g.minimap.rota && !document.body.classList.contains('em-missao'), 'e limpa tudo da tela');
+      if (g.player.anchor) g.player.standUp();
+      await noChefe(0);
+      confere(B.missao.i === 0 && [...C.roubados.keys()].length <= 3, 'dá para tentar de novo');
+      C.nivel = 2; C.prende();
+      await anda(0.6);
+      confere(!B.missao, 'ser preso faz falhar');
+      void v;
+    }
+    if (quer('assalto')) {
+      A.ganha('pistola', 24); A.leu = true;
+      await noChefe(1);
+      const v = await entraNoCarro();
+      const s = C.m.servicos.find((q) => q.id === 104);
+      await leva(s.portas[0].x + 1.5, s.portas[0].z - 6);
+      await ate(() => passo() === 3, 3, 'chegou na loja');
+      v.sai();
+      await ate(() => !g.player.anchor, 4, 'desceu');
+      I.poe(s, s.portas[0]);
+      await ate(() => passo() === 4, 2, 'entrou');
+      confere(I.dentro.s.id === 104, 'na loja certa');
+      await anda(0.5);
+      confere(B.turma[0].q.raiz.visible && Math.abs(B.turma[0].q.raiz.position.y - I.dentro.origem.y) < 0.3, 'o Piaba está lá dentro');
+      confere(A.saca('pistola'), 'dá para sacar na loja', A.naoDa);
+      await ate(() => passo() === 5, 2, 'sacou');
+      const dono = I.dentro.pessoas.find((q) => q.o.jeito === 'atende');
+      const p = I.dentro.em(dono.o.pos.x - I.dentro.origem.x, 0, 0);
+      g.player.teleport(p.clone().set(dono.o.pos.x, I.dentro.origem.y + 1, dono.o.pos.z + 2.6));
+      await anda(0.4);
+      const antes = g.wallet.cents;
+      await anda(10, () => { mira(dono.o.pos.x, dono.o.pos.y + 1.2, dono.o.pos.z); return passo() === 6; });
+      confere(passo() === 6 && g.wallet.cents >= antes + 4000 && C.loja.alarme >= 2, 'encheu a sacola', [passo(), g.wallet.cents - antes, C.loja.fase, C.loja.enche]);
+      confere(dono.manda, 'o dono está rendido');
+      const pts = B.missao.r.etapas[6];
+      for (let k = 0; k < 3; k++) { const q = pts.alvo(); if (!q) { confere(false, 'sem lugar da mercadoria', k); break; } g.player.teleport(p.clone().set(q.x, I.dentro.origem.y + 1, q.z)); await anda(1.8); }
+      await ate(() => passo() === 7, 1, 'pegou as três');
+      I.volta();
+      await ate(() => passo() === 8, 2, 'saiu da loja');
+      confere(C.nivel >= 2, 'a polícia vem', C.nivel);
+      await ate(() => B.turma[0].noCarro, 14, 'o Piaba correu para o carro');
+      v.entra();
+      await anda(3);
+      await some();
+      await leva(...D.volta);
+      await anda(1);
+      confere(B.feitas === 2 && A.tem.has('mini'), 'cumpriu: ganhou a Mini Urutu', [passo(), B.feitas, B.recado]);
+      await fecha();
+      // no mesmo dia, a mesma loja não tem mais nada
+      if (g.player.anchor) g.player.standUp();
+      I.poe(s, s.portas[0]);
+      await anda(0.3);
+      A.saca('pistola');
+      g.player.teleport(p.clone().set(dono.o.pos.x, I.dentro.origem.y + 1, dono.o.pos.z + 2.6));
+      await anda(1);
+      confere(C.loja.fase === 'foi' && !C.loja.alarme, 'no mesmo dia o caixa está vazio', C.loja.fase);
+      I.volta();
+      await anda(0.3);
+    }
+    if (quer('loja')) {
+      // assalto por conta própria, em vários tipos de loja
+      A.ganha('pistola', 24);
+      const vistos = new Set();
+      for (const s of C.m.servicos) {
+        if (vistos.has(s.tipo) || !s.portas.length || !['bodega', 'farmacia', 'loterica', 'eletronicos', 'calcados', 'roupas', 'salao', 'variedades', 'padaria', 'acougue', 'material', 'papelaria', 'sorveteria', 'lanhouse', 'locadora'].includes(s.tipo)) continue;
+        vistos.add(s.tipo);
+        some();
+        vai(s.portas[0].x + Math.cos(s.portas[0].ang), s.portas[0].z + Math.sin(s.portas[0].ang));
+        I.poe(s, s.portas[0]);
+        await anda(0.2);
+        const dono = I.dentro.pessoas.find((q) => q.o.jeito === 'atende');
+        confere(dono && A.saca('pistola'), `${s.tipo}: dá para sacar`, [A.naoDa, !!dono]);
+        if (!dono) continue;
+        const o = I.dentro, eu = g.player.position;
+        // o lugar livre mais perto do balcão
+        const l = B.cantos(o, 40).sort((a, b) => a.distanceTo(dono.o.pos) - b.distanceTo(dono.o.pos))[0];
+        g.player.teleport(eu.clone().set(l.x, o.origem.y + 1, l.z));
+        const antes = g.wallet.cents;
+        await anda(9, () => { mira(dono.o.pos.x, dono.o.pos.y + 1.2, dono.o.pos.z); return C.loja.fase === 'foi'; });
+        confere(C.loja.fase === 'foi' && g.wallet.cents > antes, `${s.tipo}: assaltou`, [C.loja.fase, C.loja.enche, l.distanceTo(dono.o.pos)]);
+        r[s.tipo] = (g.wallet.cents - antes) / 100;
+        I.volta();
+        await anda(0.2);
+        confere(C.nivel >= 2, `${s.tipo}: saiu com a polícia atrás`, C.nivel);
+      }
+      // onde não pode
+      const h = C.m.servicos.find((q) => q.tipo === 'hospital');
+      await some();
+      I.poe(h, h.portas[0]);
+      await anda(0.2);
+      confere(!A.saca('pistola'), 'no hospital continua proibido');
+    }
+    const atiraEm = async (q, s = 0.5) => { await anda(s, () => { mira(q.x, q.y + 1.1, q.z); }); };
+    if (quer('trilho')) {
+      A.ganha('pistola', 60); A.ganha('mini', 200); A.leu = true;
+      await noChefe(2);
+      vai(1524, 262, 1.5);
+      await ate(() => passo() === 1, 3, 'encontrou a turma');
+      confere(B.turma.filter((q) => q.lado === 'bonde').length >= 2, 'a turma está lá');
+      A.saca('mini');
+      await ate(() => passo() === 2, 2, 'começou');
+      const vida = A.vida;
+      let levou = 0;
+      const t0 = [...B.turma];
+      await anda(5);
+      vai(1546, 262, 1.5);
+      await anda(7);
+      levou = 100 - vida.agora;
+      confere(t0.some((q) => q.lado === 'trilho' && q.arma), 'eles estão armados');
+      r.levou = Math.round(levou);
+      r.feridos = B.turma.filter((q) => q.vida < 60 || q.caiu).length;
+      confere(!C.nivel, 'na briga ninguém chama a polícia', C.nivel);
+      for (let k = 0; k < 90 && passo() === 2; k++) {
+        vida.enche();
+        const q = B.turma.find((w) => w.lado === 'trilho' && !w.caiu);
+        if (q) q.leva(40, g.player.position, true);
+        await anda(0.4);
+      }
+      confere(passo() === 3 && C.nivel >= 1, 'venceu, e agora vem a polícia', [passo(), C.nivel]);
+      await some();
+      vai(...D.volta);
+      await anda(0.6);
+      confere(B.feitas === 3 && A.tem.has('sub') && B.cargo === 'Soldado', 'cumpriu: MP e cargo de Soldado', [passo(), B.feitas, B.cargo, B.recado]);
+      await fecha();
+      // de volta à praça, sem missão: aviso e depois tiro
+      vai(1560, 262, 1.5);
+      await anda(2);
+      confere(B.praca.size >= 3 && B.raiva > 0, 'a turma rival está na praça e avisa', [B.praca.size, B.raiva, !!B.missao, C.lendo, !!C.preso, !!C.cena, !!B.cena, g.player.position, g.traffic.camera.position]);
+      await anda(5);
+      confere([...B.praca.values()].some((q) => q.como === 'luta' && q.arma), 'e depois atira');
+    }
+    if (quer('resiste')) {
+      A.ganha('pistola', 60); A.ganha('sub', 200); A.leu = true;
+      await noChefe(3);
+      vai(129.2, -508.2, 1);
+      A.saca('sub');
+      await ate(() => passo() === 1, 2, 'em posição');
+      await ate(() => passo() === 2, 9, 'a polícia chega');
+      confere(C.nivel === 4 && P.operacao, 'quatro estrelas');
+      let maior = 0, desceu = 0, t = 0;
+      for (let k = 0; k < 400 && passo() === 2; k++) {
+        A.vida.enche();
+        maior = Math.max(maior, P.viaturas.length);
+        await anda(0.5);
+        t += 0.5;
+        if (P.oficiais.length) desceu++;
+        const o = P.oficiais.find((q) => !q.volta);
+        if (o && k % 4 === 0) A.noPolicial(o, 60, g.player.position);
+        if (C.cena || C.preso) break;
+      }
+      r.tempo = t; r.viaturas = maior;
+      confere(passo() === 3 && desceu > 3, 'segurou o morro', [passo(), desceu, t, C.preso, !!C.cena]);
+      confere(!C.nivel && !P.operacao, 'a polícia recua', C.nivel);
+      vai(D.ponto[0] + 2, D.ponto[1]);
+      await anda(0.6);
+      confere(B.feitas === 4 && A.tem.has('fuzil'), 'cumpriu: AK Mandacaru', [B.feitas, B.recado]);
+      await fecha();
+    }
+    if (quer('alvo')) {
+      A.leu = true;
+      await noChefe(4);
+      confere(A.tem.has('precisao'), 'levou o rifle');
+      vai(572, -609.5, 1.4);
+      await ate(() => passo() === 1, 2, 'chegou na ladeira');
+      A.saca('precisao');
+      await anda(0.8);
+      tecla('KeyX', false);
+      g.renderer.domElement.dispatchEvent(new MouseEvent('mousedown', { button: 2, bubbles: true }));
+      A.mirouNoToque = true;
+      await ate(() => passo() === 2, 3, 'olhou pela luneta');
+      const d = B.turma.find((q) => q.nome === 'Doutor Haroldo');
+      confere(d && Math.abs(d.q.y - g.cityData.pisoEm(d.q.x, d.q.z)) < 0.5, 'o alvo está na calçada', d && d.q.pos);
+      confere(d && d.q.raiz.userData.sempre && d.q.raiz.visible, 'e aparece mesmo de longe');
+      r.longe = d && Math.round(d.q.longe(g.player.position));
+      await anda(3);
+      confere(!d.caiu && passo() === 2, 'espera');
+      // um tiro de verdade, pela luneta, com ele parado
+      await anda(10, () => { mira(d.q.x, d.q.y + 1.15, d.q.z); return Math.hypot(d.q.a.vu, d.q.a.vw) < 0.05; });
+      await anda(0.15, () => { mira(d.q.x, d.q.y + 1.15, d.q.z); });
+      mira(d.q.x, d.q.y + 1.15, d.q.z);
+      A.dispara('precisao');
+      await anda(0.3);
+      confere(d.caiu, 'acertou de longe', [d.vida, d.q.pos, g.player.position]);
+      confere(passo() === 3 && C.nivel >= 3, 'e a cidade vai atrás', [passo(), C.nivel]);
+      A.mirouNoToque = false;
+      await some();
+      vai(...D.volta);
+      await anda(0.6);
+      confere(B.feitas === 5 && A.tem.has('precisao') && !B.proxima, 'cumpriu: ficou com o rifle', [B.feitas, B.recado]);
+      await fecha();
+      B.comChefe();
+      confere(!B.cena, 'sem missão nova por enquanto');
+      // errar: ele foge, e o rifle volta
+      A.devolve('precisao'); B.feitas = 4;
+      await noChefe(4);
+      vai(572, -609.5, 1.4);
+      await anda(0.5);
+      A.saca('precisao'); A.mirouNoToque = true;
+      await ate(() => passo() === 2, 3, 'de novo na luneta');
+      g.cam.pitch = 0.6;
+      await anda(0.2);
+      A.dispara('precisao');
+      await anda(12);
+      confere(!B.missao && !A.tem.has('precisao'), 'errou: ele escapa e o rifle volta', [passo(), [...A.tem.keys()]]);
+      A.mirouNoToque = false;
+    }
+    return r;
   },
 };
 

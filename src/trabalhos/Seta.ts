@@ -65,9 +65,11 @@ export class Seta {
     this.seta.userData.y = alvo.y + alto;
   }
 
-  update(dt: number, camera: THREE.Camera): void {
+  /** `perto`: a que distância ela tem o tamanho normal; mais longe que isso, cresce para não sumir. */
+  update(dt: number, camera: THREE.Camera, perto = 0): void {
     const { alvo } = this;
     if (!alvo) return;
+    this.seta.scale.setScalar(perto ? Math.max(1, camera.position.distanceTo(alvo) / perto) : 1);
     this.t += dt;
     this.seta.position.y = this.seta.userData.y + Math.abs(Math.sin(this.t * 3.4)) * 0.22;
     this.seta.rotation.y = this.t * 1.6;

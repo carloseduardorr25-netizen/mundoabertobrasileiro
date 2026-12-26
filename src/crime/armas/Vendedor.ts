@@ -5,7 +5,7 @@ import { Pessoa, freguesLook } from '../../world/comercio/gente';
 import { conversa } from '../../world/comercio/util';
 import type { Opcao } from '../../ui/Escolha';
 import type { Arsenal, Corpo } from './Arsenal';
-import { ARMA, BOCA, ORDEM, PEDE, type NomeArma } from './dados';
+import { ARMA, BOCA, ORDEM, type NomeArma } from './dados';
 import { ArmaFeita } from './modelos';
 import { PERFIL } from './Tela';
 
@@ -137,7 +137,7 @@ export class Vendedor {
       'Quem corre atirando não acerta nada. Para, respira e mira.',
       'Os homem não sobe aqui no morro pra ouvir tiro de treino, não. Lá embaixo é outra história.',
       'Escola, igreja, hospital: ali ninguém puxa arma. É regra do morro.',
-      'Acerta mais umas latinha que eu te mostro coisa melhor.',
+      'Arma nova quem libera é o Corisco. Ele tá logo ali.',
     ]);
     const bal = b.clone().setY(b.y + 1.1);
     ctx.ix.add({ name: NOME, pos: bal, radius: 2.1, actions: () => (p.aqui && a.c.livre() && !a.c.nivel && !ctx.player.anchor ? [{ label: 'Ver as armas', run: () => this.abre() }, { label: 'Conversar', run: papo }] : p.aqui && a.c.nivel ? [{ label: 'Conversar', run: () => ctx.hud.toast('Catraca: "Com polícia na tua cola? Some daqui, tá doido?"', 3.5) }] : []) });
@@ -146,11 +146,7 @@ export class Vendedor {
   // ------------------------------------------------------------ vender
 
   private falta(n: NomeArma): string {
-    const p = PEDE[n];
-    if (!p) return '';
-    if (!this.a.tem.has(p.antes)) return `Primeiro compre a ${ARMA[p.antes].nome}`;
-    const f = p.acertos - this.a.acertos;
-    return f > 0 ? `Acerte mais ${f} ${f > 1 ? 'alvos' : 'alvo'} (as latinhas valem)` : '';
+    return this.a.c.bonde.falta(n);
   }
 
   abre(): void {
@@ -184,11 +180,11 @@ export class Vendedor {
         },
       });
     }
-    ctx.escolha.open('CATRACA', `"O que tu precisa? É tudo de confiança." Alvos acertados: ${a.acertos}. No bolso: ${brl(ctx.wallet.cents)}.`, l);
+    ctx.escolha.open('CATRACA', `"O que tu precisa? Arma boa tu ganha com o Corisco; munição é comigo." No bolso: ${brl(ctx.wallet.cents)}.`, l);
   }
 
   /** A primeira arma: como tudo funciona, antes do treino. */
-  private ensina(): void {
+  ensina(): void {
     const { a } = this;
     const cel = a.c.m.celular;
     a.leu = true;
@@ -231,7 +227,7 @@ export class Vendedor {
     if (!this.a.treinou) {
       this.a.treinou = true;
       this.a.ganha('pistola', 24);
-      hud.toast('Catraca: "Olha só, leva jeito! Toma 24 tiros por minha conta. Quer coisa melhor? Continua acertando."', 7);
+      hud.toast('Catraca: "Olha só, leva jeito! Toma 24 tiros por minha conta. Quer arma melhor? Fala com o Corisco."', 7);
     } else hud.toast('Todas no chão! O Catraca já põe outras.', 2.5);
   }
 
@@ -241,7 +237,7 @@ export class Vendedor {
     const perto = longe < 85 && !this.a.c.m.interiores.dentro;
     if (this.grupo.visible !== perto) this.grupo.visible = perto;
     if (!perto) return;
-    for (const w of this.mostra) w.raiz.visible = longe < 22;
+    for (const w of this.mostra) w.raiz.visible = longe < (this.a.c.m.celular ? 9 : 22) && !this.a.c.policia.operacao;
     if (this.volta > 0 && (this.volta -= dt) <= 0) {
       this.caiu = 0;
       for (const q of this.latas) {

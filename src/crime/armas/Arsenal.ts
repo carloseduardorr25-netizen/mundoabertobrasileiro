@@ -58,6 +58,8 @@ export class Arsenal {
   mirando = false;
   /** Vendo pela luneta: o corpo não é desenhado. */
   luneta = false;
+  /** Quanto a luneta aproxima além do normal (a missão do tiro de longe). */
+  aumento = 1;
   /** Tremida da câmera (explosão perto). */
   tremor = 0;
   readonly vida: Vida;
@@ -67,6 +69,9 @@ export class Arsenal {
   readonly vendedor: Vendedor;
   /** Outros alvos (as latinhas do treino). */
   readonly extras: Corpo[] = [];
+  /** Quem mais pode ser acertado (gente das facções), e quem quer saber que um policial caiu. */
+  outros: (() => Corpo[]) | null = null;
+  aoCair: (() => void) | null = null;
   /** Há quanto tempo atirou (s). */
   desdeOTiro = 99;
   private a: ArmaFeita | null = null;
@@ -130,10 +135,11 @@ export class Arsenal {
     const { ctx, m } = this.c;
     const { player } = ctx;
     if (this.c.preso || this.c.filmando || this.vida.caiu) return ' ';
-    if (m.interiores.dentro) return 'Aqui dentro não dá pra sacar arma. Ela continua com você.';
+    if (m.interiores.dentro && !this.c.loja.deixa(m.interiores.dentro)) return 'Aqui dentro não dá pra sacar arma. Ela continua com você.';
     if (m.ocupado() || ocupado()) return 'Trabalhando, a arma fica guardada.';
     if (player.anchor || player.flying) return ' ';
     if (player.carregando) return 'Com as mãos ocupadas não dá.';
+    if (m.interiores.dentro) return '';
     const s = this.sensivel();
     return s ? `Perto d${/^(Escola|Igreja|Delegacia|Capela)/.test(s) ? 'a' : 'e'} ${s} não se puxa arma. Ela continua com você.` : '';
   }
@@ -299,8 +305,8 @@ export class Arsenal {
   private lente(dt: number, zoom: number): void {
     const { camera } = this.c.m;
     if (this.c.filmando) return;
-    const alvo = this.fov / (this.luneta || zoom < 3 ? zoom : 1.4);
-    this.cam.sens = this.luneta ? 0.28 : zoom > 1.1 ? 0.62 : 1;
+    const alvo = this.fov / (this.luneta ? zoom * this.aumento : zoom < 3 ? zoom : 1.4);
+    this.cam.sens = this.luneta ? 0.28 / this.aumento : zoom > 1.1 ? 0.62 : 1;
     if (Math.abs(camera.fov - alvo) < 0.02) return;
     if (zoom === 1 && !this.mexeu) return;
     this.mexeu = zoom !== 1;
@@ -465,7 +471,7 @@ export class Arsenal {
   /** Todo mundo que pode ser acertado agora. (Quem está de farda da escola nunca é alvo.) */
   private corpos(): Corpo[] {
     const { c } = this;
-    const l: Corpo[] = [...this.extras];
+    const l: Corpo[] = [...this.extras, ...(this.outros?.() ?? [])];
     const { policia, roubo, m } = c;
     for (const o of policia.oficiais) l.push({ x: o.q.x, y: o.q.y, z: o.q.z, alto: 1.78, raio: 0.29, leva: (n, de) => this.noPolicial(o, n, de) });
     for (const e of this.gente.lista) if (e.como !== 'caido') l.push({ x: e.q.x, y: e.q.y, z: e.q.z, alto: 1.76, raio: 0.29, leva: (n, de) => {
@@ -490,11 +496,12 @@ export class Arsenal {
     }
     return l;
   }
-  private noPolicial(o: Crime['policia']['oficiais'][number], n: number, de: THREE.Vector3): void {
+  /** `aliado`: quem atirou foi alguém do lado de quem joga. */
+  noPolicial(o: Crime['policia']['oficiais'][number], n: number, de: THREE.Vector3, aliado = false): void {
     const { c } = this;
     o.vida -= n;
-    this.acertos++;
-    c.sobe(Math.max(3, c.nivel), o.q.pos);
+    if (!aliado) this.acertos++;
+    if (!aliado) c.sobe(Math.max(3, c.nivel), o.q.pos);
     if (o.vida > 0) {
       o.q.a.faz('leva');
       o.tonto = 0.55;
@@ -502,6 +509,8 @@ export class Arsenal {
     }
     const q = c.policia.perde(o);
     this.gente.recebe(q, 'foge').cai(de);
+    this.aoCair?.();
+    if (aliado) return;
     c.fama(-3);
     c.sobe(Math.min(5, c.nivel + 1), q.pos);
   }
@@ -531,6 +540,7 @@ export class Arsenal {
     this.desdeOTiro = 0;
     const { c } = this;
     c.policia.ouviu = 10;
+    if (c.m.interiores.dentro) return c.loja.ouviuTiro();
     if (Math.hypot(p.x - BOCA.x, p.z - BOCA.z) < 26 && !c.nivel) return;
     if (performance.now() - this.avisou < 3500) return;
     this.avisou = performance.now();
@@ -551,7 +561,7 @@ export class Arsenal {
     const alvo = acerta ? meio : meio.clone().add(V((Math.random() - 0.5) * 2, (Math.random() - 0.3) * 1.4, (Math.random() - 0.5) * 2));
     const d = alvo.clone().sub(boca).normalize();
     q.posse.coice = 1;
-    audio.tiro('pistola', boca);
+    audio.tiro(q.nome as 'pistola', boca);
     this.efeitos.clarao(boca, d, 1);
     const P = b.physics;
     const h = P.world.castRayAndGetNormal(new P.R.Ray(boca, d), 60, true, P.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, player.collider, undefined, (c) => c.isEnabled() && (!carro || !c.parent() || c.parent()!.isFixed()));
@@ -567,6 +577,31 @@ export class Arsenal {
     this.efeitos.risco(boca, fim);
     if (h) this.efeitos.bate(fim, V(h.normal.x, h.normal.y, h.normal.z), false, true);
     audio.arma('zune', meio);
+  }
+
+  /** Alguém atira em outra pessoa que não é quem joga. */
+  atiraNo(q: NaMao, alvo: Corpo, dano: number, chance: number): void {
+    const { audio, b } = this.c.ctx;
+    const boca = q.boca;
+    const meio = V(alvo.x, alvo.y + alvo.alto * 0.66, alvo.z);
+    const longe = boca.distanceTo(meio);
+    const acerta = Math.random() < chance * clamp(1.25 - longe / 40, 0.2, 1);
+    const mira = acerta ? meio : meio.clone().add(V((Math.random() - 0.5) * 2, (Math.random() - 0.3) * 1.4, (Math.random() - 0.5) * 2));
+    const d = mira.clone().sub(boca).normalize();
+    q.posse.coice = 1;
+    audio.tiro(q.nome as 'pistola', boca);
+    this.efeitos.clarao(boca, d, 1);
+    const P = b.physics;
+    const h = P.world.castRayAndGetNormal(new P.R.Ray(boca, d), 60, true, P.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, undefined, (c) => c.isEnabled() && (!c.parent() || c.parent()!.isFixed()));
+    const ate = h ? h.timeOfImpact : 60;
+    if (acerta && ate > longe - 0.6) {
+      this.efeitos.risco(boca, meio);
+      this.efeitos.gotas(meio, d);
+      return alvo.leva(dano, boca, meio);
+    }
+    const fim = boca.clone().addScaledVector(d, ate);
+    this.efeitos.risco(boca, fim);
+    if (h) this.efeitos.bate(fim, V(h.normal.x, h.normal.y, h.normal.z), false, true);
   }
 
   /** Quem joga perde vida. */
@@ -715,8 +750,9 @@ export class Arsenal {
   // ------------------------------------------------------------ assalto
 
   /** Com a arma na mão, quem está do lado pode ser assaltado. */
-  podeAssaltar(): boolean {
-    return this.sacada && this.atual !== null && ARMA[this.atual].jeito !== 'joga' && !this.naoDa;
+  podeAssaltar(p?: { visual: number }): boolean {
+    // (aluno da escola, não)
+    return !(p && VISUAIS[p.visual].quem === 'escola') && this.sacada && this.atual !== null && ARMA[this.atual].jeito !== 'joga' && !this.naoDa;
   }
   assalta(p: { visual: number; x: number; z: number; rumo: number }): void {
     const { c } = this;
@@ -749,6 +785,13 @@ export class Arsenal {
     }
     if (this.atual && !this.tem.has(this.atual)) this.atual = ORDEM.find((q) => this.tem.has(q)) ?? null;
     return tinha;
+  }
+  /** Uma arma que era só emprestada volta para o dono. */
+  devolve(n: NomeArma): void {
+    if (!this.tem.has(n)) return;
+    if (this.sacada && this.atual === n) this.larga();
+    this.tem.delete(n);
+    if (this.atual === n) this.atual = ORDEM.find((q) => this.tem.has(q)) ?? null;
   }
   /** Tira tudo o que está no ar e no chão. */
   limpa(): void {

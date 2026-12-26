@@ -135,6 +135,8 @@ void main() {
     }
     this.furos.count = 0;
     cena.add(this.malha);
+    // (dentro de uma loja o tiro também aparece)
+    for (const m of [this.malha, this.furos, this.caps, this.riscos]) m.userData.dentro = true;
   }
 
   private grao(q: Partial<Omit<Grao, 'cor'>> & { p: THREE.Vector3; cor: string }): void {
