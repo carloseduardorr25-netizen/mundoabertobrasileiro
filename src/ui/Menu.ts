@@ -43,6 +43,7 @@ const TECLAS: [string, string][] = [
   ['M', 'mapa da cidade'],
   ['V', 'voar e pousar (Espaço sobe, Shift desce)'],
   ['No veículo', 'W e S andam, A e D viram, Espaço freia, E sai, R buzina'],
+  ['Segurar G', 'dar grau na Magrela e na Titânia 150'],
   ['Segurar T', 'o tempo corre'],
   ['Esc', 'pausa'],
 ];

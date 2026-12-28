@@ -137,6 +137,7 @@ body.touch { touch-action: none; -webkit-user-select: none; user-select: none; -
 .tbtn-a1 span, .tbtn-a2 span { max-width: 92%; overflow-wrap: anywhere; }
 .tbtn-a1 .ic:not(:only-child), .tbtn-a2 .ic:not(:only-child) { width: 24px; height: 24px; }
 .tbtn-down { right: max(18px, env(safe-area-inset-right)); bottom: calc(max(20px, env(safe-area-inset-bottom)) + 80px); width: 68px; height: 68px; }
+.tbtn-grau { right: calc(max(18px, env(safe-area-inset-right)) + 84px); bottom: calc(max(20px, env(safe-area-inset-bottom)) + 102px); width: 76px; height: 76px; font-size: 13px; }
 body.flying .tbtn-a2 { display: none; }
 /* menu, sacola, mira e voar: pequenos, com a área do dedo maior que o desenho */
 .tbtn.mini { width: 40px; height: 40px; background: rgba(12,14,16,.36); }

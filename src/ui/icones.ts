@@ -9,6 +9,7 @@ const RISCOS = {
   pular: '<path d="M6 12.5l6-6 6 6M6 18.5l6-6 6 6"/>',
   subir: '<path d="M12 20V5M6 11l6-6 6 6"/>',
   descer: '<path d="M12 4v15M6 13l6 6 6-6"/>',
+  grau: '<circle cx="6" cy="17.5" r="3.6"/><circle cx="15.5" cy="6.5" r="3.6"/><path d="M6 17.5l3.2-7.2 6.3-3.8M9.2 10.3l3.6 3.6L6 17.5M13 3l3 .6"/>',
   freio: '<circle cx="12" cy="12" r="6"/><path d="M10.5 15.2V8.8h2a1.9 1.9 0 0 1 0 3.8h-2M4.2 5.5a10 10 0 0 0 0 13M19.8 5.5a10 10 0 0 1 0 13"/>',
   porta: '<path d="M6.5 21V3.5h11V21M3.5 21h17M14 12v.8"/>',
   cadeado: '<path d="M6 11h12v9.5H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>',

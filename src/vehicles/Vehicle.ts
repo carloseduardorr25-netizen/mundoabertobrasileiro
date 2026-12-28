@@ -6,6 +6,7 @@ import { FESTA_BPM, type EngineSound, type LoopSound, type SomDeSirene } from '.
 import { GRUPO_FINO } from '../core/Physics';
 import type { Action, Interactable } from '../interaction/Interaction';
 import type { Player, PoseAnchor } from '../player/Player';
+import type { Apoio } from '../player/CharacterModel';
 import { groundHeight, terrainAt, type TerrainInfo } from '../world/Terrain';
 import { LUZ } from '../world/city/luz';
 import type { LuzesDosVeiculos } from './luzes';
@@ -39,6 +40,17 @@ export const RESERVA = 0.12;
 /** Motor gasto: a partir daqui ele puxa menos, e daqui solta fumaça e falha (em 1, para). */
 export const FRACO = 0.4;
 export const FUMACA = 0.65;
+/**
+ * Quem dá grau: ponto de equilíbrio e de queda (rad), eixo de trás (altura e z), quanto o corpo sobe e
+ * recua, e o tronco e a cabeça lá em cima.
+ */
+const GRAU: Partial<Record<string, { ponto: number; cai: number; eixo: [number, number]; corpo: [number, number]; tronco: number; cabeca: number }>> = {
+  bicicleta: { ponto: 0.8, cai: 1.2, eixo: [0.335, -0.515], corpo: [0.1, -0.16], tronco: 0.42, cabeca: 0.3 },
+  titania150: { ponto: 0.9, cai: 1.3, eixo: [0.308, -0.655], corpo: [0.02, -0.1], tronco: 0.38, cabeca: 0.3 },
+};
+/** Já explicou o equilíbrio nesta vez que abriu o jogo. */
+let avisouDoGrau = false;
+
 /** O máximo que se empurra um carro ou uma moto (m/s). */
 const EMPURRANDO = 1.7;
 
@@ -82,6 +94,16 @@ export class Vehicle {
   /** Inclinação de lado (rad, positivo = lado esquerdo mais alto); quem tem duas rodas se equilibra. */
   protected roll = 0;
   protected grounded = true;
+  /** Dando grau: quanto a frente está levantada (rad), a rapidez disso e, nas cenas, o ângulo a manter. */
+  grau = 0;
+  grauFixo: number | null = null;
+  private vGrau = 0;
+  /** Assento de quem está montado: no grau o corpo vai para trás (e, na bicicleta, fica em pé no pedal). */
+  private assento = new THREE.Vector3();
+  /** Caiu do grau: segundos que ainda fica no chão e quanto o veículo está deitado. */
+  private caido = 0;
+  private deitado = 0;
+  private quemCaiu: PoseAnchor | null = null;
   protected pedal = 0;
   /** Quanto as rodas já rodaram (rad). */
   protected roda = 0;
@@ -379,6 +401,7 @@ export class Vehicle {
   /** Põe o veículo parado num lugar (reboque, testes). */
   place(pos: THREE.Vector3, heading: number, dobra = 0): void {
     this.heading = heading;
+    this.grau = this.vGrau = 0;
     this.steer = 0;
     // já inclinado como o chão do lugar (parado ele não faz a conta de novo)
     const g = this.groundAt(pos.x, pos.z, pos.y);
@@ -721,13 +744,15 @@ export class Vehicle {
 
   protected senta(): void {
     const ctx = this.ctx;
+    this.caido = this.deitado = 0;
+    this.assento.copy(this.spec.seat);
     this.anchor = {
       kind: 'sit',
       pos: this.seatWorld,
       yaw: this.heading,
       exit: this.position,
       locked: true,
-      veiculo: { corpo: this.group, assento: this.spec.seat, apoio: () => this.feito.apoio(this.spec.seat) },
+      veiculo: { corpo: this.group, assento: this.assento, apoio: () => this.apoioDoPiloto() },
       cena: () => this.cena ?? this.empurrao,
       onExit: () => {
         this.cena = this.acabou = this.empurrao = null;
@@ -773,6 +798,63 @@ export class Vehicle {
     return -this.steer * Math.min(1, Math.abs(this.speed) / 4) * 0.45;
   }
 
+  /** Este sabe dar grau? */
+  get empina(): boolean {
+    return !!GRAU[this.modeloId] && !this.cena && !this.empurrao;
+  }
+
+  /** Levanta a frente enquanto o botão está apertado; solto, ela desce; passou do ponto, cai. */
+  private passaGrau(dt: number, quer: boolean, freia: boolean): void {
+    const g = GRAU[this.modeloId];
+    if (!g) return;
+    if (this.grauFixo !== null) {
+      this.vGrau = (this.grauFixo - this.grau) * 2.6;
+      this.grau = Math.max(0, this.grau + this.vGrau * dt);
+      return;
+    }
+    const pode = quer && this.driven && this.grounded && this.speed > (this.grau > 0.05 ? 1.6 : 3);
+    if (!pode && this.grau <= 0) return;
+    if (pode && this.grau <= 0 && !avisouDoGrau) {
+      avisouDoGrau = true;
+      this.ctx.hud.toast('Vá apertando e soltando para ficar no equilíbrio. Se segurar demais, cai!', 5);
+    }
+    // o peso puxa a frente para baixo, cada vez menos perto do ponto de equilíbrio
+    const peso = 3 * Math.max(0.4, 1 - this.grau / g.ponto);
+    this.vGrau += ((pode ? 5 : 0) - peso - (freia ? 7 : 0) - this.vGrau * (this.vGrau > 0 ? 5 : 2)) * dt;
+    this.grau += this.vGrau * dt;
+    if (this.grau <= 0) {
+      if (this.vGrau < -0.7) {
+        this.shakeT = 0.25;
+        this.ctx.audio.oneShot('bump', this.position);
+      }
+      this.grau = this.vGrau = 0;
+    } else if (this.grau > g.cai) this.caiDoGrau();
+  }
+
+  /** Passou do ponto: a pessoa vai de costas para o chão e o veículo deita. */
+  private caiDoGrau(): void {
+    const { ctx } = this;
+    this.grau = this.vGrau = this.speed = 0;
+    this.vel.set(0, 0, 0);
+    ctx.audio.oneShot('bump', this.position);
+    this.estraga(0.01, 0.05);
+    const atras = this.position.addScaledVector(this.forward(), -1.5);
+    this.levanta(atras, this.heading);
+    this.quemCaiu = { kind: 'lie', pos: atras, yaw: this.heading, exit: atras.clone() };
+    ctx.player.takePose(this.quemCaiu);
+    this.caido = 1.8;
+    ctx.hud.toast(this.kind === 'bike' ? 'Passou do ponto! Caiu da bicicleta.' : 'Passou do ponto! Caiu da moto.', 3);
+  }
+
+  /** Pés, mãos e tronco de quem está montado. */
+  private apoioDoPiloto(): Apoio {
+    const a = this.feito.apoio(this.assento);
+    const g = GRAU[this.modeloId];
+    if (!g || this.grau <= 0) return a;
+    const k = Math.min(1, this.grau / g.ponto);
+    return { ...a, tronco: a.tronco + (g.tronco - a.tronco) * k, cabeca: g.cabeca * k };
+  }
+
   protected updateSeat(): void {
     const p = this.position;
     const s = this.spec.seat;
@@ -799,6 +881,7 @@ export class Vehicle {
     this.terrain = terrainAt(pos.x, pos.z);
     const t = this.terrain;
     this.bumpCool = Math.max(0, this.bumpCool - dt);
+    let empina = false;
 
     let throttle = 0;
     let steerIn = 0;
@@ -809,12 +892,16 @@ export class Vehicle {
       throttle = mv.y;
       steerIn = mv.x;
       hand = input.isDown('Space');
+      empina = input.isDown('KeyG') && !empurrao;
       // sem gasolina o motor não puxa: só dá para frear (ou alguém empurra)
       if (this.parou && !empurrao && !this.pedala) throttle = throttle > 0 ? (this.speed < -0.2 ? throttle : 0) : this.speed > 0.2 ? throttle : 0;
     }
-    const idle = !this.driven && Math.abs(this.speed) < 0.01 && this.grounded && this.vel.lengthSq() < 1e-4;
+    const idle = !this.driven && this.grau === 0 && Math.abs(this.speed) < 0.01 && this.grounded && this.vel.lengthSq() < 1e-4;
     if (idle) return;
 
+    this.passaGrau(dt, empina, hand || throttle < -0.05);
+    // com a roda da frente no ar, quase não vira
+    steerIn *= 1 - 0.6 * Math.min(1, this.grau * 2);
     // velocidade ao longo da frente
     // a moto sofre na areia e no calçamento como a bicicleta, mas não cansa
     const top = empurrao ? EMPURRANDO : sp.max * (this.kind === 'car' ? t.car : t.bike) * (this.pedala ? strength : 1) * (this.kind === 'bike' && this.parou ? 0.4 : this.vigor);
@@ -1108,10 +1195,32 @@ export class Vehicle {
     this.poeDesenho(dt, now, jig);
     this.passaCena(dt);
     this.empurrao?.passa(dt);
+    if (this.caido > 0 && (this.caido -= dt) <= 0) {
+      const { player } = this.ctx;
+      if (this.quemCaiu && player.anchor === this.quemCaiu) player.standUp();
+      this.quemCaiu = null;
+    }
+    this.deitado += ((this.caido > 0 ? 1 : 0) - this.deitado) * Math.min(1, dt * (this.caido > 0 ? 9 : 4));
     const { cena, tampas } = this;
     // no pezinho a moto fica tombada; subindo nela, ela levanta junto com a pessoa
     const parked = twoWheels(this.kind) ? (cena ? cena.apoiado : !this.driven && Math.abs(this.speed) < 0.1 ? 1 : 0) : 0;
     this.giraDesenho(rough, now, parked);
+    const g = GRAU[this.modeloId];
+    if (g) {
+      if (this.deitado > 0.002) this.group.rotation.z -= this.deitado * 1.25;
+      if (this.grau > 0) {
+        // gira em volta do eixo de trás: a roda de trás não sai do chão
+        const { group } = this;
+        const eixo = new THREE.Vector3(0, g.eixo[0], g.eixo[1]);
+        group.position.add(eixo.clone().applyQuaternion(group.quaternion));
+        group.rotation.x -= this.grau;
+        group.position.sub(eixo.applyQuaternion(group.quaternion));
+      }
+      const k = Math.min(1, this.grau / g.ponto);
+      this.assento.copy(this.spec.seat);
+      this.assento.y += g.corpo[0] * k;
+      this.assento.z += g.corpo[1] * k;
+    }
     // as tampas mexem com a cena ou sozinhas; andando, elas batem e fecham
     for (const [nome, q] of Object.entries(tampas)) {
       if (this.driven && Math.abs(this.speed) > 1.2) q.alvo = 0;
@@ -1167,7 +1276,7 @@ export class Vehicle {
     const g = (Math.abs(this.speed) / this.spec.max) * 4;
     // motor ruim falha
     if (this.dano > FUMACA && Math.sin(performance.now() / 90) + Math.sin(performance.now() / 37) > 1.1) return 0;
-    return g < 0.05 ? 0 : Math.min(1, 0.2 + 0.8 * (g >= 3.999 ? 1 : g - Math.floor(g)));
+    return g < 0.05 ? 0 : Math.min(1, 0.2 + 0.8 * (g >= 3.999 ? 1 : g - Math.floor(g)) + this.grau * 0.35);
   }
 
   /** Virado como está, ele entra em alguma coisa? */

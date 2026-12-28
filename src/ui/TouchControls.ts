@@ -43,7 +43,8 @@ export class TouchControls {
       <button class="tbtn mini tbtn-bag"></button>
       <button class="tbtn mini tbtn-mira" aria-pressed="false"></button>
       <button class="tbtn mini tbtn-fly"></button>
-      <button class="tbtn tbtn-down hidden"></button>`;
+      <button class="tbtn tbtn-down hidden"></button>
+      <button class="tbtn tbtn-grau hidden"></button>`;
     document.body.appendChild(root);
     this.stick = root.querySelector('.stick')!;
     this.knob = root.querySelector('.stick-knob')!;
@@ -65,6 +66,8 @@ export class TouchControls {
     poe('.tbtn-mira', 'mira', 'Mira');
     poe('.tbtn-fly', 'voar', 'Voar');
     poe('.tbtn-down', 'descer', 'Descer');
+    this.poe(root.querySelector('.tbtn-grau')!, 'grau', 'Grau', true);
+    this.button(root.querySelector('.tbtn-grau')!, 'KeyG');
     this.button(root.querySelector('.tbtn-mira')!, 'KeyQ');
     this.button(root.querySelector('.tbtn-jump')!, 'Space');
     this.button(this.action1, 'KeyE');
@@ -112,7 +115,7 @@ export class TouchControls {
    * No veículo o botão de pular vira freio de mão; voando, vira subir e aparece o de descer.
    * `fly`: 'nao', 'voando', 'pousando' ou 'helicoptero' (sobe e desce com os mesmos dois botões).
    */
-  setMode(driving: boolean, fly: 'nao' | 'voando' | 'pousando' | 'helicoptero'): void {
+  setMode(driving: boolean, fly: 'nao' | 'voando' | 'pousando' | 'helicoptero', grau = false): void {
     const flying = fly === 'voando';
     const heli = fly === 'helicoptero';
     const set = (sel: string, icone: Icone, nome: string) => this.poe(document.querySelector(sel)!, icone, nome);
@@ -123,6 +126,7 @@ export class TouchControls {
     if (flying) set('.tbtn-fly', 'pousar', 'Pousar');
     else set('.tbtn-fly', 'voar', 'Voar');
     document.querySelector('.tbtn-fly')!.classList.toggle('hidden', driving);
+    document.querySelector('.tbtn-grau')!.classList.toggle('hidden', !grau);
     document.querySelector('.tbtn-down')!.classList.toggle('hidden', !flying && !heli);
     document.body.classList.toggle('flying', fly !== 'nao');
   }

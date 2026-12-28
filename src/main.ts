@@ -930,7 +930,7 @@ async function start(): Promise<void> {
     cam.maxDistance = noAr ? 30 : Math.max(9, cam.minDistance + (bus ? 6 : 3));
     cam.minPitch = noAr ? -1.45 : -1.2;
     cam.nasAlturas = alt > 25;
-    touchUi?.setMode(!!drv, player.flying ? (player.landing ? 'pousando' : 'voando') : drv?.kind === 'heli' ? 'helicoptero' : 'nao');
+    touchUi?.setMode(!!drv, player.flying ? (player.landing ? 'pousando' : 'voando') : drv?.kind === 'heli' ? 'helicoptero' : 'nao', !!drv?.empina);
     // a mira só vale andando a pé (sentado, dirigindo, voando ou com um painel aberto o ponto some)
     mirando = miraLigada && !drv && !player.flying && !player.anchor && !anyPanel() && !parado;
     const daArma = crime!.arsenal.distancia;

@@ -87,6 +87,8 @@ export interface Apoio {
   lado?: number;
   /** Quanto a ponta de cada pé está para baixo (rad); sem isso, o pé longe do assento se estica sozinho. */
   pontas?: [number, number];
+  /** Quanto a cabeça se abaixa a mais (rad): no grau, para olhar a rua. */
+  cabeca?: number;
 }
 
 /** Ponta do pé de quem está sentado: esticada quando o apoio está longe (`y` a partir do assento). */
@@ -465,7 +467,7 @@ export class CharacterModel {
     this.solta();
     const lado = a.lado ?? 0;
     this.spine.rotation.set(a.tronco, 0, lado);
-    this.head.rotation.set(-a.tronco * 0.8, 0, -lado * 0.6);
+    this.head.rotation.set(-a.tronco * 0.8 + (a.cabeca ?? 0), 0, -lado * 0.6);
     // o quadril, visto do assento (os ossos `R` ficam do lado de x positivo)
     const q = J.quadril - SENTADO;
     ([[this.legR, this.kneeR, this.footR], [this.legL, this.kneeL, this.footL]] as const).forEach(([c, k, p], i) => {

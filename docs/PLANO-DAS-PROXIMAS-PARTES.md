@@ -111,6 +111,10 @@ Os bicos pequenos que sobrarem usam o sistema do emprego mais parecido.
 - Funilaria e Pintura Arco-Íris, na Rua da Oficina: 24 cores, a cor aparece no veículo antes de pagar, cena do pintor, e a cor fica salva. Pintar também tira os riscos. Táxi, viatura, ambulância, bombeiros e escolar não se pintam.
 - Barcos, helicóptero e bicicleta comum não estragam por enquanto.
 
+**Feito, esperando aprovação: dar grau.**
+- Só na Magrela da casa e na Titânia 150. Segurar o botão Grau (ou G) acima de uns 11 km/h levanta a frente; soltar ou frear baixa; segurar demais derruba.
+- Falta: pôr nas outras bicicletas e motos (tabela `GRAU` em `src/vehicles/Vehicle.ts`). A polícia ainda não liga para o grau: fica para a polícia de trânsito.
+
 ### Parte 15. História
 - Gira em torno da guerra da facção **A contra a B**. O protagonista entra na A.
 - Personagens: quem apresenta ele à facção, quem passa a primeira missão, os vilões, os das outras missões e, talvez, uma história de **amor e crime**.
