@@ -287,13 +287,15 @@ async function internet(browser) {
   confere('internet falhou uma vez e respondeu depois', (await page.evaluate(() => window.__game.wallet.cents)) === 123456);
   await ctx.close();
 
-  // demora mais que a espera: o jogo abre novo, e quando o de lá chega, continua dele
+  // demora mais que a espera: o jogo abre novo, e quando o de lá chega, quem joga escolhe qual fica
   ctx = await naInternet(browser, nuvem, { demora: 45000 });
   page = await abre(ctx);
   const antes = await page.evaluate(() => window.__game.wallet.cents);
   await page.waitForTimeout(500);
   confere('internet lenta: abre sem ela e não grava por cima', antes === 3750 && nuvem.doc.n === n, `n ${n} -> ${nuvem.doc.n}`);
-  await page.waitForFunction(() => window.__game.wallet.cents === 123456, null, { timeout: 70000 }).catch(() => {});
+  await page.waitForFunction(() => window.__game.escolha.isOpen, null, { timeout: 70000 }).catch(() => {});
+  confere('internet lenta: quando chega, pergunta antes de trocar', (await page.evaluate(() => window.__game.wallet.cents)) === antes);
+  await page.evaluate(() => document.querySelector('.escolha .opcao button')?.click());
   confere('internet lenta: quando chega, continua do jogo salvo', (await page.evaluate(() => window.__game.wallet.cents)) === 123456, await page.evaluate(() => document.getElementById('hud-toast').textContent));
   await ctx.close();
 

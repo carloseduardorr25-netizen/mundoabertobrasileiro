@@ -62,6 +62,13 @@ export class GameClock {
     return (START.weekday + this.day) % 7;
   }
 
+  /** Minutos da meia-noite de um dia de 2004 (do primeiro dia do jogo em diante). */
+  static minutosDe(dia: number, mes: number): number {
+    let d = Math.min(dia, MONTH_DAYS[mes - 1]) - START.day;
+    for (let m = START.month; m < mes; m++) d += MONTH_DAYS[m - 1];
+    return Math.max(0, d) * 1440;
+  }
+
   /** Dia e mês do calendário. */
   date(dayOffset = 0): { day: number; month: number } {
     let day = START.day + this.day + dayOffset;

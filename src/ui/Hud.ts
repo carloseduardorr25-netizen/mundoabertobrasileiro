@@ -146,11 +146,31 @@ export class Hud {
   }
 
   /** Mensagem rápida no alto da tela. `seconds`: quanto tempo fica. */
+  private avisoAte = 0;
+  private avisoLongo = false;
+  /** Recados compridos que outro aviso tapou: voltam depois dele, pelo tempo que faltava. */
+  private tapados: { text: string; seconds: number }[] = [];
+
   toast(text: string, seconds = 3.2): void {
+    const t = performance.now();
+    const falta = (this.avisoAte - t) / 1000;
+    const antes = this.el.toast.textContent ?? '';
+    if (this.avisoLongo && falta > 1.2 && antes !== text) {
+      this.tapados.push({ text: antes, seconds: Math.max(2.5, falta) });
+      if (this.tapados.length > 3) this.tapados.shift();
+    }
+    this.tapados = this.tapados.filter((q) => q.text !== text);
+    this.avisoAte = t + seconds * 1000;
+    this.avisoLongo = seconds >= 4;
     this.el.toast.textContent = text;
     this.el.toast.classList.add('show');
     clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => this.el.toast.classList.remove('show'), seconds * 1000);
+    this.toastTimer = window.setTimeout(() => {
+      this.avisoAte = 0;
+      const volta = this.tapados.shift();
+      if (volta) this.toast(volta.text, volta.seconds);
+      else this.el.toast.classList.remove('show');
+    }, seconds * 1000);
   }
 
   private workKey = '';

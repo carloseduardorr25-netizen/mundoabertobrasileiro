@@ -16,6 +16,7 @@ export interface Opcao {
 export class Escolha {
   isOpen = false;
   private root: HTMLElement;
+  private desiste: (() => void) | undefined;
 
   constructor() {
     this.root = document.createElement('div');
@@ -29,6 +30,7 @@ export class Escolha {
 
   open(titulo: string, recado: string, opcoes: Opcao[], desiste?: () => void): void {
     this.isOpen = true;
+    this.desiste = desiste;
     this.root.innerHTML = `
       <div class="panel-box">
         <div class="panel-head"><div class="panel-title"></div><button class="panel-close" aria-label="Fechar">✕</button></div>
@@ -72,8 +74,15 @@ export class Escolha {
       linha.append(nome, b);
       lista.append(linha);
     }
-    for (const q of ['.panel-close', '.leave']) this.root.querySelector(q)!.addEventListener('click', () => (this.close(), desiste?.()));
+    for (const q of ['.panel-close', '.leave']) this.root.querySelector(q)!.addEventListener('click', () => this.larga());
     this.root.classList.remove('hidden');
+  }
+
+  /** Fecha sem escolher nada (Voltar, ✕ ou Esc). */
+  larga(): void {
+    if (!this.isOpen) return;
+    this.close();
+    this.desiste?.();
   }
 
   close(): void {

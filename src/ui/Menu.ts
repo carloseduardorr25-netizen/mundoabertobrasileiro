@@ -28,6 +28,8 @@ export interface AcoesDoMenu {
   medidor(): boolean;
   /** Liga ou desliga o ponto do meio da tela; devolve como ficou. */
   mira(): boolean;
+  /** Abre o painel do modo desenvolvedor (pede a senha se ainda não foi ativado). */
+  dev(): void;
 }
 
 const TECLAS: [string, string][] = [
@@ -41,10 +43,8 @@ const TECLAS: [string, string][] = [
   ['Rodinha', 'chegar perto e afastar'],
   ['I', 'sacola'],
   ['M', 'mapa da cidade'],
-  ['V', 'voar e pousar (Espaço sobe, Shift desce)'],
   ['No veículo', 'W e S andam, A e D viram, Espaço freia, E sai, R buzina'],
   ['Segurar G', 'dar grau na Magrela e na Titânia 150'],
-  ['Segurar T', 'o tempo corre'],
   ['Esc', 'pausa'],
 ];
 
@@ -68,7 +68,7 @@ export class Menu {
             <p>Você acabou de ficar desempregado, e o aluguel de <b>R$ 150</b> vence em <b>7 dias</b>.</p>
             <p>Na avenida tem a <b>bodega do Seu Zé</b> e a <b>Padaria Pão Quente</b>: peça emprego à Dona Fátima. Sua
               <b>bicicleta</b> está na calçada; a <b>cinquentinha</b> e o <b>Fusquete</b> do primo Joca, na rua.</p>
-            <p>Para conhecer a cidade, ${touch ? 'toque no <b>minimapa</b> e use o <b>botão das asas</b> para voar' : 'aperte <b>M</b> para o mapa e <b>V</b> para voar'}.</p>
+            <p>Para conhecer a cidade, ${touch ? 'toque no <b>minimapa</b>' : 'aperte <b>M</b> para abrir o mapa'}.</p>
           </div>
           <div class="ov-resumo"></div>
           <button class="ov-ir"></button>
@@ -81,6 +81,7 @@ export class Menu {
           <div class="ov-opcoes">
             <button class="ov-mira"></button>
             <button class="ov-medidor"></button>
+            <button class="ov-dev">Desenvolvedor</button>
             <button class="ov-novo">Começar de novo</button>
           </div>
           <p class="ov-nota">${touch ? 'Toque no minimapa para abrir o mapa. ' : ''}O jogo salva sozinho.</p>
@@ -105,6 +106,7 @@ export class Menu {
       this.acoes.comecaDeNovo();
     });
     botao('medidor', () => this.poe('medidor', this.acoes.medidor()));
+    botao('dev', () => this.acoes.dev());
     botao('mira', () => this.poe('mira', this.acoes.mira()));
   }
 

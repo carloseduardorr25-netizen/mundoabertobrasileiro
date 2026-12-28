@@ -121,6 +121,16 @@ export class Household {
     this.bill = d.conta ? { kwh: num(c.kwh, 0, 0), amount: inteiro(c.amount, 0, 0), due: inteiro(c.due, 0, 0), issued: inteiro(c.issued, 0, 0) } : null;
   }
 
+  /** A data pulou no modo desenvolvedor: os vencimentos pulam junto, e faltam os mesmos dias. */
+  pula(dias: number): void {
+    this.rentDue = Math.max(0, this.rentDue + dias);
+    this.nextReading = Math.max(1, this.nextReading + dias);
+    if (this.bill) {
+      this.bill.due = Math.max(0, this.bill.due + dias);
+      this.bill.issued = Math.max(0, this.bill.issued + dias);
+    }
+  }
+
   rentLateDays(clock: GameClock): number {
     return Math.max(0, clock.day - this.rentDue);
   }
@@ -162,7 +172,9 @@ export class Household {
   payRent(wallet: Wallet, clock: GameClock): string {
     const owed = this.rentOwed(clock);
     if (!wallet.pay(owed)) return `Dona Socorro: "Ô meu filho, é ${brl(owed)}. Tu só tem ${brl(wallet.cents)}."`;
-    this.rentDue += contas.aluguel.cicloDias;
+    // (quem pagou com mais de um mês de atraso não pode ficar devendo de novo no mesmo dia)
+    do this.rentDue += contas.aluguel.cicloDias;
+    while (this.rentDue <= clock.day);
     this.rentPaidCount++;
     const wasEvicted = this.evicted;
     this.evicted = false;

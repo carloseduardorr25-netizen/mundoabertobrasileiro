@@ -96,6 +96,33 @@ body.parado .hud, body.parado .touch-ui, body.parado .minimap { visibility: hidd
 .ov-teclas dd { margin: 0; }
 .ov-teclas + .ov-opcoes { padding-top: 14px; border-top: 1px solid rgba(255,255,255,.25); }
 
+/* modo desenvolvedor */
+.dev-fundo { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 10px; background: rgba(8,12,14,.6);
+  color: #fff; font-family: var(--letra); font-size: 17px; }
+.dev-fundo.hidden, .dev-chip.hidden, .dev-leitura.hidden { display: none; }
+.dev-caixa { width: min(620px, 100%); max-height: 100%; overflow-y: auto; padding: 12px 18px 16px; border-radius: 14px; background: rgba(12,14,16,.95); box-sizing: border-box; }
+.dev-caixa header { display: flex; justify-content: space-between; align-items: center; font-size: 21px; color: #ffd21f; }
+.dev-caixa h3 { margin: 10px 0 6px; font-size: 17px; }
+.dev-caixa p { margin: 6px 0; }
+.dev-linha { display: flex; flex-wrap: wrap; gap: 8px; }
+.dev-caixa button, .dev-caixa select, .dev-caixa input { min-height: 44px; padding: 6px 14px; border: 0; border-radius: 10px; background: rgba(255,255,255,.14); color: #fff;
+  font: inherit; font-weight: 700; box-sizing: border-box; }
+.dev-caixa option, .dev-caixa optgroup { background: #1b1f22; color: #fff; }
+.dev-caixa input { width: 100%; font-weight: 500; }
+.dev-caixa button { cursor: pointer; }
+.dev-caixa button:focus-visible, .dev-caixa select:focus-visible, .dev-caixa input:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
+.dev-caixa .on, .dev-caixa .dev-sim, .dev-caixa .dev-ir, .dev-caixa .dev-poe { background: #ffd21f; color: #1d1a0c; }
+.dev-caixa .dev-x { min-width: 44px; padding: 0; }
+.dev-caixa .dev-fim { margin-top: 14px; background: #a32a1c; }
+.dev-caixa .dev-nota { font-size: 14px; opacity: .75; }
+.dev-caixa .dev-erro { min-height: 22px; color: #ff9d8f; font-weight: 700; }
+.dev-chip { position: fixed; z-index: 45; left: calc(var(--borda-e) + 196px); top: 62px; min-width: 44px; height: 32px; border: 0; border-radius: 16px;
+  background: rgba(12,14,16,.62); color: #ffd21f; font: 700 14px var(--letra); cursor: pointer; }
+.dev-leitura { position: fixed; z-index: 45; left: 50%; bottom: 8px; transform: translateX(-50%); max-width: 46vw; padding: 5px 12px; border: 0; border-radius: 10px;
+  background: rgba(12,14,16,.8); color: #ffe11a; font: 500 14px var(--letra); cursor: pointer; }
+body.parado .dev-chip, body.parado .dev-leitura { display: none; }
+body:not(.dev) .tbtn-fly, body:not(.dev) .bm-fly { display: none; }
+
 .loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #ffd21f;
   font-size: 22px; font-weight: bold; background: #10261a; }
 

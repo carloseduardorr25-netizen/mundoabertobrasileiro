@@ -227,9 +227,15 @@ function sleepLabel(ctx: PropCtx): string {
   return isNight(ctx.clock) ? `Dormir até as ${ctx.wakeHour?.() ?? 6}h` : 'Cochilar 2 horas';
 }
 
+/** Até quando um toque a mais em "Dormir" não vale (ele pularia mais um dia). */
+let descansouAte = 0;
+
 function sleep(ctx: PropCtx): void {
+  if (performance.now() < descansouAte) return;
+  descansouAte = performance.now() + 8000;
   const night = isNight(ctx.clock);
   ctx.hud.fade('Zzz...', () => {
+    descansouAte = performance.now() + 1500;
     if (night) ctx.clock.advanceTo(ctx.wakeHour?.() ?? 6);
     else ctx.clock.advance(120);
     ctx.hud.toast(

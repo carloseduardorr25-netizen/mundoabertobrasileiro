@@ -53,6 +53,9 @@ import { LICEU } from './world/servicos/Planta';
 import { Escolha } from './ui/Escolha';
 import { fabrica, nivelaFeitos, type NomeFeito } from './vehicles/oficina';
 import { reflexoDoCeu } from './vehicles/oficina/pintura';
+import { Colisoes } from './world/Colisoes';
+import { Dev } from './ui/Dev';
+import { criaDeTeste, tiraDeTeste } from './vehicles/teste';
 import { groundHeight, terrainAt, setCity } from './world/Terrain';
 import { CityData } from './world/city/CityData';
 import { City } from './world/city/City';
@@ -235,7 +238,8 @@ async function start(): Promise<void> {
   const fita = new Locacao();
   salvo.parte('locadora', fita, { importante: true });
   let crime: Crime | undefined;
-  const anyPanel = () => panel.isOpen || bag.isOpen || escolha.isOpen || bigMap.isOpen || !!crime?.lendo;
+  let dev: Dev | undefined;
+  const anyPanel = () => panel.isOpen || bag.isOpen || escolha.isOpen || bigMap.isOpen || !!dev?.isOpen || !!crime?.lendo;
   const ctx = {
     wallet,
     panel,
@@ -579,6 +583,61 @@ async function start(): Promise<void> {
     if (player.anchor) player.standUp();
     if (player.startFlying()) hud.toast(flyHelp, 6);
   };
+  // ---------- modo desenvolvedor ----------
+  const colisoes = new Colisoes(physics, scene);
+  /** Põe um veículo de teste no lugar livre mais perto (barco, na água); sem modelo, só tira o que havia. */
+  const trazVeiculo = (modelo: string | null): string | void => {
+    if (garage.driving || onibus.carona || escolar.dentro) return 'Saia do veículo primeiro.';
+    if (!modelo) return tiraDeTeste(garage);
+    if (interiores.dentro || player.flying) return player.flying ? 'Pouse primeiro.' : 'Vá para a rua primeiro.';
+    const m = MODELOS[modelo as keyof typeof MODELOS];
+    const [hx, hy, hz] = m.spec.half;
+    const eu = player.position;
+    for (let r = hx + 1.6; r < (m.kind === 'barco' ? 90 : 45); r += 1.5)
+      for (let i = 0; i < 16; i++) {
+        const a = player.facing + ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 8;
+        const [x, z] = [eu.x + Math.sin(a) * r, eu.z + Math.cos(a) * r];
+        const agua = cityData.waterLevelAt(x, z);
+        const funda = deepWater(x, z);
+        if (cityData.outside(x, z, 8) || (m.kind === 'barco' ? !funda : funda)) continue;
+        const via = cityData.viaAt(x, z, 1);
+        // (os maiores que uma moto, na rua, que é onde cabem)
+        if (hx > 0.6 && m.kind === 'car' && !via && r < 38) continue;
+        const y = m.kind === 'barco' ? agua! : groundHeight(x, z);
+        for (const rumo of [player.facing, player.facing + Math.PI / 2, player.facing + Math.PI / 4, player.facing - Math.PI / 4]) {
+          const giro = { x: 0, y: Math.sin(rumo / 2), z: 0, w: Math.cos(rumo / 2) };
+          if (physics.world.intersectionWithShape({ x, y: y + hy + 0.45, z }, giro, new physics.R.Cuboid(hx + 0.25, hy, hz + 0.25))) continue;
+          criaDeTeste(ctx, garage, modelo as keyof typeof MODELOS, new THREE.Vector3(x, y, z), rumo);
+          return;
+        }
+      }
+    return m.kind === 'barco' ? 'Chegue perto da água para trazer um barco.' : 'Não achei lugar livre aqui perto. Tente numa rua mais larga.';
+  };
+  dev = new Dev({
+    clock,
+    viaja: (min) => {
+      if (job.onDuty || mercado.trabalhando || entregas.trabalhando || cozinha.trabalhando || oficios.trabalhando) return 'Termine o turno antes de mudar a data.';
+      if (crime!.preso || crime!.filmando || escola.escolhendo) return 'Agora não dá para mudar a data.';
+      const dia = clock.day;
+      clock.minutes = min;
+      household.pula(clock.day - dia);
+      // (o corpo não passa fome pelos dias pulados)
+      lastNeedMin = min;
+    },
+    voa: () => toggleFly(),
+    voando: () => player.flying,
+    colisoes: (sim) => colisoes.liga(sim),
+    veiculos: Object.entries(MODELOS).map(([id, m]) => [id, m.nome, { bike: 'Bicicletas', moto: 'Motos', car: 'Carros e caminhões', barco: 'Barcos', heli: 'Helicóptero' }[m.kind]] as [string, string, string]),
+    veiculo: (modelo) => trazVeiculo(modelo),
+    lugar: () => {
+      const p = garage.driving?.position ?? player.position;
+      const f = colisoes.frente;
+      return `${lugarDe(p.x, p.z)} · x ${p.x.toFixed(1)} y ${p.y.toFixed(1)} z ${p.z.toFixed(1)}${f ? ` · à frente: ${f.o}, a ${f.distancia.toFixed(1)} m` : ''}`;
+    },
+    aviso: (t) => hud.toast(t, 5),
+    mudou: () => undefined,
+  });
+
   // "Voar até aqui" no mapa: aparece voando lá em cima do ponto
   bigMap.onFlyTo = (x, z) => {
     bigMap.close();
@@ -620,6 +679,7 @@ async function start(): Promise<void> {
     return sim;
   };
   salvo.parte('mira', { guarda: () => ({ ligada: miraLigada }), volta: (d) => ligaMira(d.ligada === true) });
+  salvo.parte('dev', { guarda: () => dev!.guarda(), volta: (d) => dev!.liga(d.ligado === true) });
   salvo.parte('medidor', { guarda: () => ({ ligado: medidor.ligado }), volta: (d) => medidor.liga(d.ligado === true) });
   salvo.parte('roubados', crime.carros, { lugar: true });
   salvo.parte('veiculos', garage, { lugar: true });
@@ -641,7 +701,9 @@ async function start(): Promise<void> {
         if (player.flying) player.endFlight();
         player.standUp();
         const salvoEm = new THREE.Vector3(num(d.x, NaN), num(d.y, NaN), num(d.z, NaN));
-        const valido = Number.isFinite(salvoEm.x + salvoEm.y + salvoEm.z) && !cityData.outside(salvoEm.x, salvoEm.z, 2);
+        // (voo só no modo desenvolvedor: sem ele, quem salvou no ar volta para casa)
+        const noAr = d.voando === true && dev!.ligado;
+        const valido = (d.voando !== true || noAr) && Number.isFinite(salvoEm.x + salvoEm.y + salvoEm.z) && !cityData.outside(salvoEm.x, salvoEm.z, 2);
         const v = valido ? garage.list.find((q) => q.id === d.veiculo) : undefined;
         // o chão e as paredes em volta precisam existir para conferir se o lugar está livre
         const chega = (p: THREE.Vector3) => {
@@ -654,14 +716,14 @@ async function start(): Promise<void> {
           const pe = q.clone().setY(q.y - FOOT_OFFSET);
           return pe.y > groundHeight(pe.x, pe.z) - 0.4 && !deepWater(pe.x, pe.z) && player.fits(pe);
         };
-        if (valido && !v && d.voando !== true && !cabe(onde)) {
+        if (valido && !v && !noAr && !cabe(onde)) {
           // encostado num móvel que mudou de medida: basta dar um passo para o lado
           const perto = [0.12, 0.25, 0.4, 0.55].flatMap((r) => Array.from({ length: 12 }, (_, i) => salvoEm.clone().add(new THREE.Vector3(Math.sin((i * Math.PI) / 6) * r, 0, Math.cos((i * Math.PI) / 6) * r))));
           onde = perto.find(cabe) ?? abrigo();
           chega(onde);
         }
         player.facing = num(d.olha, Math.PI);
-        if (valido && d.voando === true) player.startFlying();
+        if (valido && noAr) player.startFlying();
         player.teleport(onde);
         if (v) v.enter();
         const [giro, altura] = lista(d.camera);
@@ -759,11 +821,13 @@ async function start(): Promise<void> {
     },
     comecaDeNovo: () => {
       const antes = opcoes();
+      const eraDev = dev!.ligado;
       cofre.onChegou = (j) => salvo.depoisDe(j.n); // (o jogo antigo não volta mais)
       bigMap.clearMark();
       salvo.recomeca();
       medidor.liga(antes.medidor);
       ligaMira(antes.mira);
+      dev!.liga(eraDev);
       assenta();
       started = true;
       salva(true);
@@ -774,6 +838,11 @@ async function start(): Promise<void> {
       return medidor.ligado;
     },
     mira: () => ligaMira(!miraLigada),
+    dev: () => {
+      if (!started && !salvo.carregado) started = true;
+      menu.confirma();
+      dev!.abre();
+    },
   });
   let pausouEm = 0;
   const pausa = (): void => {
@@ -792,6 +861,15 @@ async function start(): Promise<void> {
     else pausa();
   });
   window.addEventListener('pagehide', () => salva(true));
+  // o celular tomou a placa de vídeo (outro aplicativo): pausa e, quando ela volta, o desenho é refeito
+  renderer.domElement.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    pausa();
+  });
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    renderer.shadowMap.needsUpdate = true;
+    hud.toast('A imagem voltou. O jogo ficou pausado enquanto isso.', 4);
+  });
   /** Numa tela em que se escolhe com o mouse solto (tinta, caixa do supermercado). */
   const escolhendo = () => oficinas.escolhendo || mercado.escolhendo || entregas.escolhendo || cozinha.escolhendo || oficios.escolhendo || escola.escolhendo || crime!.escolhendo;
   let wasLocked = false;
@@ -809,6 +887,19 @@ async function start(): Promise<void> {
   // a internet demorou e o jogo abriu sem ela: se lá tem um jogo mais novo, continua dele
   cofre.onChegou = (j) => {
     if (j.n <= salvo.carregado) return;
+    // já está jogando: quem joga decide (trocar no meio da partida perderia o que fez)
+    if (started) {
+      if (parado || anyPanel() || escolhendo() || crime!.filmando) {
+        setTimeout(() => cofre.onChegou?.(j), 1500);
+        return;
+      }
+      const fica = () => salvo.depoisDe(j.n);
+      escolha.open('Jogo salvo na internet', 'Achei um jogo mais novo, guardado na internet. O que você quer fazer?', [
+        { nome: 'Usar o da internet', detalhe: 'Larga a partida de agora e continua daquele ponto.', botao: 'Usar', faz: () => continuaDe(j) },
+        { nome: 'Ficar neste', detalhe: 'Continua a partida de agora e guarda por cima.', botao: 'Ficar', faz: fica },
+      ], fica);
+      return;
+    }
     continuaDe(j);
     if (parado) menu.abre(resumo(), opcoes());
     hud.toast('Achei o seu jogo salvo e continuei dele.', 5);
@@ -854,7 +945,37 @@ async function start(): Promise<void> {
   let naSombra = false;
   let rodando = 0;
 
+  // um erro num quadro não para o jogo: fica anotado (uma vez cada) e o próximo quadro segue
+  const errosVistos = new Set<string>();
+  function falhou(onde: string, erro: unknown): void {
+    const chave = `${onde}: ${erro instanceof Error ? erro.message : String(erro)}`;
+    if (errosVistos.has(chave) || errosVistos.size > 50) return;
+    errosVistos.add(chave);
+    console.error(`Erro em ${onde}`, erro);
+    setTimeout(() => {
+      throw erro;
+    });
+  }
+  /** Roda uma parte do jogo; se ela falhar, as outras continuam. */
+  function tenta(onde: string, fn: () => void): void {
+    try {
+      fn();
+    } catch (erro) {
+      falhou(onde, erro);
+    }
+  }
   function frame(now: number): void {
+    requestAnimationFrame(frame);
+    try {
+      passo(now);
+    } catch (erro) {
+      falhou('quadro', erro);
+      input.endFrame();
+      tenta('desenho', () => renderer.render(scene, camera));
+    }
+  }
+
+  function passo(now: number): void {
     const passou = (now - last) / 1000;
     last = now;
     const real = Math.min(0.1, passou);
@@ -885,7 +1006,8 @@ async function start(): Promise<void> {
         hud.toast(!miraLigada ? 'Mira desligada.' : touch ? 'Mira ligada: ponha o ponto no que quer usar e toque.' : 'Mira ligada: ponha o ponto no que quer usar e clique (ou E).', 3.5);
       }
       if (input.justPressed('KeyI')) openBag();
-      if (input.justPressed('KeyV')) toggleFly();
+      if (dev!.ligado && input.justPressed('KeyV')) toggleFly();
+      if (dev!.ligado && input.justPressed('F2')) dev!.abre();
       if (input.justPressed('KeyM')) openMap();
       if (wasPanel && !touch && !anyPanel()) input.lockPointer(renderer.domElement);
     } else if (crime!.lendo) {
@@ -894,13 +1016,14 @@ async function start(): Promise<void> {
       panel.close();
       bag.close();
       bigMap.close();
-      escolha.close();
+      escolha.larga();
+      dev!.fecha();
     }
     if (anyPanel() && !wasPanel && document.pointerLockElement) document.exitPointerLock();
     wasPanel = anyPanel();
 
-    // relógio (segurar T acelera 40x, para testar)
-    clock.speed = input.isDown('KeyT') ? 40 : 1;
+    // relógio (no modo desenvolvedor dá para acelerar; segurar T também acelera)
+    clock.speed = !dev!.ligado ? 1 : input.isDown('KeyT') ? 40 : dev!.velocidade;
     clock.update(dt);
 
     acc += dt;
@@ -915,7 +1038,7 @@ async function start(): Promise<void> {
     rescue(dt);
 
     garage.syncVisual(dt);
-    traffic.update(anyPanel() || interiores.dentro ? 0 : dt);
+    tenta('trânsito', () => traffic.update(anyPanel() || interiores.dentro ? 0 : dt));
     player.syncVisual(Math.min(1, dt * 20));
     // dirigindo: câmera atrás do veículo, mais longe no carro
     const drv = garage.driving;
@@ -1011,18 +1134,18 @@ async function start(): Promise<void> {
     meter.update(hours);
     household.update(clock);
     player.speedMul = needs.speedFactor() * escola.folego * (interiores.dentro ? 1 : terrainAt(p.x, p.z).walk);
-    servicos.update(dt, hours);
-    mercado.update(anyPanel() ? 0 : dt, camera);
-    entregas.update(anyPanel() ? 0 : dt, camera);
-    cozinha.update(anyPanel() ? 0 : dt, camera);
-    oficios.update(anyPanel() ? 0 : dt, camera);
-    escola.update(anyPanel() ? 0 : dt, camera);
-    escolar.update(anyPanel() ? 0 : dt);
-    aoAr.update(dt);
-    postos.update(anyPanel() ? 0 : dt, input);
-    oficinas.update(anyPanel() ? 0 : dt, input, dayNight.daylight);
-    moradores.update(anyPanel() ? 0 : dt, !interiores.dentro);
-    crime!.update(anyPanel() ? 0 : dt);
+    tenta('serviços', () => servicos.update(dt, hours));
+    tenta('mercado', () => mercado.update(anyPanel() ? 0 : dt, camera));
+    tenta('entregas', () => entregas.update(anyPanel() ? 0 : dt, camera));
+    tenta('cozinha', () => cozinha.update(anyPanel() ? 0 : dt, camera));
+    tenta('ofícios', () => oficios.update(anyPanel() ? 0 : dt, camera));
+    tenta('escola', () => escola.update(anyPanel() ? 0 : dt, camera));
+    tenta('ônibus escolar', () => escolar.update(anyPanel() ? 0 : dt));
+    tenta('lojas da rua', () => aoAr.update(dt));
+    tenta('postos', () => postos.update(anyPanel() ? 0 : dt, input));
+    tenta('oficinas', () => oficinas.update(anyPanel() ? 0 : dt, input, dayNight.daylight));
+    tenta('moradores', () => moradores.update(anyPanel() ? 0 : dt, !interiores.dentro));
+    tenta('crime', () => crime!.update(anyPanel() ? 0 : dt));
     hud.setProcurado(crime!.estrelas.n, crime!.estrelas.some);
     minimap.policia = crime!.nivel ? crime!.policia.noMapa : [];
     // pedalar cansa e dá sede; dar uma volta de carro distrai
@@ -1091,6 +1214,11 @@ async function start(): Promise<void> {
       // o mapa cobre a tela toda: não precisa desenhar o mundo atrás
       bigMap.update(dt, input);
     } else {
+      if (dev!.colisoes) {
+        colisoes.update(real, drv ? drv.position.clone().setY(drv.position.y + 0.6) : player.position.clone(), drv ? drv.heading : player.facing, drv ? drv.body : player.body);
+        const f = colisoes.frente;
+        dev!.mostra(f ? `À frente: ${f.o} · ${f.distancia.toFixed(1)} m (toque para copiar)` : 'Nada à frente (toque para copiar o lugar)');
+      }
       detail.update(real, camera.position, player.cameraTarget());
       if (!interiores.desenha()) renderer.render(scene, camera);
       medidor.quadro(passou, () => ({ lugar: zoneName, x: p.x, y: p.y, z: p.z, hora: clock.timeText() }));
@@ -1100,7 +1228,6 @@ async function start(): Promise<void> {
       salva(false);
     }
     input.endFrame();
-    requestAnimationFrame(frame);
   }
 
   /** Nome do lugar: a casa e as lojas do começo, ou a rua e o bairro da cidade. */
@@ -1150,7 +1277,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { crime, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, cachoeiras, serra, praia, mar, poeMira: ligaMira };
+  (window as unknown as { __game: unknown }).__game = { crime, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes };
 }
 
 start().catch((err) => {

@@ -326,7 +326,7 @@ const NO_MAPA = ['.bm-title', '.bm-hint', '.so-serv', '.bm-close', '.bm-tools bu
   await confere('aviso', NO_JOGO);
   await E(() => window.__game.input.press('Menu'));
   await espera(400);
-  await cabe('menu', '.overlay-box', ['.ov-ir', '.ov-novo', '.ov-mira', '.ov-medidor']);
+  await cabe('menu', '.overlay-box', ['.ov-ir', '.ov-novo', '.ov-mira', '.ov-medidor', '.ov-dev']);
   await page.tap('.ov-novo');
   await espera(300);
   await cabe('comecar-de-novo', '.overlay-box', ['.ov-sim', '.ov-nao']);

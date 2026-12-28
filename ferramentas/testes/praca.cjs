@@ -9,6 +9,7 @@ const SAIDA = process.env.SAIDA || require('os').tmpdir(); // onde ficam os prin
   await page.goto(process.env.URL_JOGO || 'http://localhost:4173/');
   await page.waitForFunction(() => window.__game, null, { timeout: 60000 });
   await page.click('#hud-overlay');
+  await page.evaluate(() => window.__game.dev.liga(true)); // (voar é do modo desenvolvedor)
   await page.waitForTimeout(800);
   const E = (f, a) => page.evaluate(f, a);
   // o que tem embaixo de (32, 18)?
