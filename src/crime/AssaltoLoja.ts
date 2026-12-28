@@ -17,6 +17,8 @@ const CAIXA: Record<string, readonly [number, number]> = {
 /** Segundos para encher a sacola, e depois do alarme quanto demora cada estrela a mais. */
 const ENCHE = 7;
 const DEMORA = 25;
+/** De que distância o dono se rende e enche a sacola (m): da porta de uma loja pequena já vale. */
+const ALCANCE = 7;
 
 type Fase = 'quieta' | 'rende' | 'foi';
 
@@ -51,6 +53,24 @@ export class AssaltoLoja {
   libera(id: number): void {
     this.hoje.delete(id);
   }
+  /** Está com uma arma que dá para apontar? */
+  get armado(): boolean {
+    const { sacada, atual } = this.c.arsenal;
+    return sacada && !!atual && ARMA[atual].jeito !== 'joga';
+  }
+  /** Já começou: ninguém fecha a loja no meio do assalto. */
+  get tranca(): boolean {
+    return !!this.p && (this.fase !== 'quieta' || !!this.c.bonde.missao);
+  }
+  get lugarDoDono(): { x: number; y: number; z: number } | null {
+    return this.dono?.o.pos ?? null;
+  }
+  /** Na missão, quem está junto manda encher a sacola quando quem joga demora demais. */
+  ajuda(dt: number): void {
+    this.rende();
+    if (this.fase === 'rende' && !this.aponta) (this.enche = Math.min(1, this.enche + dt / ENCHE)), (this.a.base = 'mexe'), (this.ajudou = true);
+  }
+  private ajudou = false;
   /** Tiro dentro da loja: o alarme dispara na hora. */
   ouviuTiro(): void {
     if (!this.p) return;
@@ -80,12 +100,13 @@ export class AssaltoLoja {
 
   update(dt: number): void {
     const { c } = this;
-    const { ctx, arsenal, m } = c;
+    const { ctx, m } = c;
     const p = m.interiores.dentro;
     if (p !== this.p) {
       // saiu: a conta chega na calçada
       const { alarme, onde } = this;
       this.limpa();
+      this.aponta = this.ajudou = false;
       if (alarme && !p && !c.cena && !c.preso) {
         c.sobe(alarme, onde ? ctx.player.position.clone().set(onde.x, onde.y, onde.z) : undefined);
         c.policia.apressa();
@@ -110,8 +131,8 @@ export class AssaltoLoja {
     const eu = ctx.player.position;
     const { pos } = this.dono.o;
     const longe = Math.hypot(eu.x - pos.x, eu.z - pos.z);
-    const armado = arsenal.sacada && !!arsenal.atual && ARMA[arsenal.atual].jeito !== 'joga';
-    if (armado && this.fase === 'quieta' && longe < 7) {
+    const { armado } = this;
+    if (armado && this.fase === 'quieta' && longe < ALCANCE) {
       this.rende();
       ctx.audio.oneShot('bump', eu);
       ctx.hud.toast(`${this.p.s.dono}: "${sorteia(['Calma! Calma! Leva tudo!', 'Ai, meu Deus! Não atira, pelo amor de Deus!', 'Tá bom, tá bom! Eu abro o caixa!'])}"`, 4);
@@ -124,10 +145,11 @@ export class AssaltoLoja {
     }
     const c0 = m.camera.position;
     const olha = Math.atan2(pos.x - c0.x, pos.z - c0.z) - (m.cam.yaw + Math.PI);
-    this.aponta = armado && longe < 5 && Math.cos(olha) > 0.6;
-    this.a.base = this.aponta ? 'mexe' : 'rende';
-    if (!this.aponta) return;
-    this.enche = Math.min(1, this.enche + dt / ENCHE);
+    this.aponta = armado && longe < ALCANCE + 0.5 && Math.cos(olha) > 0.6;
+    this.a.base = this.aponta || this.ajudou ? 'mexe' : 'rende';
+    if (this.aponta) this.enche = Math.min(1, this.enche + dt / ENCHE);
+    else if (!this.ajudou) return;
+    this.ajudou = false;
     if (this.enche < 1) return;
     this.fase = 'foi';
     this.a.base = 'rende';
@@ -142,12 +164,13 @@ export class AssaltoLoja {
     c.fama(REPUTACAO.crime * 1.5);
     ctx.hud.toast(`Você levou ${brl(valor)} do caixa. O alarme tocou: saia daí!`, 5);
   }
-  private aponta = false;
+  /** A arma está virada para ele agora. */
+  aponta = false;
 
   /** Para a faixa da tela, quando o assalto é por conta própria. */
   get tela(): EstadoDaMissao | null {
     if (!this.p || this.fase === 'quieta') return null;
-    if (this.fase === 'rende') return { titulo: 'Assalto', texto: 'Aponte para quem está no caixa', dica: this.aponta ? 'Continue apontando até a sacola encher' : 'Chegue perto do balcão, com a arma na mão', barra: this.enche };
+    if (this.fase === 'rende') return { titulo: 'Assalto', texto: 'Aponte para quem está no caixa', dica: this.aponta ? 'Continue apontando até a sacola encher' : 'Chegue perto do balcão e vire para ele, com a arma na mão', barra: this.enche };
     return this.alarme ? { titulo: 'Assalto', texto: 'Saia da loja e fuja', dica: 'Quanto mais demorar, mais polícia chega', barra: this.alarme < 4 ? 1 - this.desde / DEMORA : null, urgente: true } : null;
   }
 

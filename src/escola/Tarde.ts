@@ -247,7 +247,7 @@ export class Tarde {
         },
       })), () => {
         if (cena.com === 1 && !(par === 'livia' ? this.time : this.clube)) this.convida(par, a);
-      });
+      }, () => void this.cenas[par]--);
     } else if (!(par === 'livia' ? this.time : this.clube)) this.convida(par, a);
   }
   private convida(par: Par, a: Atividade): void {

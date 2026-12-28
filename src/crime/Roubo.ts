@@ -239,7 +239,9 @@ export class Roubo {
     const { garage } = this.c.m;
     const { roubados } = this.c;
     while (roubados.size >= GUARDA) {
-      const velho = [...roubados.keys()].find((q) => !q.driven);
+      // (o carro da missão, por último)
+      const livres = [...roubados.keys()].filter((q) => !q.driven);
+      const velho = livres.find((q) => !this.c.bonde.usa(q)) ?? livres[0];
       if (!velho) break;
       const longe = velho.position.distanceTo(this.c.ctx.player.position) > 60;
       this.c.some(velho);
@@ -528,6 +530,11 @@ export class Roubo {
     }
   }
 
+  /** Este veículo vai deixar de existir. */
+  esquece(v: Vehicle): void {
+    this.alarmes.delete(v);
+    if (this.puxao?.v === v) this.puxao = null;
+  }
   /** O jogo mudou de lugar: nada do que estava acontecendo continua. */
   larga(): void {
     this.puxao = null;
