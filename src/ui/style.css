@@ -1215,3 +1215,14 @@ body.em-missao .zone, body.no-jogo .missao, body.no-cinema .missao, body.parado 
   .missao b { font-size: 17px; }
   .missao p { font-size: 14px; }
 }
+
+/* ---------- comprar: comer na mesa ou levar ---------- */
+.panel-modo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 12px 2px; }
+.panel-modo button { min-height: 44px; background: #fff; color: #2b5d12; font-size: 16px; }
+.panel-modo button[aria-pressed=true] { background: #2b5d12; color: #fff; }
+.panel-bag .na-bandeja { min-height: 32px; margin: 2px 6px 2px 0; padding: 2px 10px; background: #fff; color: #2a2418; border-color: #c9bd94; font-size: 13px; }
+.panel-foot .servir { min-height: 44px; background: #ffd21f; border-color: #c79a00; color: #1d1a0c; font-size: 16px; }
+@media (max-height: 500px) {
+  .panel-modo { padding: 4px 10px 0; }
+  .panel-modo button, .panel-foot .servir { min-height: 36px; font-size: 14px; }
+}

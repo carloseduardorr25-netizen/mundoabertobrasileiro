@@ -367,17 +367,17 @@ async function restaurante(browser) {
   await entra(page, 'restaurante', 10.9, [[9.2, -9.9], [9.2, -12.7], [8.6, -14.8]]);
   a = await estado(page);
   confere('se serve no bufê', (r = await usa(page, 'Bufê self-service', 'Se servir')).ok && (await estado(page)).cents === a.cents - 500, texto(r));
-  await poe(page, 10.0, 0.2, -10.3);
-  confere('senta à mesa', (r = await usa(page, 'Cadeira do restaurante', 'Sentar')).ok && (await estado(page)).senta === 'sit', texto(r));
-  confere('come o prato', (r = await usa(page, 'Cadeira do restaurante', 'Comer')).ok, texto(r));
-  await passou(page);
+  // (quem se serve vai sozinho para uma mesa, com a bandeja; a cena anda no tempo do jogo)
+  confere('vai para a mesa com a bandeja', await page.waitForFunction(() => __game.comer.filmando && __game.player.anchor?.kind === 'sit', null, { timeout: 30000 }).then(() => true, () => false));
+  await page.waitForFunction(() => !__game.comer.filmando, null, { timeout: 90000 });
   b = await estado(page);
-  confere('mata a fome', b.fome > a.fome + 20, `${a.fome.toFixed(0)} -> ${b.fome.toFixed(0)}`);
-  await page.evaluate(() => __game.player.standUp());
+  confere('mata a fome', b.fome > a.fome + 20 && !b.itens.prato_self && !b.senta, `${a.fome.toFixed(0)} -> ${b.fome.toFixed(0)}`);
   await poe(page, 14.2, 0.2, -15.2);
   confere('pede um prato no caixa', (r = await usa(page, 'Dona Raimunda', 'Pedir')).ok, texto(r));
-  f = await page.evaluate(async () => { const b = document.querySelector('.panel:not(.hidden) .row button'); const c = __game.wallet.cents; b.click(); await T.dorme(200); return c - __game.wallet.cents; });
-  confere('o prato sai pago e o painel fecha', f > 0 && !(await estado(page)).painel, `${f / 100}`);
+  f = await page.evaluate(async () => { const q = '.panel:not(.hidden) '; const c = __game.wallet.cents; document.querySelector(q + '[data-modo="levar"]').click(); document.querySelector(q + '.row button').click(); await T.dorme(200); return c - __game.wallet.cents; });
+  b = await estado(page);
+  confere('o prato para levar sai pago e vai para a sacola', f > 0 && Object.entries(b.itens).some(([k, n]) => k.startsWith('prato_') && n === 1), `${f / 100}`);
+  await page.evaluate(() => T.fecha());
   await page.context().close();
 }
 

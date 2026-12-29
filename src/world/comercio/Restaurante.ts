@@ -1,4 +1,3 @@
-import type * as THREE from 'three';
 import { greeting } from '../Bodega';
 import { CeilingFan, Storefront, fanSwitch } from '../Storefront';
 import { COMIDA, PANO, QUADRO, balcao, cadeiraMadeira, caixaRegistradora, copo, geladeiraDeVidro, mesaMadeira, planta, prato, quadro } from '../dentro/moveis';
@@ -11,11 +10,12 @@ import { seat } from '../../interaction/props';
 import type { Action } from '../../interaction/Interaction';
 import { brl } from '../../economy/Wallet';
 import { Pessoa, freguesLook } from './gente';
-import { conversa, monta, ocupado, paga, passaTempo, v, type LojaCtx } from './util';
+import type { Casa } from '../../comer/Comer';
+import { itemDoPrato } from '../../economy/Items';
+import { conversa, monta, ocupado, paga, v, type LojaCtx } from './util';
 import lojas from '../../data/lojas.json';
 
 const D = lojas.restaurante;
-type Prato = { id: string; nome: string; preco: number; fome: number; sede: number; diversao: number };
 
 /** Restaurante Sabor: serve-se no bufê ou pede-se um prato no caixa, e come-se sentado à mesa. */
 export function buildRestaurante(ctx: LojaCtx, cx: number): Storefront {
@@ -41,12 +41,8 @@ export function buildRestaurante(ctx: LojaCtx, cx: number): Storefront {
   const { x0, x1, zb, F } = s;
   const { m, vidro, poe, solido, coluna } = monta(ctx, s);
 
-  /** O prato servido que o jogador ainda não comeu. */
-  let servido: Prato | null = null;
-  const serve = (p: Prato) => {
-    servido = p;
-    ctx.hud.toast(`${p.nome} no prato! Agora escolha uma mesa e sente para comer.`, 5);
-  };
+  /** As mesas: quem pede no caixa ou se serve no bufê vai para uma delas. */
+  const casa: Casa = { raiz: ctx.b.scene, chao: F, area: [x0, zb, x1, -9.1], balcao: v(cx + 0.6, F, -15.0), quem: 'Francisca', cadeiras: [] };
 
   // ---------- bufê ----------
   const comidas = [COMIDA.salada, COMIDA.vinagrete, COMIDA.arroz, COMIDA.baiao, COMIDA.feijao, COMIDA.macarrao, COMIDA.farofa, COMIDA.carne, COMIDA.frango, COMIDA.peixe];
@@ -70,21 +66,25 @@ export function buildRestaurante(ctx: LojaCtx, cx: number): Storefront {
     });
   });
   solido(0.6, 0.88, 0.6, ux + 2.55, uz);
-  const self = D.selfservice as Prato;
+  const self = D.selfservice;
   ctx.ix.add({
     name: 'Bufê self-service',
     pos: v(ux + 0.6, F + 1.1, uz + 0.55),
     radius: 2.1,
     actions: () => {
       if (!raimunda.aqui || ocupado()) return [];
-      if (servido) return [{ label: 'Já está servido: sente numa mesa', run: () => ctx.hud.toast('Puxe uma cadeira e bom apetite!') }];
       return [
         {
           label: `Se servir à vontade (${brl(self.preco)})`,
           run: () => {
+            // (sem mesa livre, nem cobra)
+            const nao = ctx.comer.porque(casa);
+            if (nao) return ctx.hud.toast(nao, 4);
             if (!paga(ctx, D.dono, self.preco)) return;
             ctx.audio.oneShot('click', v(ux, F + 1, uz));
-            serve({ ...self, nome: 'Baião, carne, salada e farofa' });
+            const id = itemDoPrato(self.id);
+            ctx.wallet.addItem(id);
+            ctx.comer.senta(casa, [id], true);
           },
         },
       ];
@@ -130,26 +130,7 @@ export function buildRestaurante(ctx: LojaCtx, cx: number): Storefront {
   solido(0.66, 1.95, 0.8, x1 - 0.55, -14.4);
 
   // ---------- mesas ----------
-  const pratoNaMesa = s.sala.movel([cx, F + 0.77, -12], (t) => prato(t, 0, 0, 0, [COMIDA.baiao, COMIDA.carne, COMIDA.salada, COMIDA.farofa], 0.125));
-  pratoNaMesa.visible = false;
-  ctx.b.scene.add(pratoNaMesa);
-  const assentos: { pos: THREE.Vector3; yaw: number }[] = [];
-  const comer = (): Action[] => {
-    if (!servido || ocupado()) return ctx.openBag && !ocupado() ? [{ label: 'Comer da sacola', run: () => ctx.openBag!() }] : [];
-    const p = servido;
-    return [
-      {
-        label: `Comer: ${p.nome}`,
-        run: () =>
-          void passaTempo(ctx, 'Comendo sem pressa...', 25, p.diversao, () => {
-            servido = null;
-            ctx.needs?.add('fome', p.fome);
-            ctx.needs?.add('sede', p.sede);
-            return 'Que comida boa! Bateu até aquele sono de depois do almoço.';
-          }),
-      },
-    ];
-  };
+  const comer = (): Action[] => (ocupado() ? [] : [...(raimunda.aqui ? [{ label: 'Pedir o cardápio', run: () => pedir() }] : []), { label: 'Comer da sacola', run: () => ctx.openBag?.() }]);
   const mesa = (x: number, z: number, pano: number, ocupada: boolean) => {
     poe(x, 0, z, 0, () => {
       mesaMadeira(m, 0.92, 0.92, 0.75, '#7a4a28', pano);
@@ -169,7 +150,7 @@ export function buildRestaurante(ctx: LojaCtx, cx: number): Storefront {
       coluna(0.2, 0.45, x + dx, z + dz);
       if (ocupada) continue;
       const pos = v(x + dx, F + 0.47, z + dz);
-      assentos.push({ pos, yaw });
+      casa.cadeiras.push({ pos, yaw, alto: F + 0.758, longe: 0.47 });
       seat(ctx, 'Cadeira do restaurante', pos, yaw, comer, 'Sentar à mesa', -0.68);
     }
   };
@@ -186,12 +167,6 @@ export function buildRestaurante(ctx: LojaCtx, cx: number): Storefront {
       jeito: 'come',
     });
   }
-  ctx.ix.onUpdate(() => {
-    const a = ctx.player.anchor;
-    const onde = servido && a ? assentos.find((q) => q.pos === a.pos) : undefined;
-    pratoNaMesa.visible = !!onde;
-    if (onde) pratoNaMesa.position.set(onde.pos.x + Math.sin(onde.yaw) * 0.5, F + 0.758, onde.pos.z + Math.cos(onde.yaw) * 0.5);
-  });
 
   // ---------- paredes e enfeites ----------
   poe(x1 - 0.2, 1.5, -12.3, -Math.PI / 2, () => quadro(m, QUADRO.cardapio, 1.0, 1.15));
@@ -213,19 +188,18 @@ export function buildRestaurante(ctx: LojaCtx, cx: number): Storefront {
     jeito: 'atende',
   });
   const nomes = Object.fromEntries(D.bebidas.map((p) => [p.id, p.nome]));
+  const cardapio = [...D.pratos.map((p) => ({ id: itemDoPrato(p.id), nome: p.nome, preco: p.preco })), ...D.bebidas];
   const pedir = () =>
     ctx.panel.open({
       title: 'RESTAURANTE SABOR',
       seller: D.dono,
-      greeting: servido ? 'Teu prato já tá servido, meu filho. Senta que esfria!' : `${greeting(ctx.clock.hour)}! O prato sai na hora. Vai querer qual?`,
+      greeting: `${greeting(ctx.clock.hour)}! O prato sai na hora.`,
       placeId: 'restaurante',
-      products: servido ? [] : D.pratos,
+      products: cardapio,
       wallet: ctx.wallet,
       fiadoLimit: 0,
-      names: {},
-      servico: 'prato',
-      rodape: 'O prato é servido na mesa. Bebida para levar: escolha “Comprar bebida” na geladeira.',
-      onBuy: (p) => serve(D.pratos.find((q) => q.id === p.id) as Prato),
+      names: Object.fromEntries(cardapio.map((p) => [p.id, p.nome])),
+      mesa: ctx.comer.mesa(casa, true),
     });
   const papo = conversa(ctx, D.dono, D.falas);
   ctx.ix.add({ name: D.dono, pos: v(kx, F + 1.3, kz + 0.1), radius: 1.9, actions: () => (raimunda.aqui ? [{ label: 'Pedir um prato', run: pedir }, { label: 'Conversar', run: papo }] : []) });

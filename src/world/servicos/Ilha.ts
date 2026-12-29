@@ -9,28 +9,10 @@ import { conversa, ocupado, sorteia } from '../comercio/util';
 import type { CityData, Lagoa } from '../city/CityData';
 import type { CtxServico } from './Planta';
 import { atende, ILHA, type Servico } from './dados';
-import { AVENTAL, Refeicao } from './usos';
+import type { Casa } from '../../comer/Comer';
+import { AVENTAL, cardapio } from './usos';
 
 const PI = Math.PI;
-
-/** Prato feito com três montinhos de comida, para as mesas de fora. */
-function pratoPronto(): THREE.Object3D {
-  const g = new THREE.Group();
-  const bota = (geo: THREE.BufferGeometry, cor: string, x: number, y: number, z: number) => {
-    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: cor }));
-    m.position.set(x, y, z);
-    g.add(m);
-  };
-  bota(new THREE.CylinderGeometry(0.135, 0.09, 0.022, 20), '#f7f5ee', 0, 0.011, 0);
-  const monte = (r: number, a: number) => new THREE.SphereGeometry(r, 10, 5, 0, PI * 2, 0, PI / 2).scale(1, a, 1);
-  bota(monte(0.055, 0.6), '#e9d9ae', -0.04, 0.02, -0.03);
-  bota(monte(0.05, 0.5), '#6f3f1e', 0.05, 0.02, -0.02);
-  bota(monte(0.045, 0.55), '#4f9a3a', 0.0, 0.02, 0.055);
-  // o peixe frito atravessado no prato
-  bota(new THREE.SphereGeometry(0.05, 10, 6).scale(1.75, 0.45, 0.72), '#c98a3c', 0.005, 0.052, 0.0);
-  bota(new THREE.ConeGeometry(0.035, 0.05, 4).rotateZ(PI / 2).scale(1, 0.35, 1), '#b5752c', -0.1, 0.052, 0.0);
-  return g;
-}
 
 /** As mesas da varanda do restaurante da ilha, a garçonete e quem está almoçando. */
 export class VarandaDaIlha {
@@ -38,10 +20,9 @@ export class VarandaDaIlha {
     const { x, z, w, d, varanda: V, y } = lagoa.restaurante;
     const [hw, hd] = [w / 2, d / 2];
     const loja = { get open() { return atende(s, ctx.clock); } };
-    const prato = pratoPronto();
-    ctx.b.scene.add(prato);
-    const refeicao = new Refeicao(ctx, s, prato, y + 0.77);
-    ctx.ix.onUpdate(() => refeicao.atualiza());
+    const casa: Casa = { raiz: ctx.b.scene, chao: y, area: [x - hw - V, z - hd - V, x + hw + V, z + hd + V], balcao: new THREE.Vector3(x + hw + 0.9, y, z + 0.6), quem: 'Lúcia', cadeiras: [] };
+    const abre = cardapio(ctx, s, () => ctx.comer.mesa(casa, true));
+    const come = () => (ocupado() ? [] : [...(loja.open ? [{ label: 'Pedir o cardápio', run: abre }] : []), { label: 'Comer da sacola', run: () => ctx.openBag?.() }]);
 
     // as mesmas mesas do cenário (Lagoa.ts)
     const mesas: [number, number][] = [];
@@ -58,8 +39,8 @@ export class VarandaDaIlha {
           new Pessoa(ctx, loja, { look: () => freguesLook(f), pos: onde, yaw: olha, jeito: q ? 'come' : 'sentado' });
           continue;
         }
-        refeicao.marca(onde, olha);
-        seat(ctx, 'Cadeira', onde, olha, refeicao.come, 'Sentar à mesa', -0.68);
+        casa.cadeiras.push({ pos: onde, yaw: olha, alto: y + 0.77, longe: 0.5 });
+        seat(ctx, 'Cadeira', onde, olha, come, 'Sentar à mesa', -0.68);
       }
     });
 
@@ -82,7 +63,7 @@ export class VarandaDaIlha {
       name: nome,
       pos: pe.clone().setY(y + 1.3),
       radius: 1.7,
-      actions: () => (!ela.aqui || ocupado() ? [] : [{ label: 'Pedir um prato', run: () => refeicao.cardapio() }, { label: 'Conversar', run: papo }]),
+      actions: () => (!ela.aqui || ocupado() ? [] : [{ label: 'Pedir um prato', run: abre }, { label: 'Conversar', run: papo }]),
     });
   }
 }

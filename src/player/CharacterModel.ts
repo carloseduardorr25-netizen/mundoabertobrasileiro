@@ -130,7 +130,7 @@ export class CharacterModel {
   readonly armR: THREE.Bone;
   readonly elbowL: THREE.Bone;
   readonly elbowR: THREE.Bone;
-  private mesh: THREE.SkinnedMesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
+  readonly mesh: THREE.SkinnedMesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
   private tela = document.createElement('canvas');
   private ossos: THREE.Bone[] = [];
   private fase = 0;
@@ -195,6 +195,11 @@ export class CharacterModel {
     this.group.add(this.mesh);
     this.solta();
     this.setOutfit(look.outfit);
+  }
+
+  /** Como é a pessoa agora (para desenhar outra igual). */
+  get jeito(): Look {
+    return { ...this.look, outfit: this.outfit };
   }
 
   /** Roupa que está vestindo agora. */

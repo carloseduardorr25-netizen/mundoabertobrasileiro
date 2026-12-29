@@ -8,6 +8,7 @@ import { seat } from '../../interaction/props';
 import type { Action } from '../../interaction/Interaction';
 import { Pessoa, freguesLook } from './gente';
 import { conversa, monta, passaTempo, sorteia, v, type LojaCtx } from './util';
+import type { Casa } from '../../comer/Comer';
 import lojas from '../../data/lojas.json';
 
 const D = lojas.bar;
@@ -86,6 +87,7 @@ export function buildBar(ctx: LojaCtx, cx: number): Storefront {
 
   // ---------- mesas amarelas ----------
   const comer = (): Action[] => (ctx.openBag ? [{ label: 'Comer e beber da sacola', run: () => ctx.openBag!() }] : []);
+  const casa: Casa = { raiz: ctx.b.scene, chao: F, area: [x0, zb, x1, -9.1], balcao: v(cx + 0.9, F, bz + 1.0), quem: 'Netinho', roupa: { stripe: '#1f7a3b' }, cadeiras: [] };
   const mesa = (x: number, z: number, cadeiras: [dx: number, dz: number, livre: boolean][], giro = 0.08) => {
     poe(x, 0, z, giro, () => mesaPlastica(m, '#f4c51f'));
     solido(0.72, 0.72, 0.72, x, z);
@@ -93,7 +95,11 @@ export function buildBar(ctx: LojaCtx, cx: number): Storefront {
       const yaw = Math.atan2(-dx, -dz);
       poe(x + dx, 0, z + dz, yaw + giro, () => cadeiraPlastica(m, '#f4c51f'));
       coluna(0.2, 0.44, x + dx, z + dz);
-      if (livre) seat(ctx, 'Cadeira do bar', v(x + dx, F + 0.45, z + dz), yaw, () => (x < cx && z < -12.5 ? [...jogar(), ...comer()] : comer()), 'Sentar', -0.65);
+      if (!livre) continue;
+      const pos = v(x + dx, F + 0.45, z + dz);
+      const domino = x < cx && z < -12.5;
+      if (!domino) casa.cadeiras.push({ pos, yaw, alto: F + 0.722, longe: 0.47 });
+      seat(ctx, 'Cadeira do bar', pos, yaw, () => (domino ? [...jogar(), ...comer()] : [...(chico.aqui ? [{ label: 'Pedir alguma coisa', run: () => pedir() }] : []), ...comer()]), 'Sentar', -0.65);
     }
   };
   const [dxm, dzm] = [x0 + 1.75, -13.55];
@@ -204,6 +210,7 @@ export function buildBar(ctx: LojaCtx, cx: number): Storefront {
       wallet: ctx.wallet,
       fiadoLimit: 0,
       names: Object.fromEntries(D.produtos.map((p) => [p.id, p.nome])),
+      mesa: ctx.comer.mesa(casa, ctx.player.anchor?.kind === 'sit' && casa.cadeiras.some((c) => c.pos === ctx.player.anchor!.pos)),
       onBuy: (p) => ctx.audio.oneShot(p.id === 'caldo' || p.id === 'espetinho' ? 'click' : 'drink', chico.o.pos),
     });
   const papo = conversa(ctx, D.dono, D.falas);

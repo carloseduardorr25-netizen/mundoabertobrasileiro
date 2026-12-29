@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { Casa } from '../comer/Comer';
+import type { LojaCtx } from './comercio/util';
 import { plaqueTexture } from './textures';
 import type { Action } from '../interaction/Interaction';
 import { CharacterModel, OUTFITS } from '../player/CharacterModel';
@@ -242,6 +244,7 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
   b.plane(0.5, 0.18, [x0 + 0.21, F + 1.82, -15.6], plaqueTexture(['PONTO'], '#ffffff', '#1d1d1d'), undefined, Math.PI / 2);
 
   // ---------- lado do freguês ----------
+  const casa: Casa = { raiz: b.scene, chao: F, area: [x0, counterZ, x1, -9.1], balcao: v(x0 + 4.2, F, counterZ + 1.1), quem: 'Jéssica', roupa: { stripe: '#c62828' }, cadeiras: [] };
   for (const [tx, tz] of [
     [x0 + 1.1, -10.4],
     [x0 + 1.1, -12.0],
@@ -251,7 +254,9 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
     for (const dx of [-0.55, 0.55]) {
       poe(tx + dx, 0, tz, 0, () => tamborete(m, 0.46, ['compensado', '#c23a2c'], '#8f9599', 0.17));
       b.physics.addStaticCylinder(0.18, 0.45, [tx + dx, F + 0.22, tz]);
-      seat(ctx, 'Banquinho', v(tx + dx, F + 0.49, tz), dx < 0 ? Math.PI / 2 : -Math.PI / 2, () => tableActions(), 'Sentar', -0.6);
+      const pos = v(tx + dx, F + 0.49, tz);
+      casa.cadeiras.push({ pos, yaw: dx < 0 ? Math.PI / 2 : -Math.PI / 2, alto: F + 0.752, longe: 0.49 });
+      seat(ctx, 'Banquinho', pos, dx < 0 ? Math.PI / 2 : -Math.PI / 2, () => tableActions(), 'Sentar', -0.6);
     }
   }
   // prateleira de pacotes (biscoito, café, leite em pó) na parede direita
@@ -333,18 +338,7 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
   const tableActions = () => {
     if (!s.open) return [{ label: 'Abrir a sacola', run: () => ctx.openBag?.() }];
     return [
-      {
-        label: 'Pedir café com leite (R$ 0,60)',
-        run: () => {
-          if (!ctx.wallet.pay(60)) return ctx.hud.toast('Dona Fátima: "Sem dinheiro não dá, meu filho."');
-          ctx.needs?.add('energia', 15);
-          ctx.needs?.add('sede', 10);
-          ctx.needs?.add('fome', 5);
-          ctx.needs?.add('diversao', 3);
-          ctx.audio.oneShot('drink', ctx.player.feet());
-          ctx.hud.toast('Dona Fátima trouxe um café com leite na mesa. Quentinho!');
-        },
-      },
+      { label: 'Pedir na mesa', run: () => comprar() },
       { label: 'Abrir a sacola', run: () => ctx.openBag?.() },
     ];
   };
@@ -443,6 +437,19 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
   };
 
   // ---------- interações ----------
+  const comprar = () =>
+    ctx.panel.open({
+      title: 'PADARIA PÃO QUENTE',
+      seller: 'Dona Fátima',
+      greeting: `${greeting(ctx.clock.hour)}! Pão quentinho, vai querer?`,
+      placeId: 'padaria',
+      products: padaria.produtos,
+      wallet: ctx.wallet,
+      fiadoLimit: 0,
+      names: Object.fromEntries(padaria.produtos.map((p) => [p.id, p.nome])),
+      mesa: (ctx as unknown as LojaCtx).comer.mesa(casa, casa.cadeiras.some((c) => c.pos === ctx.player.anchor?.pos)),
+      onBuy: () => ctx.audio.oneShot('click', fatima.group.position),
+    });
   const fatimaTalk = () => {
     if (!job.hired) return `Dona Fátima: "${pick(padaria.dona.falas)}"`;
     return `Dona Fátima: "${job.nextShiftText(ctx.clock)}. Advertências: ${job.warnings}/${job.def.advertenciasParaDemissao}. Turnos feitos: ${job.shifts}."`;
@@ -456,21 +463,7 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
       // (no turno, quem fala com ela é o ponto do trabalho)
       if (job.onDuty) return [];
       const list: Action[] = [
-        {
-          label: 'Comprar',
-          run: () =>
-            ctx.panel.open({
-              title: 'PADARIA PÃO QUENTE',
-              seller: 'Dona Fátima',
-              greeting: `${greeting(ctx.clock.hour)}! Pão quentinho, vai querer?`,
-              placeId: 'padaria',
-              products: padaria.produtos,
-              wallet: ctx.wallet,
-              fiadoLimit: 0,
-              names: Object.fromEntries(padaria.produtos.map((p) => [p.id, p.nome])),
-              onBuy: () => ctx.audio.oneShot('click', fatima.group.position),
-            }),
-        },
+        { label: 'Comprar', run: comprar },
       ];
       list.push(
         job.hired

@@ -65,6 +65,10 @@ export class Rede {
     }
     return melhor;
   }
+  /** O chão livre mais perto deste ponto. */
+  perto(p: Pt): Pt {
+    return this.ponto(this.livre(p));
+  }
   /** Dá para ir em linha reta, sem móvel nem parede no meio? (barato) */
   direto(a: Pt, b: Pt): boolean {
     return this.reto(a, b);

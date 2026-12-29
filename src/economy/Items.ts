@@ -1,4 +1,6 @@
 import itemData from '../data/itens.json';
+import lojas from '../data/lojas.json';
+import servicos from '../data/servicos.json';
 import type { Wallet } from './Wallet';
 import type { NeedId, Needs } from './Needs';
 
@@ -17,6 +19,14 @@ export interface ItemDef {
 }
 
 export const ITEMS = itemData.itens as Record<string, ItemDef>;
+/** Prato de restaurante: comido na mesa ou levado na marmita, vale como qualquer comida da sacola. */
+export const itemDoPrato = (id: string) => `prato_${id}`;
+const pratos: [id: string, nome: string, fome: number, sede: number, diversao: number][] = [
+  ...[servicos.tipos.restaurante, servicos.tipos.pizzaria].flatMap((t) => (t.pratos as [string, string, number, number, number, number][]).map(([id, nome, , f, s, d]) => [id, nome, f, s, d] as [string, string, number, number, number])),
+  ...[...lojas.restaurante.pratos, { ...lojas.restaurante.selfservice, nome: 'Baião, carne, salada e farofa' }].map((p) => [p.id, p.nome, p.fome, p.sede, p.diversao] as [string, string, number, number, number]),
+];
+for (const [id, nome, fome, sede, diversao] of pratos) ITEMS[itemDoPrato(id)] ??= { nome, tipo: 'comida', usar: 'Comer', fala: 'Que comida boa! Bateu até aquele sono de depois do almoço.', efeito: { fome, sede, diversao } };
+
 export const RECIPES = itemData.receitas;
 export const itemName = (id: string) => ITEMS[id]?.nome ?? id;
 
