@@ -10,6 +10,19 @@ export interface Product {
   qtd?: number;
 }
 
+/** Lugar com mesa: em vez de levar, o que se escolhe vem numa bandeja. */
+export interface MesaDaCompra {
+  /** Já abre com a mesa escolhida (restaurante, quem já está sentado). */
+  comeca: boolean;
+  /** Por que não dá para sentar agora (vazio: dá). */
+  porque: () => string;
+  /** Isto se come ou se bebe? */
+  serve: (id: string) => boolean;
+  cabe: (ids: string[]) => boolean;
+  /** Já pago e na sacola: senta e come. */
+  senta: (ids: string[]) => void;
+}
+
 /**
  * Painel de compras (funciona com mouse e com toque). Cada produto pode ser
  * pago na hora ou anotado no caderno de fiado, até o limite.
@@ -47,6 +60,8 @@ export class ShopPanel {
     servico?: string;
     /** Texto no lugar da sacola, embaixo da lista. */
     rodape?: string;
+    /** Dá para comer na mesa daqui. */
+    mesa?: MesaDaCompra;
     onBuy?: (p: Product, fiado: boolean) => void;
     onClose?: () => void;
   }): void {
@@ -55,8 +70,16 @@ export class ShopPanel {
     let message = `${opts.seller}: "${opts.greeting ?? 'Diga, macho! Vai querer o quê?'}"`;
     const hasFiado = opts.fiadoLimit > 0;
     if (opts.fiadoBlock) message += ` ${opts.fiadoBlock}`;
+    const { mesa } = opts;
+    let naMesa = !!mesa?.comeca && !mesa.porque();
+    /** O que já foi escolhido para a bandeja (a posição na lista). */
+    let bandeja: number[] = [];
+    const idDe = (i: number) => opts.products[i].item ?? opts.products[i].id;
+    const total = () => bandeja.reduce((n, i) => n + opts.products[i].preco, 0);
+    if (mesa) message += ' Vai comer aqui ou é pra levar?';
     const render = () => {
       const w = opts.wallet;
+      const rolou = this.root.querySelector('.panel-list')?.scrollTop ?? 0;
       const debt = w.debt(opts.placeId);
       const room = opts.fiadoLimit - debt;
       const bag = [...w.items.entries()]
@@ -73,6 +96,7 @@ export class ShopPanel {
             <span>No bolso: <b class="ok">${brl(w.cents)}</b></span>
             ${hasFiado ? `<span>Fiado: <b class="${debt ? 'bad' : ''}">${brl(debt)}</b> de ${brl(opts.fiadoLimit)}</span>` : ''}
           </div>
+          ${mesa ? `<div class="panel-modo"><button data-modo="mesa" aria-pressed="${naMesa}">Comer na mesa</button><button data-modo="levar" aria-pressed="${!naMesa}">Para levar</button></div>` : ''}
           <div class="panel-msg"></div>
           <div class="panel-list">
             ${opts.products
@@ -81,7 +105,7 @@ export class ShopPanel {
               <div class="row${hasFiado ? '' : ' nofiado'}">
                 <span class="name"></span>
                 <span class="price">${brl(p.preco)}</span>
-                <button data-i="${i}" data-id="${p.id}" data-f="0" ${w.canPay(p.preco) ? '' : 'disabled'}>${opts.servico ? 'Escolher' : 'Comprar'}</button>
+                <button data-i="${i}" data-id="${p.id}" data-f="0" ${w.canPay(p.preco + (naMesa ? total() : 0)) && (!naMesa || mesa!.serve(idDe(i))) ? '' : 'disabled'}>${opts.servico ? 'Escolher' : naMesa ? 'Pôr na bandeja' : 'Comprar'}</button>
                 ${hasFiado ? `<button data-i="${i}" data-f="1" class="fiado" ${!opts.fiadoBlock && room >= p.preco ? '' : 'disabled'}>Fiado</button>` : ''}
               </div>`,
               )
@@ -91,6 +115,7 @@ export class ShopPanel {
           <div class="panel-foot">
             ${hasFiado ? `<button class="pay" ${debt && w.cents ? '' : 'disabled'}>Pagar o fiado</button>` : ''}
             <button class="leave">Sair</button>
+            ${naMesa ? `<button class="servir" ${bandeja.length ? '' : 'disabled'}>Servir na mesa · ${brl(total())}</button>` : ''}
           </div>
         </div>`;
       // textos vindos de dados entram como texto, nunca como HTML
@@ -103,9 +128,48 @@ export class ShopPanel {
       });
       this.root.querySelector('.panel-bag')!.textContent = opts.rodape ?? (bag ? `Na sacola: ${bag}` : 'Sacola vazia.');
 
+      if (naMesa) {
+        // a bandeja: tocar numa coisa tira ela de lá
+        const cx = this.root.querySelector('.panel-bag')!;
+        cx.textContent = bandeja.length ? 'Na bandeja: ' : 'Bandeja vazia: escolha o que vai comer e beber.';
+        bandeja.forEach((i, k) => {
+          const q = document.createElement('button');
+          q.className = 'na-bandeja';
+          q.textContent = `${opts.products[i].nome} ✕`;
+          q.addEventListener('click', () => (bandeja.splice(k, 1), render()));
+          cx.append(q);
+        });
+      }
+      this.root.querySelector('.panel-list')!.scrollTop = rolou;
+      this.root.querySelectorAll<HTMLButtonElement>('[data-modo]').forEach((b) =>
+        b.addEventListener('click', () => {
+          const nao = b.dataset.modo === 'mesa' ? mesa!.porque() : '';
+          naMesa = b.dataset.modo === 'mesa' && !nao;
+          if (!naMesa) bandeja = [];
+          message = nao || (naMesa ? 'Escolha tudo e toque em “Servir na mesa”: alguém leva na bandeja.' : 'O que comprar vai para a sacola, para comer quando quiser.');
+          render();
+        }),
+      );
+      this.root.querySelector('.servir')?.addEventListener('click', () => {
+        const nao = mesa!.porque();
+        if (nao || !bandeja.length || !w.pay(total())) return void ((message = nao || 'Tá faltando dinheiro.'), render());
+        // pago e já é seu: entra na sacola e só sai dela quando for comido
+        const ids = bandeja.map(idDe);
+        for (const id of ids) w.addItem(id);
+        opts.onBuy?.(opts.products[bandeja[0]], false);
+        this.close();
+        mesa!.senta(ids);
+      });
+
       this.root.querySelectorAll<HTMLButtonElement>('.row button').forEach((b) =>
         b.addEventListener('click', () => {
           const p = opts.products[Number(b.dataset.i)];
+          if (naMesa) {
+            const i = Number(b.dataset.i);
+            if (mesa!.cabe([...bandeja, i].map(idDe))) bandeja.push(i), (message = `${p.nome} na bandeja.`);
+            else message = 'Não cabe mais nada nesta bandeja: coma esta primeiro.';
+            return render();
+          }
           const fiado = b.dataset.f === '1';
           if (fiado) {
             if (opts.fiadoBlock) {

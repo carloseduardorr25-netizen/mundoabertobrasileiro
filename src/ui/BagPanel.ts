@@ -9,6 +9,8 @@ import type { Needs } from '../economy/Needs';
 export class BagPanel {
   private root: HTMLElement;
   isOpen = false;
+  /** A cena de comer. Diz se deu para mostrar (dirigindo ou na água, come sem cena). */
+  mostra: ((id: string) => boolean) | null = null;
   private onUse: ((id: string, msg: string) => void) | null = null;
 
   constructor(
@@ -64,8 +66,12 @@ export class BagPanel {
       if (btn) {
         btn.textContent = ITEMS[id].usar!;
         btn.addEventListener('click', () => {
+          if (!this.isOpen) return;
+          const antes = w.count(id);
           const msg = useItem(w, id, this.needs);
           this.onUse?.(id, msg);
+          // comeu ou bebeu de verdade: a sacola fecha e aparece a mão levando à boca
+          if (w.count(id) < antes && this.mostra?.(id)) return this.close();
           this.render(msg);
         });
       } else {

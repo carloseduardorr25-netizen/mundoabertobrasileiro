@@ -1,15 +1,16 @@
 import type * as THREE from 'three';
 import type { Action } from '../../interaction/Interaction';
 import { brl } from '../../economy/Wallet';
-import { itemName } from '../../economy/Items';
+import { itemDoPrato, itemName } from '../../economy/Items';
+import type { Casa } from '../../comer/Comer';
+import type { MesaDaCompra } from '../../ui/ShopPanel';
 import { greeting } from '../Bodega';
 import { COMIDA } from '../dentro/figuras';
-import { prato } from '../dentro/moveis';
 import type { Look, Outfit } from '../../player/CharacterModel';
 import { freguesLook, type Pessoa } from '../comercio/gente';
 import { conversa, ocupado, paga, passaTempo, sorteia } from '../comercio/util';
 import type { CtxServico, Planta } from './Planta';
-import { atende, type PratoCurto, type Servico } from './dados';
+import { atende, type Servico } from './dados';
 
 /** Quem atende: sempre a mesma cara, com a roupa do serviço. */
 export function lookDoDono(p: Planta, roupa?: Partial<Outfit>): () => Look {
@@ -38,6 +39,7 @@ export function vende(p: Planta, onde: THREE.Vector3): () => void {
       wallet: p.ctx.wallet,
       fiadoLimit: 0,
       names,
+      mesa: mesaDaCasa(p),
       onBuy: () => p.ctx.audio.oneShot('click', onde),
     });
 }
@@ -53,92 +55,58 @@ export function fala(p: Planta, x: number, z: number, principal: () => Action[],
   p.ponto(p.s.dono, x, 1.3, z, raio, () => (ocupado() ? [] : [...principal(), { label: p.ctx.entregas?.tem(p.s) || p.ctx.oficios?.tem(p.s) || p.ctx.cozinha?.tem(p) ? 'Conversar / trabalho' : p.ctx.bicos?.tem(p.s) ? 'Conversar / bicos' : 'Conversar', run: converso }].slice(0, 2)));
 }
 
-/** Comer sentado: pede-se no balcão (ou na mesa) e senta-se em qualquer cadeira. */
-export class Refeicao {
-  protected servido: PratoCurto | null = null;
-  protected lugares: { pos: THREE.Vector3; yaw: number }[] = [];
-
-  /** `alto`: altura do tampo da mesa no mundo. */
-  constructor(
-    private ctx: CtxServico,
-    private s: Servico,
-    private prato: THREE.Object3D,
-    private alto: number,
-  ) {
-    prato.visible = false;
+/** As mesas de dentro de um serviço: a mesma casa para o painel, as cadeiras e quem serve. */
+const casas = new WeakMap<Planta, Casa>();
+export function casaDe(p: Planta): Casa {
+  let c = casas.get(p);
+  if (!c) {
+    const { x, y, z } = p.origem;
+    const { W, D } = p.o;
+    // (de noite, na frente do balcão, longe da porta)
+    casas.set(p, (c = { raiz: p.raiz, chao: y, area: [x - W / 2, z - D, x + W / 2, z], balcao: p.em(0, 0, -D * 0.55), quem: 'Garçonete', cadeiras: [] }));
   }
+  return c;
+}
+/** Uma cadeira livre onde a bandeja chega. `alto`: o tampo da mesa. */
+export function cadeira(p: Planta, x: number, z: number, ry: number, h: number, alto: number, longe: number, acoes: () => Action[], sai = -0.68): void {
+  casaDe(p).cadeiras.push({ pos: p.assento('Cadeira', x, h, z, ry, acoes, 'Sentar à mesa', sai), yaw: p.e * ry, alto: p.origem.y + alto, longe });
+}
+/** Durante o turno de cozinha as mesas são dos fregueses. */
+export const mesaDaCasa = (p: Planta, comeca = false) => (casaDe(p).cadeiras.length && !p.ctx.cozinha?.trabalhando ? p.ctx.comer.mesa(casaDe(p), comeca || p.ctx.player.anchor?.kind === 'sit') : undefined);
 
-  /** Uma cadeira onde o prato chega: o assento e para onde ela olha. */
-  marca(pos: THREE.Vector3, yaw: number): void {
-    this.lugares.push({ pos, yaw });
-  }
-
-  /** O prato aparece na frente de quem sentou. */
-  atualiza(): void {
-    const a = this.ctx.player.anchor;
-    const onde = this.servido && a ? this.lugares.find((q) => q.pos === a.pos) : undefined;
-    this.prato.visible = !!onde;
-    if (onde) this.prato.position.set(onde.pos.x + Math.sin(onde.yaw) * 0.5, this.alto, onde.pos.z + Math.cos(onde.yaw) * 0.5);
-  }
-
-  readonly come = (): Action[] => {
-    const { ctx } = this;
-    if (ocupado()) return [];
-    const q = this.servido;
-    if (!q) return atende(this.s, ctx.clock) ? [{ label: 'Pedir o cardápio', run: () => this.cardapio() }] : [];
-    return [
-      {
-        label: `Comer: ${q[1]}`,
-        run: () =>
-          void passaTempo(ctx, 'Comendo sem pressa...', 25, q[5], () => {
-            this.servido = null;
-            ctx.needs?.add('fome', q[3]);
-            ctx.needs?.add('sede', q[4]);
-            return 'Que comida boa! Bateu até aquele sono de depois do almoço.';
-          }),
-      },
-    ];
-  };
-
-  cardapio(): void {
-    const { ctx, s } = this;
-    const pratos = s.dados?.pratos ?? [];
+/** O cardápio de restaurante e pizzaria: pratos e bebidas, na mesa ou na marmita. */
+export function cardapio(ctx: CtxServico, s: Servico, mesa: () => MesaDaCompra | undefined): () => void {
+  const pratos = (s.dados?.pratos ?? []).map(([id, nome, preco]) => ({ id: itemDoPrato(id), nome, preco }));
+  const produtos = [...pratos, ...(s.dados?.produtos ?? []).map(([id, preco]) => ({ id, nome: itemName(id), preco }))];
+  return () =>
     ctx.panel.open({
       title: s.nome.toUpperCase(),
       seller: s.dono,
-      greeting: this.servido ? 'Teu prato já tá servido. Senta que esfria!' : `${greeting(ctx.clock.hour)}! O que vai ser hoje?`,
+      greeting: `${greeting(ctx.clock.hour)}!`,
       placeId: `servico${s.id}`,
-      products: this.servido ? [] : pratos.map(([id, nome, preco]) => ({ id, nome, preco })),
+      products: produtos,
       wallet: ctx.wallet,
       fiadoLimit: 0,
-      names: {},
-      servico: 'prato',
-      rodape: 'O prato é servido na mesa: escolha uma cadeira e sente para comer.',
-      onBuy: (q) => {
-        this.servido = pratos.find((e) => e[0] === q.id) ?? null;
-        if (!this.servido) return;
-        ctx.hud.toast(ctx.player.anchor ? `${this.servido[1]} na mesa! Bom apetite.` : `${this.servido[1]} saindo! Escolha uma mesa e sente para comer.`, 5);
-      },
+      names: Object.fromEntries(produtos.map((q) => [q.id, q.nome])),
+      mesa: mesa(),
     });
-  }
 }
 
-/** As mesas de dentro de um serviço. */
-export class Mesas extends Refeicao {
-  constructor(
-    private p: Planta,
-    comida: number[],
-    alto = 0.758,
-  ) {
-    const malha = p.sala.movel([p.origem.x, p.origem.y + alto, p.origem.z - 1], (t) => prato(t, 0, 0, 0, comida, 0.125));
-    super(p.ctx, p.s, malha, p.origem.y + alto);
-    p.raiz.add(malha);
-    p.cena.cada.push(() => this.atualiza());
-  }
+/** O que fazer sentado à mesa de um restaurante. */
+export class Mesas {
+  readonly cardapio: () => void;
 
+  constructor(private p: Planta) {
+    this.cardapio = cardapio(p.ctx, p.s, () => mesaDaCasa(p, true));
+  }
+  readonly come = (): Action[] => {
+    if (ocupado()) return [];
+    const { ctx, s } = this.p;
+    return [...(atende(s, ctx.clock) ? [{ label: 'Pedir o cardápio', run: this.cardapio }] : []), { label: 'Comer da sacola', run: () => ctx.openBag?.() }];
+  };
   /** Cadeira livre de uma mesa (já desenhada). */
   lugar(x: number, z: number, ry: number, h = 0.46): void {
-    this.marca(this.p.assento('Cadeira', x, h, z, ry, this.come, 'Sentar à mesa', -0.68), this.p.e * ry);
+    cadeira(this.p, x, z, ry, h, 0.758, 0.47, this.come);
   }
 }
 

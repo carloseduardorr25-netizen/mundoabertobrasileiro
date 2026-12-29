@@ -32,8 +32,8 @@ import { DIVISA, LOJA } from '../../trabalhos/mercado/dados';
 import { Loja } from '../../trabalhos/mercado/Loja';
 import { LICEU, type MedidaDaPlanta, type Planta } from './Planta';
 import { liceu } from '../../escola/liceu';
-import type { Servico } from './dados';
-import { AVENTAL, FARDA, JALECO, Mesas, PRATOS, atividade, deGraca, dono, fala, vende } from './usos';
+import { atende, type Servico } from './dados';
+import { AVENTAL, FARDA, JALECO, Mesas, PRATOS, atividade, cadeira, deGraca, dono, fala, vende } from './usos';
 
 /** O que os serviços guardam do jogador (vai no jogo salvo). */
 export class Ficha {
@@ -128,7 +128,7 @@ function mesaDeBar(p: Planta, x: number, z: number, cor: Cor, mesas: Mesas | nul
     p.coluna(0.2, 0.44, x + dx, z + dz);
     if (i < ocupada) p.fregues(x + dx, z + dz, ry, i ? 'sentado' : 'domino', 0.45);
     else if (mesas) mesas.lugar(x + dx, z + dz, ry, 0.46);
-    else p.assento('Cadeira', x + dx, 0.46, z + dz, ry, () => comerDaSacola(p), 'Sentar', -0.66);
+    else cadeira(p, x + dx, z + dz, ry, 0.46, 0.722, 0.47, () => sentado(p), -0.66);
   });
 }
 
@@ -155,6 +155,8 @@ function mesaDeJantar(p: Planta, x: number, z: number, pano: number, mesas: Mesa
   }
 }
 
+/** Sentado à mesa: pede daqui mesmo ou come o que trouxe. */
+const sentado = (p: Planta): Action[] => [...(ocupado() || !p.s.dados?.produtos || !atende(p.s, p.ctx.clock) ? [] : [{ label: 'Pedir', run: vende(p, p.em(0, 1, -4)) }]), ...comerDaSacola(p)];
 const comerDaSacola = (p: Planta): Action[] => (p.ctx.openBag && !ocupado() ? [{ label: 'Comer da sacola', run: () => p.ctx.openBag!() }] : []);
 
 /** Balcão com caixa registradora e quem atende atrás. */
@@ -376,7 +378,7 @@ const restaurante: Tipo = {
   monta: (p) => {
     const { m, vidro } = p;
     const { W, D } = p.o;
-    const mesas = new Mesas(p, PRATOS);
+    const mesas = new Mesas(p);
     p.movel(-2.2, -6.2, 0, [3.6, 0.9, 0.72], () => bufe(m, vidro, [COMIDA.salada, COMIDA.arroz, COMIDA.baiao, COMIDA.feijao, COMIDA.macarrao, COMIDA.farofa, COMIDA.carne, COMIDA.peixe], '#8a4a22'), true);
     p.movel(0.35, -6.2, 0, [0.6, 0.88, 0.6], () => { m.mat('madeira', 0, { gira: true }); m.bloco([0.6, 0.86, 0.6], [0, 0, 0], '#8a4a22'); pilhaDePratos(m, -0.12, 0.87, 0, 14); pilhaDePratos(m, 0.14, 0.87, 0, 9); });
     caixa(p, 3.2, -6.4, 2.9, ['madeira', '#9a5a2e'], ['granito', '#e6ddcb'], AVENTAL('#b5532a'), () => [{ label: 'Pedir um prato', run: () => mesas.cardapio() }]);
@@ -409,7 +411,7 @@ const pizzaria: Tipo = {
   monta: (p) => {
     const { m } = p;
     const { W, D } = p.o;
-    const mesas = new Mesas(p, [COMIDA.pao, COMIDA.vinagrete, COMIDA.macarrao, COMIDA.carne]);
+    const mesas = new Mesas(p);
     p.movel(-2.7, -D + 0.85, 0, [1.8, 1.7, 1.55], () => fornoALenha(m));
     caixa(p, 1.4, -6.6, 4.4, ['madeira', '#7a3a1e'], ['granito', '#d9d2c4'], AVENTAL('#a3271b'), () => [{ label: 'Pedir uma pizza', run: () => mesas.cardapio() }], () => {
       pizza(m, 0.1, 1.02, 0, 0.2);

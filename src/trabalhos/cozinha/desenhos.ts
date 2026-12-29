@@ -59,6 +59,7 @@ const PEDACO: Record<string, (g: G, k: number) => void> = {
   carnedesol: (g, k) => { g.fillStyle = k > 0.5 ? '#7a3a22' : '#94502e'; g.fillRect(-6, -3, 12, 6); g.fillStyle = '#5a2614'; g.fillRect(-6, 1.4, 12, 1.6); },
   banana: (g) => { bola(g, 0, 0, 6.6, '#d9b04a'); bola(g, 0, 0, 5.6, '#fbe9a0'); for (const a of [0, 2.1, 4.2]) bola(g, Math.cos(a) * 1.6, Math.sin(a) * 1.6, 0.7, '#8a5a24'); },
   canela: (g) => bola(g, 0, 0, 1.3, '#7a3f16'),
+  camarao: (g) => { for (const [x, y, a] of [[-5, -2, 0], [5, 0, 2], [-1, 6, 4]]) giro(g, x, y, a, () => { g.strokeStyle = '#c85a30'; g.lineWidth = 4.4; g.beginPath(); g.arc(0, 0, 4, 0.4, 4.6); g.stroke(); g.strokeStyle = '#f59a6a'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 4, 0.4, 4.6); g.stroke(); }); },
   limao: (g) => { bola(g, 0, 0, 8, '#5f9a2a'); bola(g, 0, 0, 6.7, '#dcefa0'); g.strokeStyle = '#fbffe6'; g.lineWidth = 1; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(Math.cos(i * 0.785) * 6.2, Math.sin(i * 0.785) * 6.2); g.lineTo(-Math.cos(i * 0.785) * 6.2, -Math.sin(i * 0.785) * 6.2); g.stroke(); } },
   macaxeira: (g) => { g.fillStyle = '#c99a3a'; g.fillRect(-8, -3.4, 16, 6.8); g.fillStyle = '#f8e7a6'; g.fillRect(-7, -2.6, 14, 4.4); },
   batata: (g) => { g.fillStyle = '#d99a26'; g.fillRect(-9, -2, 18, 4); g.fillStyle = '#ffd766'; g.fillRect(-9, -2, 18, 2.6); },
@@ -68,6 +69,7 @@ const PEDACO: Record<string, (g: G, k: number) => void> = {
 /** Montinho de comida no prato. */
 const MONTE: Record<string, [string, string, number]> = {
   arroz: ['#f6f1e4', '#ffffff', 60], feijao: ['#5a2c1a', '#7a4026', 34], baiao: ['#cfae8a', '#7a4026', 40], farofa: ['#e2b44e', '#c98f2c', 60], macarrao: ['#f0cf7a', '#d9a63e', 0], salada: ['#5fa03a', '#8fcf5a', 14],
+  cuscuz: ['#f3c33a', '#ffdf7a', 60],
 };
 function monte(g: G, id: string, x: number, y: number, r: number): void {
   const [cor, grao, n] = MONTE[id];
@@ -304,6 +306,15 @@ export function pintaNoFogo(g: G, id: string): void {
   else carne(g, id, 50, 50, 1.9);
   semLouca = false;
 }
+
+/** Só a comida de um prato feito, sem a louça. */
+export function soComida(g: G, itens: string[], usa?: string): void {
+  semLouca = true;
+  pintaMontagem(g, 'pfbife', itens, usa);
+  semLouca = false;
+}
+/** Uma pizza com estes ingredientes. */
+export const soPizza = (g: G, itens: string[]): void => pintaMontagem(g, 'calabresa', itens);
 
 /** Uma tela de `lado` pontos com um desenho de 100 × 100. */
 export function tela(lado: number, pinta: (g: G) => void): HTMLCanvasElement {
