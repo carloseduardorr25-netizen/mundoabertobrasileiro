@@ -5,7 +5,7 @@ import { inteiro, num, type Dados } from '../../core/Salvo';
 import { isOpen } from '../../economy/Schedule';
 import { brl } from '../../economy/Wallet';
 import type { Interactable } from '../../interaction/Interaction';
-import { OUTFITS, ROUPAS_DA_LOJA, type Outfit } from '../../player/CharacterModel';
+import { ROUPAS, type Outfit } from '../../player/CharacterModel';
 import type { Opcao } from '../../ui/Escolha';
 import type { Icone } from '../../ui/icones';
 import { TelaDoCaixa } from '../../ui/Mercado';
@@ -170,7 +170,7 @@ export class EmpregoOficios {
       c.aula = q.aula === true;
       c.melhor = inteiro(q.melhor, 0, 0, 3);
     }
-    const r = [...OUTFITS, ...ROUPAS_DA_LOJA].find((q) => q.name === d.roupa);
+    const r = ROUPAS.find((q) => q.name === d.roupa);
     if (r) this.ctx.player.look.setOutfit(r);
     this.obra.volta(d.casas);
     this.ponto.volta(d.carro);

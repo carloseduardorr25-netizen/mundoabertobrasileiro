@@ -321,20 +321,26 @@ async function lanhouse(browser) {
 
 async function salao(browser) {
   const page = await abre(browser);
-  let r, a, f;
+  let r, a;
   await hora(page, 14, 2);
   await prepara(page);
   await entra(page, 'salão', -8.4, [[-8.2, -13.4], [-8.9, -13.6]]);
   confere('fala com Netinha', (r = await usa(page, 'Netinha', 'Pedir')).ok, texto(r));
-  f = await compra(page, 'loiro');
-  await passou(page);
-  a = await page.evaluate(() => ({ ...__game.player.look.aparencia, dinheiro: __game.wallet.cents, painel: __game.panel.isOpen }));
-  confere('pinta o cabelo e sai sem o boné', !f && a.hair === '#cfa352' && a.semBone && a.dinheiro < 20000 && !a.painel, f || JSON.stringify(a));
+  // (escolhe na tela, com o personagem à vista; o serviço leva uma cena curta)
+  const pede = (aba, id) => page.evaluate(([aba, id]) => {
+    document.querySelector(`.visual [data-aba="${aba}"]`).click();
+    document.querySelector(`.visual [data-id="${id}"]`).click();
+    document.querySelector('.visual .pagar').click();
+  }, [aba, id]);
+  await pede('cor', 'loiro');
+  await page.waitForFunction(() => !__game.visual.filmando, null, { timeout: 90000 });
+  a = await page.evaluate(() => ({ ...__game.player.look.aparencia, dinheiro: __game.wallet.cents, painel: __game.visual.escolhendo }));
+  confere('pinta o cabelo e sai sem o boné', a.hair === '#cfa352' && a.semBone && a.dinheiro < 20000 && !a.painel, JSON.stringify(a));
   await usa(page, 'Netinha', 'Pedir');
-  f = await compra(page, 'raspado');
-  await passou(page);
+  await pede('corte', 'raspado');
+  await page.waitForFunction(() => !__game.visual.filmando, null, { timeout: 90000 });
   a = await page.evaluate(() => __game.player.look.aparencia);
-  confere('corta o cabelo', !f && a.corte === 'raspado', f || JSON.stringify(a));
+  confere('corta o cabelo', a.corte === 'raspado', JSON.stringify(a));
   await page.context().close();
 }
 

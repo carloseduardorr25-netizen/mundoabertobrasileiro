@@ -33,6 +33,7 @@ import { Locacao } from './economy/Locacao';
 import type { PlaceId } from './economy/Schedule';
 import { buildPadaria } from './world/Padaria';
 import { Job } from './economy/Jobs';
+import { Visual } from './visual/Visual';
 import { Comer } from './comer/Comer';
 import { BagPanel } from './ui/BagPanel';
 import { payphone } from './interaction/payphone';
@@ -227,8 +228,9 @@ async function start(): Promise<void> {
   salvo.parte('locadora', fita, { importante: true });
   let crime: Crime | undefined;
   let dev: Dev | undefined;
-  const anyPanel = () => panel.isOpen || bag.isOpen || escolha.isOpen || bigMap.isOpen || !!dev?.isOpen || !!crime?.lendo;
+  const anyPanel = () => panel.isOpen || bag.isOpen || escolha.isOpen || bigMap.isOpen || visual.escolhendo || !!dev?.isOpen || !!crime?.lendo;
   const comer: Comer = new Comer(() => ctx);
+  const visual: Visual = new Visual(() => ctx);
   bag.mostra = (id) => comer.mostra(id);
   const ctx = {
     wallet,
@@ -239,6 +241,7 @@ async function start(): Promise<void> {
     meter,
     openBag,
     comer,
+    visual,
     fita,
     salvo,
     b: builder,
@@ -478,16 +481,17 @@ async function start(): Promise<void> {
       bigMap.mark = { x, z };
       bigMap.onMark?.(bigMap.mark);
     },
-    ocupado: () => !!onibus.carona || !!escolar.dentro || comer.filmando || postos.filmando || oficinas.filmando || job.onDuty || mercado.trabalhando || entregas.trabalhando || cozinha.trabalhando || oficios.trabalhando,
+    ocupado: () => !!onibus.carona || !!escolar.dentro || comer.filmando || visual.filmando || postos.filmando || oficinas.filmando || job.onDuty || mercado.trabalhando || entregas.trabalhando || cozinha.trabalhando || oficios.trabalhando,
     pulou: () => (lastNeedMin = clock.minutes),
   });
 
   comer.liga({
     camera, cinema: mundoDaRua.cinema,
-    ocupado: () => !!onibus.carona || !!escolar.dentro || postos.filmando || oficinas.filmando || crime!.filmando || job.onDuty || mercado.trabalhando || entregas.trabalhando || cozinha.trabalhando || oficios.trabalhando,
+    ocupado: () => !!onibus.carona || !!escolar.dentro || visual.filmando || postos.filmando || oficinas.filmando || crime!.filmando || job.onDuty || mercado.trabalhando || entregas.trabalhando || cozinha.trabalhando || oficios.trabalhando,
     molhado: (x, z) => !interiores.dentro && (cityData.waterLevelAt(x, z) ?? -Infinity) - cityData.heightAt(x, z) > 0.35,
   });
 
+  visual.liga({ camera, renderer, cinema: mundoDaRua.cinema, ocupado: () => !!onibus.carona || !!escolar.dentro || comer.filmando || postos.filmando || oficinas.filmando || crime!.filmando });
 
   bigMap.servicos.push({ x: BOCA.x, z: BOCA.z, nome: 'Barraca do Catraca (Vila do Morro)', cor: '#4a4f57', aberto: () => true, hora: () => 'Toda hora' });
   bigMap.onibus = onibus.noMapa();
@@ -976,7 +980,7 @@ async function start(): Promise<void> {
     } else if (now - pausouEm > 400 && (input.justPressed('Escape') || (input.justPressed('Enter') && document.activeElement === document.body))) menu.confirma();
     const dt = parado ? 0 : real;
     // (numa cena de cinema os botões e o andar não valem)
-    input.mudo = comer.filmando || postos.filmando || oficinas.filmando || crime!.filmando || mercado.escolhendo || entregas.escolhendo || cozinha.escolhendo || oficios.escolhendo || escola.escolhendo || crime!.escolhendo;
+    input.mudo = comer.filmando || visual.filmando || postos.filmando || oficinas.filmando || crime!.filmando || mercado.escolhendo || entregas.escolhendo || cozinha.escolhendo || oficios.escolhendo || escola.escolhendo || crime!.escolhendo;
 
     // ações (E / R ou botões de toque)
     // (com o painel de compra aberto o jogo não anda)
@@ -1053,7 +1057,7 @@ async function start(): Promise<void> {
     ix.update(dt, player.feet(), player.facing, mirando ? { de: camera.position, dir: camera.getWorldDirection(new THREE.Vector3()) } : null);
     const alvo = player.cameraTarget();
     cam.update(real, input, drv ? drv.miraDaCamera(alvo.clone(), real) : alvo);
-    if ([comer, postos, oficinas, crime!].some((q) => q.camera(dt) && !q.filmando)) cam.snap();
+    if ([comer, visual, postos, oficinas, crime!].some((q) => q.camera(dt) && !q.filmando)) cam.snap();
     if (mercado.camera(camera) && !mercado.escolhendo) cam.snap();
     if (escola.camera(camera, dt)) cam.snap();
     if (crime!.arsenal.tremor > 0 && !crime!.filmando) {
@@ -1066,7 +1070,7 @@ async function start(): Promise<void> {
     city.mostra(alvo, !drv ? 1.3 : drv.kind === 'car' ? 2.4 : drv.kind === 'heli' ? 3 : 1.6);
     nivelaFeitos(camera.position, touch);
     // câmera colada no personagem (parede atrás): esconde o boneco para não tapar a visão
-    player.root.visible = comer.filmando || camera.position.distanceTo(player.cameraTarget()) > 0.9 && !crime!.arsenal.luneta;
+    player.root.visible = comer.filmando || visual.filmando || camera.position.distanceTo(player.cameraTarget()) > 0.9 && !crime!.arsenal.luneta;
     audio.update(camera.position.clone().lerp(player.cameraTarget(), 0.6));
 
     const actions = ix.current ? ix.current.actions().slice(0, 2) : [];
@@ -1135,6 +1139,7 @@ async function start(): Promise<void> {
     tenta('lojas da rua', () => aoAr.update(dt));
     tenta('postos', () => postos.update(anyPanel() ? 0 : dt, input));
     tenta('comer', () => comer.update(anyPanel() ? 0 : dt, input));
+    tenta('visual', () => visual.update(dt, input));
     tenta('oficinas', () => oficinas.update(anyPanel() ? 0 : dt, input, dayNight.daylight));
     tenta('moradores', () => moradores.update(anyPanel() ? 0 : dt, !interiores.dentro));
     tenta('crime', () => crime!.update(anyPanel() ? 0 : dt));
@@ -1269,7 +1274,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { crime, comer, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
+  (window as unknown as { __game: unknown }).__game = { crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
 }
 
 start().catch((err) => {

@@ -4,7 +4,7 @@ import type { Input } from '../core/Input';
 import { dados as objetoDe, inteiro, lista, type Dados } from '../core/Salvo';
 import { brl } from '../economy/Wallet';
 import type { Action } from '../interaction/Interaction';
-import { OUTFITS, ROUPAS_DA_LOJA, type Outfit } from '../player/CharacterModel';
+import { ROUPAS, type Outfit } from '../player/CharacterModel';
 import { Licao, type Passo } from '../trabalhos/Licao';
 import { Seta } from '../trabalhos/Seta';
 import type { Aviso } from '../ui/Hud';
@@ -146,7 +146,7 @@ export class Escola {
     this.visto = inteiro(d.visto, 0, 0);
     this.falouCom.clear();
     this.toque = '';
-    const r = [...OUTFITS, ...ROUPAS_DA_LOJA].find((q) => q.name === d.roupa);
+    const r = ROUPAS.find((q) => q.name === d.roupa);
     if (r) this.ctx.player.look.setOutfit(r);
   }
 

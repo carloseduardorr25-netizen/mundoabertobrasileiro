@@ -29,6 +29,9 @@ type Regiao = keyof typeof REGIAO;
 /** Faixas de altura que cada região desenhada cobre (y de baixo, y de cima). */
 export const FAIXA = { cabeca: [1.44, 1.78], tronco: [0.87, 1.47], baixo: [0.4, 0.98] } as const;
 
+export type Corte = 'raspado' | 'luzes' | 'social' | 'degrade' | 'espetado' | 'moicano' | 'cacheado' | 'black' | 'surfista' | 'trancas';
+export type Barba = 'cavanhaque' | 'cheia' | 'desenhada' | 'costeleta';
+
 export interface Forma {
   mulher: boolean;
   barriga: boolean;
@@ -40,8 +43,18 @@ export interface Forma {
   tenis?: boolean;
   /** Camisa com manga curta (sem ela aparece o ombro). */
   manga: boolean;
-  /** Cabeça: cabelo curto, boné com aba, touca, cabelo preso ou solto. */
-  cabeca: 'curto' | 'bone' | 'touca' | 'coque' | 'solto';
+  /** Cabeça: cabelo curto, boné com aba (ou virada para trás), chapéu de pano, touca, cabelo preso ou solto. */
+  cabeca: 'curto' | 'bone' | 'tras' | 'balde' | 'touca' | 'coque' | 'solto';
+  /** Corte com volume (os outros são só pintados). */
+  corte?: Corte;
+  /** Barba com volume. */
+  barba?: 'cheia' | 'cavanhaque';
+  /** Gola dobrada. */
+  gola?: boolean;
+  /** Calça com chinelo: aparece o pé. */
+  aberto?: boolean;
+  /** Meia da cor do solado. */
+  meia?: boolean;
 }
 
 /** Um anel de um tubo: altura (ou posição ao longo do eixo), raios, centro e os ossos que o levam. */
@@ -239,6 +252,111 @@ function cabelao(m: Malha, solto: boolean): void {
   }
 }
 
+/** A linha do cabelo: [ângulo a partir do meio da testa (graus), altura]. A mesma pintada no rosto. */
+const LINHA: [number, number][] = [[0, 1.727], [25, 1.724], [50, 1.706], [67, 1.678], [77, 1.634], [84, 1.63], [88.6, 1.662], [107, 1.662], [115, 1.62], [126, 1.574], [180, 1.566]];
+const LONGA: [number, number][] = [[0, 1.7], [22, 1.69], [44, 1.676], [58, 1.64], [70, 1.59], [110, 1.57], [135, 1.52], [180, 1.505]];
+const naLinha = (l: [number, number][], a: number): number => {
+  const g = Math.abs(THREE.MathUtils.radToDeg(a));
+  let i = 0;
+  while (i < l.length - 2 && l[i + 1][0] < g) i++;
+  const [p, q] = [l[i], l[i + 1]];
+  return p[1] + ((q[1] - p[1]) * (g - p[0])) / (q[0] - p[0]);
+};
+/** Um ponto da pele da cabeça, no ângulo (0 na frente) e na altura, e para onde é o lado de fora. */
+function naCabeca(a: number, y: number): [p: THREE.Vector3, n: THREE.Vector3] {
+  let i = CABECA.length - 2;
+  while (i > 0 && CABECA[i][0] > y) i--;
+  const [c, d] = [CABECA[i], CABECA[i + 1]];
+  const t = THREE.MathUtils.clamp((y - c[0]) / (d[0] - c[0]), 0, 1);
+  // (redondo entre um anel e outro perto do alto)
+  const v = (k: number) => c[k] + (d[k] - c[k]) * (y > 1.759 ? t ** 1.6 : t);
+  const s = (q: number) => Math.sign(q) * Math.abs(q) ** (2 / 2.15);
+  const [x, z] = [s(Math.sin(a)), s(Math.cos(a))];
+  return [new THREE.Vector3(v(1) * x, y, v(3) + v(2) * z), new THREE.Vector3(x, Math.max(0, (y - 1.665) / 0.1) ** 1.5 * 1.6, z).normalize()];
+}
+/** Um pano de pontos vira malha, com a normal tirada dos vizinhos. */
+function pano(m: Malha, g: THREE.Vector3[][], cor: (i: number, j: number) => number, u: (j: number) => number, fecha: boolean): void {
+  const base = m.pos.length / 3;
+  const [L, N] = [g.length - 1, g[0].length - 1];
+  g.forEach((l, i) =>
+    l.forEach((p, j) => {
+      const e = l[fecha && j === 0 ? N - 1 : Math.max(0, j - 1)];
+      const d = l[fecha && j === N ? 1 : Math.min(N, j + 1)];
+      const n = d.clone().sub(e).cross(g[Math.min(L, i + 1)][j].clone().sub(g[Math.max(0, i - 1)][j]));
+      if (n.lengthSq() < 1e-13) n.set(0, 1, 0);
+      if (n.dot(new THREE.Vector3(p.x, p.y - 1.64, p.z + 0.01)) < 0) n.negate();
+      m.vert(p, n.normalize(), 'cabelo', u(j), 1 - i / L, cor(i, j), OSSO.cabeca);
+    }),
+  );
+  for (let i = 0; i < L; i++) for (let j = 0; j < N; j++) {
+    const q = base + i * (N + 1) + j;
+    m.tri(q, q + 1, q + N + 1);
+    m.tri(q + 1, q + N + 2, q + N + 1);
+  }
+}
+
+/** Os cortes que têm volume por cima da pele: [voltas, fileiras, por onde passa a beirada, quanto sobe]. */
+type Volume = { N: number; L: number; linha: (a: number) => number; sobe: (a: number, t: number, p: THREE.Vector3, i: number, j: number) => number };
+const beira = (t: number, k = 6) => 1 - t ** k;
+const graos = (i: number, j: number, k: number) => {
+  const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+const CORTES: Partial<Record<Corte, Volume>> = {
+  social: { N: 20, L: 7, linha: (a) => naLinha(LINHA, a), sobe: (a, t) => (0.008 + 0.005 * Math.max(0, Math.cos(a))) * beira(t, 5) },
+  degrade: { N: 20, L: 6, linha: (a) => Math.max(1.713, naLinha(LINHA, a)), sobe: (a, t) => (0.013 + 0.006 * Math.max(0, Math.cos(a))) * beira(t, 7) },
+  espetado: { N: 22, L: 7, linha: (a) => Math.max(1.7, naLinha(LINHA, a)), sobe: (a, t, _p, i, j) => (0.01 + ((i + j) % 2 ? 0.026 + 0.01 * graos(i, j, 3) : 0) * (0.75 + 0.45 * Math.cos(a))) * beira(t, 5) },
+  moicano: { N: 40, L: 9, linha: (a) => Math.max(Math.abs(a) > 2.7 ? 1.6 : 1.7, naLinha(LINHA, a)), sobe: (_a, t, p, i, j) => 0.04 * Math.exp(-((p.x / 0.021) ** 2)) * beira(t, 4) * (0.86 + 0.2 * graos(i, j, 5)) - 0.004 },
+  cacheado: { N: 24, L: 9, linha: (a) => naLinha(LINHA, a) + 0.004, sobe: (_a, t, _p, i, j) => (0.017 + 0.013 * graos(i, j % 24, 7)) * beira(t, 7) },
+  black: { N: 24, L: 11, linha: (a) => naLinha(LINHA, a) + 0.003, sobe: (a, t, _p, i, j) => (0.052 - 0.01 * Math.max(0, Math.cos(a)) + 0.004 * graos(i, j % 24, 9)) * beira(t, 5) },
+  surfista: { N: 26, L: 10, linha: (a) => naLinha(LONGA, a), sobe: (_a, t, _p, i, j) => (0.013 + 0.007 * t + 0.004 * graos(j % 26, 1, 2) * (i > 2 ? 1 : 0)) * beira(t, 9) + 0.002 },
+};
+export const VOLUME: ReadonlySet<Corte> = new Set(Object.keys(CORTES) as Corte[]);
+
+function cabeleira(m: Malha, corte: Corte): void {
+  const { N, L, linha, sobe } = CORTES[corte]!;
+  const alto = 1.7775;
+  const g: THREE.Vector3[][] = [];
+  for (let i = 0; i <= L; i++) {
+    const t = i / L;
+    const l: THREE.Vector3[] = [];
+    for (let j = 0; j <= N; j++) {
+      const a = ((j % N) / N) * Math.PI * 2 - Math.PI;
+      const y0 = linha(a);
+      const y = y0 + (alto - y0) * Math.cos((t * Math.PI) / 2);
+      // (o que cai abaixo da orelha não segue o pescoço)
+      const [p, n] = naCabeca(a, Math.max(y, 1.6));
+      p.y = y;
+      const d = sobe(a, t, p, i, i === 0 ? 0 : j % N);
+      l.push(p.addScaledVector(i ? n : new THREE.Vector3(0, 1, 0), d));
+    }
+    g.push(l);
+  }
+  const crespo = corte === 'cacheado' || corte === 'black';
+  pano(m, g, (i, j) => (i === L ? 0.72 : 1) * (crespo ? 0.72 + 0.34 * graos(i, j % N, 1) : 0.86 + 0.18 * graos(j % N, 0, 4)), (j) => ((j / N) * 6) % 1 * 0.44, true);
+}
+
+/** Barba com volume: sai da pele do queixo, abaixo da boca. */
+function barbada(m: Malha, tipo: 'cheia' | 'cavanhaque'): void {
+  const [abre, N] = tipo === 'cheia' ? [1.22, 14] : [0.36, 6];
+  const L = 5;
+  const g: THREE.Vector3[][] = [];
+  for (let i = 0; i <= L; i++) {
+    const t = i / L;
+    g.push(Array.from({ length: N + 1 }, (_, j) => {
+      const q = (j / N) * 2 - 1;
+      const a = q * abre;
+      // dos lados sobe até a costeleta
+      const alto = 1.562 + (tipo === 'cheia' ? 0.055 * Math.max(0, Math.abs(q) - 0.35) ** 1.2 : 0);
+      const y = alto + (1.507 + 0.018 * q * q - alto) * t;
+      const [p, n] = naCabeca(a, Math.max(y, 1.532));
+      p.y = y;
+      return p.addScaledVector(n.setY(-0.25 * t).normalize(), (tipo === 'cheia' ? 0.012 : 0.013) * Math.sin(Math.PI * (0.06 + 0.86 * t)) * (1 - Math.abs(q) ** 6) - 0.0015);
+    }));
+  }
+  pano(m, g, (i, j) => 0.8 + 0.25 * graos(i, j, 6), (j) => 0.58 + ((j / N) * 3) % 1 * 0.4, false);
+}
+
 const cache = new Map<string, THREE.BufferGeometry>();
 
 /** `leve`: 1 tem metade dos triângulos e 2 um quarto (para a gente da rua, vista de longe). */
@@ -254,7 +372,7 @@ export function corpo(f: Forma, leve: 0 | 1 | 2 = 0): THREE.BufferGeometry {
   return g;
 }
 
-function monta({ mulher, barriga, saia, calca, tenis, manga, cabeca }: Forma): THREE.BufferGeometry {
+function monta({ mulher, barriga, saia, calca, tenis, manga, cabeca, corte, barba, gola, aberto, meia }: Forma): THREE.BufferGeometry {
   const m = new Malha();
   const J = JUNTA;
   const O = OSSO;
@@ -292,7 +410,22 @@ function monta({ mulher, barriga, saia, calca, tenis, manga, cabeca }: Forma): T
     m.folha(o, [-s * 0.4, 0, -0.9], 'pele', O.cabeca, 0.78);
   }
   if (cabeca === 'coque' || cabeca === 'solto') cabelao(m, cabeca === 'solto');
-  if (cabeca === 'bone' || cabeca === 'touca') {
+  if (corte && !nivel && cabeca === 'curto') cabeleira(m, corte);
+  if (barba && !nivel) barbada(m, barba);
+  if (cabeca === 'balde') {
+    m.tubo(
+      [
+        { y: 1.706, rx: 0.086, rz: 0.108, z: -0.006, o: O.cabeca, k: 0.5 },
+        { y: 1.688, rx: 0.131, rz: 0.153, z: -0.004, o: O.cabeca, k: 0.7 },
+        { y: 1.692, rx: 0.132, rz: 0.154, z: -0.004, o: O.cabeca },
+        { y: 1.716, rx: 0.0935, rz: 0.116, z: -0.007, o: O.cabeca, k: 0.85 },
+        { y: 1.76, rx: 0.087, rz: 0.109, z: -0.01, o: O.cabeca },
+        { y: 1.79, rx: 0.077, rz: 0.097, z: -0.012, o: O.cabeca, k: 0.95 },
+        { y: 1.796, rx: 0, rz: 0, z: -0.012, o: O.cabeca },
+      ],
+      14, 'bone', { e: 2.1 },
+    );
+  } else if (cabeca === 'bone' || cabeca === 'tras' || cabeca === 'touca') {
     const t = cabeca === 'touca' ? 1 : 0;
     m.tubo(
       [
@@ -307,10 +440,11 @@ function monta({ mulher, barriga, saia, calca, tenis, manga, cabeca }: Forma): T
     if (!t) {
       // aba curva
       const n = 6;
+      const vira = cabeca === 'tras' ? -1 : 1;
       const borda = (j: number, d: number): [number, number, number] => {
         const a = ((j / n) * 2 - 1) * 1.15;
         const [rx, rz] = [0.0875 + d * 0.012, 0.104 + d * 0.076 * Math.cos(a * 0.9)];
-        return [rx * Math.sin(a), 1.701 - d * 0.012 - 0.012 * Math.sin(a) ** 2 * (0.3 + d), rz * Math.cos(a) - 0.004];
+        return [rx * Math.sin(a), 1.701 - d * 0.012 - 0.012 * Math.sin(a) ** 2 * (0.3 + d), (rz * Math.cos(a) - 0.004) * vira - (vira < 0 ? 0.014 : 0)];
       };
       for (let j = 0; j < n; j++) {
         const q = [borda(j, 0), borda(j, 1), borda(j + 1, 1), borda(j + 1, 0)];
@@ -357,6 +491,19 @@ function monta({ mulher, barriga, saia, calca, tenis, manga, cabeca }: Forma): T
     T.map(([y, rx, rz, z, k], i) => ({ y, rx: rx + pan(y) * 0.026, rz: rz + pan(y) * 0.05, z: z + pan(y) * 0.036, k, o: i < 2 ? O.quadril : O.tronco, o2: O.tronco, p2: i === 1 ? 0.5 : 0 })),
     12, 'tronco', { faixa: FAIXA.tronco, e: 2.5 },
   );
+
+  if (gola) {
+    m.tubo(
+      [
+        { y: 1.476, rx: 0.069, rz: 0.066, z: -0.014, o: O.tronco, k: 0.7 },
+        { y: 1.479, rx: 0.073, rz: 0.07, z: -0.014, o: O.tronco, v: 0.6 },
+        { y: 1.462, rx: 0.087, rz: 0.079, z: -0.012, o: O.tronco, v: 0.55 },
+        { y: 1.437, rx: 0.114, rz: 0.0865, z: -0.009, o: O.tronco, v: 0.5 },
+        { y: 1.43, rx: 0.112, rz: 0.082, z: -0.01, o: O.tronco, v: 0.45, k: 0.6 },
+      ],
+      14, 'manga', { e: 2.3 },
+    );
+  }
 
   // ---------- braços: manga, braço, antebraço e mão ----------
   for (const s of [-1, 1]) {
@@ -499,8 +646,8 @@ function monta({ mulher, barriga, saia, calca, tenis, manga, cabeca }: Forma): T
       [0.155, 0.038, 0.01, 0.026],
       [0.178, 0.02, 0.006, 0.023],
     ];
-    if (tenis && !calca) m.tubo(L.slice(5).map(([y, rx, rz, z, p, k]) => ({ y: y + (y > 0.3 ? -0.03 : 0), rx: rx + 0.005, rz: rz + 0.005, x: px, z, k, o: y < 0.08 ? ca : cx, o2: y < 0.08 ? pe : ca, p2: y < 0.08 ? 0.6 : p })), 8, 'tira');
-    const fechado = calca || tenis;
+    if (tenis && !calca) m.tubo(L.slice(5).map(([y, rx, rz, z, p, k]) => ({ y: y + (y > 0.3 ? -0.03 : 0), rx: rx + 0.005, rz: rz + 0.005, x: px, z, k, o: y < 0.08 ? ca : cx, o2: y < 0.08 ? pe : ca, p2: y < 0.08 ? 0.6 : p })), 8, meia ? 'sola' : 'tira');
+    const fechado = (calca && !aberto) || tenis;
     const sapato = fechado ? 1.14 : 1;
     m.tubo(comprido.map(([t, rx, ry, cy]) => ({ y: t, rx: rx * sapato, rz: ry * sapato, z: cy + (fechado ? 0.004 : 0), o: pe, k: 0.97 })), fechado ? 9 : 7, fechado ? 'tira' : 'pele', { gira: deita, tampas: true });
     // sandália: sola e a tira em V

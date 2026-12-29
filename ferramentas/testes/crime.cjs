@@ -919,8 +919,9 @@ const PARTES = {
       gaiola(e.q.x, e.q.y, e.q.z);
       const alvo = C.m.rotas.perto(v.position.x + 40, v.position.z);
       e.vai(alvo, 4.4, 0.6);
-      let t = 0; await anda(40, (k) => { t = k; return e.como === 'posto'; });
-      confere(e.como === 'posto' && e.q.longe(alvo) < 1.5, 'chega aonde ia, mesmo preso', [t, e.q.longe(alvo)]);
+      // (sem a polícia: quem espera parado seria preso, e a missão acabaria no meio)
+      let t = 0; await anda(40, (k) => { t = k; C.nivel = 0; return e.como === 'posto'; });
+      confere(e.como === 'posto' && e.q.longe(alvo) < 1.5, 'chega aonde ia, mesmo preso', [t, e.q.longe(alvo), e.como, !!C.preso]);
       r.t = Math.round(t);
     }
     if (quer('carro')) {

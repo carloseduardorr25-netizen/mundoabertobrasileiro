@@ -5,7 +5,7 @@ import { inteiro, num, type Dados } from '../../core/Salvo';
 import { isOpen } from '../../economy/Schedule';
 import { brl } from '../../economy/Wallet';
 import type { Interactable } from '../../interaction/Interaction';
-import { CharacterModel, OUTFITS, ROUPAS_DA_LOJA, type Outfit } from '../../player/CharacterModel';
+import { CharacterModel, ROUPAS, type Outfit } from '../../player/CharacterModel';
 import { relogio, TelaDaCarga, TelaDaRota } from '../../ui/Entregas';
 import type { Opcao } from '../../ui/Escolha';
 import type { Icone } from '../../ui/icones';
@@ -218,7 +218,7 @@ export class EmpregoEntregas {
       c.melhor = inteiro(q.melhor, 0, 0, 3);
     }
     // (salvou no meio do turno: volta com a roupa dele, e o veículo da firma para o lugar)
-    const r = [...OUTFITS, ...ROUPAS_DA_LOJA].find((q) => q.name === d.roupa);
+    const r = ROUPAS.find((q) => q.name === d.roupa);
     if (r) this.ctx.player.look.setOutfit(r);
     const c = d.casa as unknown as Casa | null | undefined;
     const v = c && this.m.garage.list.find((q) => q.id === c.id);

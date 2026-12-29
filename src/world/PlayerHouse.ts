@@ -48,7 +48,9 @@ import {
   wardrobe,
   type PropCtx,
 } from '../interaction/props';
-import { OUTFITS, ROUPAS_DA_LOJA } from '../player/CharacterModel';
+import type { LojaCtx } from './comercio/util';
+import { meu } from '../visual/pecas';
+import { MEU_JEITO, OUTFITS, ROUPAS } from '../player/CharacterModel';
 import { armario } from '../economy/Armario';
 import { cooking } from '../interaction/cooking';
 import type { Action } from '../interaction/Interaction';
@@ -576,7 +578,8 @@ export function buildPlayerHouse(b: Builder, ctx: PropCtx): { spawn: THREE.Vecto
   poe(sQuarto, -8.55, 0, 25.7, O, (m) => tapete(m, 1.0, 0.6, PANO.croche));
   poe(sQuarto, -8.95, 0, 24.75, 0.9, (m) => sandalias(m, '#d8a21b'));
   // guarda-roupa (abre e troca de roupa)
-  wardrobe(ctx, v(-7.5, F, 26.85), S, [...OUTFITS, ...ROUPAS_DA_LOJA], (o) => OUTFITS.includes(o) || armario.tem(o.name));
+  wardrobe(ctx, v(-7.5, F, 26.85), S, ROUPAS, (o) => OUTFITS.includes(o) || armario.tem(o.name) || (o === MEU_JEITO && meu.montou), () =>
+    (ctx as unknown as LojaCtx).visual.loja({ titulo: 'SEU GUARDA-ROUPA', dono: '', raiz: b.scene, chao: F, pos: v(-7.75, F, 25.75), yaw: S }, undefined, true));
   quad(sQuarto, QUADRO.forro, 0.6, 0.78, -9.5, 1.6, z1 - T, S);
   quad(sQuarto, QUADRO.santo, 0.26, 0.32, midX + t2, 1.55, 25.9, O);
   poe(sQuarto, xr, 1.45, 24.3, L, (m) => cortina(m, 1.4, 1.1, PANO.chita, 0.4));
