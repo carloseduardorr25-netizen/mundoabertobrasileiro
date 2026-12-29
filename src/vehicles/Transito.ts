@@ -14,6 +14,7 @@ import { LuzesDosVeiculos } from './luzes';
 import { FICHAS, type NomeFeito } from './oficina';
 import { type Estado, FECHADO, type Ficha } from './oficina/ficha';
 import { Frota } from './oficina/frota';
+import { assentado, molejo, rodado } from './rodas';
 import { type Garage, KMH } from './Vehicle';
 
 /**
@@ -268,7 +269,9 @@ export class Carro {
       const lado = rede.lado(p.q, p.k, q) + this.fora(d);
       y = p.q & 1 ? city.alturaDaRua(t.vi, t.s0 + q, -lado) : city.alturaDaRua(t.vi, t.s1 - q, lado);
     }
-    // lombadas da avenida do começo
+    // a rua que está desenhada ali (cruzamento, lombada); de longe, sem o bloco carregado, a conta
+    const visto = city.pisoDesenhado(o.x, o.z, y + 0.35);
+    if (visto > y - 0.2) return visto;
     if (Math.abs(o.z) < 6 && Math.abs(o.x) < 32) for (const x of LOMBADAS) y += 0.09 * Math.max(0, 1 - ((o.x - x) / 0.75) ** 2);
     return y;
   }
@@ -319,6 +322,9 @@ export class Carro {
     g.updateMatrixWorld(true);
     this.estado.roda += (this.v * dt) / this.raio;
   }
+
+  /** Cada roda encosta no chão dela. */
+  readonly mola = (pecas: THREE.Matrix4[]): void => molejo(rodado(this.nome)!, this.group.matrixWorld, pecas);
 
   /** A caixa de bater acompanha (só perto de quem joga). */
   bate(perto: boolean): void {
@@ -408,22 +414,12 @@ export class Transito {
     const vaga = this.frota.pega(nome, cor);
     if (vaga === null) return null;
     const { half } = MODELOS[nome].spec;
-    const { data } = this.city;
     const [sx, sz] = [Math.sin(rumo), Math.cos(rumo)];
-    const chao = (l: number, f: number) => {
-      const [a, b] = [x + sz * l + sx * f, z - sx * l + sz * f];
-      return data.viaAt(a, b, 1) ? data.pisoEm(a, b) + 0.01 : data.heightAt(a, b);
-    };
-    const [hx, hz] = [half[0] * 0.8, half[2] * 0.7];
-    const [e, d, f, t] = [chao(hx, 0), chao(-hx, 0), chao(0, hz), chao(0, -hz)];
-    const y = (e + d) / 2;
-    EIXO_Z.set(sx * 2 * hz, f - t, sz * 2 * hz).normalize();
-    EIXO_X.set(sz * 2 * hx, e - d, -sx * 2 * hx).normalize();
-    EIXO_Y.crossVectors(EIXO_Z, EIXO_X).normalize();
-    EIXO_X.crossVectors(EIXO_Y, EIXO_Z);
-    const m = new THREE.Matrix4().makeBasis(EIXO_X, EIXO_Y, EIXO_Z).setPosition(x, y, z);
+    const r = rodado(nome)!;
+    const { y, pitch, roll } = assentado(r, x, z, rumo);
+    const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-pitch, rumo, roll, 'YXZ')).setPosition(x, y, z);
     this.frota.poe(vaga, m);
-    this.frota.mexe(vaga, { ...FECHADO, parado: 1 });
+    this.frota.mexe(vaga, { ...FECHADO, parado: 1 }, (pecas) => molejo(r, m, pecas));
     const { world, R: Ra } = this.ctx.b.physics;
     const solido = world.createRigidBody(Ra.RigidBodyDesc.fixed().setTranslation(x, y, z).setRotation(new THREE.Quaternion().setFromRotationMatrix(m)));
     world.createCollider(Ra.ColliderDesc.cuboid(...half).setTranslation(0, half[1] + 0.06, 0).setCollisionGroups(GRUPO_FINO), solido);
@@ -1181,7 +1177,7 @@ export class Transito {
       const p = c.group.position;
       c.bate(Math.hypot(p.x - jog.x, p.z - jog.z) < 45);
       this.frota.poe(c.vaga, c.group.matrixWorld);
-      const pecas = c.dist < 85 || c.noPonto ? this.frota.mexe(c.vaga, c.estado) : undefined;
+      const pecas = c.dist < 85 || c.noPonto ? this.frota.mexe(c.vaga, c.estado, c.dist < 60 ? c.mola : undefined) : undefined;
       this.frota.acende(c.vaga, c.ficha.letreiro ? (noite ? 1.5 : 0.15) : 0);
       this.alguem(c);
       if (c.dist < 260) this.luzes.acende(c.group.matrixWorld, c.ficha, noite ? '#fff1c4' : null, c.freia ? '#ff3a24' : noite ? '#8a1408' : null, pecas);

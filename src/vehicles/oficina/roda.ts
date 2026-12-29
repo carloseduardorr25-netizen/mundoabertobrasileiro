@@ -13,7 +13,7 @@ export const FITA: Tinta = { cor: '#f2c21a', rug: 0.5 };
 export function rodaDeCarro(f: Forja, nivel: number, o: { raio: number; largura: number; aro: number; roda: Tinta; calota: number }): void {
   const { raio: R, largura: w, aro: a } = o;
   const h = w / 2;
-  const seg = [30, 30, 14, 9][nivel];
+  const seg = [30, 30, 16, 9][nivel];
   const capricho = f.capricho;
   if (nivel === 1) f.capricho = 0.75;
   // pneu

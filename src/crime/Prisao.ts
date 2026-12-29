@@ -6,6 +6,7 @@ import { MODELOS } from '../vehicles/catalogo';
 import type { CenaDoCorpo } from '../vehicles/embarque';
 import { Feito } from '../vehicles/oficina';
 import { FECHADO } from '../vehicles/oficina/ficha';
+import { molejo, rodado } from '../vehicles/rodas';
 import { visitas, type Visita } from '../vehicles/visitas';
 import { sorteia } from '../world/comercio/util';
 import type { CtxServico, Planta } from '../world/servicos/Planta';
@@ -290,6 +291,7 @@ export class CenaDaPrisao extends CenaDeRua implements Visita, CenaDoCorpo {
     if (!this.p) {
       this.assenta();
       this.feito.mexe({ ...FECHADO, parado: this.anda ? 0 : 1, roda: this.andou / this.feito.ficha.raio, tampa: this.tampa });
+      molejo(rodado('viatura')!, this.grupo.matrixWorld, this.feito.pecas);
       const q = (this.relogio * 1.9) % 1;
       const pisca = (w: number) => (w < 0.36 && w % 0.18 < 0.11 ? 3 : 0);
       this.feito.acesos.z = pisca(q);

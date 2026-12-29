@@ -6,6 +6,7 @@ import type { Cinema } from '../ui/Cinema';
 import type { Transito } from '../vehicles/Transito';
 import { RAY_DOWN, RAY_DOWN_Y } from '../vehicles/Vehicle';
 import { MODELOS } from '../vehicles/catalogo';
+import { alturaVista } from '../world/Terrain';
 import type { City } from '../world/city/City';
 import type { CtxServico } from '../world/servicos/Planta';
 
@@ -55,9 +56,9 @@ export abstract class CenaDeRua {
   }
   protected chao(x: number, z: number): number {
     const { physics: P } = this.ctx.b;
-    const gy = this.m.city.data.pisoEm(x, z);
+    const gy = alturaVista(x, z, this.m.city.data.pisoEm(x, z) + 0.3);
     const bate = P.world.castRay(new P.R.Ray({ x, y: gy + 1.2, z }, RAY_DOWN), 3, true, P.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, undefined, (c) => c.isEnabled() && (!c.parent() || c.parent()!.isFixed()));
-    return bate ? gy + 1.2 - bate.timeOfImpact * RAY_DOWN_Y : gy;
+    return bate ? Math.max(gy, gy + 1.2 - bate.timeOfImpact * RAY_DOWN_Y) : gy;
   }
 
   /** Cabe o carro, e quem vai atrás dela, sem muro, poste ou carro no meio? */

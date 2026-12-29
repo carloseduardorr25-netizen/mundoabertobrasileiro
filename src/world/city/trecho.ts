@@ -91,7 +91,8 @@ export function chaoDoTrecho(physics: Physics, portas: { z: number }[]): THREE.B
         ms.up([x + xa, ya, z], [x + xb, yb, z], [x + xb, yb, z + 1], [x + xa, ya, z + 1], q % 2 ? 'tinta' : 'asfalto', q % 2 ? AMARELO : LISO, false);
       }
     }
-    physics.addStaticBox([0.6, 0.12, 2 * PISTA], [x, 0.06, 0]);
+    // (a caixa cabe dentro do dorso desenhado; os pneus seguem o desenho)
+    physics.addStaticBox([0.6, 0.095, 2 * PISTA], [x, 0.0475, 0]);
   }
 
   // ---------- calçadas ----------

@@ -204,12 +204,18 @@ export class Frota {
     this.sombra.setMatrixAt(i, m);
   }
 
-  /** Mexe as rodas, o guidão e as portas da vaga `i`; devolve onde ficou cada peça. */
-  mexe(i: number, e: Estado): THREE.Matrix4[] {
+  /** Mexe as rodas, o guidão e as portas da vaga `i` (e o que `mola` ajeitar depois); devolve onde ficou cada peça. */
+  mexe(i: number, e: Estado, mola?: (pecas: THREE.Matrix4[]) => void): THREE.Matrix4[] {
     const m = this.pecas[i];
     (FICHAS[this.qual[i]!] as Ficha).mexe(m, e);
+    mola?.(m);
     for (let k = 0; k < PECAS; k++) m[k].toArray(this.dados, (i * COLUNAS + k * 4) * 4);
     return m;
+  }
+
+  /** Onde ficou cada peça da vaga `i` (para testes). */
+  onde(i: number): THREE.Matrix4[] {
+    return this.pecas[i];
   }
 
   /** Escolhe a versão de cada um; `fila` vem do mais perto da câmera para o mais longe: [vaga, distância]. */

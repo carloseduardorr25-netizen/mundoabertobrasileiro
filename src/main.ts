@@ -53,7 +53,7 @@ import { LICEU } from './world/servicos/Planta';
 import { Escolha } from './ui/Escolha';
 import { fabrica, nivelaFeitos, type NomeFeito } from './vehicles/oficina';
 import { reflexoDoCeu } from './vehicles/oficina/pintura';
-import { groundHeight, terrainAt, setCity } from './world/Terrain';
+import { groundHeight, terrainAt, setCity, setDesenhado } from './world/Terrain';
 import { CityData } from './world/city/CityData';
 import { City } from './world/city/City';
 import { carregaPlacas } from './world/city/placas';
@@ -188,6 +188,7 @@ async function start(): Promise<void> {
     },
     ceu.cores,
   );
+  setDesenhado(city);
   const builder = new Builder(scene, physics);
   const info = montaComeco(builder, city);
   const lagoa = new Lagoa(builder, city);

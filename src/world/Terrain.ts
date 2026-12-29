@@ -71,6 +71,22 @@ export function groundHeight(x: number, z: number): number {
   return city ? city.heightAt(x, z) : 0;
 }
 
+/** Altura do que está desenhado no chão (ver `City.pisoDesenhado`) e a versão dele, que muda quando um bloco entra ou sai. */
+export interface Desenhado {
+  pisoDesenhado(x: number, z: number, teto?: number): number;
+  versao: number;
+}
+let desenhado: Desenhado | null = null;
+export function setDesenhado(d: Desenhado): void {
+  desenhado = d;
+}
+export const versaoDoChao = (): number => desenhado?.versao ?? 0;
+
+/** Altura (y) da rua, calçada ou chão que se vê em (x, z), sem passar de `teto`: onde o pneu encosta. */
+export function alturaVista(x: number, z: number, teto = Infinity): number {
+  return Math.max(groundHeight(x, z), desenhado?.pisoDesenhado(x, z, teto) ?? -Infinity);
+}
+
 /** Nível da água (y) no ponto, ou null onde é seco. */
 export function waterHeight(x: number, z: number): number | null {
   return city ? city.waterLevelAt(x, z) : null;

@@ -61,6 +61,7 @@ export function montaComeco(b: Builder, city: City): WorldInfo {
   chao.receiveShadow = true;
   chao.matrixAutoUpdate = false;
   chao.name = 'chão do começo';
+  city.maisPisos.push(chao.geometry);
   b.scene.add(chao);
 
   casaDaEscada(b);
