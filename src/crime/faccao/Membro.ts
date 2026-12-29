@@ -77,8 +77,24 @@ export class Membro {
   vai(p: { x: number; z: number }, v = 4.4, chega = 0.5, fim?: () => void): void {
     if (this.como !== 'vai' || !this.destino || Math.hypot(this.destino.x - p.x, this.destino.z - p.z) > 6) this.recomeca();
     this.como = 'vai';
+    this.quieto = this.rendido = false;
     this.destino = { x: p.x, z: p.z, v, chega, fim };
   }
+  /** Para onde está e fica olhando para `rumo`. */
+  para(rumo: number): void {
+    this.como = 'posto';
+    this.destino = null;
+    this.quieto = true;
+    this.casa = { x: this.q.x, z: this.q.z, rumo };
+    this.q.para();
+  }
+  /** Não vira para quem chega perto. */
+  private quieto = false;
+  /** De mãos para cima. */
+  rende(): void {
+    this.rendido = true;
+  }
+  private rendido = false;
   corre(): void {
     this.pega(null);
     this.como = 'corre';
@@ -132,12 +148,12 @@ export class Membro {
 
   // ------------------------------------------------------------ no carro
 
-  /** Vai até a porta e senta no lugar (0 = na frente, 1 e 2 = atrás). */
+  /** Vai até a porta e senta no lugar (0 = na frente, 1 e 2 = atrás, -1 = no volante). */
   entraNoCarro(v: Vehicle, lugar: number): void {
-    const s = lugar === 2 ? 1 : -1;
+    const s = lugar === 2 || lugar < 0 ? 1 : -1;
     const l = v.left();
     const f = v.forward();
-    const fz = v.spec.seat.z - (lugar ? 0.7 : 0);
+    const fz = v.spec.seat.z - (lugar > 0 ? 0.7 : 0);
     const k = (v.spec.half[0] + 0.45) * s;
     this.vai({ x: v.position.x + l.x * k + f.x * fz, z: v.position.z + l.z * k + f.z * fz }, 4.6, 0.7, () => this.senta(v, lugar));
   }
@@ -151,8 +167,8 @@ export class Membro {
     const { q } = this;
     q.para();
     v.group.add(q.raiz);
-    const x = lugar === 2 ? seat.x * 0.9 : -seat.x * (lugar ? 0.9 : 1);
-    q.raiz.position.set(x, seat.y - SENTADO, seat.z - (lugar ? 0.82 : 0));
+    const x = lugar === 2 ? seat.x * 0.9 : lugar < 0 ? seat.x : -seat.x * (lugar ? 0.9 : 1);
+    q.raiz.position.set(x, seat.y - SENTADO, seat.z - (lugar > 0 ? 0.82 : 0));
     q.raiz.rotation.set(0, 0, 0);
     q.corpo.rotation.set(0, 0, 0);
     q.cena = (dt) => {
@@ -164,10 +180,10 @@ export class Membro {
   desce(lugar: number): void {
     const v = this.no;
     if (!v) return;
-    const s = lugar === 2 ? 1 : -1;
+    const s = lugar === 2 || lugar < 0 ? 1 : -1;
     const l = v.left();
     const f = v.forward();
-    const fz = v.spec.seat.z - (lugar ? 0.7 : 0);
+    const fz = v.spec.seat.z - (lugar > 0 ? 0.7 : 0);
     const k = (v.spec.half[0] + 0.55) * s;
     const { q } = this;
     this.no = null;
@@ -338,9 +354,10 @@ export class Membro {
     } else {
       // no ponto: olha para quem chega
       if (this.arma) this.arma.mira = false;
+      if (this.rendido) q.a.base = 'rende';
       q.vai(this.casa, 1.5, 0.4);
       const d = q.longe(eu);
-      if (Math.hypot(q.a.vu, q.a.vw) < 0.3) d < 6 && d > 0.3 && !c.m.interiores.dentro ? q.olhaPara(eu) : (q.a.olha = this.casa.rumo);
+      if (Math.hypot(q.a.vu, q.a.vw) < 0.3) d < 6 && d > 0.3 && !this.quieto && !c.m.interiores.dentro ? q.olhaPara(eu) : (q.a.olha = this.casa.rumo);
     }
     // (enquanto uma conversa usa o corpo dele, a cena manda)
     if (!this.ocupadoEmCena) q.update(dt);

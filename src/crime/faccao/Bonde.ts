@@ -29,11 +29,22 @@ type P2 = { x: number; z: number };
 DE_FORA.push(
   { id: 'cadim', nome: 'Cadim', jeito: 'rapaz', turma: 0, look: { skin: '#8a5a3b', mustache: false }, roupa: { shirt: '#ece5d3', stripe: '#b3261e', estampa: 'faixa', shorts: '#4a5568', cap: '#f2c12e', sandal: '#1d1d1d' } },
   { id: 'corisco', nome: 'Corisco', jeito: 'rapaz', turma: 0, look: { skin: '#6b4430', mustache: true }, roupa: { shirt: '#f1efe8', stripe: '#1f4f8f', estampa: 'botoes', shorts: '#1f2937', calca: true, cap: null, sandal: '#e9e9e4' } },
+  { id: 'bira', nome: 'Bira', jeito: 'rapaz', turma: 0, look: { skin: '#7a4c33', mustache: true }, roupa: { shirt: '#d9a520', stripe: '#1d1f24', estampa: 'listras', shorts: '#2b3038', cap: null, sandal: '#1d1d1d' } },
+  { id: 'tico', nome: 'Tico', jeito: 'rapaz', turma: 0, look: { skin: '#a8744c' }, roupa: { shirt: '#3f8f5a', stripe: '#f4efe2', estampa: 'faixa', shorts: '#4a5568', cap: '#f4efe2', sandal: '#e9e9e4' } },
+  { id: 'marreco', nome: 'Marreco', jeito: 'rapaz', turma: 0, look: { skin: '#c08a60', hair: '#7a4a22' }, roupa: { shirt: '#b8452f', stripe: '#f4efe2', estampa: 'time', shorts: '#23272e', cap: '#1d1f24', sandal: '#3a2a1a' } },
+  { id: 'dentinho', nome: 'Dentinho', jeito: 'rapaz', turma: 0, look: { skin: '#8f5f40', mustache: true, belly: true }, roupa: { shirt: '#d96a20', stripe: '#1d1b19', estampa: 'botoes', shorts: '#23211f', calca: true, cap: null, sandal: '#101010' } },
   { id: 'piaba', nome: 'Piaba', jeito: 'rapaz', turma: 0, look: { skin: '#a06a44' }, roupa: { shirt: '#1d1f24', stripe: '#3a86d0', estampa: 'regata', shorts: '#3a4c66', cap: '#1f4f8f', sandal: '#e9e9e4' } },
 );
 export const cara = (id: string): Look => lookDe(quemE(id)!);
 
 const PAPO_DO_MORRO = ['"Tudo na paz, cria."', '"Se os homem aparecer, tu ouve o assobio."', '"Fica na sombra que hoje tá quente demais."', '"O Corisco gosta de gente que cumpre o que fala."', '"Aqui em cima ninguém mexe com tu."', '"Já viu o jogo ontem? Que vergonha."'];
+/** O que o Corisco diz no fim das missões de gente grande. */
+const NO_FIM: Partial<Record<NomeMissao, string>> = {
+  carga: 'Um caminhão inteiro! O Trilho vai chorar até o Natal.',
+  x9: 'Resolvido sem bagunça. Agora tu é Gerente: quando eu não tô, quem fala é tu.',
+  resgate: 'Tu voltou por mim. Isso eu não esqueço nunca.',
+  final: 'A cidade é uma só agora. E do meu lado direito, só tu.',
+};
 const PAPO_DE_FORA = ['"Perdeu alguma coisa aqui, foi?"', '"Quem é tu? Nunca te vi por aqui."', '"Quer falar com o Corisco? Ele tá ali na barraca."'];
 
 /** A facção da Vila do Morro: o vizinho que apresenta, o chefe, quem fica no ponto, o rival e as missões. */
@@ -54,6 +65,8 @@ export class Bonde {
   /** O que o chefe ofereceu e quem joga aceitou, quando a conversa acabar. */
   quer: NomeMissao | null = null;
   chefe: Membro | null = null;
+  /** O que foi feito do X9: 0 = ainda não se sabe, 1 = foi embora do morro, 2 = foi perdoado. */
+  x9 = 0;
   /** O primeiro dia em que o Corisco tem serviço de novo. */
   private livreEm = 0;
   /** Onde a missão que falhou pode continuar: qual, e o número do ponto de volta. */
@@ -149,7 +162,7 @@ export class Bonde {
     if (document.pointerLockElement) document.exitPointerLock();
   }
   /** `quem` fica à direita, você à esquerda, no lugar onde ele está. */
-  private fala(quem: Membro, id: string, titulo: string, linhas: Linhas<Bonde>, fim: () => void, sai: (respondeu: boolean) => void = () => undefined): void {
+  fala(quem: Membro, id: string, titulo: string, linhas: Linhas<Bonde>, fim: () => void, sai: (respondeu: boolean) => void = () => undefined, mais: string[] = []): void {
     const { ctx, m } = this.c;
     if (this.cena || ocupado()) return;
     this.c.arsenal.guardaNaCintura();
@@ -159,7 +172,7 @@ export class Bonde {
     quem.q.raiz.visible = false;
     quem.ocupadoEmCena = true;
     this.cena = new Cena<Bonde>(
-      { titulo, gente: [{ id: 'eu', u: -0.75, w: 0 }, { id, u: 0.75, w: 0 }], linhas },
+      { titulo, gente: [{ id: 'eu', u: -0.75, w: 0 }, { id, u: 0.75, w: 0 }, ...mais.map((q, i) => ({ id: q, u: 0.1 + i, w: -0.9 }))], linhas },
       { meio: new THREE.Vector3(x, m.city.data.pisoEm(x, z), z), ry: rumo + Math.PI / 2, raiz: ctx.b.scene, longe: 3.2 }, this,
       { player: ctx.player, camera: m.camera, tela: this.conversa, turma: null, origem: null, fim: () => {
         this.acabaFala(quem);
@@ -207,7 +220,7 @@ export class Bonde {
       ...(volta ? [['corisco', 'Deu ruim da outra vez, mas não precisa começar do zero.'] as Fala] : PEDIDO[p.id]),
       { escolha: [
         ...(volta ? [{ diz: 'Continuo de onde parei.', detalhe: `${p.nome}: ${p.pontos?.[volta] ?? ''}`, faz: (b: Bonde) => ((ponto = volta), (b.quer = p.id)) }] : []),
-        { diz: volta ? 'Começo de novo.' : 'Tô dentro.', detalhe: `${p.nome}: ganha ${ARMA[p.arma].nome} e ${brl(p.dinheiro)}`, faz: (b) => (b.quer = p.id) },
+        { diz: volta ? 'Começo de novo.' : 'Tô dentro.', detalhe: `${p.nome}: ganha ${p.arma ? `${ARMA[p.arma].nome} e ` : ''}${brl(p.dinheiro)}`, faz: (b) => (b.quer = p.id) },
         { diz: 'Agora não.', detalhe: 'Volte quando quiser' },
       ] },
     ];
@@ -276,13 +289,13 @@ export class Bonde {
     return q;
   }
   /** O que a missão montou na rua (palanque, barricada): some quando quem joga estiver longe. */
-  private restos: { x: number; z: number; fim: () => void }[] = [];
-  monta(x: number, z: number, fim: () => void): void {
-    this.restos.push({ x, z, fim });
+  private restos: { onde: P2; fim: () => void }[] = [];
+  monta(onde: P2, fim: () => void): void {
+    this.restos.push({ onde, fim });
   }
   private limpaRestos(ate: number): void {
     const p = this.c.ctx.player.position;
-    this.restos = this.restos.filter((q) => Math.hypot(q.x - p.x, q.z - p.z) < ate || q.fim());
+    this.restos = this.restos.filter((q) => Math.hypot(q.onde.x - p.x, q.onde.z - p.z) < ate || q.fim());
   }
   /** Alguém sai da missão: vai andando (ou correndo) e some fora da vista. */
   solta(q: Membro, para?: P2): void {
@@ -403,7 +416,25 @@ export class Bonde {
   }
   /** A missão de agora depende deste veículo? */
   usa(v: Vehicle): boolean {
-    return this.carro === v;
+    return this.carro === v || this.doServico.has(v);
+  }
+  /** Outros veículos da missão (caminhão, viatura): trancados fora dela, somem com quem joga longe. */
+  private doServico = new Set<Vehicle>();
+  veiculo(modelo: NomeFeito, cor: string, onde: P2, rumo: number, tranca = ''): Vehicle {
+    const { c } = this;
+    const v = novoVeiculo(c.ctx, { id: `servico-${modelo}`, modelo, name: MODELOS[modelo].nome, color: cor, pos: new THREE.Vector3(onde.x, c.m.city.data.pisoEm(onde.x, onde.z) + 0.3, onde.z), heading: rumo });
+    v.avulso = true;
+    v.tranca = () => (this.missao && !tranca && !v.piloto ? null : [{ label: 'Ver', run: () => c.ctx.hud.toast(tranca || 'Está trancado. O serviço já acabou.', 4) }]);
+    c.m.garage.add(v);
+    v.litros = v.tanque?.litros ?? 0;
+    this.doServico.add(v);
+    this.monta({ get x() { return v.position.x; }, get z() { return v.position.z; } }, () => {
+      this.doServico.delete(v);
+      if (v.driven) c.ctx.player.standUp();
+      this.semCarro(v);
+      c.m.garage.tira(v);
+    });
+    return v;
   }
   /** Este veículo vai deixar de existir (apreendido, vendido): quem está nele desce antes. */
   semCarro(v: Vehicle): void {
@@ -438,8 +469,9 @@ export class Bonde {
     this.passa(m, `Esperando abrir: ${s.nome}`, pronto);
   }
   /** O tempo passa com a tela escura (0 = nem escurece). */
-  passa(min: number, texto: string, pronto: () => void): void {
+  passa(min: number, texto: string, pronto: () => void, antes?: () => void): void {
     if (!min) return pronto();
+    antes?.();
     ocupa();
     this.c.ctx.hud.fade(texto, () => {
       this.c.ctx.clock.advance(min);
@@ -460,6 +492,8 @@ export class Bonde {
 
   // ------------------------------------------------------------ a missão
 
+  /** A tela está escura, voltando para o ponto em que parou. */
+  private esperando = false;
   comeca(id: NomeMissao, ponto = 0): void {
     const ficha = MISSOES.find((q) => q.id === id)!;
     if (this.missao) this.larga(false);
@@ -474,6 +508,16 @@ export class Bonde {
     if (p) {
       p.prepara();
       this.missao.i = p.etapa - 1;
+      const { onde } = p;
+      // (volta direto para perto de onde parou)
+      if (onde) return this.passa(5, 'Voltando para onde você parou...', () => {
+        const { ctx, m } = this.c;
+        m.city.prime(onde.x, onde.z);
+        ctx.b.physics.step();
+        ctx.player.teleport(new THREE.Vector3(onde.x, m.city.data.pisoEm(onde.x, onde.z) + 1, onde.z));
+        this.esperando = false;
+        this.anda();
+      }, () => (this.esperando = true));
     }
     this.anda();
   }
@@ -483,7 +527,7 @@ export class Bonde {
     this.larga(false);
     this.ouviu = this.entrou = true;
     this.feitas = n;
-    for (const q of MISSOES.slice(0, n)) this.c.arsenal.ganha(q.arma, q.municao);
+    for (const q of MISSOES.slice(0, n)) if (q.arma) this.c.arsenal.ganha(q.arma, q.municao);
     this.c.arsenal.leu = true;
     this.teste = fim;
     this.comeca(id, ponto);
@@ -517,6 +561,7 @@ export class Bonde {
     const m = this.missao;
     if (!m) return;
     this.missao = null;
+    this.esperando = false;
     m.r.larga?.(ok);
     for (const q of [...this.turma]) {
       if (q.noCarro) q.desce(0);
@@ -533,7 +578,7 @@ export class Bonde {
       const v = this.carro;
       if (v?.driven) {
         v.speed = 0;
-        c.ctx.player.standUp();
+        v.leave();
       }
       this.anotaCarro();
       this.emServico = false;
@@ -574,18 +619,18 @@ export class Bonde {
     this.respeito += ficha.respeito;
     if (this.feitas === 5 && MISSOES.indexOf(ficha) === 4) this.recado = 'Você ficou famoso no morro. Por ali ninguém mais dá emprego, mas longe dali contratam normalmente.';
     c.ctx.wallet.earn(ficha.dinheiro);
-    c.arsenal.ganha(ficha.arma, ficha.municao);
-    const primeira = !c.arsenal.leu;
-    if (primeira) c.arsenal.atual = ficha.arma;
+    if (ficha.arma) c.arsenal.ganha(ficha.arma, ficha.municao);
+    const primeira = !c.arsenal.leu && !!ficha.arma;
+    if (primeira) c.arsenal.atual = ficha.arma!;
     c.ctx.audio.oneShot('estrela', c.ctx.player.position);
     const p = this.proxima;
     c.placar.abre({
       titulo: 'MISSÃO CUMPRIDA',
       estrelas: null,
       explica: true,
-      fala: `Corisco: "${ficha.id === 'fuga' ? 'Dirigiu como gente grande! Toma, isso aqui agora é teu.' : ficha.id === 'alvo' ? 'De longe assim? Tu é diferente. Fica com o rifle.' : 'Trabalho bonito! O morro sabe quem é tu agora.'}"`,
+      fala: `Corisco: "${ficha.id === 'fuga' ? 'Dirigiu como gente grande! Toma, isso aqui agora é teu.' : ficha.id === 'alvo' ? 'De longe assim? Tu é diferente. Fica com o rifle.' : NO_FIM[ficha.id] ?? 'Trabalho bonito! O morro sabe quem é tu agora.'}"`,
       linhas: [
-        ['Arma nova', ARMA[ficha.arma].nome],
+        ...(ficha.arma ? [['Arma nova', ARMA[ficha.arma].nome] as [string, string]] : []),
         ['Dinheiro', brl(ficha.dinheiro)],
         ['Respeito', `+${ficha.respeito} (agora ${this.respeito})`],
         ...[this.brinde?.(this.feitas)].filter((q): q is [string, string] => !!q),
@@ -601,7 +646,7 @@ export class Bonde {
 
   private naMissao(dt: number): void {
     const m = this.missao;
-    if (!m) return;
+    if (!m || this.esperando) return;
     const { c } = this;
     const { player } = c.ctx;
     if (c.preso || c.cena) return this.falhou(c.preso ? 'Você foi preso.' : 'Você se lascou.');
@@ -652,15 +697,18 @@ export class Bonde {
     const dentro = !!m.interiores.dentro;
     const h = ctx.clock.hour;
     this.viz = this.umSo(this.viz, VIZINHO, 45, h >= 6.5 && h < 21.5 && !dentro, 'Cadim', 'cadim');
-    this.chefe = this.umSo(this.chefe, PONTO, 60, !dentro, 'Corisco', 'corisco');
+    this.chefe = this.umSo(this.chefe, PONTO, 60, !dentro && this.missao?.ficha.id !== 'resgate' && this.missao?.ficha.id !== 'final', 'Corisco', 'corisco');
+    const rua = this.missao?.ficha.id;
     const op = this.missao?.ficha.id === 'resiste';
     this.povoa(POSTOS, this.morro, op ? 0 : cel ? 2 : 5, 55, (l, i) => this.novo('Bonde', 'bonde', doBonde(i), l.x, l.z, l.rumo), op || dentro);
     this.povoa(POSTOS_DO_TRILHO, this.praca, cel ? 3 : 5, 75, (l, i) => {
+      // (depois da última missão, a praça é do Bonde)
+      if (this.feitas >= 9) return this.novo('Bonde', 'bonde', doBonde(i + 1), l.x, l.z, l.rumo);
       const q = this.novo('Trilho', 'trilho', doTrilho(i), l.x, l.z, l.rumo, 60);
       q.aoLevar = (eu) => eu && (this.raiva = 1);
       q.aoCair = (eu) => eu && c.fez('baleou', q.q.pos, 1);
       return q;
-    }, this.missao?.ficha.id === 'trilho' || dentro);
+    }, rua === 'trilho' || rua === 'final' || dentro);
     this.cena?.update(dt);
     if (this.cena) return;
     for (const q of this.todos()) q.update(dt);
@@ -698,7 +746,7 @@ export class Bonde {
   /** Quem é do Bonde na praça da Turma do Trilho: primeiro o aviso, depois o tiro. */
   private noRival(dt: number, eu: THREE.Vector3): void {
     const d = Math.hypot(eu.x - PRACA.x, eu.z - PRACA.z);
-    if (this.missao?.ficha.id === 'trilho' || !this.praca.size) return void (this.raiva = 0);
+    if (this.feitas >= 9 || this.missao?.ficha.id === 'trilho' || this.missao?.ficha.id === 'final' || !this.praca.size) return void (this.raiva = 0);
     if (d > 85) this.raiva = 0;
     else if (this.entrou && d < PRACA.raio && this.raiva < 1) {
       if (!this.raiva) this.c.ctx.hud.toast(`${TRILHO}: "Olha o moleque do Bonde! Some da nossa praça!"`, 4);
@@ -722,7 +770,7 @@ export class Bonde {
   // ------------------------------------------------------------ jogo salvo
 
   guarda(): Dados {
-    return { ouviu: this.ouviu, entrou: this.entrou, feitas: this.feitas, respeito: this.respeito, livreEm: this.livreEm, parou: this.parou ? [this.parou.id, this.parou.ponto] : [] };
+    return { ouviu: this.ouviu, entrou: this.entrou, feitas: this.feitas, respeito: this.respeito, x9: this.x9, livreEm: this.livreEm, parou: this.parou ? [this.parou.id, this.parou.ponto] : [] };
   }
   volta(d: Dados): void {
     this.cena?.larga(false);
@@ -734,6 +782,7 @@ export class Bonde {
     this.feitas = inteiro(d.feitas, 0, 0, MISSOES.length);
     this.respeito = inteiro(d.respeito, 0, 0, 1e6);
     this.livreEm = inteiro(d.livreEm, 0, 0);
+    this.x9 = inteiro(d.x9, 0, 0, 2);
     const [id, ponto] = lista(d.parou);
     const ficha = MISSOES.find((q) => q.id === id);
     this.parou = ficha ? { id: ficha.id, ponto: inteiro(ponto, 0, 0, (ficha.pontos?.length ?? 1) - 1) } : null;

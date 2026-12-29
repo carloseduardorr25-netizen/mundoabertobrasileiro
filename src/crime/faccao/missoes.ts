@@ -8,6 +8,7 @@ import { BEIRA, ELEVADOR, ELEVADOR_NO_ALTO, LAJE_DO_HOTEL } from '../../world/ci
 import { Comicio, PALANQUE } from './Comicio';
 import { BONDE, PONTO, PRACA, TRILHO, VOLTA, doBonde, doTrilho, visual, type NomeMissao } from './dados';
 import { ChaoDaLoja } from './lugar';
+import { PEDIDO_NOVAS, ROTEIRO_NOVAS } from './novas';
 import type { Membro } from './Membro';
 
 type P2 = { x: number; z: number };
@@ -35,7 +36,7 @@ export interface Roteiro {
   cada?: (dt: number) => void;
   larga?: (cumpriu: boolean) => void;
   /** Pontos de volta, na ordem de `pontos` da ficha: em que passo é, e o que arrumar para começar dele. */
-  pontos?: { etapa: number; prepara: () => void }[];
+  pontos?: { etapa: number; prepara: () => void; onde?: P2 }[];
 }
 
 // ------------------------------------------------------------------ conversas
@@ -104,12 +105,13 @@ export const PEDIDO: Record<NomeMissao, Linha<Bonde>[]> = {
     ['corisco', 'Hoje tem comício dele na Praça da Matriz. De perto ninguém chega. Mas o terraço do Hotel Central, no sétimo andar, fica bem de frente.', 'aponta'],
     ['corisco', 'Sobe de elevador, se ajeita na beira e espera ele falar. É um tiro só: errou, ele some. Acertou, desce rápido, que a cidade inteira vai atrás de tu.'],
   ],
+  ...PEDIDO_NOVAS,
 };
 
 // ------------------------------------------------------------------ roteiros
 
 /** Voltar para o morro, sem ninguém atrás. */
-const volta = (b: Bonde, onde: P2, comeca?: () => void, cada?: (dt: number) => void): Etapa => ({
+export const volta = (b: Bonde, onde: P2, comeca?: () => void, cada?: (dt: number) => void): Etapa => ({
   texto: () => (b.c.nivel ? 'Despiste a polícia' : 'Volte para a Vila do Morro'),
   dica: () => (b.c.nivel ? 'Saia da vista das viaturas (os pontos azuis no mapinha) até as estrelas apagarem' : 'Pare do lado da barraca do Catraca'),
   alvo: () => onde,
@@ -118,7 +120,7 @@ const volta = (b: Bonde, onde: P2, comeca?: () => void, cada?: (dt: number) => v
   feito: () => !b.c.nivel && b.perto(onde, 16) && Math.abs(b.c.m.garage.driving?.speed ?? 0) < 1.5,
 });
 /** O carro no acostamento e quem vai junto. */
-function noCarro(b: Bonde, nomes: string[]): { v: () => Vehicle; tem: () => boolean; turma: Membro[]; etapas: Etapa[]; fora: (e: Etapa) => Etapa; vigia: () => string } {
+export function noCarro(b: Bonde, nomes: string[]): { v: () => Vehicle; tem: () => boolean; turma: Membro[]; etapas: Etapa[]; fora: (e: Etapa) => Etapa; vigia: () => string } {
   let v: Vehicle | null = null;
   const turma: Membro[] = [];
   /** Já pegou o carro; há quanto tempo está longe dele (s); já foi avisado. */
@@ -567,7 +569,7 @@ export const ROTEIRO: Record<NomeMissao, (b: Bonde) => Roteiro> = {
             // (com a avenida cheia, a fila de carros tapa o alvo)
             m.transito.densidade = 0.12;
             const palco = new Comicio(c);
-            b.monta(pl.x, pl.z, () => palco.fim());
+            b.monta(pl, () => palco.fim());
             const gente: [number, number][] = [[629.8, -55.6], [630.6, -52.6], [628.4, -54], [631.4, -57], [627.6, -51.4], [629.4, -49.8]];
             for (const [i, [x, z]] of gente.slice(0, cel ? 3 : 6).entries()) {
               const q = b.nasce('Eleitor', 'rua', visual(`comicio ${i}`, { shirt: ['#d8c23a', '#f1ede2', '#3f7d5a', '#a83a3a', '#e8a0b4', '#4a6fa8'][i], stripe: '#f4f1e8', estampa: i % 2 ? 'botoes' : 'faixa', shorts: '#3a4150', calca: i % 2 > 0 }), x, z, Math.PI / 2);
@@ -652,4 +654,5 @@ export const ROTEIRO: Record<NomeMissao, (b: Bonde) => Roteiro> = {
       },
     };
   },
+  ...ROTEIRO_NOVAS,
 };

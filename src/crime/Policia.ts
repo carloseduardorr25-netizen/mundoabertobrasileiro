@@ -30,7 +30,7 @@ const entre = THREE.MathUtils.clamp;
 const LADOS = [0, -1.7, -3.3, 1.5];
 
 /** O mesmo caminho com um ponto a cada 2,5 m, no máximo (para saber onde está e o que há na frente). */
-function miudo(c: Caminho | null): Caminho | null {
+export function miudo(c: Caminho | null): Caminho | null {
   if (!c) return null;
   const r: Caminho = { ...c, pts: [], l: [] };
   c.pts.forEach((p, i) => {

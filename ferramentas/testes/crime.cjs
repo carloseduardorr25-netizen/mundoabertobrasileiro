@@ -679,7 +679,7 @@ const PARTES = {
       v.entra();
       await ate(() => passo() === 1, 9, 'entrou no carro');
       await ate(() => passo() === 2, 14, 'a turma entrou no carro');
-      confere(B.turma.every((q) => q.noCarro && q.q.raiz.parent === v.group), 'cada um no seu banco');
+      confere(B.turma.filter((q) => q.q.raiz.parent === v.group).length === B.turma.filter((q) => q.lado === 'bonde' && q.nome !== 'Corisco').length, 'cada um no seu banco');
       return v;
     };
     const mira = (x, y, z) => { const c = g.traffic.camera.position; g.cam.yaw = Math.atan2(c.x - x, c.z - z); g.cam.pitch = Math.atan2(y - c.y, Math.hypot(x - c.x, z - c.z)); };
@@ -1197,10 +1197,10 @@ confere(!B.espere, 'e, sem largar o carro, tenta de novo no mesmo dia', B.espere
       await some();
       vai(...D.volta);
       await anda(0.6);
-      confere(B.feitas === 5 && A.tem.has('precisao') && !B.proxima, 'cumpriu: ficou com o rifle', [B.feitas, B.recado]);
+      confere(B.feitas === 5 && A.tem.has('precisao') && B.proxima?.id === 'carga', 'cumpriu: ficou com o rifle', [B.feitas, B.recado]);
       await fecha();
       B.comChefe();
-      confere(!B.cena, 'sem missão nova por enquanto');
+      confere(!B.cena, 'outra missão só amanhã');
       // errar: ele foge, e o rifle volta
       A.devolve('precisao'); B.feitas = 4;
       await noChefe(4);
@@ -1212,6 +1212,210 @@ confere(!B.espere, 'e, sem largar o carro, tenta de novo no mesmo dia', B.espere
       await anda(12);
       confere(!B.missao && !A.tem.has('precisao'), 'errou: ele escapa e o rifle volta', [passo(), [...A.tem.keys()]]);
       A.mirouNoToque = false;
+    }
+    const servico = (m) => g.garage.list.find((v) => v.id.startsWith(`servico-${m}`));
+    /** O carro de quem joga vai atrás de `v`, uns `d` metros, pelo rastro dele. */
+    const atras = async (v, d, s, fim, vez) => {
+      const rastro = [];
+      const eu = g.garage.driving;
+      let k = 0;
+      await anda(s, (t) => {
+        const p = v.position, u = rastro.at(-1);
+        if (!u || Math.hypot(u.x - p.x, u.z - p.z) > 1) rastro.push({ x: p.x, z: p.z, r: v.heading });
+        const q = rastro[rastro.length - 1 - Math.round(d)];
+        if (q && ++k % 5 === 0) { eu.place(g.player.position.clone().set(q.x, g.cityData.pisoEm(q.x, q.z) + 0.1, q.z), q.r); eu.speed = Math.min(10, v.speed); g.cam.yaw = q.r + Math.PI; }
+        vez?.(t);
+        return !B.missao || fim();
+      });
+    };
+    /** Entra no veículo direto, como quem já está na porta. */
+    const entra = async (v, que) => { const p = v.position; vai(p.x + Math.cos(v.heading) * 3, p.z - Math.sin(v.heading) * 3); await anda(0.3); v.entra(); await anda(8, () => v.driven && !g.player.emCena); confere(v.driven, que); };
+    if (quer('carga')) {
+      A.ganha('pistola', 60); A.ganha('mini', 200); A.leu = true;
+      await noChefe(5);
+      await entraNoCarro();
+      await leva(-170, 140);
+      await ate(() => passo() === 3, 6, 'parou atrás do caminhão');
+      const v = servico('ht1600');
+      confere(v && !v.driven, 'o caminhão existe');
+      let maior = 0, t = 0, preso = 0;
+      await atras(v, 38, 200, () => passo() !== 3, (q) => { t = q; maior = Math.max(maior, v.speed); if (v.speed < 0.3) preso++; });
+      r.siga = Math.round(t); r.veloz = +maior.toFixed(1); r.parado = +(preso / 30).toFixed(1);
+      confere(passo() === 4, 'chegou ao galpão sem ser visto', [passo(), B.recado, v.position]);
+      confere(maior > 6 && maior < 14, 'velocidade de caminhão', maior);
+      confere(B.parou?.ponto === 1, 'ponto de volta', B.parou);
+      g.garage.driving.speed = 0; g.player.standUp(); await anda(0.5);
+      vai(v.position.x - Math.sin(v.heading) * 13, v.position.z - Math.cos(v.heading) * 13, v.heading + Math.PI);
+      await ate(() => passo() === 5, 4, 'perto do caminhão começa a briga');
+      const vig = B.turma.filter((q) => q.lado === 'trilho'); r.vigias = vig.length;
+      await anda(3);
+      confere(vig.some((q) => q.como === 'luta' && q.arma), 'os vigias lutam', vig.map((q) => q.como));
+      for (let k = 0; k < 60 && passo() === 5; k++) { A.vida.enche(); vig.find((q) => !q.caiu)?.leva(60, g.player.position, true); await anda(0.4); }
+      await ate(() => passo() === 6, 2, 'venceu os vigias');
+      confere(C.nivel >= 1, 'a polícia vem', C.nivel);
+      await some();
+      await entra(v, 'entrou no caminhão');
+      await ate(() => passo() === 7, 2, 'agora é levar a carga');
+      await some();
+      await leva(...D.volta);
+      await anda(1);
+      confere(!B.missao && B.feitas === 6, 'cumpriu a carga', [passo(), B.feitas, B.recado, g.player.position, g.garage.list.includes(v)]);
+      await fecha();
+      confere(g.garage.list.includes(v) && !v.driven && v.tranca(), 'o caminhão fica parado e trancado', [g.garage.list.includes(v), g.player.position]);
+      vai(0, 27); await anda(2);
+      confere(!servico('ht1600'), 'e some quando você vai embora');
+    }
+    if (quer('cargaruim')) {
+      A.ganha('mini', 200); A.leu = true;
+      await noChefe(5);
+      await entraNoCarro();
+      await leva(-170, 140);
+      await ate(() => passo() === 3, 6, 'atrás do caminhão');
+      await atras(servico('ht1600'), 9, 40, () => false);
+      confere(!B.missao && /desconfiou|percebeu/.test(B.recado + document.body.textContent), 'colado demais: ele desconfia', [passo(), B.recado]);
+      await fecha();
+      // de um ponto de volta, pelo modo desenvolvedor
+      B.recado = ''; naHora(5);
+      for (const k of [1, 2]) {
+        await anda(1);
+        let fim = null;
+        B.testa('carga', k, (ok, m) => (fim = [ok, m]));
+        await espera(2600); await anda(1);
+        confere(passo() === (k === 1 ? 4 : 6), `volta no ponto ${k}`, [passo(), fim]);
+        const v = servico('ht1600');
+        confere(v && Math.hypot(v.position.x - g.player.position.x, v.position.z - g.player.position.z) < 60, 'perto do caminhão', v && [v.position, g.player.position]);
+        B.falhou('fim do teste.');
+        await anda(0.5);
+      }
+    }
+    // (x9: os dois primeiros suspeitos; x9fim: do ponto de volta do terceiro até o fim)
+    if (quer('x9') || quer('x9fim')) {
+      await noChefe(6);
+      let vistos = 0;
+      const [de, fim9] = parte === 'x9' ? [0, 2] : parte === 'x9fim' ? [2, 3] : [0, 3];
+      if (de) { B.comeca('x9', 2); await anda(0.5); confere(passo() === 4, 'começa do terceiro', passo()); }
+      for (let n = de; n < fim9; n++) {
+        await ate(() => passo() === n * 2 && B.turma.some((q) => q.lado === 'rua'), 3, `o ${n + 1}º suspeito sai`);
+        const q = B.turma.filter((w) => ['Bira', 'Tico', 'Marreco'].includes(w.nome)).at(-1);
+        if (n > de) { await anda(2); confere(passo() === n * 2, 'ele espera você voltar', B.recado); vai(...D.ponto); }
+        const rastro = [];
+        let t = 0, k = 0;
+        await anda(260, (s) => {
+          t = s;
+          const u = rastro.at(-1);
+          if (!u || Math.hypot(u.x - q.q.x, u.z - q.q.z) > 1) rastro.push({ x: q.q.x, z: q.q.z });
+          const p = rastro[rastro.length - 1 - 30];
+          if (p && ++k % 6 === 0) { g.player.teleport(g.player.position.clone().set(p.x, g.cityData.pisoEm(p.x, p.z) + 1, p.z)); }
+          if (document.querySelector('.missao b')?.textContent.includes('olhando')) vistos++;
+          return !B.missao || passo() !== n * 2;
+        });
+        r[q.nome] = Math.round(t);
+        confere(passo() === n * 2 + 1, `seguiu o ${q.nome}`, [passo(), B.recado, q.q.pos, q.como]);
+        vai(q.q.x - Math.sin(q.q.a.yaw) * 9, q.q.z - Math.cos(q.q.a.yaw) * 9);
+        await ate(() => passo() === n * 2 + 2, 9, `escutou o ${q.nome}`);
+      }
+      confere(vistos > 20, 'eles olham para trás', vistos);
+      if (fim9 < 3) return r;
+      const x = B.turma.filter((w) => ['Bira', 'Tico', 'Marreco'].includes(w.nome)).at(-1);
+      vai(x.q.x + 1.6, x.q.z, 0);
+      await ate(() => B.cena, 2, 'a conversa com o X9 abre');
+      await pula('Eu te perdoo');
+      await anda(0.5);
+      confere(B.x9 === 2 && passo() === 7, 'perdoou', [B.x9, passo()]);
+      vai(D.ponto[0] + 2, D.ponto[1]);
+      await anda(0.8);
+      confere(B.feitas === 7 && B.cargo === 'Gerente', 'cumpriu: Gerente', [B.feitas, B.cargo, B.recado]);
+      await fecha();
+      confere(C.guarda().bonde.x9 === 2, 'a escolha fica salva');
+    }
+    if (quer('resgate')) {
+      A.ganha('mini', 200); A.leu = true;
+      await noChefe(7);
+      await entraNoCarro();
+      const pm = servico('viatura');
+      confere(pm, 'a viatura saiu');
+      await anda(1);
+      confere(!B.chefe, 'o Corisco não está mais no ponto');
+      confere(B.turma.filter((q) => q.q.raiz.parent === pm.group).length === 3, 'três dentro da viatura', B.turma.map((q) => [q.nome, q.como]));
+      const eu = g.garage.driving;
+      const poe = (d) => { const h = pm.heading, p = pm.position; const [x, z] = [p.x - Math.sin(h) * d, p.z - Math.cos(h) * d]; g.city.prime(x, z); g.physics.step(); eu.place(g.player.position.clone().set(x, g.cityData.pisoEm(x, z) + 0.1, z), h); eu.speed = pm.speed + 6; };
+      poe(14);
+      await ate(() => passo() === 3, 3, 'alcançou');
+      let batidas = 0;
+      for (let k = 0; k < 14 && passo() === 3; k++) { poe(6.5); tecla('KeyW', true); await anda(1.5, () => passo() !== 3); batidas++; }
+      tecla('KeyW', false);
+      r.batidas = batidas;
+      confere(passo() === 4, 'a viatura parou', [passo(), B.recado]);
+      confere(C.nivel >= 3, 'três estrelas', C.nivel);
+      await anda(1.5);
+      const p4 = pm.position; eu.place(g.player.position.clone().set(p4.x - Math.sin(pm.heading) * 9, p4.y + 0.2, p4.z - Math.cos(pm.heading) * 9), pm.heading); eu.speed = 0;
+      await some();
+      await ate(() => passo() === 5, 30, 'o Corisco entrou no carro');
+      confere(B.parou?.ponto === 1, 'ponto de volta', B.parou);
+      await some();
+      const cinza = servico('unico');
+      confere(cinza, 'o carro cinza está lá');
+      await leva(cinza.position.x, cinza.position.z);
+      eu.speed = 0; g.player.standUp(); await anda(1);
+      await entra(cinza, 'entrou no carro cinza');
+      await ate(() => passo() === 6, 40, 'os dois trocaram de carro');
+      await some();
+      await leva(...D.volta);
+      await anda(1);
+      confere(B.feitas === 8, 'cumpriu o resgate', [passo(), B.feitas, B.recado]);
+      await fecha();
+      await anda(1);
+      confere(!cinza.driven && cinza.tranca(), 'o carro cinza não fica com você');
+      naHora(7);
+      let fim = null;
+      B.testa('resgate', 1, (ok, m) => (fim = [ok, m]));
+      await espera(2600); await anda(1);
+      confere(passo() === 5 && B.turma.length === 2, 'volta do ponto', [passo(), fim, B.turma.length]);
+    }
+    if (quer('final')) {
+      A.ganha('pistola', 60); A.ganha('sub', 300); A.leu = true;
+      B.x9 = 2;
+      await noChefe(8);
+      confere(B.missao.r.etapas.length === 5, 'cinco passos');
+      vai(1524, 262, 1.5);
+      await anda(1);
+      confere(B.turma.some((q) => q.nome === 'O perdoado'), 'quem foi perdoado veio lutar', B.turma.map((q) => q.nome));
+      A.saca('sub');
+      await ate(() => passo() === 1, 2, 'começou');
+      vai(1546, 262, 1.5);
+      for (const n of [1, 2]) {
+        await anda(3);
+        for (let k = 0; k < 90 && passo() === n; k++) { A.vida.enche(); B.turma.filter((w) => w.lado === 'trilho' && !w.caiu)[0]?.leva(90, g.player.position, true); await anda(0.4); }
+        confere(passo() === n + 1, `venceu a leva ${n}`, passo());
+      }
+      const d = B.turma.find((q) => q.nome === 'Dentinho');
+      confere(d, 'o Dentinho aparece');
+      await anda(4);
+      A.vida.enche();
+      confere(d.como === 'luta' && d.arma, 'e luta');
+      let tiros = 0;
+      for (; tiros < 60 && passo() === 3; tiros++) { A.vida.enche(); d.leva(25, g.player.position, true); await anda(0.2); }
+      r.tiros = tiros;
+      confere(passo() === 4 && !d.caiu, 'ele se rende, vivo', [passo(), d.caiu, d.vida]);
+      vai(d.q.x + 2, d.q.z, 0);
+      await ate(() => B.cena, 3, 'a cena final abre');
+      await anda(0.5);
+      await pula('');
+      await anda(1);
+      confere(B.feitas === 9 && B.cargo === 'Braço direito' && !B.proxima, 'cumpriu: Braço direito', [passo(), B.feitas, B.cargo, B.recado]);
+      await fecha();
+      vai(0, 27); await anda(2);
+      vai(1560, 262, 1.5); await anda(8);
+      confere(B.praca.size >= 3 && [...B.praca.values()].every((q) => q.lado === 'bonde') && !B.raiva, 'a praça agora é do Bonde', [B.praca.size, B.raiva]);
+      B.missao = null;
+      let fim = null;
+      for (const k of [1, 2]) {
+        B.testa('final', k, (ok, m) => (fim = [ok, m]));
+        await espera(2600); await anda(1);
+        confere(passo() === k + 1 && B.turma.some((q) => q.lado === 'bonde'), `volta no ponto ${k}`, [passo(), fim]);
+        B.falhou('fim do teste.');
+        await anda(0.5);
+      }
     }
     return r;
   },
@@ -1230,7 +1434,7 @@ confere(!B.espere, 'e, sem largar o carro, tenta de novo no mesmo dia', B.espere
     // PASSOS=1 mostra cada conferência com o tempo
     let t0 = Date.now();
     if (process.env.PASSOS) page.on('console', (m) => m.text().startsWith('PASSO') && console.log(((Date.now() - t0) / 1000).toFixed(1), m.text()));
-    page.on('pageerror', (e) => erros.push(`${e.message} ${(e.stack || '').split('\n').slice(1, 4).join(' | ')}`.slice(0, 400)));
+    page.on('pageerror', (e) => erros.push(`${e.message} ${(e.stack || '').split('\n').slice(1, 14).join(' | ')}`.slice(0, 400)));
     await page.goto(process.env.URL_JOGO || 'http://localhost:4173/');
     await page.waitForFunction(() => window.__game, null, { timeout: 90000 });
     await page.click('#hud-overlay');
@@ -1271,7 +1475,7 @@ confere(!B.espere, 'e, sem largar o carro, tenta de novo no mesmo dia', B.espere
     try {
       r = await page.evaluate(`(async () => { const f = { ${PARTES[nome].toString()} }; return f.${nome}(); })()`.replace('(async () => {', `(async () => { const parte = '${parte}';`));
     } catch (e) {
-      erros.push(e.message.slice(0, 500));
+      erros.push(e.message.replace(/http:\S*assets./g, '').slice(0, 1600));
     }
     const falhas = await page.evaluate(() => falhas);
     const bom = !falhas.length && !erros.length;

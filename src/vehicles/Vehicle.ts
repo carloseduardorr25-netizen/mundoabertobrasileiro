@@ -91,6 +91,8 @@ export class Vehicle {
   tranca: (() => Action[] | null) | null = null;
   /** Trazido pelo modo desenvolvedor ou por um teste: não vai para o jogo salvo. */
   avulso = false;
+  /** Alguém do jogo está dirigindo: o volante, o acelerador e o freio de mão deste passo. */
+  piloto: { x: number; y: number; hand: boolean } | null = null;
   protected vel = new THREE.Vector3();
   protected vy = 0;
   protected steer = 0;
@@ -334,7 +336,7 @@ export class Vehicle {
   }
   /** O motor está ligado? */
   get ligado(): boolean {
-    return this.testando || (this.driven && !this.cena && !this.empurrao && !this.preso && !this.parou);
+    return this.testando || !!this.piloto || (this.driven && !this.cena && !this.empurrao && !this.preso && !this.parou);
   }
 
   /** Pinta a lataria. */
@@ -777,11 +779,15 @@ export class Vehicle {
     const ctx = this.ctx;
     this.caido = this.deitado = 0;
     this.assento.copy(this.spec.seat);
+    // (sem lugar escolhido, desce onde o veículo está agora, não onde ele estava ao entrar)
+    const eu = this;
+    let saida: THREE.Vector3 | null = null;
     this.anchor = {
       kind: 'sit',
       pos: this.seatWorld,
       yaw: this.heading,
-      exit: this.position,
+      get exit() { return saida ?? eu.position; },
+      set exit(p) { saida = p; },
       locked: true,
       veiculo: { corpo: this.group, assento: this.assento, apoio: () => this.apoioDoPiloto() },
       cena: () => this.cena ?? this.empurrao,
@@ -928,7 +934,9 @@ export class Vehicle {
       // sem gasolina o motor não puxa: só dá para frear (ou alguém empurra)
       if (this.parou && !empurrao && !this.pedala) throttle = throttle > 0 ? (this.speed < -0.2 ? throttle : 0) : this.speed > 0.2 ? throttle : 0;
     }
-    const idle = !this.driven && this.grau === 0 && Math.abs(this.speed) < 0.01 && this.grounded && this.vel.lengthSq() < 1e-4;
+    const { piloto } = this;
+    if (piloto && !this.driven) [throttle, steerIn, hand] = [piloto.y, piloto.x, piloto.hand];
+    const idle = !this.driven && !piloto && this.grau === 0 && Math.abs(this.speed) < 0.01 && this.grounded && this.vel.lengthSq() < 1e-4;
     if (idle) {
       // parado, a rua em volta acabou de ser desenhada: encosta nela
       if (this.chaoVisto !== versaoDoChao()) this.place(pos, this.heading, this.reboque?.dobra(this.heading));

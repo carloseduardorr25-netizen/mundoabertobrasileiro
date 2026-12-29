@@ -7,7 +7,7 @@ import type { NomeArma } from '../armas/dados';
 export const BONDE = 'Bonde do Mirante';
 export const TRILHO = 'Turma do Trilho';
 
-export type NomeMissao = 'fuga' | 'assalto' | 'trilho' | 'resiste' | 'alvo';
+export type NomeMissao = 'fuga' | 'assalto' | 'trilho' | 'resiste' | 'alvo' | 'carga' | 'x9' | 'resgate' | 'final';
 export type Hora = 'dia' | 'noite';
 /** De que hora a que hora (a noite passa da meia-noite). */
 export const JANELA: Record<Hora, [number, number]> = { dia: [6, 18], noite: [18, 29] };
@@ -22,7 +22,8 @@ export interface FichaDaMissao {
   hora: Hora;
   /** Pontos de volta (o de número 0 é o começo). */
   pontos?: string[];
-  arma: NomeArma;
+  /** A arma que se ganha (sem ela, só dinheiro e respeito). */
+  arma?: NomeArma;
   municao: number;
   dinheiro: number;
   respeito: number;
@@ -34,9 +35,13 @@ export const MISSOES: FichaDaMissao[] = [
   { id: 'trilho', nome: 'Acerto na praça', resumo: `Enfrente a ${TRILHO}`, hora: 'noite', arma: 'sub', municao: 120, dinheiro: 20000, respeito: 20 },
   { id: 'resiste', nome: 'O morro não desce', resumo: 'Segure a operação da polícia', hora: 'noite', arma: 'fuzil', municao: 120, dinheiro: 25000, respeito: 25 },
   { id: 'alvo', nome: 'Um tiro só', resumo: 'Acerte de longe quem paga o rival', hora: 'dia', arma: 'precisao', municao: 15, dinheiro: 40000, respeito: 30 },
+  { id: 'carga', nome: 'Carga do Trilho', resumo: `Siga o caminhão da ${TRILHO} e traga a carga`, hora: 'noite', pontos: ['Do começo', 'O caminhão já parou no galpão', 'Com o caminhão na mão'], municao: 0, dinheiro: 45000, respeito: 30 },
+  { id: 'x9', nome: 'Tem X9 no morro', resumo: 'Descubra quem conta tudo para a polícia', hora: 'dia', pontos: ['Do começo', 'Falta seguir dois', 'Falta seguir um'], municao: 0, dinheiro: 40000, respeito: 35 },
+  { id: 'resgate', nome: 'Resgate do Corisco', resumo: 'Pare a viatura e fuja com o chefe', hora: 'dia', pontos: ['Do começo', 'Com o Corisco solto'], municao: 0, dinheiro: 60000, respeito: 40 },
+  { id: 'final', nome: 'A última do Trilho', resumo: `Tome a praça da ${TRILHO}`, hora: 'noite', pontos: ['Do começo', 'A segunda leva', 'O Dentinho'], municao: 0, dinheiro: 100000, respeito: 60 },
 ];
-/** Cargo de quem já fez tantas missões. (Gerente e Braço direito chegam com as próximas.) */
-export const cargo = (feitas: number): string => (feitas >= 3 ? 'Soldado' : feitas >= 1 ? 'Piloto' : 'Novato');
+/** Cargo de quem já fez tantas missões. */
+export const cargo = (feitas: number): string => (feitas >= 9 ? 'Braço direito' : feitas >= 7 ? 'Gerente' : feitas >= 3 ? 'Soldado' : feitas >= 1 ? 'Piloto' : 'Novato');
 /** Quantas missões pedem as coisas que o Catraca só vende. */
 export const VENDE: Partial<Record<NomeArma, number>> = { fumaca: 2, granada: 4 };
 

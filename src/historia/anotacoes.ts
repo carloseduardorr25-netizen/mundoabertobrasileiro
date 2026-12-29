@@ -129,7 +129,7 @@ export function paginas(m: MundoDoCaderno): PaginaDoCaderno[] {
       const mais = m.premio(i + 1);
       return {
         titulo: `${i + 1}. ${q.nome}`, feito: i < feitas, trancado: i > feitas || (!bonde?.entrou && i === feitas),
-        detalhe: `${i === feitas && espere ? `Abre ${espere.quando}. ` : ''}${q.resumo}. Prêmio: ${brl(q.dinheiro)} e ${ARMA[q.arma].nome}${mais ? ` + ${mais}` : ''}.`,
+        detalhe: `${i === feitas && espere ? `Abre ${espere.quando}. ` : ''}${q.resumo}. Prêmio: ${brl(q.dinheiro)}${q.arma ? ` e ${ARMA[q.arma].nome}` : ''}${mais ? ` + ${mais}` : ''}.`,
         ...(i === feitas && bonde?.ouviu ? { botao: 'Me leva lá', faz: () => m.marca(PONTO, 'Fale com o Corisco para começar a missão.') } : {}),
       };
     }),
