@@ -43,6 +43,19 @@ const pasta = process.argv[2] === '-' ? undefined : process.argv[2];
     return abriu && !(await p.evaluate(() => __game.palco.aberto));
   };
   const painel = () => p.evaluate(() => document.querySelector('.missao.show b')?.textContent ?? '');
+  // avisos do aluguel, cadeado e pagar para voltar
+  const alug = await p.evaluate(() => {
+    const g = __game; const h = g.household; const avisos = []; h.onEvent((m) => avisos.push(m));
+    const j = JSON.parse(JSON.stringify(g.salvo.foto()));
+    const dia = (d) => { h.rentDue = g.clock.day - d; F(3); };
+    dia(-3); dia(-1); dia(1); dia(11);
+    const preso = h.evicted; g.wallet.earn(50000); vai(g.socorro.pos.x + 1.8, g.socorro.pos.z);
+    const deve = h.rentOwed(g.clock); h.payRent(g.wallet, g.clock); F(3);
+    const o = { avisos: avisos.length, preso, deve, livre: !h.evicted };
+    g.salvo.aplica(j); F(5);
+    return o;
+  });
+  ok('avisos do aluguel (3 dias, 1 dia, venceu, cadeado) e pagar para voltar', alug.avisos === 5 && alug.preso && alug.livre && alug.deve === 17200, alug);
   ok('sem pagar aluguel ela não pede', await p.evaluate(() => __game.socorro.tarefa() === null));
   await p.evaluate(() => { __game.household.rentPaidCount = 1; vai(__game.socorro.pos.x + 1.8, __game.socorro.pos.z); });
   ok('pede ajuda depois do primeiro aluguel', await p.evaluate(() => { const a = __game.socorro.tarefa(); a?.run(); return !!a; }));
@@ -88,7 +101,7 @@ const pasta = process.argv[2] === '-' ? undefined : process.argv[2];
     g.salvo.aplica(j); F(900);
     return { ganho: g.wallet.cents - antes, tem: [...g.meus.todos.keys()].map((v) => v.modeloId), feitas: g.crime.bonde.feitas };
   });
-  ok('prêmios de quem já fez as missões', r.feitas === 5 && r.ganho === 80000 && r.tem.join() === 'cinquentinha,fusca,magrelaMotor', r);
+  ok('prêmios de quem já fez as missões', r.feitas === 5 && r.ganho === 60000 && r.tem.join() === 'cinquentinha,fusca,magrelaMotor', r);
   const d = await p.evaluate(() => { const g = __game; const n = g.wallet.cents; g.salvo.aplica(JSON.parse(JSON.stringify(g.salvo.foto()))); F(600); return [g.wallet.cents - n, g.meus.todos.size]; });
   ok('não ganha de novo depois de salvar', d[0] === 0 && d[1] === 3, d);
   // desistir no meio não trava

@@ -161,6 +161,9 @@ export class Household {
       this.emit(`corte-${this.bill.issued}`, 'A Celuz cortou a sua luz! Pague a conta (mais a taxa de religação) com a Dona Socorro.');
     }
     // aluguel
+    const falta = this.rentDue - clock.day;
+    if (falta === 3) this.emit(`faltam3-${this.rentDue}`, `Faltam 3 dias para o aluguel: ${brl(contas.aluguel.valor)} até ${clock.dateOf(this.rentDue)}. Pague à Dona Socorro, na casa do lado.`);
+    if (falta === 1) this.emit(`falta1-${this.rentDue}`, `O aluguel vence amanhã: ${brl(contas.aluguel.valor)}. Pague à Dona Socorro para não correr multa.`);
     const late = this.rentLateDays(clock);
     if (late > 0) this.emit(`aluguel-${this.rentDue}`, `O aluguel venceu! Multa de ${brl(contas.aluguel.multaPorDia)} por dia. Com ${contas.aluguel.diasParaDespejo} dias de atraso, despejo.`);
     if (!this.evicted && late > contas.aluguel.diasParaDespejo) {

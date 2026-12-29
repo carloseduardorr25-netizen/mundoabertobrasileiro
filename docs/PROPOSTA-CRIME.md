@@ -54,7 +54,11 @@ Com uma arma na mão do jogador, quase todos se rendem ou correm.
 
 Pagar a fiança solta na hora, com a ficha suja. Cumprir a pena passa o tempo e limpa a ficha. A Doutora Salete, no balcão da delegacia, também limpa: R$ 50,00 mais R$ 25,00 por prisão.
 
-**Reputação.** De 0 a 100, começa em 50. Cai com crime e prisão e volta aos poucos, dia a dia. Baixa, ninguém vende fiado; mais baixa ainda, ou com a ficha suja, ninguém dá emprego novo.
+**Reputação.** De 0 a 100, começa em 50. Cai com crime e prisão e volta aos poucos, dia a dia. Baixa, ninguém vende fiado.
+
+**Emprego.** Loja assaltada nunca mais contrata; as outras contratam. Depois da quinta missão o jogador fica famoso: perto da Vila do Morro (420 m) ninguém dá emprego, longe dali sim. A ficha suja só fecha a porta do concurso da polícia.
+
+**Assaltos na avenida.** As nove lojas do começo, abertas para a rua, também podem ser assaltadas (`src/crime/AssaltoLoja.ts`). A polícia só vem depois que se sai. Quem trabalha na padaria e a assalta perde o emprego.
 
 ## Entrega 2: armas e hospital
 

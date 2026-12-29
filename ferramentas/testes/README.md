@@ -13,6 +13,7 @@ SAIDA=/tmp/fotos node vistas.cjs teste -150,100,60,0.6,-0.55,70
 
 - Os scripts usam o `require('playwright')` e o Chromium já instalados na máquina (não precisa instalar nada).
 - O WebGL roda no SwiftShader (processador), então os quadros por segundo não valem; contam as chamadas de desenho, os triângulos e os resultados.
+- Jogo novo começa com a cena do aluguel. Para o teste ir direto ao jogo, use o endereço com `?sem-abertura` no fim: `URL_JOGO='http://localhost:4173/?sem-abertura' node furos.cjs`.
 - Outro endereço no lugar de http://localhost:4173/: `URL_JOGO=http://localhost:4180/ node furos.cjs`.
 - Não rode mais de dois ao mesmo tempo com desenho na tela: eles disputam o processador e os tempos deixam de valer.
 - Os prints vão para a pasta da variável `SAIDA` (se não tiver, a pasta temporária do sistema). Não grave prints dentro do repositório.
@@ -85,6 +86,8 @@ SAIDA=/tmp/fotos node vistas.cjs teste -150,100,60,0.6,-0.55,70
 | `maos.cjs` | As mãos chegam ao guidão ou ao volante e os pés aos pedais, com a direção reta e virada | `node maos.cjs` | `tudo certo` |
 | `carga.cjs` | Carrega o jogo e mede a cidade em volta do início | `node carga.cjs celular` | — |
 | `praca.cjs` | Pouso do voo em cima da praça perto da casa e controles de subir e descer | `node praca.cjs` | `erros []` |
+| `comprar.cjs` | Compra e dirige um veículo de cada nas três lojas, salva e volta, aluga barco na praia e confere que o roubado some de longe. Partes: `bicicletas,motos`, `carros`, `resto`. |
+| `tarefas.cjs` | Avisos do aluguel, cadeado e pagar para voltar; a tarefa do Seu Genival, com briga só de soco; os veículos de prêmio, inclusive para quem já fez as missões. |
 
 O `rua.cjs` aceita a região das vias no mapa (`vilanova`, `morro`, `centro`, `esperanca`, `praia`, `residencial`, `alto`, `jardim`, `palmeiras`, `lagoa`, `industrial`, `distrito`, `rural`, `serra`, `mata` ou `publica`) ou o id de uma via (por exemplo `av_quinze`). O número depois dos dois-pontos escolhe a via da lista e o seguinte, a fração do comprimento (0,5 = meio).
 

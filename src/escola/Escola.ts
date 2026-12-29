@@ -353,7 +353,7 @@ export class Escola {
       { titulo: 'Espere a chamada', texto: 'O sino toca, o professor faz a chamada e a sua presença fica marcada na caderneta. Fique sentado!', feito: () => { const q = na(); return !!q && !!this.hoje[q.n]; } },
       { titulo: 'Preste atenção na aula', texto: `Sentado, ${touch ? 'toque em' : 'aperte E em'} "Prestar atenção". O professor explica a matéria na lousa e depois vem uma brincadeira de três rodadas: cada acerto vale nota.`, comeca: () => void (primeira = na()?.n ?? this.agora.n), feito: () => this.naAula.respondeu || this.agora.n !== primeira },
       { titulo: 'Toque do sino, troca de sala', texto: 'São 5 minutos até a próxima aula. A seta mostra a sala nova. No intervalo o relógio anda devagar, para dar tempo.', alvo: () => (this.agora.fase === 'intervalo' ? this.alvoDaSala() : null), feito: () => this.naAula.trocou },
-      { titulo: 'Pronto, é assim o dia todo!', texto: 'Às 12:00 tem almoço na cantina. Às 14:05 escolha um esporte ou um clube. Quem faz tudo ganha o auxílio do estudante.', comeca: () => void (this.avisouT = 9), feito: () => this.avisouT <= 0 },
+      { titulo: 'Pronto, é assim o dia todo!', texto: `Às 12:00 tem almoço na cantina. Às 14:05 escolha um esporte ou um clube. Cada aula paga ${brl(POR_AULA)}, e o dia completo paga ${brl(POR_AULA * 6 + COMPLETO)}.`, comeca: () => void (this.avisouT = 9), feito: () => this.avisouT <= 0 },
     ];
     this.licao = new Licao(passos, this.cartao, (pulou) => {
       this.licao = null;
