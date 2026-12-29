@@ -8,11 +8,20 @@ export const BONDE = 'Bonde do Mirante';
 export const TRILHO = 'Turma do Trilho';
 
 export type NomeMissao = 'fuga' | 'assalto' | 'trilho' | 'resiste' | 'alvo';
+export type Hora = 'dia' | 'noite';
+/** De que hora a que hora (a noite passa da meia-noite). */
+export const JANELA: Record<Hora, [number, number]> = { dia: [6, 18], noite: [18, 29] };
+export const NA_HORA: Record<Hora, string> = { dia: 'de dia, das 6h às 18h', noite: 'de noite, das 18h às 5h' };
+export const naHora = (q: Hora, h: number): boolean => { const [a, b] = JANELA[q]; return (h >= a && h < b) || (h + 24 >= a && h + 24 < b); };
 export interface FichaDaMissao {
   id: NomeMissao;
   nome: string;
   /** Uma linha para o mapa e para a lista. */
   resumo: string;
+  /** Quando o serviço acontece. */
+  hora: Hora;
+  /** Pontos de volta (o de número 0 é o começo). */
+  pontos?: string[];
   arma: NomeArma;
   municao: number;
   dinheiro: number;
@@ -20,11 +29,11 @@ export interface FichaDaMissao {
 }
 /** Na ordem em que o chefe oferece. Missão nova: mais uma linha aqui e o roteiro dela em `missoes.ts`. */
 export const MISSOES: FichaDaMissao[] = [
-  { id: 'fuga', nome: 'Piloto de fuga', resumo: 'Leve a turma, espere o assalto e fuja', arma: 'pistola', municao: 48, dinheiro: 12000, respeito: 10 },
-  { id: 'assalto', nome: 'Mão na massa', resumo: 'Entre na loja e assalte você mesmo', arma: 'mini', municao: 120, dinheiro: 10000, respeito: 15 },
-  { id: 'trilho', nome: 'Acerto na praça', resumo: `Enfrente a ${TRILHO}`, arma: 'sub', municao: 120, dinheiro: 20000, respeito: 20 },
-  { id: 'resiste', nome: 'O morro não desce', resumo: 'Segure a operação da polícia', arma: 'fuzil', municao: 120, dinheiro: 25000, respeito: 25 },
-  { id: 'alvo', nome: 'Um tiro só', resumo: 'Acerte de longe quem paga o rival', arma: 'precisao', municao: 15, dinheiro: 40000, respeito: 30 },
+  { id: 'fuga', nome: 'Piloto de fuga', resumo: 'Leve a turma, espere o assalto e fuja', hora: 'dia', arma: 'pistola', municao: 48, dinheiro: 12000, respeito: 10 },
+  { id: 'assalto', nome: 'Mão na massa', resumo: 'Entre na loja e assalte você mesmo', hora: 'dia', arma: 'mini', municao: 120, dinheiro: 10000, respeito: 15 },
+  { id: 'trilho', nome: 'Acerto na praça', resumo: `Enfrente a ${TRILHO}`, hora: 'noite', arma: 'sub', municao: 120, dinheiro: 20000, respeito: 20 },
+  { id: 'resiste', nome: 'O morro não desce', resumo: 'Segure a operação da polícia', hora: 'noite', arma: 'fuzil', municao: 120, dinheiro: 25000, respeito: 25 },
+  { id: 'alvo', nome: 'Um tiro só', resumo: 'Acerte de longe quem paga o rival', hora: 'dia', arma: 'precisao', municao: 15, dinheiro: 40000, respeito: 30 },
 ];
 /** Cargo de quem já fez tantas missões. (Gerente e Braço direito chegam com as próximas.) */
 export const cargo = (feitas: number): string => (feitas >= 3 ? 'Soldado' : feitas >= 1 ? 'Piloto' : 'Novato');

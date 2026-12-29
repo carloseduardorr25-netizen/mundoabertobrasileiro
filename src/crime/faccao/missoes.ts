@@ -32,6 +32,8 @@ export interface Roteiro {
   vigia?: () => string;
   cada?: (dt: number) => void;
   larga?: (cumpriu: boolean) => void;
+  /** Pontos de volta, na ordem de `pontos` da ficha: em que passo é, e o que arrumar para começar dele. */
+  pontos?: { etapa: number; prepara: () => void }[];
 }
 
 // ------------------------------------------------------------------ conversas
@@ -117,7 +119,10 @@ const volta = (b: Bonde, onde: P2, comeca?: () => void, cada?: (dt: number) => v
 function noCarro(b: Bonde, nomes: string[]): { v: () => Vehicle; tem: () => boolean; turma: Membro[]; etapas: Etapa[]; fora: (e: Etapa) => Etapa; vigia: () => string } {
   let v: Vehicle | null = null;
   const turma: Membro[] = [];
+  /** Já pegou o carro; há quanto tempo está longe dele (s); já foi avisado. */
+  let pegou = false;
   let saiu = 0;
+  let avisou = false;
   const c0 = b.c.ctx;
   /** O carro ainda existe? (Preso, a polícia leva; e só dá para saber onde está o que existe.) */
   const tem = () => !!v && b.c.m.garage.list.includes(v);
@@ -140,10 +145,21 @@ function noCarro(b: Bonde, nomes: string[]): { v: () => Vehicle; tem: () => bool
     fora: (e) => ({ ...e, texto: () => (v!.driven ? (typeof e.texto === 'function' ? e.texto() : e.texto) : 'Volte para o carro'), alvo: () => (v!.driven ? (e.alvo?.() ?? null) : v!.position), feito: () => v!.driven && e.feito() }),
     vigia: () => {
       if (!v) return '';
-      if (!tem()) return 'O carro da fuga sumiu.';
-      if (v.quebrado) return 'O carro da fuga quebrou.';
-      saiu = v.driven || turma.every((q) => !q.noCarro) ? 0 : b.longeDe(v.position);
-      return saiu > 70 ? 'Você largou a turma no carro.' : '';
+      const ruim = () => {
+        if (!tem()) return 'O carro da turma sumiu.';
+        if (v!.quebrado) return 'O carro da turma quebrou.';
+        pegou ||= v!.driven;
+        if (!pegou || v!.driven || b.c.m.interiores.dentro) return void (saiu = 0), '';
+        const d = b.longeDe(v!.position);
+        if (d > 38 && !avisou) b.c.ctx.hud.toast('Não largue o carro da turma por aí! Volte para ele.', 4);
+        avisou = d > 30;
+        // (um instante de tolerância: passar pela porta de uma loja muda a pessoa de lugar)
+        saiu = d > 70 ? saiu + 1 : 0;
+        return saiu > 20 ? 'Você largou o carro da turma.' : '';
+      };
+      const r = ruim();
+      b.outroDia = !!r;
+      return r;
     },
   };
 }
@@ -353,7 +369,7 @@ export const ROTEIRO: Record<NomeMissao, (b: Bonde) => Roteiro> = {
           b.solta(piaba());
         }),
       ],
-      vigia: () => (!entrou ? k.vigia() : falta && !dentro() ? `Vocês saíram sem ${falta === 'dinheiro' ? 'o dinheiro' : 'as mercadorias'}.` : ''),
+      vigia: () => k.vigia() || (entrou && falta && !dentro() ? `Vocês saíram sem ${falta === 'dinheiro' ? 'o dinheiro' : 'as mercadorias'}.` : ''),
       larga: (ok) => k.turma.forEach((q) => {
         if (q.noCarro) q.desce(0);
         // (falhou lá dentro: ele sai pela porta, e não some no ar)

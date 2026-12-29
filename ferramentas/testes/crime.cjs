@@ -639,7 +639,15 @@ const PARTES = {
       }
       confere(!B.cena, 'a conversa acaba');
     };
+    /** Na hora da missão, sem esperar o outro dia nem continuar da falha. */
+    const naHora = (n) => {
+      const h = ['dia', 'dia', 'noite', 'noite', 'dia', 'noite', 'dia', 'dia', 'noite'][n] === 'dia' ? 10 : 20;
+      g.clock.minutes = Math.floor(g.clock.minutes / 1440) * 1440 + h * 60;
+      C.relogio = g.clock.minutes;
+      B.livreEm = 0; B.parou = null;
+    };
     const noChefe = async (feitas) => {
+      naHora(feitas);
       if (feitas) { B.ouviu = B.entrou = true; B.feitas = feitas; }
       vai(D.ponto[0] + 1.6, D.ponto[1] + 0.6, -1.9);
       await anda(1);
@@ -657,6 +665,7 @@ const PARTES = {
     /** Leva o carro de uma vez até perto do lugar e anda o resto. */
     const leva = async (x, z, f = 9) => {
       const v = g.garage.driving;
+      if (!v) return; // (a missão já acabou e o carro ficou trancado)
       const q = C.m.rotas.perto(x, z), pt = { x: q.x, z: q.z };
       g.city.prime(pt.x, pt.z); g.physics.step();
       v.place(g.player.position.clone().set(pt.x, g.cityData.pisoEm(pt.x, pt.z) + 0.3, pt.z), 0);
@@ -734,6 +743,51 @@ const PARTES = {
       await anda(4);
       confere(!B.turma.length, 'a turma foi embora', B.turma.length);
     }
+    if (quer('dia')) {
+      // uma missão por dia, a hora certa, o carro trancado que amanhece consertado, e o teste do modo desenvolvedor
+      const fala = async () => { vai(D.ponto[0] + 1.6, D.ponto[1] + 0.6, -1.9); await anda(1); B.comChefe(); await anda(0.3); return !!B.cena; };
+      const hora = (d, h) => { g.clock.minutes = (Math.floor(g.clock.minutes / 1440) + d) * 1440 + h * 60; C.relogio = g.clock.minutes; };
+      const texto = () => [...document.querySelectorAll('.toast, .hud-toast')].map((q) => q.textContent).join(' ');
+      B.ouviu = B.entrou = true; B.feitas = 0; B.livreEm = 0;
+      hora(0, 21);
+      confere(!(await fala()) && !B.missao && B.espere.quando.includes('de dia'), 'de noite não tem missão de dia', [B.espere, texto()]);
+      await noChefe(0);
+      const v = await entraNoCarro();
+      v.dano = 0.5; v.risco = 0.4; v.litros = 5;
+      v.speed = 0;
+      B.cumpriu();
+      await fecha();
+      await anda(2);
+      confere(!v.driven && !g.player.anchor, 'acabou a missão: desceu do carro');
+      confere(g.garage.list.includes(v) && v.item.actions().map((q) => q.label).join() === 'Ver o carro', 'o carro fica trancado', v.item.actions().map((q) => q.label));
+      v.entra === undefined || confere(Math.abs(v.dano - 0.5) < 0.05, 'e hoje continua batido', v.dano);
+      confere(!(await fala()) && B.espere.fala.includes('Hoje tu já fez a tua parte'), 'no mesmo dia o chefe manda voltar amanhã', B.espere);
+      hora(1, 3);
+      confere(B.espere && B.espere.quando.startsWith('amanhã'), 'de madrugada ainda é o mesmo dia');
+      hora(0, 10);
+      confere(!B.espere, 'no outro dia abre', B.espere);
+      vai(160, -470); await anda(1);
+      confere(B.carro && B.carro.dano === 0 && B.carro.risco === 0 && B.carro.cheio > 0.99, 'e o carro amanhece consertado e de tanque cheio', B.carro && [B.carro.dano, B.carro.cheio]);
+      const d = JSON.parse(JSON.stringify(C.guarda()));
+      C.volta(d);
+      confere(B.feitas === 1 && !B.carro, 'salva sem o carro da turma');
+      // o teste do modo desenvolvedor não mexe no jogo
+      vai(0, 27); await anda(1);
+      const antes = JSON.stringify([B.feitas, g.wallet.cents, Math.floor(g.clock.minutes / 60), [...A.tem.keys()]]);
+      confere(!g.dev.a.joga('resiste:0') && B.missao && B.missao.ficha.id === 'resiste' && B.feitas === 3, 'testa a missão 4 direto', [B.feitas, !!B.missao]);
+      await anda(1);
+      confere(g.clock.hour >= 18 && A.tem.has('sub'), 'com a hora e a arma certas', [g.clock.hour, [...A.tem.keys()]]);
+      B.cumpriu();
+      await fecha(); await anda(1);
+      confere(document.querySelector('.escolha:not(.hidden)')?.textContent.includes('Acabar o teste'), 'no fim pergunta o que fazer');
+      clica('Acabar');
+      await anda(1);
+      confere(JSON.stringify([B.feitas, g.wallet.cents, Math.floor(g.clock.minutes / 60), [...A.tem.keys()]]) === antes && g.player.position.z > 0, 'e o jogo volta como estava', [antes, B.feitas, g.wallet.cents, g.player.position]);
+      confere(!g.dev.a.joga('escola:5'), 'abre um capítulo da escola'); await anda(1);
+      confere(g.escola.historia.cap === 5 && g.escola.matriculado, 'no capítulo certo', g.escola.historia.cap);
+      g.dev.a.acabaTeste(); await anda(1);
+      confere(g.escola.historia.cap === 0 && !g.escola.matriculado, 'e a escola volta como estava');
+    }
     if (quer('falha')) {
       await noChefe(0);
       const v = await entraNoCarro();
@@ -743,10 +797,16 @@ const PARTES = {
       await leva(700, -110);
       await anda(1);
       confere(!B.missao && !B.feitas, 'largar a turma faz a missão falhar');
+confere(!B.espere, 'e, sem largar o carro, tenta de novo no mesmo dia', B.espere);
       confere(!B.turma.length && !g.minimap.rota && !document.body.classList.contains('em-missao'), 'e limpa tudo da tela');
       if (g.player.anchor) g.player.standUp();
       await noChefe(0);
       confere(B.missao.i === 0 && [...C.roubados.keys()].length <= 3, 'dá para tentar de novo');
+      const w = await entraNoCarro();
+      w.leave(); vai(w.position.x + 90, w.position.z);
+      await anda(3);
+      confere(!B.missao && B.espere && B.espere.quando.startsWith('amanhã'), 'largou o carro: só tenta de novo amanhã', [!!B.missao, B.espere]);
+      await noChefe(0);
       C.nivel = 2; C.prende();
       await anda(0.6);
       confere(!B.missao, 'ser preso faz falhar');
@@ -930,7 +990,7 @@ const PARTES = {
       let v = await entraNoCarro();
       C.nivel = 2; C.prende();
       await anda(1);
-      confere(C.preso && !B.missao && !g.garage.list.includes(v), 'preso com a turma no carro: o jogo continua', [C.preso, !!B.missao]);
+      confere(C.preso && !B.missao && !v.driven, 'preso com a turma no carro: o jogo continua', [C.preso, !!B.missao]);
       confere(!B.turma.length, 'a turma foi embora');
       C.pulaCena(); await anda(1); await espera(300);
       g.escolha.close(); C.preso = 0; I.volta(); await espera(2300); await anda(0.3);
@@ -940,11 +1000,9 @@ const PARTES = {
       g.clock.minutes = Math.floor(g.clock.minutes / 1440) * 1440 + 11 * 60; while (g.clock.weekday === 0) g.clock.minutes += 1440; C.relogio = g.clock.minutes;
       v.place(v.position.clone().set(-266, g.cityData.heightAt(-266, 273) + 0.05, 273), 0); v.speed = 0;
       await anda(0.4);
-      const n = g.garage.list.length, d = g.wallet.cents;
-      const a = C.noDesmanche(v); confere(a, 'o Seu Biu olha o carro'); a?.run();
-      await espera(2300); await anda(0.5);
-      confere(g.garage.list.length === n && g.wallet.cents === d && B.missao, 'e não compra o carro da missão', [g.garage.list.length, n, B.recado]);
-      C.some(v);
+      const d = g.wallet.cents;
+      confere(!C.noDesmanche(v) && B.missao, 'o Seu Biu não compra o carro da missão', B.recado);
+      B.guardaCarro();
       await anda(1);
       confere(!B.missao && !g.player.anchor, 'o carro sumiu: a missão falha e o jogo continua', [passo(), B.recado]);
       // depois de falhar, o carro é um roubado como os outros: aí vende

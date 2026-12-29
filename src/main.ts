@@ -98,7 +98,8 @@ import { Abertura } from './historia/Abertura';
 import { Palco } from './historia/Palco';
 import { mostraVagas, paginas, type MundoDoCaderno } from './historia/anotacoes';
 import { Trilha } from './trabalhos/entregas/Trilha';
-import { VIZINHO } from './crime/faccao/dados';
+import { MISSOES, PONTO, VIZINHO } from './crime/faccao/dados';
+import { CAPITULOS } from './escola/historia/capitulos';
 import { nomeDaVia } from './world/city/CityData';
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
@@ -659,6 +660,13 @@ async function start(): Promise<void> {
       needs.imortal = imortal;
       if (imortal) (needs.enche(), crime!.arsenal.vida.enche());
     },
+    missoes: [
+      ...MISSOES.flatMap((q, i) => (q.pontos ?? ['']).map((p, k): [string, string, string] => [`${q.id}:${k}`, k ? `${i + 1}. ${q.nome} · ${p}` : `${i + 1}. ${q.nome}`, 'Missões do morro'])),
+      ...CAPITULOS.map((q, i): [string, string, string] => [`escola:${i}`, `${i + 1}. ${q.nome}`, 'Capítulos da escola']),
+    ],
+    joga: (qual) => jogaTeste(qual),
+    testando: () => !!testando,
+    acabaTeste: () => acabaTeste(),
     lugar: () => {
       const p = garage.driving?.position ?? player.position;
       const f = colisoes.frente;
@@ -886,12 +894,72 @@ async function start(): Promise<void> {
   const abreCaderno = (depois: (() => void) | null = null): void => caderno.abre(() => paginas(anota), depois);
   const opcoes = () => ({ medidor: medidor.ligado, mira: miraLigada });
 
+  // ---------- jogar uma missão só para testar ----------
+  /** O jogo de verdade, guardado enquanto o teste corre (nada do teste vai para o jogo salvo). */
+  let testando: { foto: JogoSalvo; qual: string; fim: [boolean, string] | null } | null = null;
+  const jogaTeste = (qual: string): string | void => {
+    if (trabalhando()) return 'Termine o turno antes de testar uma missão.';
+    if (crime!.preso || crime!.filmando || escola.escolhendo || interiores.dentro || player.flying || ocupado()) return 'Agora não dá. Fique em pé na rua e tente de novo.';
+    const foto = testando?.foto ?? salvo.foto();
+    if (testando) continuaDe(foto);
+    testando = { foto, qual, fim: null };
+    if (player.anchor) player.standUp();
+    const [id, n] = [qual.split(':')[0], Number(qual.split(':')[1])];
+    const as = (h: number) => clock.advance((((h * 60 - clock.minuteOfDay) % 1440) + 1440) % 1440);
+    const vai = (x: number, z: number) => {
+      player.teleport(new THREE.Vector3(x, cityData.pisoEm(x, z) + 1, z));
+      assenta();
+    };
+    if (id === 'escola') {
+      as(11.95);
+      while (clock.weekday < 1 || clock.weekday > 5) clock.advance(1440);
+      escola.matriculado = escola.aula = true;
+      escola.historia.testa(n);
+      const p = servicos.lista.find((s) => s.id === LICEU)!.portas[0];
+      vai(p.x + Math.cos(p.ang) * 2, p.z + Math.sin(p.ang) * 2);
+      hud.toast(`Teste: capítulo ${n + 1}, ${CAPITULOS[n].nome}. Entre no Liceu e siga a seta na hora livre.`, 8);
+    } else {
+      const ficha = MISSOES.find((q) => q.id === id)!;
+      as(ficha.hora === 'dia' ? 9 : 20);
+      vai(PONTO.x + 1.6, PONTO.z + 0.6);
+      crime!.bonde.testa(ficha.id, n, (ok, motivo) => testando && (testando.fim = [ok, motivo]));
+    }
+    lastNeedMin = clock.minutes;
+    crime!.acalma();
+  };
+  const acabaTeste = (): void => {
+    if (!testando) return;
+    const { foto } = testando;
+    testando = null;
+    continuaDe(foto);
+    hud.toast('Fim do teste: o seu jogo voltou como estava.', 5);
+  };
+  /** O teste acabou: joga de novo ou volta para o jogo de verdade. */
+  const olhaTeste = (): void => {
+    if (!testando) return;
+    const { qual } = testando;
+    if (qual.startsWith('escola:') && !testando.fim && escola.historia.cap > Number(qual.slice(7)) && !escola.escolhendo) testando.fim = [true, ''];
+    if (!testando.fim || crime!.filmando || crime!.lendo || escolha.isOpen || ocupado() || interiores.dentro && !crime!.preso) return;
+    const [ok, motivo] = testando.fim;
+    testando.fim = null;
+    if (document.pointerLockElement) document.exitPointerLock();
+    escolha.open(ok ? 'TESTE: MISSÃO CUMPRIDA' : 'TESTE: A MISSÃO FALHOU', ok ? 'Deu tudo certo. E agora?' : motivo, [
+      { nome: 'Jogar de novo', detalhe: 'Do mesmo ponto', botao: 'De novo', faz: () => {
+        const { foto } = testando!;
+        continuaDe(foto);
+        const erro = jogaTeste(qual);
+        if (erro) hud.toast(erro, 5);
+      } },
+      { nome: 'Acabar o teste', detalhe: 'O seu jogo volta como estava', botao: 'Acabar', faz: acabaTeste },
+    ], acabaTeste);
+  };
+
   let salvaT = 0;
   let ultimaNuvem = -Infinity;
   let ultimoImportante = '';
   /** Guarda no aparelho; na internet só quando mudou algo importante, de minuto em minuto ou `agora`. */
   const salva = (agora: boolean): void => {
-    if (!started) return;
+    if (!started || testando) return;
     const j = salvo.foto();
     const importante = salvo.importante(j);
     const t = performance.now();
@@ -902,7 +970,7 @@ async function start(): Promise<void> {
     }
     cofre.guarda(j, internet);
   };
-  cofre.naTroca(() => (started ? salvo.foto() : null));
+  cofre.naTroca(() => (testando ? testando.foto : started ? salvo.foto() : null));
   /** O que dizer quando o jogador voltar da tela de começo. */
   let aviso = '';
   /** Continua de um jogo salvo. */
@@ -930,6 +998,7 @@ async function start(): Promise<void> {
       if (!touch) input.lockPointer(renderer.domElement);
     },
     comecaDeNovo: () => {
+      testando = null;
       const antes = opcoes();
       const eraDev = dev!.ligado;
       const tela = ajusta.guarda();
@@ -1282,6 +1351,7 @@ async function start(): Promise<void> {
     tenta('lojas', () => lojasDeVeiculos.update(anyPanel() ? 0 : dt));
     tenta('moradores', () => moradores.update(anyPanel() ? 0 : dt, !interiores.dentro));
     tenta('crime', () => crime!.update(anyPanel() ? 0 : dt));
+    olhaTeste();
     tenta('história', () => {
       palco.update(anyPanel() ? 0 : dt);
       tarefas.update(anyPanel() ? 0 : dt);

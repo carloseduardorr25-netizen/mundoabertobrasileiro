@@ -36,6 +36,12 @@ export interface AcoesDoDev {
   veiculo(modelo: string | null): string | void;
   /** Dinheiro que não acaba, e nada de fome, sede, sono ou perder vida. */
   trapacas(infinito: boolean, imortal: boolean): void;
+  /** [código, nome, grupo] de cada missão, ponto de volta e capítulo. */
+  missoes: [string, string, string][];
+  /** Joga uma missão só para testar: no fim, o jogo volta para onde estava. Devolve por que não deu, ou nada. */
+  joga(qual: string): string | void;
+  testando(): boolean;
+  acabaTeste(): void;
   /** Texto com o lugar e o que está à frente, para mandar num relato de defeito. */
   lugar(): string;
   aviso(t: string): void;
@@ -48,6 +54,8 @@ export class Dev {
   colisoes = false;
   infinito = false;
   imortal = false;
+  /** A última missão escolhida na lista. */
+  private missao = 'fuga:0';
   private root: HTMLElement;
   private chip: HTMLButtonElement;
   private leitura: HTMLElement;
@@ -144,10 +152,14 @@ export class Dev {
     const { day, month } = clock.date();
     const hora = Math.floor(clock.hour);
     const ops = (n: number, de: number, qual: number, t: (i: number) => string) => Array.from({ length: n }, (_, i) => `<option value="${i + de}"${i + de === qual ? ' selected' : ''}>${t(i + de)}</option>`).join('');
-    const grupos = [...new Set(this.a.veiculos.map((v) => v[2]))];
+    const escolhas = (l: [string, string, string][]) => [...new Set(l.map((v) => v[2]))].map((g) => `<optgroup label="${g}">${l.filter((v) => v[2] === g).map((v) => `<option value="${v[0]}">${v[1]}</option>`).join('')}</optgroup>`).join('');
     const c = this.caixa(`
       <section><h3>Para testar</h3><div class="dev-linha"><button class="dev-inf"></button><button class="dev-imo"></button></div>
         <p class="dev-nota">Imortal: sem fome, sede, sono nem calor, e tiro não machuca. Desligando, o seu dinheiro de antes volta.</p></section>
+      <section><h3>Jogar uma missão</h3><div class="dev-linha">
+          <select class="dev-missao" aria-label="Missão">${escolhas(this.a.missoes)}</select>
+          <button class="dev-joga">Jogar</button><button class="dev-para">Acabar o teste</button></div>
+        <p class="dev-nota">A hora, a arma e o lugar já vêm certos, sem esperar o outro dia. No fim do teste, o seu jogo volta como estava.</p></section>
       <section><h3>Data: <span class="dev-agora"></span></h3>
         <div class="dev-linha">
           <select class="dev-dia" aria-label="Dia">${ops(31, 1, day, String)}</select>
@@ -161,7 +173,7 @@ export class Dev {
       <section><h3>Mundo</h3><div class="dev-linha"><button class="dev-voa"></button><button class="dev-col"></button><button class="dev-copia">Copiar o lugar</button></div>
         <p class="dev-nota">Colisões: vermelho é parado, azul anda, amarelo está logo à frente.</p></section>
       <section><h3>Veículo de teste</h3><div class="dev-linha">
-          <select class="dev-qual" aria-label="Veículo">${grupos.map((g) => `<optgroup label="${g}">${this.a.veiculos.filter((v) => v[2] === g).map((v) => `<option value="${v[0]}">${v[1]}</option>`).join('')}</optgroup>`).join('')}</select>
+          <select class="dev-qual" aria-label="Veículo">${escolhas(this.a.veiculos)}</select>
           <button class="dev-poe">Trazer para cá</button><button class="dev-tira">Tirar</button></div></section>
       <button class="dev-fim">Desativar o modo desenvolvedor</button>`);
     const q = <T extends HTMLElement>(s: string) => c.querySelector<T>(s)!;
@@ -208,6 +220,19 @@ export class Dev {
     };
     toca('.dev-poe', () => poe(q<HTMLSelectElement>('.dev-qual').value));
     toca('.dev-tira', () => poe(null));
+    q('.dev-para').hidden = !this.a.testando();
+    q<HTMLSelectElement>('.dev-missao').value = this.missao;
+    q('.dev-missao').addEventListener('change', () => (this.missao = q<HTMLSelectElement>('.dev-missao').value));
+    toca('.dev-joga', () => {
+      this.missao = q<HTMLSelectElement>('.dev-missao').value;
+      this.fecha();
+      const erro = this.a.joga(this.missao);
+      if (erro) this.a.aviso(erro);
+    });
+    toca('.dev-para', () => {
+      this.fecha();
+      this.a.acabaTeste();
+    });
     toca('.dev-fim', () => {
       this.liga(false);
       this.fecha();

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { inteiro, type Dados } from '../../core/Salvo';
+import { inteiro, lista, type Dados } from '../../core/Salvo';
 import { brl } from '../../economy/Wallet';
 import { lookDe } from '../../escola/elenco';
-import { Cena, DE_FORA, quemE, type Linhas } from '../../escola/historia/Cena';
+import { Cena, DE_FORA, quemE, type Fala, type Linhas } from '../../escola/historia/Cena';
 import type { Look } from '../../player/CharacterModel';
 import { Seta } from '../../trabalhos/Seta';
 import { Trilha } from '../../trabalhos/entregas/Trilha';
@@ -10,6 +10,8 @@ import { TelaDaConversa } from '../../ui/Conversa';
 import { PainelDaMissao } from '../../ui/Missao';
 import type { NomeFeito } from '../../vehicles/oficina';
 import type { Vehicle } from '../../vehicles/Vehicle';
+import { MODELOS } from '../../vehicles/catalogo';
+import { novoVeiculo } from '../../vehicles/novo';
 import { ocupa, ocupado, sorteia } from '../../world/comercio/util';
 import type { Planta } from '../../world/servicos/Planta';
 import { atende, type Servico } from '../../world/servicos/dados';
@@ -17,7 +19,7 @@ import type { Interactable } from '../../interaction/Interaction';
 import type { Crime } from '../Crime';
 import type { Corpo } from '../armas/Arsenal';
 import { ARMA, ORDEM, type NomeArma } from '../armas/dados';
-import { BONDE, CARRO, MISSOES, PONTO, POSTOS, POSTOS_DO_TRILHO, PRACA, TRILHO, VENDE, VIZINHO, cargo, doBonde, doTrilho, type FichaDaMissao, type Lugar, type NomeMissao } from './dados';
+import { BONDE, CARRO, MISSOES, NA_HORA, PONTO, POSTOS, POSTOS_DO_TRILHO, PRACA, TRILHO, VENDE, VIZINHO, cargo, doBonde, doTrilho, naHora, type FichaDaMissao, type Lugar, type NomeMissao } from './dados';
 import { ChaoDaLoja } from './lugar';
 import { Membro, type Lado, type Rival } from './Membro';
 import { PEDIDO, ROTEIRO, falaDoChefe, falaDoVizinho, type Etapa, type Roteiro } from './missoes';
@@ -52,6 +54,14 @@ export class Bonde {
   /** O que o chefe ofereceu e quem joga aceitou, quando a conversa acabar. */
   quer: NomeMissao | null = null;
   chefe: Membro | null = null;
+  /** O primeiro dia em que o Corisco tem serviço de novo. */
+  private livreEm = 0;
+  /** Onde a missão que falhou pode continuar: qual, e o número do ponto de volta. */
+  private parou: { id: NomeMissao; ponto: number } | null = null;
+  /** A falha de agora foi com o carro da turma: só tem outro no dia seguinte. */
+  outroDia = false;
+  /** Missão escolhida no modo desenvolvedor: quem avisar quando acabar (nada fica valendo). */
+  teste: ((ok: boolean, motivo: string) => void) | null = null;
   private viz: Membro | null = null;
   private morro = new Map<number, Membro>();
   private praca = new Map<number, Membro>();
@@ -110,6 +120,18 @@ export class Bonde {
   }
   get proxima(): FichaDaMissao | null {
     return MISSOES[this.feitas] ?? null;
+  }
+  /** O dia de rua vira às 5 da manhã: a madrugada ainda é da noite de antes. */
+  private get hoje(): number {
+    return Math.floor((this.c.ctx.clock.minutes - 300) / 1440);
+  }
+  /** Por que a próxima missão não pode ser agora: a fala do chefe e quando voltar (null = pode). */
+  get espere(): { fala: string; quando: string } | null {
+    const p = this.proxima;
+    if (!p || this.teste) return null;
+    if (Math.min(this.livreEm, this.hoje + 1) > this.hoje) return { fala: `Hoje tu já fez a tua parte. Vem amanhã, ${NA_HORA[p.hora]}.`, quando: `amanhã, ${NA_HORA[p.hora]}` };
+    if (naHora(p.hora, this.c.ctx.clock.hour)) return null;
+    return { fala: p.hora === 'dia' ? 'Esse serviço é de dia. Descansa e volta entre as 6 e as 18 horas.' : 'Esse serviço é de noite. Volta depois das 18 horas.', quando: NA_HORA[p.hora] };
   }
   /** O Catraca já vende isto? (vazio = vende) */
   falta(n: NomeArma): string {
@@ -175,19 +197,27 @@ export class Bonde {
     if (c.m.ocupado()) return c.ctx.hud.toast('Corisco: "Termina o teu serviço e volta aqui."', 4);
     const p = this.proxima;
     if (!p) return c.ctx.hud.toast(`Corisco: "${sorteia(['Por hoje o morro tá em paz. Vem coisa grande por aí, fica ligado.', 'Tu já provou o teu valor. Logo eu te chamo pra algo maior.'])}"`, 5);
+    const espere = this.espere;
+    if (espere && this.entrou) return c.ctx.hud.toast(`Corisco: "${espere.fala}"`, 6);
     this.quer = null;
-    const linhas: Linhas<Bonde> = [
+    const volta = this.parou?.id === p.id ? this.parou.ponto : 0;
+    let ponto = 0;
+    const linhas: Linhas<Bonde> = espere ? [...falaDoChefe(this), ['corisco', espere.fala, 'aponta']] : [
       ...falaDoChefe(this),
-      ...PEDIDO[p.id],
-      { escolha: [{ diz: 'Tô dentro.', detalhe: `${p.nome}: ganha ${ARMA[p.arma].nome} e ${brl(p.dinheiro)}`, faz: (b) => (b.quer = p.id) }, { diz: 'Agora não.', detalhe: 'Volte quando quiser' }] },
+      ...(volta ? [['corisco', 'Deu ruim da outra vez, mas não precisa começar do zero.'] as Fala] : PEDIDO[p.id]),
+      { escolha: [
+        ...(volta ? [{ diz: 'Continuo de onde parei.', detalhe: `${p.nome}: ${p.pontos?.[volta] ?? ''}`, faz: (b: Bonde) => ((ponto = volta), (b.quer = p.id)) }] : []),
+        { diz: volta ? 'Começo de novo.' : 'Tô dentro.', detalhe: `${p.nome}: ganha ${ARMA[p.arma].nome} e ${brl(p.dinheiro)}`, faz: (b) => (b.quer = p.id) },
+        { diz: 'Agora não.', detalhe: 'Volte quando quiser' },
+      ] },
     ];
     this.fala(chefe, 'corisco', this.entrou ? '' : 'O CHEFE DO MORRO', linhas, () => {
       if (!this.entrou) {
         this.entrou = this.ouviu = true;
         this.poeNoMapa();
       }
-      if (this.quer) this.comeca(this.quer);
-      else c.ctx.hud.toast('Corisco: "Sem pressa. Quando quiser, eu tô aqui."', 4);
+      if (this.quer) this.comeca(this.quer, ponto);
+      else if (!espere) c.ctx.hud.toast('Corisco: "Sem pressa. Quando quiser, eu tô aqui."', 4);
     });
   }
   private papo(q: Membro): void {
@@ -295,18 +325,76 @@ export class Bonde {
     return (p) => Math.hypot(q.x - p.x, q.z - p.z);
   }
   private carro: Vehicle | null = null;
-  /** O carro da missão, no acostamento (o da tentativa de antes some). */
+  /** O carro está nas mãos de quem joga (só durante a missão dele). */
+  private emServico = false;
+  /** Como o carro ficou, e em que dia: de um dia para o outro a turma conserta e enche o tanque. */
+  private estado: { dia: number; dano: number; risco: number; litros: number } | null = null;
+  /** Uma vaga livre no acostamento, do lado da barraca. */
+  private vaga(): THREE.Vector3 {
+    const { garage, city } = this.c.m;
+    const [sx, cz] = [Math.sin(CARRO.rumo), Math.cos(CARRO.rumo)];
+    let p = new THREE.Vector3();
+    for (const k of [0, -7, 7, -14]) {
+      const [x, z] = [CARRO.x + sx * k, CARRO.z + cz * k];
+      p = new THREE.Vector3(x, city.data.pisoEm(x, z) + 0.3, z);
+      if (garage.list.every((v) => v === this.carro || Math.hypot(v.position.x - x, v.position.z - z) > 2.6 + v.spec.half[2])) break;
+    }
+    return p;
+  }
+  /** Deixa o carro na vaga, do jeito que ele está hoje. */
+  private estaciona(nome: NomeFeito, cor: string): Vehicle {
+    const { c } = this;
+    if (this.carro && this.carro.modeloId !== nome) this.guardaCarro();
+    const onde = this.vaga();
+    if (this.carro) this.carro.place(onde, CARRO.rumo);
+    else {
+      const v = novoVeiculo(c.ctx, { id: 'da-turma', modelo: nome, name: MODELOS[nome].nome, color: cor, pos: onde, heading: CARRO.rumo });
+      v.avulso = true;
+      v.tranca = () => (this.emServico ? null : [{ label: 'Ver o carro', run: () => c.ctx.hud.toast('É o carro do Bonde do Mirante, e está trancado. Ele só roda em missão.', 4) }]);
+      this.carro = c.m.garage.add(v);
+    }
+    const v = this.carro;
+    const e = this.estado?.dia === this.hoje ? this.estado : null;
+    [v.dano, v.risco, v.litros, v.visto] = [e?.dano ?? 0, e?.risco ?? 0, e?.litros ?? v.tanque!.litros, null];
+    this.estado = null;
+    return v;
+  }
+  private anotaCarro(): void {
+    const v = this.carro;
+    if (v) this.estado = { dia: this.hoje, dano: v.dano, risco: v.risco, litros: v.litros };
+  }
+  private guardaCarro(): void {
+    const v = this.carro;
+    if (!v) return;
+    this.anotaCarro();
+    if (v.driven) this.c.ctx.player.standUp();
+    this.semCarro(v);
+    this.c.m.garage.tira(v);
+  }
+  /** O carro da missão, no acostamento, destrancado. */
   poeCarro(nome: NomeFeito, cor: string): Vehicle {
     const { c } = this;
-    if (this.carro && c.roubados.has(this.carro) && !this.carro.driven) c.some(this.carro);
-    // (outro veículo parado bem no lugar dele)
     for (const v of c.roubados.keys()) if (!v.driven && Math.hypot(v.position.x - CARRO.x, v.position.z - CARRO.z) < 5) c.some(v);
-    const y = c.m.city.data.pisoEm(CARRO.x, CARRO.z);
-    return (this.carro = c.roubo.nasce(nome, cor, new THREE.Vector3(CARRO.x, y + 0.3, CARRO.z), CARRO.rumo, false));
+    if (this.carro && this.emServico) this.anotaCarro();
+    this.emServico = true;
+    return this.estaciona(nome, cor);
+  }
+  /** Fora de missão: fica trancado na vaga, e a turma busca o que ficou por aí. */
+  private cuidaDoCarro(eu: P2): void {
+    if (this.emServico) return;
+    const longe = (p: P2) => Math.hypot(p.x - eu.x, p.z - eu.z);
+    const v = this.carro;
+    if (!v) {
+      if (this.entrou && longe(CARRO) < 110 && longe(CARRO) > 12) this.estaciona('golaco', '#17191d');
+      return;
+    }
+    const naVaga = Math.hypot(v.position.x - CARRO.x, v.position.z - CARRO.z) < 16;
+    if (longe(v.position) > (naVaga ? 170 : 80)) return this.guardaCarro();
+    if (this.estado && this.estado.dia !== this.hoje && longe(v.position) > 14) this.estaciona('golaco', '#17191d');
   }
   /** A missão de agora depende deste veículo? */
   usa(v: Vehicle): boolean {
-    return !!this.missao && this.carro === v;
+    return this.carro === v;
   }
   /** Este veículo vai deixar de existir (apreendido, vendido): quem está nele desce antes. */
   semCarro(v: Vehicle): void {
@@ -363,14 +451,32 @@ export class Bonde {
 
   // ------------------------------------------------------------ a missão
 
-  comeca(id: NomeMissao): void {
+  comeca(id: NomeMissao, ponto = 0): void {
     const ficha = MISSOES.find((q) => q.id === id)!;
     if (this.missao) this.larga(false);
     this.painel.abre(ficha.nome, ficha.resumo);
     this.c.ctx.audio.oneShot('estrela', this.c.ctx.player.position);
-    this.missao = { ficha, r: ROTEIRO[id](this), i: -1 };
+    const r = ROTEIRO[id](this);
+    this.outroDia = false;
+    this.missao = { ficha, r, i: -1 };
     this.c.ctx.b.scene.add(this.seta.grupo);
+    const p = r.pontos?.[ponto - 1];
+    if (p) {
+      p.prepara();
+      this.missao.i = p.etapa - 1;
+    }
     this.anda();
+  }
+  /** Modo desenvolvedor: esta missão, já com o cargo e as armas de quem chegou nela. */
+  testa(id: NomeMissao, ponto: number, fim: (ok: boolean, motivo: string) => void): void {
+    const n = MISSOES.findIndex((q) => q.id === id);
+    this.larga(false);
+    this.ouviu = this.entrou = true;
+    this.feitas = n;
+    for (const q of MISSOES.slice(0, n)) this.c.arsenal.ganha(q.arma, q.municao);
+    this.c.arsenal.leu = true;
+    this.teste = fim;
+    this.comeca(id, ponto);
   }
   /** Uma tarefa que não é do Corisco, com os mesmos passos, setas e explicações. */
   tarefa(nome: string, resumo: string, r: Roteiro, quem: string, fim: () => void): void {
@@ -388,6 +494,12 @@ export class Bonde {
     const e = m.r.etapas[m.i];
     if (!e) return this.cumpriu();
     this.indo = null;
+    // passou de um ponto de volta: se falhar daqui em diante, continua dele
+    const k = m.r.pontos?.findIndex((q) => q.etapa === m.i) ?? -1;
+    if (k >= 0 && m.ficha.id && !(this.parou?.id === m.ficha.id && this.parou.ponto > k)) {
+      this.parou = { id: m.ficha.id, ponto: k + 1 };
+      if (m.i) this.c.ctx.hud.toast('Ponto de volta: se der errado, você continua daqui.', 4);
+    }
     e.comeca?.();
     if (m.i && this.missao === m) this.c.ctx.audio.oneShot('bip', this.c.ctx.player.position);
   }
@@ -407,6 +519,15 @@ export class Bonde {
     c.arsenal.aoCair = null;
     c.arsenal.aumento = 1;
     this.espera.clear();
+    if (this.emServico) {
+      const v = this.carro;
+      if (v?.driven) {
+        v.speed = 0;
+        c.ctx.player.standUp();
+      }
+      this.anotaCarro();
+      this.emServico = false;
+    }
     this.painel.mostra(null);
     this.seta.some();
     this.trilha.some();
@@ -417,7 +538,15 @@ export class Bonde {
     const { ficha: { nome }, avulsa } = this.missao!;
     this.larga(false);
     this.c.ctx.audio.oneShot('erro', this.c.ctx.player.position);
-    this.recado = `${motivo} A missão "${nome}" falhou. Fale com ${avulsa?.quem ?? 'o Corisco'} para tentar de novo.`;
+    if (this.teste) return this.acabaTeste(false, motivo);
+    if (this.outroDia) this.livreEm = this.hoje + 1;
+    this.recado = `${motivo} A missão "${nome}" falhou. ${this.outroDia ? 'Hoje não tem mais carro: volte ao Corisco amanhã.' : `Fale com ${avulsa?.quem ?? 'o Corisco'} para tentar de novo.`}`;
+    this.outroDia = false;
+  }
+  private acabaTeste(ok: boolean, motivo: string): void {
+    const f = this.teste;
+    this.teste = null;
+    f?.(ok, motivo);
   }
   private cumpriu(): void {
     const { avulsa } = this.missao!;
@@ -429,6 +558,8 @@ export class Bonde {
     const { c } = this;
     this.larga(true);
     const antes = this.cargo;
+    this.parou = null;
+    this.livreEm = this.hoje + 1;
     this.feitas = Math.max(this.feitas, MISSOES.indexOf(ficha) + 1);
     this.respeito += ficha.respeito;
     if (this.feitas === 5 && MISSOES.indexOf(ficha) === 4) this.recado = 'Você ficou famoso no morro. Por ali ninguém mais dá emprego, mas longe dali contratam normalmente.';
@@ -449,10 +580,11 @@ export class Bonde {
         ['Respeito', `+${ficha.respeito} (agora ${this.respeito})`],
         ...[this.brinde?.(this.feitas)].filter((q): q is [string, string] => !!q),
         ['Cargo', this.cargo === antes ? this.cargo : `${this.cargo}. Você subiu!`],
-        ['E agora', p ? `Assalte lojas por conta própria ou pegue a próxima com o Corisco: ${p.nome}` : 'As próximas missões ainda vão chegar. As lojas continuam por aí'],
+        ['E agora', p ? `Por hoje chega. Próxima com o Corisco: ${p.nome}, amanhã ${NA_HORA[p.hora]}` : 'As próximas missões ainda vão chegar. As lojas continuam por aí'],
       ],
       botao: 'Boa!',
     }, () => {
+      if (this.teste) return this.acabaTeste(true, '');
       if (primeira) c.arsenal.vendedor.ensina();
     });
   }
@@ -528,6 +660,7 @@ export class Bonde {
       if (s.m.caiu || d > 75 || (s.t > 5 && d > 18 && m.transito.escondido(s.m.q.x, s.m.q.z)) || s.t > 40) (s.m.fim(), this.saindo.splice(this.saindo.indexOf(s), 1));
     }
     this.naMissao(dt);
+    if (!dentro && !c.cena && !c.preso && !ocupado()) this.cuidaDoCarro(ctx.player.position);
     if (this.recado && !c.cena && !c.placar.aberto) {
       ctx.hud.toast(this.recado, 8);
       this.recado = '';
@@ -577,7 +710,7 @@ export class Bonde {
   // ------------------------------------------------------------ jogo salvo
 
   guarda(): Dados {
-    return { ouviu: this.ouviu, entrou: this.entrou, feitas: this.feitas, respeito: this.respeito };
+    return { ouviu: this.ouviu, entrou: this.entrou, feitas: this.feitas, respeito: this.respeito, livreEm: this.livreEm, parou: this.parou ? [this.parou.id, this.parou.ponto] : [] };
   }
   volta(d: Dados): void {
     this.cena?.larga(false);
@@ -588,6 +721,13 @@ export class Bonde {
     this.entrou = d.entrou === true;
     this.feitas = inteiro(d.feitas, 0, 0, MISSOES.length);
     this.respeito = inteiro(d.respeito, 0, 0, 1e6);
+    this.livreEm = inteiro(d.livreEm, 0, 0);
+    const [id, ponto] = lista(d.parou);
+    const ficha = MISSOES.find((q) => q.id === id);
+    this.parou = ficha ? { id: ficha.id, ponto: inteiro(ponto, 0, 0, (ficha.pontos?.length ?? 1) - 1) } : null;
+    this.teste = null;
+    this.guardaCarro();
+    this.estado = null;
     this.raiva = 0;
     this.recado = '';
     this.chamou = 12;

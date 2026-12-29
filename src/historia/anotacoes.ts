@@ -122,13 +122,14 @@ export function paginas(m: MundoDoCaderno): PaginaDoCaderno[] {
       : { titulo: 'Falar com o Cadim, o vizinho', detalhe: 'Ele conhece o pessoal do morro. Fica na calçada, das 6:30 às 21:30. Paga bem, mas a polícia vem atrás.', botao: 'Me leva lá', faz: () => m.marca(VIZINHO, 'O Cadim está no mapa, na calçada do lado.') },
   ];
   const feitas = bonde?.feitas ?? 0;
+  const espere = bonde?.entrou ? bonde.espere : null;
   const missoes: Anotacao[] = [
     ...m.tarefas(),
     ...MISSOES.map((q, i): Anotacao => {
       const mais = m.premio(i + 1);
       return {
         titulo: `${i + 1}. ${q.nome}`, feito: i < feitas, trancado: i > feitas || (!bonde?.entrou && i === feitas),
-        detalhe: `${q.resumo}. Prêmio: ${brl(q.dinheiro)} e ${ARMA[q.arma].nome}${mais ? ` + ${mais}` : ''}.`,
+        detalhe: `${i === feitas && espere ? `Abre ${espere.quando}. ` : ''}${q.resumo}. Prêmio: ${brl(q.dinheiro)} e ${ARMA[q.arma].nome}${mais ? ` + ${mais}` : ''}.`,
         ...(i === feitas && bonde?.ouviu ? { botao: 'Me leva lá', faz: () => m.marca(PONTO, 'Fale com o Corisco para começar a missão.') } : {}),
       };
     }),

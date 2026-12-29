@@ -130,6 +130,15 @@ export class Historia {
     this.avisou = '';
   }
 
+  /** Modo desenvolvedor: vai direto para um capítulo. */
+  testa(cap: number): void {
+    this.para();
+    this.cap = cap;
+    this.passo = this.depoisDe = 0;
+    this.pontos.clear();
+    this.avisou = '';
+  }
+
   // ------------------------------------------------------------------ o que os textos consultam
 
   get formado(): boolean {
