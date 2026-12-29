@@ -54,6 +54,9 @@ SAIDA=/tmp/fotos node vistas.cjs teste -150,100,60,0.6,-0.55,70
 | `camera.cjs` | Poste, árvore e carro não podem puxar a câmera; parede não pode ficar entre ela e o personagem | `node camera.cjs 60` (quantos objetos) | nenhum puxou, nenhuma parede no meio |
 | `tremida.cjs` | Andando, correndo e dirigindo reto, com quadros de duração variada, a câmera não treme | `node tremida.cjs` | `tudo certo` (antes dava 0,5 a 1,3 m/s) |
 | `tropeco.cjs` | Parede invisível no próprio pé: o corpo do boneco anda por calçadas e ruas e não pode travar sem nada na frente | `node tropeco.cjs 25 1/4` até `4/4` (30 s cada) | `0 tropeços` |
+| `soco.cjs` | Soco (acerta, a pessoa foge, revida ou cai), lista de armas com a opção Mão, o mesmo botão atirando, e a tela de ajeitar os botões, que fica salva | `node soco.cjs [pasta para fotos]` (uns 40 s) | `tudo certo` |
+| `memoria.cjs` | Voltas iguais pela cidade, por dentro das lojas ou em brigas: o que fica guardado não pode crescer a cada volta | `node memoria.cjs 4 rua`, `node memoria.cjs 5 lojas`, `node memoria.cjs 4 crime` | `tudo certo` |
+| `moto-na-porta.cjs` | Dois toques com a moto na porta da loja: ninguém fica preso | `node moto-na-porta.cjs` | `tudo certo` |
 | `lojas.cjs` | A loja se monta com o jogador chegando perto; pela porta de enrolar entra andando, pela de vidro ou madeira abre a porta, sem tela escura; passando rente não entra | `node lojas.cjs` ou `node lojas.cjs pasta` (com fotos) | `tudo certo` |
 | `avulsos.cjs` | Consertos pequenos: dormir com dois toques, aluguel muito atrasado, aviso tapado por outro, placa de vídeo que some e volta | `node avulsos.cjs` | `tudo certo` |
 | `dev.cjs` | O modo desenvolvedor: senha, data, tempo, voo, colisões e veículo de teste; e o jogo que segue depois de um erro numa parte | `SENHA=... node dev.cjs - celular` (sem `SENHA`, ativa direto) | `tudo certo` |

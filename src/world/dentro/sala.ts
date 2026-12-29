@@ -22,6 +22,8 @@ export interface Vao {
 export type Buraco = [a0: number, a1: number, y0: number, y1: number];
 
 export interface MedidaDaSala {
+  /** Claridade do dia a mais (cômodo de janela pequena). */
+  claro?: number;
   /** Faces de dentro das paredes, piso e teto. */
   x0: number;
   z0: number;
@@ -321,7 +323,7 @@ export class Sala {
     });
     const abertura = vaos.reduce((s, v) => s + (v.a1 - v.a0) * (v.y1 - v.y0), 0);
     const semTeto = vaos.some((v) => v.eixo === 'y');
-    const ambCeu = vaos.length ? 0.13 + (2.6 * abertura) / area : 0.1;
+    const ambCeu = vaos.length ? 0.13 + (this.o.claro ?? 0) + (2.6 * abertura) / area : 0.1;
     const naRua = (x: number, y: number, z: number) =>
       vaos.some((v) => v.eixo !== 'y' && (v.eixo === 'x' ? Math.abs(x - v.p) < 0.35 && z > v.a0 && z < v.a1 : Math.abs(z - v.p) < 0.35 && x > v.a0 && x < v.a1) && y > v.y0 - 0.1 && y < v.y1);
     return (am) => {

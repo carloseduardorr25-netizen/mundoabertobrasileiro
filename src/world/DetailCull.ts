@@ -30,6 +30,8 @@ const LONGE = 2.6;
  * grandes, não entram (só os veículos compridos); nem quem tem `userData.sempre`.
  */
 export class DetailCull {
+  /** 1 = normal; menos que isso, o que é pequeno some de mais perto (celular com a tela cheia demais). */
+  aperto = 1;
   private items: Item[] = [];
   private known = new WeakSet<THREE.Object3D>();
   private t = 0;
@@ -105,7 +107,7 @@ export class DetailCull {
     });
     for (const it of this.items) {
       it.o.getWorldPosition(this.c).add(it.off);
-      let far = this.c.distanceTo(cam) - it.r > this.base + this.perMeter * Math.min(it.r, LONGE);
+      let far = this.c.distanceTo(cam) - it.r > (this.base + this.perMeter * Math.min(it.r, LONGE)) * this.aperto;
       if (!far) {
         const k = comodoEm(this.comodos, this.c);
         if (k >= 0 && !this.vendo[k]) far = true;

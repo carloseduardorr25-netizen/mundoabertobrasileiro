@@ -25,7 +25,7 @@ import { PEDIDO, ROTEIRO, falaDoChefe, falaDoVizinho, type Etapa, type Roteiro }
 type P2 = { x: number; z: number };
 
 DE_FORA.push(
-  { id: 'cadim', nome: 'Cadim', jeito: 'rapaz', turma: 0, look: { skin: '#8a5a3b', mustache: false }, roupa: { shirt: '#2f8f5a', stripe: '#f4efe2', estampa: 'faixa', shorts: '#4a5568', cap: '#f2c12e', sandal: '#1d1d1d' } },
+  { id: 'cadim', nome: 'Cadim', jeito: 'rapaz', turma: 0, look: { skin: '#8a5a3b', mustache: false }, roupa: { shirt: '#ece5d3', stripe: '#b3261e', estampa: 'faixa', shorts: '#4a5568', cap: '#f2c12e', sandal: '#1d1d1d' } },
   { id: 'corisco', nome: 'Corisco', jeito: 'rapaz', turma: 0, look: { skin: '#6b4430', mustache: true }, roupa: { shirt: '#f1efe8', stripe: '#1f4f8f', estampa: 'botoes', shorts: '#1f2937', calca: true, cap: null, sandal: '#e9e9e4' } },
   { id: 'piaba', nome: 'Piaba', jeito: 'rapaz', turma: 0, look: { skin: '#a06a44' }, roupa: { shirt: '#1d1f24', stripe: '#3a86d0', estampa: 'regata', shorts: '#3a4c66', cap: '#1f4f8f', sandal: '#e9e9e4' } },
 );

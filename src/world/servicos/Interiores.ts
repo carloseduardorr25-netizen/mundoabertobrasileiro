@@ -197,6 +197,8 @@ void main() {
   poe(s: Servico, porta: PortaDaRua): void {
     const { cam, player } = this.c;
     const t0 = performance.now();
+    // (dois toques com a moto na porta: ninguém entra na loja montado)
+    if (player.anchor) player.standUp();
     this.larga();
     if (this.fotoDe !== porta || Math.abs(this.ctx.clock.minutes - this.fotoEm) > 5) this.fotografa(porta);
     const planta = this.monta(s, porta);

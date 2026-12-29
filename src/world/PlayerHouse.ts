@@ -213,10 +213,10 @@ export function buildPlayerHouse(b: Builder, ctx: PropCtx): { spawn: THREE.Vecto
   const portaBanheiro: Opening = { a: -13.8, b: -12.8 };
   const [xl, xr] = [x0 + T, x1 - T];
   const [ya, yb] = [F, F + H];
-  const sSala = b.sala(casa, { x0: midX + t2, z0: z0 + T, x1: xr, z1: midZ - t2, y0: ya, y1: yb, vaos: frente.slice(0, 2).map((o) => cadaVao(xr, o)), forca: 4.2 });
-  const sQuarto = b.sala(casa, { x0: midX + t2, z0: midZ + t2, x1: xr, z1: z1 - T, y0: ya, y1: yb, vaos: [cadaVao(xr, frente[2])], corDaLampada: '#fff1d8', forca: 4.2 });
-  const sCozinha = b.sala(casa, { x0: xl, z0: z0 + T, x1: midX - t2, z1: midZ - t2, y0: ya, y1: yb, vaos: [cadaVao(xl, fundos[0])], forca: 4.2 });
-  const sBanheiro = b.sala(casa, { x0: xl, z0: midZ + t2, x1: midX - t2, z1: z1 - T, y0: ya, y1: yb, vaos: [cadaVao(xl, fundos[1])], corDaLampada: '#fff6e8', forca: 4 });
+  const sSala = b.sala(casa, { x0: midX + t2, z0: z0 + T, x1: xr, z1: midZ - t2, y0: ya, y1: yb, vaos: frente.slice(0, 2).map((o) => cadaVao(xr, o)), claro: 0.16, forca: 4.2 });
+  const sQuarto = b.sala(casa, { x0: midX + t2, z0: midZ + t2, x1: xr, z1: z1 - T, y0: ya, y1: yb, vaos: [cadaVao(xr, frente[2])], corDaLampada: '#fff1d8', claro: 0.16, forca: 4.2 });
+  const sCozinha = b.sala(casa, { x0: xl, z0: z0 + T, x1: midX - t2, z1: midZ - t2, y0: ya, y1: yb, vaos: [cadaVao(xl, fundos[0])], claro: 0.16, forca: 4.2 });
+  const sBanheiro = b.sala(casa, { x0: xl, z0: midZ + t2, x1: midX - t2, z1: z1 - T, y0: ya, y1: yb, vaos: [cadaVao(xl, fundos[1])], corDaLampada: '#fff6e8', claro: 0.16, forca: 4 });
   const passa = (a: Sala, z: Sala, eixo: 'x' | 'z', p: number, o: Opening) => {
     const vao: Vao = { eixo, p, a0: o.a, a1: o.b, y0: F, y1: F + 2.1 };
     a.passagens.push({ vao, para: z });

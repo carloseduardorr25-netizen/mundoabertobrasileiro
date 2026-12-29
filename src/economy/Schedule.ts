@@ -33,6 +33,18 @@ const fmt = (h: number) => {
   return mm ? `${hh}h${String(mm).padStart(2, '0')}` : `${hh}h`;
 };
 
+/** Quantas horas ainda faltam para fechar (até `max`; 0 se já fechou). */
+export function faltaParaFechar(p: PlaceHours, clock: GameClock, max = 4.5): number {
+  let h = 0;
+  while (h < max && isOpen(p, clock.weekday, clock.hour + h + 0.1)) h += 0.1;
+  return h;
+}
+/** O que o chefe diz a quem chega tarde demais para um turno: a que horas fecha hoje. */
+export function quaseFechando(p: PlaceHours, clock: GameClock): string {
+  const fim = Math.round((clock.hour + faltaParaFechar(p, clock)) * 4) / 4;
+  return `Hoje a gente fecha às ${fmt(fim)}, não dá mais tempo de um turno. Vem mais cedo!`;
+}
+
 /** "Abre às 6h" / "Abre amanhã às 7h" / "Abre terça às 8h". */
 export function nextOpening(p: PlaceHours, clock: GameClock): string {
   const names = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];

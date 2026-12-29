@@ -8,7 +8,7 @@ export function isTouchDevice(): boolean {
 
 /**
  * Controles de toque:
- *  - metade esquerda da tela: analógico virtual (aparece onde o dedo toca;
+ *  - metade esquerda da tela: analógico virtual (descansa no canto e vai para onde o dedo toca;
  *    empurrar até a borda faz correr);
  *  - metade direita: arrastar gira a câmera; pinça aproxima/afasta;
  *  - botões com desenhos: pular (ou freio, ou subir), as duas ações e, ao lado do minimapa, menu,
@@ -22,6 +22,8 @@ export class TouchControls {
   private moveOrigin = { x: 0, y: 0 };
   private lookTouches = new Map<number, { x: number; y: number }>();
   private pinchDist = 0;
+  /** Tamanho do controle de andar (1 = o normal), escolhido em "Ajeitar a tela". */
+  tamanho = 1;
   /** Toque curto na metade direita = usar (só com o ponto da mira na tela). */
   toqueUsa = false;
   private toque: { id: number; x: number; y: number; t: number } | null = null;
@@ -180,7 +182,7 @@ export class TouchControls {
     for (const t of Array.from(e.changedTouches)) {
       if (t.identifier === this.moveId) {
         e.preventDefault();
-        const max = 55;
+        const max = 55 * this.tamanho;
         let dx = t.clientX - this.moveOrigin.x;
         let dy = t.clientY - this.moveOrigin.y;
         const len = Math.hypot(dx, dy);
@@ -189,7 +191,7 @@ export class TouchControls {
           dx = (dx / len) * max;
           dy = (dy / len) * max;
         }
-        this.knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        this.knob.style.transform = `translate(calc(-50% + ${dx / this.tamanho}px), calc(-50% + ${dy / this.tamanho}px))`;
         this.stick.classList.toggle('run', run);
         const nx = dx / max;
         const ny = -dy / max;

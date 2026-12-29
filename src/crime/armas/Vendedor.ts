@@ -176,7 +176,7 @@ export class Vendedor {
           a.atual = n;
           if (!a.leu) return this.ensina();
           a.saca(n);
-          ctx.hud.toast(`${q.nome}: ${a.c.m.celular ? 'toque no desenho da arma para trocar' : `tecla ${q.tecla}`}.${joga ? ' Segure para puxar o pino e solte para jogar.' : ''}`, 5);
+          ctx.hud.toast(`${q.nome}: ${a.c.m.celular ? 'o botão das armas fica ao lado do minimapa' : `tecla ${q.tecla}`}.${joga ? ' Segure para puxar o pino e solte para jogar.' : ''}`, 5);
         },
       });
     }
@@ -194,7 +194,7 @@ export class Vendedor {
       estrelas: null,
       fala: 'Catraca: "Presta atenção, que eu só explico uma vez."',
       linhas: [
-        ['Sacar e guardar', cel ? 'Toque no desenho da arma. O cadeado guarda' : 'Tecla F, ou de 1 a 7 para escolher'],
+        ['Sacar e guardar', cel ? 'Botão das armas, ao lado do minimapa. Escolha a mão para guardar' : 'Tecla F, ou de 1 a 7 para escolher. O 0 guarda e o Tab mostra todas'],
         ['Mirar', cel ? 'Botão do ponto. A vista chega mais perto' : 'Segure o botão direito do mouse'],
         ['Atirar', cel ? 'Botão da bala. Arraste o dedo nele para mirar' : 'Botão esquerdo do mouse'],
         ['Trocar o pente', cel ? 'Botão da seta em volta' : 'Tecla R'],

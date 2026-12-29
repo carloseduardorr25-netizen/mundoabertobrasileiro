@@ -307,6 +307,8 @@ export class Planta {
     for (const malha of this.sala.malhas) malha.geometry.dispose();
     this.sala.material.dispose();
     for (const p of this.pessoas) p.modelo?.descarta();
+    // (as peças soltas da cena: letreiros, telas, vidros)
+    this.raiz.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     this.raiz.removeFromParent();
   }
 }

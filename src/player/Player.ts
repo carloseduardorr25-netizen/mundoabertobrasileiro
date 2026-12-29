@@ -146,8 +146,8 @@ export class Player {
     const fwd = mv.y;
     const side = mv.x;
     const amount = Math.min(1, Math.hypot(fwd, side));
-    this.running = mv.run && !this.carregando && !this.apontando;
-    const target = (this.running ? RUN_SPEED : WALK_SPEED) * this.speedMul * (amount < 0.95 ? Math.max(0.35, amount) : 1);
+    this.running = mv.run && !this.carregando && !this.apontando && !this.batendo;
+    const target = (this.running ? RUN_SPEED : WALK_SPEED) * this.speedMul * (this.batendo ? 0.45 : 1) * (amount < 0.95 ? Math.max(0.35, amount) : 1);
 
     // direção relativa à câmera
     const dir = new THREE.Vector3();
@@ -159,7 +159,7 @@ export class Player {
       if (dir.lengthSq() < 1e-4) dir.set(0, 0, 0);
       else dir.normalize();
       const want = Math.atan2(dir.x, dir.z);
-      if (!this.apontando) {
+      if (!this.apontando && !this.batendo) {
         const diff = Math.atan2(Math.sin(want - this.facing), Math.cos(want - this.facing));
         this.facing += diff * Math.min(1, TURN_RATE * dt);
       }
@@ -182,7 +182,7 @@ export class Player {
     } else this.virando = false;
 
     // aceleração suave
-    const desired = dir.lengthSq() > 0 ? target : 0;
+    const desired = dir.lengthSq() > 0 ? target : this.batendo ? this.avanca : 0;
     const accel = this.grounded ? 14 : 4;
     this.speed += (desired - this.speed) * Math.min(1, accel * dt);
     if (this.speed < 0.01) this.speed = 0;
@@ -296,6 +296,10 @@ export class Player {
     return { x: d.x, y: Math.max(0, SOBE + FOLGA * 2 - cai.time_of_impact), z: d.z };
   }
 
+  /** No meio de um soco: anda devagar e não vira o corpo. */
+  batendo = false;
+  /** O passo à frente que vai junto com o soco (m/s). */
+  avanca = 0;
   /** Apontando uma arma: o corpo acompanha a câmera. */
   apontando = false;
   /** O que as mãos fazem por cima da pose de andar (segurar a arma). */

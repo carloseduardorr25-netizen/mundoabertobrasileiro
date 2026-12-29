@@ -13,12 +13,17 @@
 | A3 | Barreiras invisíveis | O próprio chão e quem encosta por trás ou de lado não seguram mais o veículo; parede, muro e degrau alto continuam segurando. O caminhão passou nos cruzamentos do morro que travavam, e a moto e o caminhão passaram com trânsito ligado perto de onde foram as fotos | Pronto, falta confirmar jogando |
 | A4 | Risco preto no encaixe das ruas | Era a beirada em pé da peça do cruzamento. Virou uma emenda inclinada da cor da rua | Pronto |
 | A5 | Gente a pé atravessa a rotatória pelo meio | Quem anda na calçada seguia a rua em linha reta, por dentro da roda. Agora contorna pela calçada e segue pela rua seguinte; onde não há calçada, dá meia-volta | Pronto |
-| A7 | Rua da Pipa um pouco pesada no celular | Olhando para o norte em (277, -437) dá uns 310 mil triângulos, 3% acima do teto de 300 mil. Já era assim antes da escola | Aberto |
+| A7 | Rua da Pipa um pouco pesada no celular | Quando a tela do celular enche demais, os detalhes e objetos pequenos passam a aparecer de mais perto, e voltam quando esvazia. De 317 para 284 mil triângulos | Pronto |
 | A8 | Conversa sem saída | Toda conversa tem o botão Sair (ou Esc) | Pronto |
 | A9 | Rodas afundando no chão | A altura das rodas segue o chão desenhado, em todos os veículos | Pronto |
 | A10 | Companheiros parados na loja dos Dois Irmãos | Eles acham outro caminho; se em 20 s não houver, aparecem no destino. A missão não trava mais | Pronto |
 | A11 | Paredes invisíveis | Achada a causa: não havia parede. O pé do boneco às vezes agarrava no próprio chão plano, na quina da calçada ou numa porta encostada. Corrigido e com teste próprio (`tropeco.cjs`) | Pronto |
 | A12 | Quem passava na rua tomava a vez da Dona Socorro na hora de pagar o aluguel | Quem está só de passagem perde a vez para quem tem serviço | Pronto |
+| A13 | Dois toques com a moto na porta da loja | Não dá mais para montar passando pela porta, nem entrar na loja montado | Pronto |
+| A14 | Frete que não chegava | Não aconteceu mais: 11 rotas seguidas até o destino com a carga inteira. A causa provável eram as paredes invisíveis (A11) | Sem repetir |
+| A15 | Memória crescendo em viagem longa | Na rua fica estável. As lojas deixavam peças pequenas sem devolver; corrigido e com teste próprio (`memoria.cjs`) | Pronto |
+| A16 | "Tá quase fechando" na fábrica | Era verdade (sábado fecha às 11h), mas não dizia a hora. Agora o chefe diz a que horas fecha | Pronto |
+| A17 | Sala escura de manhã, camisa do Cadim igual à do jogador, mão longe na porta de trás do táxi, controle de andar invisível | Corrigidos | Pronto |
 | A6 | Outros defeitos que aparecerem no teste do jogo | O dono do jogo está testando | Aberto |
 
 ## 2. O que vamos adicionar

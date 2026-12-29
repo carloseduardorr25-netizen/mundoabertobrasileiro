@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Input } from '../../core/Input';
 import { dados as comoObjeto, inteiro, type Dados } from '../../core/Salvo';
 import type { Job } from '../../economy/Jobs';
-import { isOpen } from '../../economy/Schedule';
+import { faltaParaFechar, quaseFechando } from '../../economy/Schedule';
 import { brl } from '../../economy/Wallet';
 import type { Action, Interactable } from '../../interaction/Interaction';
 import { ROUPAS, UNIFORME_PADARIA, type Outfit } from '../../player/CharacterModel';
@@ -198,13 +198,11 @@ export class EmpregoCozinha {
   private duracao(s: Servico): number {
     const { clock } = this.ctx;
     if (!s.horario) return TURNO;
-    let h = 0;
-    while (h < 4.5 && isOpen(s.horario, clock.weekday, clock.hour + h + 0.1)) h += 0.1;
-    return Math.min(TURNO, Math.round(h * 60) - 20);
+    return Math.min(TURNO, Math.round(faltaParaFechar(s.horario, clock) * 60) - 20);
   }
   private porque(casa: CasaId, s: Servico): string {
     if (this.carreiras[casa].ultimo === this.ctx.clock.day) return 'Por hoje tu já trabalhou aqui. Descansa e volta amanhã!';
-    return this.o.outro() || (this.duracao(s) < TURNO_CURTO ? 'Já tá quase fechando. Vem na hora que a gente abre!' : '');
+    return this.o.outro() || (this.duracao(s) < TURNO_CURTO ? quaseFechando(s.horario!, this.ctx.clock) : '');
   }
 
   /** Por que não dá para começar outro trabalho agora (vazio: dá). */

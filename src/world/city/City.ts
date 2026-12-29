@@ -763,10 +763,12 @@ export class City {
     for (const b of this.blocks.values()) yield* b.pedacos;
   }
 
+  /** 1 = normal; menos que isso, os detalhes aparecem só de mais perto (celular com a tela cheia demais). */
+  aperto = 1;
   /** Liga os detalhes (janelas, portas, muros, postes) e os fios só perto de quem olha; de cima, menos. */
   private updateDetail(x: number, z: number, y?: number): void {
-    const dr = this.opts.detailRadius ?? Infinity;
-    const wr = this.opts.wireRadius ?? Infinity;
+    const dr = (this.opts.detailRadius ?? Infinity) * this.aperto;
+    const wr = (this.opts.wireRadius ?? Infinity) * this.aperto;
     const up = y === undefined ? 0 : Math.max(0, y - this.data.heightAt(x, z) - 12);
     for (const b of this.blocks.values()) {
       for (const t of b.pedacos) if (t.mesh) t.mesh.visible = Math.hypot(distRet(t, x, z), up) <= dr;

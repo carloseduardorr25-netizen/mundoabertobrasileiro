@@ -18,6 +18,8 @@ export class Input {
     window.addEventListener('keydown', (e) => {
       if (!e.repeat) this.pressed.add(e.code);
       this.keys.add(e.code);
+      // (o Tab mostra as armas; com um menu ou painel aberto ele continua passando pelos botões)
+      if (e.code === 'Tab' && !document.body.classList.contains('parado') && !document.querySelector('.panel:not(.hidden)')) e.preventDefault();
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));

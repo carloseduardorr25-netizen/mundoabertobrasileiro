@@ -96,7 +96,7 @@ const FERROS: Record<string, [number, number, number, number][]> = {
   lata: [[2100, 0, 0.24, 0.12], [3150, 0.01, 0.2, 0.16], [1480, 0.12, 0.12, 0.1]],
   lataria: [[820, 0, 0.26, 0.09], [2400, 0, 0.14, 0.05]],
 };
-export type BarulhoDeArma = 'saca' | 'guarda' | 'penteSai' | 'penteEntra' | 'ferrolho' | 'vazio' | 'pino' | 'quica' | 'lata' | 'lataria' | 'parede' | 'corpo' | 'zune' | 'explode' | 'fumaca';
+export type BarulhoDeArma = 'saca' | 'guarda' | 'penteSai' | 'penteEntra' | 'ferrolho' | 'vazio' | 'pino' | 'quica' | 'lata' | 'lataria' | 'parede' | 'corpo' | 'zune' | 'explode' | 'fumaca' | 'soco' | 'vento';
 
 export class AudioManager {
   ctx: AudioContext | null = null;
@@ -303,6 +303,12 @@ export class AudioManager {
     } else if (que === 'corpo') {
       this.chiado(t, 0.07, 0.32 * att, 'lowpass', 900, 240);
       this.batida(t, 150, 70, 0.08, 0.3 * att);
+    } else if (que === 'soco') {
+      this.chiado(t, 0.05, 0.5 * att, 'bandpass', 1500, 600, 0.9);
+      this.chiado(t, 0.1, 0.42 * att, 'lowpass', 700, 160);
+      this.batida(t, 170, 58, 0.11, 0.55 * att);
+    } else if (que === 'vento') {
+      this.chiado(t + 0.05, 0.13, 0.13 * att, 'bandpass', 700, 1900, 1.4);
     } else if (que === 'zune') {
       this.chiado(t, 0.14, 0.2 * att, 'bandpass', 5200, 1700, 5);
     } else for (const [tom, em, v, dura] of FERROS[que]) {

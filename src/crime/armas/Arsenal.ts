@@ -10,6 +10,7 @@ import { Efeitos } from './Efeitos';
 import { FALA_DO_ASSALTO, Gente, type NaMao } from './Gente';
 import { ArmaFeita, MEDIDA } from './modelos';
 import { empunha, novaPosse } from './pose';
+import { Soco } from './Soco';
 import { TelaDaArma } from './Tela';
 import { Vendedor } from './Vendedor';
 import { Vida } from './Vida';
@@ -24,7 +25,8 @@ export interface Corpo {
   z: number;
   alto: number;
   raio: number;
-  leva(dano: number, de: THREE.Vector3, ponto: THREE.Vector3): void;
+  /** `mao`: foi soco, e não tiro. */
+  leva(dano: number, de: THREE.Vector3, ponto: THREE.Vector3, mao?: boolean): void;
   /** Não é gente: sem gotas. */
   coisa?: boolean;
 }
@@ -67,6 +69,7 @@ export class Arsenal {
   readonly efeitos: Efeitos;
   readonly tela: TelaDaArma;
   readonly vendedor: Vendedor;
+  readonly soco: Soco;
   /** Outros alvos (as latinhas do treino). */
   readonly extras: Corpo[] = [];
   /** Quem mais pode ser acertado (gente das facções), e quem quer saber que um policial caiu. */
@@ -102,12 +105,13 @@ export class Arsenal {
     this.vida = new Vida(ctx);
     this.gente = new Gente(c);
     this.tela = new TelaDaArma(m.celular, {
-      saca: () => (this.sacada ? this.proxima() : this.saca()),
-      guarda: () => this.guardaNaCintura(),
+      escolhe: (n) => (n ? this.saca(n) : this.guardaNaCintura()),
+      tem: () => ORDEM.filter((n) => this.tem.has(n)).map((n) => ({ n, ...this.tem.get(n)! })),
       mira: () => (this.mirouNoToque = !this.mirouNoToque),
       troca: () => this.trocaPente(),
     }, input);
     this.vendedor = new Vendedor(this);
+    this.soco = new Soco(this);
     ctx.player.porCima = (dt) => this.noCorpo(dt);
   }
 
@@ -160,6 +164,7 @@ export class Arsenal {
     }
     if (this.sacada && this.atual === n) return true;
     this.larga();
+    this.soco.larga();
     this.atual = n;
     this.sacada = true;
     this.a = new ArmaFeita(n, false);
@@ -185,10 +190,6 @@ export class Arsenal {
     this.larga();
     this.c.ctx.audio.arma('guarda', this.c.ctx.player.position);
   }
-  proxima(): void {
-    const l = ORDEM.filter((n) => this.tem.has(n) && (ARMA[n].jeito !== 'joga' || this.balas(n)));
-    if (l.length) this.saca(l[(l.indexOf(this.atual!) + 1) % l.length]);
-  }
 
   trocaPente(): void {
     const n = this.atual;
@@ -202,8 +203,12 @@ export class Arsenal {
 
   /** O teclado, o mouse e os botões (`livre` = nenhum painel aberto). `r` = o R não tem outra coisa para fazer. */
   comanda(livre: boolean, r: boolean): void {
-    if (!livre || !this.tem.size) return;
+    if (!livre) return;
     const { input } = this;
+    if (input.justPressed('Tab')) this.tela.lista.troca();
+    if (input.justPressed('Digit0')) this.guardaNaCintura();
+    // (o primeiro clique só prende o mouse; com o ponto da mira na tela, o clique usa as coisas)
+    if (!this.sacada && (input.justPressed('Tiro') || input.justPressed('KeyX') || (input.pointerLocked && !this.miraDeUsar && input.justPressed('Mouse0')))) this.soco.da();
     ORDEM.forEach((n, i) => {
       if (!input.justPressed(`Digit${i + 1}`)) return;
       if (!this.tem.has(n)) return;
@@ -216,6 +221,9 @@ export class Arsenal {
     }
     if (r && input.justPressed('KeyR')) this.trocaPente();
   }
+
+  /** O ponto de usar as coisas está na tela? (o clique é dele) */
+  miraDeUsar = false;
 
   /** O que é da arma neste quadro. `livre`: andando a pé, sem painel. */
   update(dt: number, livre: boolean): void {
@@ -250,7 +258,10 @@ export class Arsenal {
     const t = n && this.tem.get(n);
     if (!this.sacada || !this.a || !q || !t || !n) {
       this.lente(dt, 1);
-      this.tela.mostra(this.tem.size ? { arma: n ?? 'pistola', sacada: false, pente: 0, guarda: 0, mira: false, abre: 0, luneta: false, trocando: false } : null);
+      this.soco.update(dt);
+      const { interiores, ocupado: ocupa } = this.c.m;
+      const some = ocupa() || !!this.c.preso || (!!interiores.dentro && !this.c.loja.deixa(interiores.dentro));
+      this.tela.mostra(some ? null : { arma: null, sacada: false, pente: 0, guarda: 0, mira: false, abre: 0, luneta: false, trocando: false, soco: this.soco.pode });
       return;
     }
     this.a.raiz.visible = !this.escondida;
@@ -261,13 +272,13 @@ export class Arsenal {
     p.coice = Math.max(0, p.coice - dt * (q.jeito === 'longa' && q.entre > 1 ? 3 : 9));
     p.aperta = Math.max(0, p.aperta - dt * 9);
 
-    const gatilho = livre && !this.escondida && input.isDown('Mouse0');
+    const gatilho = livre && !this.escondida && (input.isDown('Mouse0') || input.isDown('Tiro'));
     const quer = livre && !this.escondida && (input.isDown('Mouse2') || this.mirouNoToque) && !player.running;
     this.mirando = quer && this.troca < 0;
     if (q.jeito === 'joga') this.comGranada(gatilho, dt);
     else {
-      if (gatilho) this.seguraMira = 1.1;
-      const novo = livre && input.justPressed('Mouse0');
+      const novo = livre && (input.justPressed('Mouse0') || input.justPressed('Tiro'));
+      if (gatilho || novo) this.seguraMira = 1.1;
       if (this.troca < 0 && this.ferrolho < 0 && p.saca >= 1 && (q.rajada ? gatilho || novo : novo) && p.mira > 0.72) {
         // (muito rápido para um quadro: dispara o que couber)
         for (let k = 0; k < 3 && this.entre <= 0; k++) {
@@ -303,7 +314,7 @@ export class Arsenal {
     this.abre = Math.max(0, this.abre - dt * 3.2);
     this.luneta = n === 'precisao' && this.mirando && p.mira > 0.9 && this.ferrolho < 0;
     this.lente(dt, this.mirando ? q.zoom : aponta ? 1.06 : 1);
-    this.tela.mostra({ arma: n, sacada: true, pente: t.pente, guarda: t.guarda, mira: this.mirando, abre: this.espalha(q.abre, q.solto, veloz), luneta: this.luneta, trocando: this.troca >= 0 });
+    this.tela.mostra({ arma: n, sacada: true, pente: t.pente, guarda: t.guarda, mira: this.mirando, abre: this.espalha(q.abre, q.solto, veloz), luneta: this.luneta, trocando: this.troca >= 0, soco: false });
     void cel;
   }
   private quis = 0;
@@ -363,6 +374,7 @@ export class Arsenal {
   private noCorpo(dt: number): void {
     void dt;
     if (this.a && this.sacada && !this.escondida) empunha(this.c.ctx.player.look, this.a, this.posse);
+    else if (!this.sacada) this.soco.noCorpo(this.c.ctx.player.look, this.c.ctx.player.speed);
   }
 
   // ------------------------------------------------------------ o tiro
@@ -479,39 +491,45 @@ export class Arsenal {
   }
 
   /** Todo mundo que pode ser acertado agora. (Quem está de farda da escola nunca é alvo.) */
-  private corpos(): Corpo[] {
+  corpos(): Corpo[] {
     const { c } = this;
     const l: Corpo[] = [...this.extras, ...(this.outros?.() ?? [])];
     const { policia, roubo, m } = c;
-    for (const o of policia.oficiais) l.push({ x: o.q.x, y: o.q.y, z: o.q.z, alto: 1.78, raio: 0.29, leva: (n, de) => this.noPolicial(o, n, de) });
-    for (const e of this.gente.lista) if (e.como !== 'caido') l.push({ x: e.q.x, y: e.q.y, z: e.q.z, alto: 1.76, raio: 0.29, leva: (n, de) => {
+    for (const o of policia.oficiais) l.push({ x: o.q.x, y: o.q.y, z: o.q.z, alto: 1.78, raio: 0.29, leva: (n, de, _p, mao) => this.noPolicial(o, n, de, false, mao) });
+    for (const e of this.gente.lista) if (e.como !== 'caido') l.push({ x: e.q.x, y: e.q.y, z: e.q.z, alto: 1.76, raio: 0.29, leva: (n, de, _p, mao) => {
       const armado = e.como === 'atira';
-      const caiu = e.leva(n, de);
+      const caiu = e.leva(n, de, mao);
+      if (mao) return;
       if (armado) this.acertos++;
       else if (caiu) c.fez('baleou', e.q.pos, 1);
     } });
-    for (const v of roubo.vitimas) if (v.pronta) l.push({ x: v.q.x, y: v.q.y, z: v.q.z, alto: 1.76, raio: 0.29, leva: (n, de) => {
+    for (const v of roubo.vitimas) if (v.pronta) l.push({ x: v.q.x, y: v.q.y, z: v.q.z, alto: 1.76, raio: 0.29, leva: (n, de, _p, mao) => {
       const e = this.gente.recebe(roubo.entrega(v), 'foge');
-      e.leva(n, de);
-      c.fez('baleou', e.q.pos, 1);
+      e.leva(n, de, mao);
+      this.atacou(e.q.pos, mao);
     } });
     for (const p of m.moradores?.lista ?? []) {
       if (VISUAIS[p.visual].quem === 'escola') continue;
-      l.push({ x: p.x, y: p.y, z: p.z, alto: p.modo === 'sentado' ? 1.3 : 1.74, raio: 0.27, leva: (n, de) => {
-        const e = this.gente.da(VISUAIS[p.visual], p.x, p.z, p.rumo, 'foge');
+      l.push({ x: p.x, y: p.y, z: p.z, alto: p.modo === 'sentado' ? 1.3 : 1.74, raio: 0.27, leva: (n, de, _p, mao) => {
+        const e = this.gente.da(VISUAIS[p.visual], p.x, p.z, p.rumo, 'assalto');
         m.moradores!.leva(p);
-        e.leva(n, de);
-        c.fez('baleou', e.q.pos, 1);
+        e.leva(n, de, mao);
+        this.atacou(e.q.pos, mao);
       } });
     }
     return l;
   }
+  /** Machucou alguém que não tinha nada com isso: o povo vê e chama a polícia. */
+  private atacou(p: THREE.Vector3, mao?: boolean): void {
+    if (mao) this.c.fez('agressao', p, 0.35);
+    else this.c.fez('baleou', p, 1);
+  }
   /** `aliado`: quem atirou foi alguém do lado de quem joga. */
-  noPolicial(o: Crime['policia']['oficiais'][number], n: number, de: THREE.Vector3, aliado = false): void {
+  noPolicial(o: Crime['policia']['oficiais'][number], n: number, de: THREE.Vector3, aliado = false, mao = false): void {
     const { c } = this;
     o.vida -= n;
-    if (!aliado) this.acertos++;
-    if (!aliado) c.sobe(Math.max(3, c.nivel), o.q.pos);
+    if (!aliado && !mao) this.acertos++;
+    if (!aliado) c.sobe(Math.max(mao ? 2 : 3, c.nivel), o.q.pos);
     if (o.vida > 0) {
       o.q.a.faz('leva');
       o.tonto = 0.55;

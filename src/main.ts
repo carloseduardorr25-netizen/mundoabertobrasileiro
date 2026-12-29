@@ -15,6 +15,7 @@ import { ThirdPersonCamera } from './player/ThirdPersonCamera';
 import { Interactions } from './interaction/Interaction';
 import { Hud, type Aviso, type Necessidade } from './ui/Hud';
 import type { Icone } from './ui/icones';
+import { AjustaHud } from './ui/AjustaHud';
 import { Medidor } from './ui/Medidor';
 import { Menu, type Resumo } from './ui/Menu';
 import { TouchControls, isTouchDevice } from './ui/TouchControls';
@@ -356,6 +357,16 @@ async function start(): Promise<void> {
   // peças de cenário do começo do jogo: junta por material (menos chamadas de desenho no celular)
   const baked = builder.bake(city.nearMat, renderer);
   // gente e carros longe da câmera somem (voltam ao chegar perto), e também os interiores vistos de fora
+  // Celular: há esquinas da cidade (a Rua da Pipa) com triângulos demais. Quando a tela enche, os
+  // detalhes e os objetos pequenos aparecem de mais perto; quando esvazia, volta tudo devagar.
+  let [cheia, aliviaT] = [0, 0];
+  const alivia = (dt: number) => {
+    cheia = Math.max(cheia, renderer.info.render.triangles);
+    if ((aliviaT += dt) < 0.12) return;
+    const k = cheia > 285e3 ? detail.aperto - 0.15 : cheia < 235e3 ? detail.aperto + 0.03 : detail.aperto;
+    detail.aperto = city.aperto = THREE.MathUtils.clamp(k, 0.5, 1);
+    cheia = aliviaT = 0;
+  };
   const detail = new DetailCull(scene, touch ? 45 : 90, builder.comodos, 30, builder.salas, (r) => city.recorta(r));
 
   const touchUi = touch ? new TouchControls(input) : null;
@@ -672,6 +683,8 @@ async function start(): Promise<void> {
     return sim;
   };
   salvo.parte('mira', { guarda: () => ({ ligada: miraLigada }), volta: (d) => ligaMira(d.ligada === true) });
+  const ajusta = new AjustaHud(touch);
+  salvo.parte('tela', { guarda: () => ajusta.guarda(), volta: (d) => ajusta.volta(d) });
   salvo.parte('dev', { guarda: () => dev!.guarda(), volta: (d) => dev!.liga(d.ligado === true) });
   salvo.parte('medidor', { guarda: () => ({ ligado: medidor.ligado }), volta: (d) => medidor.liga(d.ligado === true) });
   salvo.parte('roubados', crime.carros, { lugar: true });
@@ -817,11 +830,13 @@ async function start(): Promise<void> {
     comecaDeNovo: () => {
       const antes = opcoes();
       const eraDev = dev!.ligado;
+      const tela = ajusta.guarda();
       cofre.onChegou = (j) => salvo.depoisDe(j.n); // (o jogo antigo não volta mais)
       bigMap.clearMark();
       salvo.recomeca();
       medidor.liga(antes.medidor);
       ligaMira(antes.mira);
+      ajusta.volta(tela);
       dev!.liga(eraDev);
       assenta();
       started = true;
@@ -833,6 +848,12 @@ async function start(): Promise<void> {
       return medidor.ligado;
     },
     mira: () => ligaMira(!miraLigada),
+    ajeita: () => {
+      ajusta.abre(!!garage.driving, () => {
+        pausouEm = performance.now();
+        salva(true);
+      });
+    },
     dev: () => {
       if (!started && !salvo.carregado) started = true;
       menu.confirma();
@@ -977,6 +998,8 @@ async function start(): Promise<void> {
     // tela de começo ou de pausa: o jogo fica parado (só o desenho continua)
     if (!parado) {
       if ((input.justPressed('Escape') || input.justPressed('Menu')) && !anyPanel()) pausa();
+    } else if (ajusta.aberto) {
+      if (input.justPressed('Escape')) ajusta.fecha();
     } else if (now - pausouEm > 400 && (input.justPressed('Escape') || (input.justPressed('Enter') && document.activeElement === document.body))) menu.confirma();
     const dt = parado ? 0 : real;
     // (numa cena de cinema os botões e o andar não valem)
@@ -995,6 +1018,7 @@ async function start(): Promise<void> {
       const segunda = (ix.current?.actions().length ?? 0) > 1;
       if (input.justPressed('KeyE') || (clique && input.justPressed('Mouse0'))) ix.trigger(0);
       else if ((segunda && input.justPressed('KeyR')) || (clique && input.justPressed('Mouse2'))) ix.trigger(1);
+      arsenal.miraDeUsar = mirando;
       arsenal.comanda(!input.mudo, !segunda);
       if (input.justPressed('KeyQ')) {
         ligaMira(!miraLigada);
@@ -1049,6 +1073,7 @@ async function start(): Promise<void> {
     cam.maxDistance = noAr ? 30 : Math.max(9, cam.minDistance + (bus ? 6 : 3));
     cam.minPitch = noAr ? -1.45 : -1.2;
     cam.nasAlturas = alt > 25;
+    if (touchUi) touchUi.tamanho = ajusta.andar;
     touchUi?.setMode(!!drv, player.flying ? (player.landing ? 'pousando' : 'voando') : drv?.kind === 'heli' ? 'helicoptero' : 'nao', !!drv?.empina);
     // a mira só vale andando a pé (sentado, dirigindo, voando ou com um painel aberto o ponto some)
     mirando = miraLigada && !drv && !player.flying && !player.anchor && !anyPanel() && !parado;
@@ -1218,6 +1243,7 @@ async function start(): Promise<void> {
         dev!.mostra(f ? `À frente: ${f.o} · ${f.distancia.toFixed(1)} m (toque para copiar)` : 'Nada à frente (toque para copiar o lugar)');
       }
       detail.update(real, camera.position, player.cameraTarget());
+      if (touch) alivia(real);
       if (!interiores.desenha()) renderer.render(scene, camera);
       medidor.quadro(passou, () => ({ lugar: zoneName, x: p.x, y: p.y, z: p.z, hora: clock.timeText() }));
     }
@@ -1275,7 +1301,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
+  (window as unknown as { __game: unknown }).__game = { ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
 }
 
 start().catch((err) => {

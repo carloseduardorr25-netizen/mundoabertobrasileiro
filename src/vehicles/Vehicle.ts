@@ -16,6 +16,7 @@ import { Feito, type NomeFeito } from './oficina';
 import { FECHADO, type Abre, type Estado, type Portas } from './oficina/ficha';
 import { TANQUES, type Tanque } from './oficina/tanque';
 import { Empurrao } from './Empurrao';
+import { ocupado } from '../world/comercio/util';
 import { Reboque } from './Reboque';
 import { chaoDoPneu, molejo, plano, rodado, type Rodado } from './rodas';
 import { lista, num, type Dados } from '../core/Salvo';
@@ -652,7 +653,8 @@ export class Vehicle {
   /** Entra (ou monta) com a cena completa, pelo lado em que o jogador está. */
   entra(): void {
     const { player } = this.ctx;
-    if (this.driven || this.cena || player.anchor) return;
+    // (`ocupado`: está passando por uma porta, a tela está escura)
+    if (this.driven || this.cena || player.anchor || ocupado()) return;
     const pes = player.root.position.clone();
     const s = this.escolheLado(pes);
     const [x, z] = this.lugar;

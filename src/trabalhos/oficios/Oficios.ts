@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { LoopSound } from '../../core/Audio';
 import type { Input } from '../../core/Input';
 import { inteiro, num, type Dados } from '../../core/Salvo';
-import { isOpen } from '../../economy/Schedule';
+import { faltaParaFechar, quaseFechando } from '../../economy/Schedule';
 import { brl } from '../../economy/Wallet';
 import type { Interactable } from '../../interaction/Interaction';
 import { ROUPAS, type Outfit } from '../../player/CharacterModel';
@@ -257,15 +257,13 @@ export class EmpregoOficios {
 
   private porque(o: Oficio, l: Local): string {
     if (this.carreiras[o].ultimo === this.ctx.clock.day) return 'Por hoje tu já trabalhou. Descansa e volta amanhã!';
-    return this.m.outro() || (this.duracao(l) < TURNO_CURTO ? 'Já tá quase fechando. Vem mais cedo!' : '');
+    return this.m.outro() || (this.duracao(l) < TURNO_CURTO ? quaseFechando(l.s!.horario!, this.ctx.clock) : '');
   }
   private duracao(l: Local): number {
     const { clock } = this.ctx;
     const horario = l.s?.horario;
     if (!horario) return TURNO;
-    let h = 0;
-    while (h < 4.5 && isOpen(horario, clock.weekday, clock.hour + h + 0.1)) h += 0.1;
-    return Math.min(TURNO, Math.round(h * 60) - 15);
+    return Math.min(TURNO, Math.round(faltaParaFechar(horario, clock) * 60) - 15);
   }
 
   private pede(o: Oficio, l: Local): void {

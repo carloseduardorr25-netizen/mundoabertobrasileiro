@@ -42,7 +42,7 @@ export interface Projeto {
   /** Vão da porta da frente (z, y, raio do canto): começa em cima na frente, desce, vai para trás e sobe. */
   porta: Canto[];
   /** Porta de trás. `corre` = é de correr, só do lado direito, e anda isto para trás. */
-  atras?: { cont: Canto[]; corre?: number };
+  atras?: { cont: Canto[]; corre?: number; /** A que distância dela a pessoa para (m). */ longe?: number };
   vidros: { cont: Canto[]; em?: 'porta' | 'atras' }[];
   /** Beirada de chapa em volta dos vidros da frente e de trás, em fileiras do painel: [lado, embaixo, em cima]. */
   quadros: { frente: V3; tras: V3 };
@@ -368,7 +368,7 @@ export function montaCarro(p: Projeto): Ficha & { assento: V3 } {
     const x = c.lado.em(c.lado.acha('lado', [zm, p.macaneta.y], TUDO).u, c.lado.acha('lado', [zm, p.macaneta.y], TUDO).v)[0];
     for (const [qual, peca, s] of [['atrasE', P.atrasE, 1], ['atrasD', P.atrasD, -1]] as const) {
       if (p.atras.corre && s > 0) continue;
-      abre.push({ qual, nome: nomes.atras[0], artigo: nomes.atras[1], peca, ponta: [(x + 0.03) * s, p.macaneta.y, zm], lugar: [s * (x + 0.5), p.atras.corre ? zm - 0.12 : z1 - 0.1], chega: 0, abaixa: 0, corre: p.atras.corre });
+      abre.push({ qual, nome: nomes.atras[0], artigo: nomes.atras[1], peca, ponta: [(x + 0.03) * s, p.macaneta.y, zm], lugar: [s * (x + (p.atras.longe ?? 0.5)), p.atras.corre ? zm - 0.12 : z1 - 0.1], chega: 0, abaixa: 0, corre: p.atras.corre });
     }
   }
   abre.push(...(p.mais?.abre ?? []));

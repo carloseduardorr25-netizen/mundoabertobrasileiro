@@ -2,7 +2,7 @@ import type { NomeFeito } from '../../vehicles/oficina';
 import * as THREE from 'three';
 import type { Input } from '../../core/Input';
 import { inteiro, num, type Dados } from '../../core/Salvo';
-import { isOpen } from '../../economy/Schedule';
+import { faltaParaFechar, quaseFechando } from '../../economy/Schedule';
 import { brl } from '../../economy/Wallet';
 import type { Interactable } from '../../interaction/Interaction';
 import { CharacterModel, ROUPAS, type Outfit } from '../../player/CharacterModel';
@@ -277,16 +277,14 @@ export class EmpregoEntregas {
   /** Por que não dá para começar agora (vazio: dá). */
   private porque(f: Firma, s: Servico): string {
     if (this.carreiras[f.linha].ultimo === this.ctx.clock.day) return 'Por hoje tu já trabalhou. Descansa e volta amanhã!';
-    return this.semVez() || (this.duracao(s) < TURNO_CURTO ? 'Já tá quase fechando. Vem mais cedo!' : '');
+    return this.semVez() || (this.duracao(s) < TURNO_CURTO ? quaseFechando(s.horario!, this.ctx.clock) : '');
   }
 
   /** Quantos minutos do jogo cabem até fechar (no máximo um turno inteiro). */
   private duracao(s: Servico): number {
     const { clock } = this.ctx;
     if (!s.horario) return TURNO;
-    let h = 0;
-    while (h < 4.5 && isOpen(s.horario, clock.weekday, clock.hour + h + 0.1)) h += 0.1;
-    return Math.min(TURNO, Math.round(h * 60) - 15);
+    return Math.min(TURNO, Math.round(faltaParaFechar(s.horario, clock) * 60) - 15);
   }
 
   private pede(f: Firma, s: Servico): void {

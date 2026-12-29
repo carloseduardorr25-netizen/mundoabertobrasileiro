@@ -273,7 +273,7 @@ export const ROTEIRO: Record<NomeMissao, (b: Bonde) => Roteiro> = {
           feito: dentro,
         },
         {
-          texto: 'Saque a pistola', dica: () => (arsenal.sacada ? 'Essa aí não serve para apontar: troque de arma' : cel ? 'Toque no desenho da arma' : 'Tecla F (ou os números de 1 a 7)'),
+          texto: 'Saque a pistola', dica: () => (arsenal.sacada ? 'Essa aí não serve para apontar: troque de arma' : cel ? 'Toque no botão das armas, ao lado do minimapa, e escolha a pistola' : 'Tecla F (ou os números de 1 a 7)'),
           comeca: () => {
             entrou = true;
             p = m.interiores.porta!;
@@ -396,7 +396,7 @@ export const ROTEIRO: Record<NomeMissao, (b: Bonde) => Roteiro> = {
           feito: () => nossos.length > 0 && b.perto(reuniao, 12) && !m.garage.driving,
         },
         {
-          texto: 'Saque a arma', dica: cel ? 'Toque no desenho da arma. O Piaba avança quando você sacar' : 'Tecla F. O Piaba avança quando você sacar',
+          texto: 'Saque a arma', dica: cel ? 'Toque no botão das armas, ao lado do minimapa. O Piaba avança quando você sacar' : 'Tecla F. O Piaba avança quando você sacar',
           comeca: () => {
             c.calmo = true;
             for (let i = 0; i < aoMesmoTempo; i++) manda();
@@ -541,7 +541,7 @@ export const ROTEIRO: Record<NomeMissao, (b: Bonde) => Roteiro> = {
           feito: () => b.perto(lugar, 5) && !m.garage.driving,
         },
         {
-          texto: 'Olhe pela luneta do Rifle Teju', dica: cel ? 'Toque no desenho da arma até aparecer o rifle. Depois, o botão do ponto' : 'Tecla 5 para sacar e botão direito do mouse para mirar',
+          texto: 'Olhe pela luneta do Rifle Teju', dica: cel ? 'Escolha o rifle no botão das armas, ao lado do minimapa. Depois, o botão do ponto' : 'Tecla 5 para sacar e botão direito do mouse para mirar',
           comeca: () => {
             naMira = true;
             arsenal.aumento = 2.2;

@@ -8,7 +8,9 @@ import { ArmaFeita, MEDIDA } from './modelos';
 import { empunha, novaPosse, type Posse } from './pose';
 
 const suave = (t: number) => THREE.MathUtils.smoothstep(t, 0, 1);
-export type Situacao = 'assalto' | 'foge' | 'caido' | 'atira';
+export type Situacao = 'assalto' | 'foge' | 'caido' | 'atira' | 'briga';
+/** Quanto tira cada soco de quem revida, e de quanto em quanto tempo ele bate (s). */
+const REVIDE = { dano: 6, entre: 0.95 };
 
 /** Uma arma na mão de alguém que não é quem joga: sobe para mirar, dá o coice e atira. */
 export class NaMao {
@@ -50,6 +52,9 @@ export class Envolvido {
   private deitou = 0;
   private lado = 1;
   private gemeu = false;
+  /** Desmaiou com soco: em que hora se levanta (e vai embora). */
+  private levanta = Infinity;
+  private golpe = 0;
 
   constructor(
     private c: Crime,
@@ -59,23 +64,32 @@ export class Envolvido {
     if (como === 'atira') this.arma = new NaMao(q);
   }
 
-  /** Levou um tiro (ou o susto de uma explosão). Devolve se caiu agora. */
-  leva(dano: number, de: THREE.Vector3): boolean {
+  /** Levou um tiro, um soco (`mao`) ou o susto de uma explosão. Devolve se caiu agora. */
+  leva(dano: number, de: THREE.Vector3, mao = false): boolean {
     if (this.como === 'caido') return false;
     this.vida -= dano;
     if (this.vida <= 0) {
-      this.cai(de);
+      this.cai(de, mao);
       return true;
     }
     this.q.a.faz('leva');
-    if (this.como !== 'atira') this.como = 'foge';
+    if (this.como === 'atira' || (mao && this.como === 'briga')) return false;
+    const { mulher, idosa } = this.q.modelo.jeito;
+    // (só no primeiro soco: tem quem corra e tem quem revide)
+    if (mao && this.vida > 40 && this.como !== 'foge' && !mulher && !idosa && Math.random() < 0.5) {
+      this.como = 'briga';
+      this.t = 0;
+      this.espera = 0.8;
+      this.c.ctx.hud.toast(sorteia(['"Ah, é assim? Pois vem!"', '"Agora tu vai ver, cabra!"', '"Bateu no homem errado!"']), 2.5);
+    } else this.como = 'foge';
     return false;
   }
 
   /** Cai de costas para longe do tiro e fica no chão. */
-  cai(de: THREE.Vector3): void {
+  cai(de: THREE.Vector3, levanta = false): void {
     this.como = 'caido';
     this.t = 0;
+    this.levanta = levanta ? 6 : Infinity;
     this.arma?.fim();
     this.arma = null;
     const { q } = this;
@@ -90,7 +104,17 @@ export class Envolvido {
     const [s, c] = [Math.sin(q.a.yaw), Math.cos(q.a.yaw)];
     const paraTras = this.c.policia.livre(q.x, y + 0.5, q.z, q.x - s * 1.9, y + 0.5, q.z - c * 1.9);
     q.cena = (dt) => {
-      this.deitou = Math.min(1, this.deitou + dt / 0.62);
+      const volta = this.t > this.levanta;
+      this.deitou = THREE.MathUtils.clamp(this.deitou + (volta ? -dt / 1.1 : dt / 0.62), 0, 1);
+      if (volta && this.deitou <= 0) {
+        // (levantou: vai embora com o que sobrou)
+        this.levanta = Infinity;
+        this.gemeu = false;
+        this.como = 'foge';
+        this.vida = 22;
+        this.t = 0;
+        return q.soltaDaCena();
+      }
       const k = suave(this.deitou) ** 1.3;
       q.raiz.position.set(q.x, y + 0.13 * k, q.z);
       q.corpo.rotation.set((paraTras ? -1 : 1) * (Math.PI / 2) * k, q.a.yaw, 0, 'YXZ');
@@ -129,7 +153,26 @@ export class Envolvido {
       }
     } else if (this.como === 'foge') {
       q.a.base = 'parado';
-      q.corre(daqui, longe < 45 ? (this.vida < 45 ? 3.4 : 5.2) : 2.6);
+      // (atordoado, ainda não saiu do lugar)
+      if (q.a.gesto === 'leva') q.para();
+      else q.corre(daqui, longe < 45 ? (this.vida < 45 ? 3.4 : 5.2) : 2.6);
+    } else if (this.como === 'briga') {
+      q.a.base = 'parado';
+      q.olhaPara(eu);
+      if (longe > 12 || this.t > 25 || this.vida < 18 || !!c.cena || c.preso || c.m.garage.driving || c.arsenal.sacada || c.arsenal.vida.caiu) {
+        this.como = 'foge';
+        this.t = 0;
+      } else if (longe > 1.15) q.vai(eu, 3.6, 1);
+      else q.para();
+      this.espera -= dt;
+      if (this.golpe > 0 && (this.golpe -= dt) <= 0 && longe < 1.6 && q.a.gesto === 'soco') {
+        c.ctx.audio.arma('soco', q.pos);
+        c.arsenal.fere(REVIDE.dano, q.pos);
+      } else if (longe < 1.3 && this.espera <= 0 && !q.a.gesto) {
+        q.a.faz('soco');
+        this.golpe = 0.16;
+        this.espera = REVIDE.entre * (0.8 + Math.random() * 0.5);
+      }
     } else if (this.como === 'atira') {
       const alvo = c.m.garage.driving;
       const some = this.tiros >= 5 || longe > 34 || this.t > 16 || !!c.cena || c.arsenal.vida.caiu;

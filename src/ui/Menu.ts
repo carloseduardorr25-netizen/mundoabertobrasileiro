@@ -28,6 +28,8 @@ export interface AcoesDoMenu {
   medidor(): boolean;
   /** Liga ou desliga o ponto do meio da tela; devolve como ficou. */
   mira(): boolean;
+  /** Abre a tela de mudar os botões de lugar. */
+  ajeita(): void;
   /** Abre o painel do modo desenvolvedor (pede a senha se ainda não foi ativado). */
   dev(): void;
 }
@@ -38,7 +40,8 @@ const TECLAS: [string, string][] = [
   ['Espaço', 'pular'],
   ['E e R', 'usar o que está perto'],
   ['Q', 'mira: usar o que está no ponto, com E ou o clique'],
-  ['F e 1 a 7', 'sacar, guardar e trocar de arma (R troca o pente)'],
+  ['Clique ou X', 'dar soco (com arma na mão, o clique atira)'],
+  ['Tab, F e 0 a 7', 'ver as armas, sacar, guardar e trocar (R troca o pente)'],
   ['Mouse', 'girar a câmera (ou Z e C)'],
   ['Rodinha', 'chegar perto e afastar'],
   ['I', 'sacola'],
@@ -80,6 +83,7 @@ export class Menu {
           ${touch ? '' : `<dl class="ov-teclas">${TECLAS.map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('')}</dl>`}
           <div class="ov-opcoes">
             <button class="ov-cheia">Tela cheia</button>
+            <button class="ov-ajeita">Ajeitar a tela</button>
             <button class="ov-mira"></button>
             <button class="ov-medidor"></button>
             <button class="ov-dev">Desenvolvedor</button>
@@ -108,6 +112,7 @@ export class Menu {
     });
     botao('medidor', () => this.poe('medidor', this.acoes.medidor()));
     botao('dev', () => this.acoes.dev());
+    botao('ajeita', () => this.acoes.ajeita());
     // tela cheia (o aplicativo ou o navegador pode não deixar: o botão avisa)
     const cheia = q('cheia');
     const nomeia = () => (cheia.textContent = document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia');

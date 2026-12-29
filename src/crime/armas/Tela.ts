@@ -2,7 +2,8 @@ import type { Input } from '../../core/Input';
 import { ARMA, type NomeArma } from './dados';
 
 export interface NaTela {
-  arma: NomeArma;
+  /** null = de mãos vazias. */
+  arma: NomeArma | null;
   sacada: boolean;
   pente: number;
   guarda: number;
@@ -11,6 +12,20 @@ export interface NaTela {
   abre: number;
   luneta: boolean;
   trocando: boolean;
+  /** De mãos vazias: dá para dar soco aqui? */
+  soco: boolean;
+}
+export interface UmaArma {
+  n: NomeArma;
+  pente: number;
+  guarda: number;
+}
+interface Faz {
+  /** Pega esta arma (null = guarda e fica de mãos vazias). */
+  escolhe(n: NomeArma | null): void;
+  tem(): UmaArma[];
+  mira(): void;
+  troca(): void;
 }
 
 /** Contorno de cada arma, de lado, para a tela (48 × 24). */
@@ -27,7 +42,71 @@ const svg = (n: NomeArma) => `<svg viewBox="0 0 48 24"><path d="${PERFIL[n]}"/><
 const TROCAR = '<svg class="ic" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.8 3.6v4.6h-4.6"/></svg>';
 const PONTO = '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></svg>';
 const BALA = '<svg class="ic" viewBox="0 0 24 24"><path d="M8.5 20.5v-9.2c0-3.6 1.6-6.4 3.5-7.8 1.9 1.4 3.5 4.2 3.5 7.8v9.2zM8.5 16.6h7M8.5 11.6h7"/></svg>';
-const FECHA = '<svg class="ic" viewBox="0 0 24 24"><path d="M5 9h14l-1.6 10.5H6.6zM9 9V6.6a3 3 0 0 1 6 0V9M12 12.5v3.6"/></svg>';
+/** Punho fechado, de frente. */
+const PUNHO = '<svg class="ic" viewBox="0 0 24 24"><path d="M6 11.2V8.4a1.7 1.7 0 0 1 3.4 0V7a1.7 1.7 0 0 1 3.4 0v.6a1.7 1.7 0 0 1 3.4 0v1a1.6 1.6 0 0 1 3.1.6v5.1c0 3.5-2.4 6.2-6 6.2h-1.6c-3.2 0-5.7-2-5.7-5.1zM9.4 8.2v3M12.8 8.2v3M16.2 8.8v2.4M6 11.6h5.6a1.75 1.75 0 0 1 0 3.5H9.4"/></svg>';
+
+const municao = (q: UmaArma) => (ARMA[q.n].jeito === 'joga' ? `${q.pente + q.guarda}` : `${q.pente} / ${q.guarda}`);
+
+/** A lista que abre no botão pequeno: a mão e as armas que tem, com a munição de cada uma. */
+class Lista {
+  private el = document.createElement('div');
+  constructor(
+    private faz: Faz,
+    private cel: boolean,
+    private botao: HTMLElement | null,
+  ) {
+    this.el.className = 'armas-lista';
+    this.el.hidden = true;
+    this.el.setAttribute('role', 'menu');
+    document.body.appendChild(this.el);
+    for (const ev of ['pointerdown', 'touchstart', 'mousedown']) this.el.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+    // (tocou em outro lugar: fecha, e o toque vale para o jogo)
+    window.addEventListener('pointerdown', (e) => {
+      const t = e.target as Node;
+      if (!this.el.contains(t) && !this.botao?.contains(t)) this.fecha();
+    }, true);
+  }
+  get aberta(): boolean {
+    return !this.el.hidden;
+  }
+  private naMao: NomeArma | null = null;
+  private pode = false;
+  /** O que está na mão agora; `pode`: a pé, sem painel. */
+  agora(n: NomeArma | null, pode: boolean): void {
+    this.pode = pode;
+    if (!pode) this.fecha();
+    if (n === this.naMao) return;
+    this.naMao = n;
+    if (this.aberta) this.monta();
+  }
+  troca(): void {
+    if (this.aberta) return this.fecha();
+    if (!this.pode) return;
+    this.monta();
+    this.el.hidden = false;
+    this.botao?.setAttribute('aria-expanded', 'true');
+  }
+  fecha(): void {
+    if (this.el.hidden) return;
+    this.el.hidden = true;
+    this.botao?.setAttribute('aria-expanded', 'false');
+  }
+  private monta(): void {
+    const linha = (n: NomeArma | null, desenho: string, nome: string, tiros: string, tecla: number) => {
+      const b = document.createElement('button');
+      b.className = n === this.naMao ? 'sim' : '';
+      b.setAttribute('role', 'menuitemradio');
+      b.setAttribute('aria-checked', String(n === this.naMao));
+      b.innerHTML = `${desenho}<span>${nome}<b>${tiros}</b></span>${this.cel ? '' : `<kbd>${tecla}</kbd>`}`;
+      b.addEventListener('click', () => {
+        this.fecha();
+        this.faz.escolhe(n);
+      });
+      return b;
+    };
+    this.el.replaceChildren(linha(null, PUNHO, 'Mão', 'soco', 0), ...this.faz.tem().map((q) => linha(q.n, svg(q.n), ARMA[q.n].nome, municao(q), ARMA[q.n].tecla)));
+  }
+}
 
 /** O que aparece por causa da arma: o ponto que abre e fecha, a munição, a luneta e os botões do celular. */
 export class TelaDaArma {
@@ -36,9 +115,10 @@ export class TelaDaArma {
   private vidro: HTMLElement;
   private toque: HTMLElement | null = null;
   private chave = '';
+  readonly lista: Lista;
   private x = 0;
 
-  constructor(cel: boolean, faz: { saca(): void; guarda(): void; mira(): void; troca(): void }, input: Input) {
+  constructor(cel: boolean, faz: Faz, input: Input) {
     const novo = (c: string, h = '') => {
       const d = document.createElement('div');
       d.className = c;
@@ -50,12 +130,15 @@ export class TelaDaArma {
     this.vidro = novo('luneta', '<i></i><i></i>');
     this.mira = novo('mira-arma', '<i></i><i></i><i></i><i></i><b></b><s></s>');
     this.quadro = novo('hud municao');
-    if (!cel) return;
+    if (!cel) {
+      this.lista = new Lista(faz, false, null);
+      return;
+    }
     const t = (this.toque = novo('touch-ui arma-ui', `<button class="tbtn tbtn-tiro" aria-label="Atirar">${BALA}</button>
       <button class="tbtn tbtn-apontar" aria-label="Mirar" aria-pressed="false">${PONTO}</button>
       <button class="tbtn tbtn-pente" aria-label="Trocar o pente">${TROCAR}</button>
-      <button class="tbtn tbtn-guardar" aria-label="Guardar a arma">${FECHA}</button>
-      <button class="tbtn tbtn-arma" aria-label="Arma"></button>`));
+      <button class="tbtn mini tbtn-arma" aria-label="Armas" aria-haspopup="menu" aria-expanded="false"></button>`));
+    this.lista = new Lista(faz, true, t.querySelector('.tbtn-arma'));
     const liga = (s: string, fn: () => void) => {
       const el = t.querySelector<HTMLElement>(s)!;
       el.addEventListener('touchstart', (e) => {
@@ -68,8 +151,7 @@ export class TelaDaArma {
     };
     liga('.tbtn-apontar', faz.mira);
     liga('.tbtn-pente', faz.troca);
-    liga('.tbtn-guardar', faz.guarda);
-    liga('.tbtn-arma', faz.saca);
+    liga('.tbtn-arma', () => this.lista.troca());
     // atirar: segurar atira e arrastar o mesmo dedo gira a vista
     const tiro = t.querySelector<HTMLElement>('.tbtn-tiro')!;
     let dedo: { id: number; x: number; y: number } | null = null;
@@ -79,7 +161,7 @@ export class TelaDaArma {
       const q = e.changedTouches[0];
       dedo = { id: q.identifier, x: q.clientX, y: q.clientY };
       tiro.classList.add('down');
-      input.press('Mouse0');
+      input.press('Tiro');
     }, { passive: false });
     window.addEventListener('touchmove', (e) => {
       for (const q of Array.from(e.changedTouches)) if (dedo && q.identifier === dedo.id) {
@@ -91,7 +173,7 @@ export class TelaDaArma {
       for (const q of Array.from(e.changedTouches)) if (dedo && q.identifier === dedo.id) {
         dedo = null;
         tiro.classList.remove('down');
-        input.release('Mouse0');
+        input.release('Tiro');
       }
     };
     window.addEventListener('touchend', solta);
@@ -107,23 +189,32 @@ export class TelaDaArma {
       const abre = `${Math.round(5 + q!.abre * innerHeight * 0.75)}px`;
       if (this.mira.style.getPropertyValue('--a') !== abre) this.mira.style.setProperty('--a', abre);
     }
-    const chave = q ? `${q.arma}${q.sacada}${q.pente}/${q.guarda}${q.mira}${q.trocando}` : '';
+    this.lista.agora(q?.arma ?? null, !!q && !document.body.classList.contains('driving') && !document.body.classList.contains('flying'));
+    const chave = q ? `${q.arma}${q.pente}/${q.guarda}${q.mira}${q.trocando}${q.soco}` : '';
     if (chave === this.chave) return;
     this.chave = chave;
     document.body.classList.toggle('com-arma', !some);
-    this.quadro.hidden = some;
-    if (q && !some) {
-      const a = ARMA[q.arma];
-      this.quadro.innerHTML = `${svg(q.arma)}<div><b>${a.jeito === 'joga' ? q.pente + q.guarda : q.pente}</b>${a.jeito === 'joga' ? '' : `<small>/ ${q.guarda}</small>`}</div><em>${q.trocando ? 'Trocando o pente...' : a.nome}</em>`;
-      this.quadro.classList.toggle('vazia', a.jeito !== 'joga' && q.pente <= a.pente * 0.2);
+    const a = q?.arma ? ARMA[q.arma] : null;
+    const tiros = q?.arma ? municao({ n: q.arma, pente: q.pente, guarda: q.guarda }) : '';
+    const pouca = !!a && a.jeito !== 'joga' && q!.pente <= a.pente * 0.2;
+    // (no celular a munição fica dentro do botão de atirar)
+    this.quadro.hidden = some || !!this.toque;
+    if (q?.arma && !this.toque) {
+      this.quadro.innerHTML = `${svg(q.arma)}<b>${tiros}</b>`;
+      this.quadro.classList.toggle('vazia', pouca);
     }
     if (!this.toque) return;
     this.toque.hidden = !q;
     if (!q) return;
     this.toque.classList.toggle('guardada', some);
+    this.toque.classList.toggle('sem-soco', some && !q.soco);
     this.toque.querySelector('.tbtn-apontar')!.setAttribute('aria-pressed', String(q.mira));
-    this.toque.classList.toggle('de-jogar', ARMA[q.arma].jeito === 'joga');
-    this.toque.querySelector('.tbtn-arma')!.innerHTML = svg(q.arma);
+    this.toque.classList.toggle('de-jogar', a?.jeito === 'joga');
+    this.toque.querySelector('.tbtn-arma')!.innerHTML = q.arma ? svg(q.arma) : PUNHO;
+    const tiro = this.toque.querySelector('.tbtn-tiro')!;
+    tiro.innerHTML = q.arma ? `${BALA}<span>${tiros}</span>` : PUNHO;
+    tiro.setAttribute('aria-label', q.arma ? 'Atirar' : 'Dar soco');
+    tiro.classList.toggle('vazia', pouca);
   }
 
   /** O xis de quem acertou. */
