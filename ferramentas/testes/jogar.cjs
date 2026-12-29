@@ -373,9 +373,11 @@ async function restaurante(browser) {
   await entra(page, 'restaurante', 10.9, [[9.2, -9.9], [9.2, -12.7], [8.6, -14.8]]);
   a = await estado(page);
   confere('se serve no bufê', (r = await usa(page, 'Bufê self-service', 'Se servir')).ok && (await estado(page)).cents === a.cents - 500, texto(r));
-  // (quem se serve vai sozinho para uma mesa, com a bandeja; a cena anda no tempo do jogo)
-  confere('vai para a mesa com a bandeja', await page.waitForFunction(() => __game.comer.filmando && __game.player.anchor?.kind === 'sit', null, { timeout: 30000 }).then(() => true, () => false));
+  // (quem se serve vai sozinho para uma mesa, com a bandeja; a cena anda no tempo do jogo, sem desenhar para ir depressa)
+  await page.evaluate(() => { const r = __game.renderer; window.__desenha = r.render; r.render = () => undefined; });
+  confere('vai para a mesa com a bandeja', await page.waitForFunction(() => __game.comer.filmando && __game.player.anchor?.kind === 'sit', null, { timeout: 90000 }).then(() => true, () => false), await page.evaluate(() => `${__game.comer.cena?.etapa} ${__game.player.anchor?.kind}`));
   await page.waitForFunction(() => !__game.comer.filmando, null, { timeout: 90000 });
+  await page.evaluate(() => { __game.renderer.render = window.__desenha; });
   b = await estado(page);
   confere('mata a fome', b.fome > a.fome + 20 && !b.itens.prato_self && !b.senta, `${a.fome.toFixed(0)} -> ${b.fome.toFixed(0)}`);
   await poe(page, 14.2, 0.2, -15.2);

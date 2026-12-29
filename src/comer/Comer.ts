@@ -201,11 +201,16 @@ export class Comer {
     }
     return !!this.lente?.solta();
   }
+  /** A cena que já estava aqui no quadro passado. */
+  private vista: CenaDeComer | null = null;
   update(dt: number, input: Input): void {
     for (const s of this.sobras) if ((s.t -= dt) <= 0) descarta(s.o);
     this.sobras = this.sobras.filter((s) => s.t > 0);
     if (!this.cena) return;
-    if (['Space', 'Enter', 'Escape', 'KeyE'].some((k) => input.apertou(k))) this.cena.pula();
+    // (o toque que começou a cena não vale como pular)
+    const nova = this.cena !== this.vista;
+    this.vista = this.cena;
+    if (!nova && ['Space', 'Enter', 'Escape', 'KeyE'].some((k) => input.apertou(k))) this.cena.pula();
     this.cena.update(dt);
     if (this.cena.acabou) this.cena = null;
   }
