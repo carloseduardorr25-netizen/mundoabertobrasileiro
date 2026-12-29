@@ -347,7 +347,7 @@ const ESTAS = process.argv[3] ? LINHAS.filter((l) => process.argv[3].split(',').
       out.sumiu = !E.turno;
       return out;
     });
-    confere('segunda a pizzaria não abre; perto de fechar não começa', /fechando/.test(r.segunda) && /fechando/.test(r.tarde), `${r.segunda} | ${r.tarde}`);
+    confere('segunda a pizzaria não abre; perto de fechar não começa', /^Agora tá fechado/.test(r.segunda) && /fecha às 0h/.test(r.tarde), `${r.segunda} | ${r.tarde}`);
     confere('fábrica só contrata com experiência', /experiência/.test(r.fabrica), r.fabrica);
     confere('sem bico ao mesmo tempo', r.outro);
     confere('dirigir com calma não estraga', r.calma < 0.005, r.calma.toFixed(3));

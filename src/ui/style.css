@@ -226,7 +226,7 @@ body.flying .tbtn-fly { left: calc(var(--borda-e) + 104px); top: 58px; }
   .ov-contas { font-size: 14px; }
 }
 @media (max-height: 340px) {
-  .overlay-box { padding: 6px 22px; }
+  .overlay-box { padding: 6px 22px; width: min(720px, 100%); }
   .overlay-box .ov-opcoes button { min-height: 32px; padding: 3px 9px; font-size: 14px; }
   .overlay-box h1 { font-size: 20px; }
   .overlay-box .ov-ir { margin: 5px auto 6px; }
@@ -1217,6 +1217,8 @@ body.no-cinema .mira-arma, body.no-cinema .municao, body.parado .mira-arma, body
 .arma-ui .tbtn-arma[aria-expanded=true] svg:not(.ic) { fill: #1d1a0c; }
 .arma-ui .tbtn-pente { right: calc(max(18px, env(safe-area-inset-right)) + 176px); bottom: calc(max(20px, env(safe-area-inset-bottom)) + 82px); width: 52px; height: 52px; }
 .arma-ui.guardada :is(.tbtn-apontar, .tbtn-pente), .arma-ui.sem-soco .tbtn-tiro, .arma-ui.de-jogar .tbtn-pente { display: none; }
+/* (tela baixa: o botão não encosta no dinheiro e nos avisos) */
+@media (max-height: 340px) { .arma-ui .tbtn-tiro { bottom: calc(max(20px, env(safe-area-inset-bottom)) + 94px); } }
 .arma-ui.guardada .tbtn-tiro { background: rgba(12,14,16,.42); width: 74px; height: 74px; }
 .arma-ui .tbtn-tiro.down { background: rgba(255,210,31,.6); }
 .tbtn-tiro span { font-size: 15px; font-variant-numeric: tabular-nums; }

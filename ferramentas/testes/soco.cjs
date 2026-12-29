@@ -92,15 +92,17 @@ const { chromium } = require('playwright');
     // no ar, sem ninguém: não acontece nada
     I.press('KeyX'); anda(1); I.release('KeyX'); anda(14);
     confere(!A.soco.batendo, 'o golpe acaba');
-    // quem passa na calçada
+    // quem passa na calçada (os mais perto, um por um: quem está de farda da escola nunca é alvo)
     let foi = false;
-    for (let t = 0; t < 4 && !foi; t++) {
+    for (let t = 0; t < 10 && !foi; t++) {
       const f = g.player.feet();
-      const q = [...g.moradores.lista].filter((m) => m.modo === 'anda' || m.modo === 'conversa').sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0];
+      const q = [...g.moradores.lista].filter((m) => m.modo === 'anda' || m.modo === 'conversa').sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[t];
       if (!q) break;
       g.player.teleport(new g.player.position.constructor(q.x - 0.9 * Math.sin(q.rumo), q.y + 0.95, q.z - 0.9 * Math.cos(q.rumo)));
       g.player.facing = q.rumo;
-      I.press('KeyX'); anda(1); I.release('KeyX'); anda(6);
+      I.press('KeyX'); anda(1); I.release('KeyX');
+      // (o golpe inteiro: o próximo só começa depois)
+      anda(18);
       foi = A.gente.lista.length > 0;
     }
     confere(foi, 'dá para bater em quem passa na calçada', g.moradores.lista.length);

@@ -41,6 +41,7 @@ export function faltaParaFechar(p: PlaceHours, clock: GameClock, max = 4.5): num
 }
 /** O que o chefe diz a quem chega tarde demais para um turno: a que horas fecha hoje. */
 export function quaseFechando(p: PlaceHours, clock: GameClock): string {
+  if (!isOpenNow(p, clock)) return `Agora tá fechado. ${nextOpening(p, clock)}.`;
   const fim = Math.round((clock.hour + faltaParaFechar(p, clock)) * 4) / 4;
   return `Hoje a gente fecha às ${fmt(fim)}, não dá mais tempo de um turno. Vem mais cedo!`;
 }
