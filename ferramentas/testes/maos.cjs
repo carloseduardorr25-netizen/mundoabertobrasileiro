@@ -11,22 +11,23 @@ const { chromium } = require('playwright');
   await p.waitForFunction(() => window.__game && document.getElementById('hud-overlay'), null, { timeout: 90000 });
   await p.click('#hud-overlay');
   let ruim = 0;
-  for (const v of ['bike', 'moto', 'car']) {
+  for (const v of ['bicicleta', 'cinquentinha', 'fusca']) {
     for (const [vira, pedal] of [[0, 0], [0.3, 1.6], [-0.3, 3.9]]) {
       await p.evaluate(([v, vira, pedal]) => {
         const g = window.__game;
+        const c = g.pega(v);
         g.player.standUp();
-        g[v].enter();
-        g[v].step = () => {};
-        g[v].steer = vira;
-        g[v].pedal = pedal;
+        c.enter();
+        c.step = () => {};
+        c.steer = vira;
+        c.pedal = pedal;
       }, [v, vira, pedal]);
       await p.waitForTimeout(200);
       const r = await p.evaluate((v) => {
         const g = window.__game;
         const V = g.player.position.constructor;
         const { look } = g.player;
-        const c = g[v];
+        const c = g.pega(v);
         // deixa a pose assentar sem esperar o relógio
         for (let i = 0; i < 90; i++) g.player.poseVisual(g.player.anchor);
         g.scene.updateMatrixWorld(true);
@@ -45,7 +46,7 @@ const { chromium } = require('playwright');
       }, v);
       const mal = Object.values(r).some((d) => d > 3);
       if (mal) ruim++;
-      console.log(v.padEnd(5), `vira ${vira}`.padEnd(10), Object.entries(r).map(([k, d]) => `${k} ${d.toFixed(1)} cm`).join('  '), mal ? '<< longe' : '');
+      console.log(v.padEnd(12), `vira ${vira}`.padEnd(10), Object.entries(r).map(([k, d]) => `${k} ${d.toFixed(1)} cm`).join('  '), mal ? '<< longe' : '');
     }
   }
   console.log('erros', JSON.stringify(erros));

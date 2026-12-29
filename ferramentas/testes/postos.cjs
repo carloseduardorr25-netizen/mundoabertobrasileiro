@@ -233,6 +233,7 @@ const [parte, partes] = (process.argv[3] || '1/1').split('/').map(Number);
     const s = await roda(() => {
       const g = __game;
       const v = T.v('fusca');
+      v.avulso = false; // (o emprestado do teste não é salvo)
       v.litros = 7.5;
       const foto = JSON.parse(JSON.stringify(g.garage.tanques.guarda()));
       v.litros = 1;

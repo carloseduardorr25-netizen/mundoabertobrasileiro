@@ -165,6 +165,7 @@ const [parte, partes] = (process.argv[3] || '1/1').split('/').map(Number);
       out.durou = s;
       out.fim = [tinta() === nova, v.preso, v.visto === null, v.feito.pintura.nova.value.w > 1e3, v.dano];
       // salvo e volta
+      v.avulso = false; // (o emprestado do teste não é salvo)
       const foto = JSON.parse(JSON.stringify([g.garage.cores.guarda(), g.garage.desgaste.guarda()]));
       v.pinta(era);
       v.dano = 0;
