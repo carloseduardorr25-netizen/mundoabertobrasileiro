@@ -625,7 +625,8 @@ body.touch.em-turno .veh-gas, body.touch.na-licao .veh-gas { left: auto; right: 
   body.touch:not(.no-caixa) .licao, body.touch .turno { left: calc(var(--borda-e) + 204px); right: calc(var(--borda-d) + 118px); width: auto; max-width: 400px; margin: 0 auto; transform: none; }
   body.touch.no-caixa .licao { left: calc(150px + env(safe-area-inset-left)); right: calc(222px + env(safe-area-inset-right)); width: auto; max-width: 420px; margin: 0 auto; transform: none; }
   body.touch .licao.novo { animation: none; }
-  body.touch.em-turno .hud-toast, body.touch.na-licao .hud-toast { top: 108px; }
+  body.touch.em-turno .hud-toast { top: 108px; }
+  body.touch.na-licao .hud-toast { top: 118px; }
 }
 @media (orientation: portrait) {
   body.touch .licao, body.touch .turno { top: 176px; }

@@ -14,13 +14,19 @@
 | A4 | Risco preto no encaixe das ruas | Era a beirada em pé da peça do cruzamento. Virou uma emenda inclinada da cor da rua | Pronto |
 | A5 | Gente a pé atravessa a rotatória pelo meio | Quem anda na calçada seguia a rua em linha reta, por dentro da roda. Agora contorna pela calçada e segue pela rua seguinte; onde não há calçada, dá meia-volta | Pronto |
 | A7 | Rua da Pipa um pouco pesada no celular | Olhando para o norte em (277, -437) dá uns 310 mil triângulos, 3% acima do teto de 300 mil. Já era assim antes da escola | Aberto |
+| A8 | Conversa sem saída | Toda conversa tem o botão Sair (ou Esc) | Pronto |
+| A9 | Rodas afundando no chão | A altura das rodas segue o chão desenhado, em todos os veículos | Pronto |
+| A10 | Companheiros parados na loja dos Dois Irmãos | Eles acham outro caminho; se em 20 s não houver, aparecem no destino. A missão não trava mais | Pronto |
+| A11 | Paredes invisíveis | Corrigidas as que foram achadas, como a do tronco das árvores. Nenhuma parede grande apareceu na busca | Falta confirmar jogando |
+| A12 | Quem passava na rua tomava a vez da Dona Socorro na hora de pagar o aluguel | Quem está só de passagem perde a vez para quem tem serviço | Pronto |
 | A6 | Outros defeitos que aparecerem no teste do jogo | O dono do jogo está testando | Aberto |
 
 ## 2. O que vamos adicionar
 
 ### Parte 9. Personagem
 - Base mais realista com animações fluidas, **em teste pelo dono do jogo**, que envia o modelo quando ficar pronto.
-- Depois: tela de criação (rosto, pele, corpo, cabelo, nome e apelido), roupas e barbearia.
+- **Feito:** cabelo, barba e roupa por peça nos salões, nas lojas e no guarda-roupa de casa (`src/visual`).
+- Depois: tela de criação (rosto, pele, corpo, nome e apelido).
 - A decidir: se os moradores também usam a base nova ou uma versão mais leve dela.
 
 ### Parte 10. Crime, polícia e prisão

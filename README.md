@@ -37,7 +37,8 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
 | M | Tocar no minimapa | Mapa grande da cidade |
 | V | Botão das asas | Voar para conhecer a cidade |
 | Espaço / Shift (voando) | Seta para cima / para baixo | Mudar a altura |
-| Esc | Botão dos três traços | Pausa: necessidades, contas, mira, medidor de velocidade e começar de novo |
+| Esc | Botão dos três traços | Pausa: necessidades, contas, mira, medidor de velocidade, desenvolvedor (com senha) e começar de novo |
+| Esc (na conversa) | Botão Sair | Sair da conversa sem passar pelas falas |
 | Segurar T | — | Acelerar o tempo 40x (para testar) |
 | W / S (no veículo) | Analógico para frente / para trás | Acelerar / frear e dar ré |
 | A / D (no veículo) | Analógico para os lados | Virar |
@@ -79,7 +80,9 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
   Se você estiver dentro na hora de fechar, ele avisa e espera você sair.
   Também tem: freezer de picolé (a tampa abre), caderno de fiado para conferir a dívida,
   rádio no forró e ventilador de teto. Fiado com mais de 7 dias sem pagar: Seu Zé não vende mais fiado até quitar.
-- **Sacola** (tecla I ou botão da sacola): mostra o que você comprou; dá para comer e beber.
+- **Sacola** (tecla I ou botão da sacola): mostra o que você comprou; dá para comer e beber, e a mão do personagem leva a comida ou o copo à boca.
+- **Comer no lugar ou levar**: no bar, na padaria, na pizzaria e nos restaurantes você escolhe. Na mesa, alguém traz a bandeja e a cena mostra o personagem comendo (dá para pular); para levar, vai para a sacola.
+- **Cabelo, barba e roupa**: nos salões e nas lojas de roupa e calçado, a mudança aparece no próprio personagem, que dá para girar, e só paga quem gostar. No salão são 9 cortes, 11 cores e 6 opções de barba, com cena curta do corte; na roupa, 45 peças soltas e provador. No guarda-roupa de casa, trocar as peças que já são suas é de graça.
 - **Cozinhar em casa**: com fogo aceso, a panela faz cuscuz (flocão), cuscuz com ovo,
   café passado (café + açúcar) e baião de dois (arroz + feijão). Esqueceu no fogo? Queima.
 - **Orelhão** da praça: com cartão telefônico (da bodega) dá para ligar para a mãe e para o primo.
