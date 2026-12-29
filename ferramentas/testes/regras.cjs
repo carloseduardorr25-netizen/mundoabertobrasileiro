@@ -38,6 +38,7 @@ const REGRAS = [
     return ok;
   }, nome, { timeout: 40000 }).then(() => true, () => false);
   const falta = [];
+  await page.evaluate(() => ['fusca', 'cinquentinha'].forEach((n) => window.__game.pega(n))); // (só a bicicleta mora na rua)
   for (const nome of ['fusca', 'cinquentinha', 'bicicleta']) {
     const ok = await chegou(nome);
     console.log(`${nome}: ${ok ? 'modelo inteiro' : 'NÃO CHEGOU'}`);
