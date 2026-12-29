@@ -275,6 +275,15 @@ export class Bonde {
     this.turma.push(q);
     return q;
   }
+  /** O que a missão montou na rua (palanque, barricada): some quando quem joga estiver longe. */
+  private restos: { x: number; z: number; fim: () => void }[] = [];
+  monta(x: number, z: number, fim: () => void): void {
+    this.restos.push({ x, z, fim });
+  }
+  private limpaRestos(ate: number): void {
+    const p = this.c.ctx.player.position;
+    this.restos = this.restos.filter((q) => Math.hypot(q.x - p.x, q.z - p.z) < ate || q.fim());
+  }
   /** Alguém sai da missão: vai andando (ou correndo) e some fora da vista. */
   solta(q: Membro, para?: P2): void {
     const k = this.turma.indexOf(q);
@@ -456,6 +465,7 @@ export class Bonde {
     if (this.missao) this.larga(false);
     this.painel.abre(ficha.nome, ficha.resumo);
     this.c.ctx.audio.oneShot('estrela', this.c.ctx.player.position);
+    this.limpaRestos(-1);
     const r = ROTEIRO[id](this);
     this.outroDia = false;
     this.missao = { ficha, r, i: -1 };
@@ -616,6 +626,7 @@ export class Bonde {
       const y = a.y ?? c.m.city.data.pisoEm(a.x, a.z);
       this.seta.aponta(new THREE.Vector3(a.x, y, a.z), e.alto ?? 2.3);
       const longe = Math.hypot(a.x - p.x, a.z - p.z);
+      if (e.semRua && this.indo) (this.trilha.some(), (this.indo = null));
       if (fora && !e.semRua && longe > 45 && (!this.indo || Math.hypot(this.indo.x - a.x, this.indo.z - a.z) > 12)) {
         this.indo = { x: a.x, z: a.z };
         this.trilha.vai(p, a, v ? { x: Math.sin(v.heading), z: Math.cos(v.heading) } : null);
@@ -660,6 +671,7 @@ export class Bonde {
       if (s.m.caiu || d > 75 || (s.t > 5 && d > 18 && m.transito.escondido(s.m.q.x, s.m.q.z)) || s.t > 40) (s.m.fim(), this.saindo.splice(this.saindo.indexOf(s), 1));
     }
     this.naMissao(dt);
+    if (!this.missao && this.restos.length) this.limpaRestos(170);
     if (!dentro && !c.cena && !c.preso && !ocupado()) this.cuidaDoCarro(ctx.player.position);
     if (this.recado && !c.cena && !c.placar.aberto) {
       ctx.hud.toast(this.recado, 8);
@@ -726,6 +738,7 @@ export class Bonde {
     const ficha = MISSOES.find((q) => q.id === id);
     this.parou = ficha ? { id: ficha.id, ponto: inteiro(ponto, 0, 0, (ficha.pontos?.length ?? 1) - 1) } : null;
     this.teste = null;
+    this.limpaRestos(-1);
     this.guardaCarro();
     this.estado = null;
     this.raiva = 0;

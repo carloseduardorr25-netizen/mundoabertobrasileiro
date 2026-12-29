@@ -64,6 +64,7 @@ import { CityData } from './world/city/CityData';
 import { City } from './world/city/City';
 import { carregaPlacas } from './world/city/placas';
 import { Heliponto } from './world/city/Heliponto';
+import { Terraco } from './world/city/Terraco';
 import { Lagoa } from './world/city/Lagoa';
 import { Cachoeiras } from './world/natureza/Cachoeiras';
 import { luzesDosMarcos, marcoEm, nivelDoMar } from './world/marcos';
@@ -198,8 +199,9 @@ async function start(): Promise<void> {
   const info = montaComeco(builder, city);
   const lagoa = new Lagoa(builder, city);
   const heliponto = new Heliponto(builder, city);
+  const terraco = new Terraco(builder, city);
   const serra = new Serra(builder, city);
-  const outrasLuzes = [...lagoa.lampadas, ...heliponto.lampadas, ...serra.lampadas, ...luzesDosMarcos(cityData), ...luzesDosPostos(cityData), ...luzesDasOficinas(cityData), ...luzesDasLojas(cityData)];
+  const outrasLuzes = [...lagoa.lampadas, ...heliponto.lampadas, ...terraco.lampadas, ...serra.lampadas, ...luzesDosMarcos(cityData), ...luzesDosPostos(cityData), ...luzesDasOficinas(cityData), ...luzesDasLojas(cityData)];
   city.iluminar(outrasLuzes);
   const luzinhas = new Luzinhas(scene, cityData, outrasLuzes, serra.vermelhas);
   const longe = new Longe(scene, cityData);
@@ -323,7 +325,7 @@ async function start(): Promise<void> {
   // o táxi da cooperativa, parado no ponto (só anda no turno), e os das firmas, que vêm na hora do serviço
   garage.add(novoVeiculo(ctx, { id: 'santino', modelo: 'santino', name: MODELOS.santino.nome, color: COR_DE_FABRICA.santino, pos: new THREE.Vector3(-82.9, cityData.heightAt(-82.9, 63.8), 63.8), heading: Math.PI }));
   garage.daFirma = (modelo) => novoVeiculo(ctx, { id: modelo, modelo, name: MODELOS[modelo].nome, color: COR_DE_FABRICA[modelo], pos: new THREE.Vector3(-82.9, cityData.heightAt(-82.9, 50), 50), heading: Math.PI });
-  for (const it of heliponto.itens) {
+  for (const it of [...heliponto.itens, ...terraco.itens]) {
     ix.add({
       name: it.titulo,
       pos: it.pos,
@@ -792,7 +794,7 @@ async function start(): Promise<void> {
   salvo.parte('medidor', { guarda: () => ({ ligado: medidor.ligado }), volta: (d) => medidor.liga(d.ligado === true) });
   salvo.parte('roubados', crime.carros, { lugar: true });
   salvo.parte('comprados', meus, { importante: true, lugar: true });
-  const tarefas = new Tarefas({ crime: crime!, palco, casa: household, meus, socorro, livre: () => !anyPanel() && !escolhendo() && !ocupado() && !crime!.placar.aberto });
+  const tarefas = new Tarefas({ crime: crime!, palco, casa: household, meus, socorro, livre: () => !testando && !anyPanel() && !escolhendo() && !ocupado() && !crime!.placar.aberto });
   salvo.parte('tarefas', tarefas, { importante: true });
   crime!.loja.demite = () => void (job.hired = cozinha.carreiras.padaria.contratado = false);
   salvo.parte('veiculos', garage, { lugar: true });
@@ -1400,6 +1402,7 @@ async function start(): Promise<void> {
     city.agua.update(real);
     lagoa.update(camera.position);
     heliponto.update(camera.position);
+    terraco.update(camera.position);
     cachoeiras.update(camera, renderer.domElement.height);
     serra.update(camera.position);
     mar?.update(camera.position, (scene.fog as THREE.Fog).far + 20);

@@ -491,7 +491,7 @@ const PARTES = {
     await espera(1100); await anda(0.3);
     confere(!C.preso && C.ficha === 1 && g.wallet.cents === 100000 - f && !I.dentro, 'pagou a fiança: na rua, com a ficha suja', [C.preso, C.ficha, g.wallet.cents]);
     confere(!C.semEmprego({ id: 'x', x: 0, z: 0 }), 'com a ficha suja ainda se arruma emprego');
-    await espera(1500);
+    await espera(2400);
     C.noBalcao()[0].run();
     clica('Contratar');
     confere(C.ficha === 0, 'a advogada limpa a ficha', C.ficha);
@@ -507,7 +507,7 @@ const PARTES = {
     C.reputacao = 20;
     confere(C.semFiado.length > 0, 'com fama ruim: sem fiado');
     // o carro roubado é apreendido
-    await espera(1500);
+    await espera(2400);
     // (o clique do teste é mais rápido do que o de gente: soltar o mouse pausou o jogo)
     const volta = () => document.body.classList.contains('parado') && g.menu.confirma();
     volta();
@@ -1153,20 +1153,31 @@ confere(!B.espere, 'e, sem largar o carro, tenta de novo no mesmo dia', B.espere
       A.leu = true;
       await noChefe(4);
       confere(A.tem.has('precisao'), 'levou o rifle');
-      vai(572, -609.5, 1.4);
-      await ate(() => passo() === 1, 2, 'chegou na ladeira');
-      A.saca('precisao');
-      await anda(0.8);
-      tecla('KeyX', false);
-      g.renderer.domElement.dispatchEvent(new MouseEvent('mousedown', { button: 2, bubbles: true }));
-      A.mirouNoToque = true;
-      await ate(() => passo() === 2, 3, 'olhou pela luneta');
+      const beira = async () => {
+        vai(541, -58.3, 0); g.cam.yaw = Math.PI;
+        await ate(() => passo() === 1, 2, 'chegou no hotel');
+        await anda(0.3);
+        const e = g.ix.current && g.ix.current.actions().find((q) => q.label === 'Subir ao terraço');
+        confere(e, 'o elevador está na porta', g.ix.current && g.ix.current.name);
+        e?.run();
+        await espera(2400);
+        await ate(() => passo() === 2, 3, 'subiu de elevador');
+        confere(Math.abs(g.player.feet().y - 17.9) < 0.3, 'em cima da laje', g.player.feet());
+        // anda de verdade até a mureta, sem cair nem atravessar
+        await anda(8, () => { const p = g.player.position; g.cam.yaw = Math.atan2(p.x - 561.3, p.z + 49.4); tecla('KeyW', passo() === 2); return passo() !== 2; });
+        tecla('KeyW', true); await anda(1.5); tecla('KeyW', false);
+        confere(passo() === 3 && g.player.position.x < 562.4 && g.player.feet().y > 17.5, 'a mureta segura', g.player.position);
+        A.saca('precisao'); A.mirouNoToque = true;
+        await ate(() => passo() === 4, 3, 'olhou pela luneta');
+      };
+      await beira();
       const d = B.turma.find((q) => q.nome === 'Doutor Haroldo');
-      confere(d && Math.abs(d.q.y - g.cityData.pisoEm(d.q.x, d.q.z)) < 0.5, 'o alvo está na calçada', d && d.q.pos);
+      await ate(() => passo() === 5, 25, 'ele chega e sobe no palanque');
+      confere(d && d.q.y > g.cityData.pisoEm(d.q.x, d.q.z) + 0.4, 'o alvo está em cima do palanque', d && d.q.pos);
       confere(d && d.q.raiz.userData.sempre && d.q.raiz.visible, 'e aparece mesmo de longe');
       r.longe = d && Math.round(d.q.longe(g.player.position));
       await anda(3);
-      confere(!d.caiu && passo() === 2, 'espera');
+      confere(!d.caiu && passo() === 5, 'espera');
       // um tiro de verdade, pela luneta, com ele parado
       await anda(10, () => { mira(d.q.x, d.q.y + 1.15, d.q.z); return Math.hypot(d.q.a.vu, d.q.a.vw) < 0.05; });
       await anda(0.15, () => { mira(d.q.x, d.q.y + 1.15, d.q.z); });
@@ -1174,7 +1185,14 @@ confere(!B.espere, 'e, sem largar o carro, tenta de novo no mesmo dia', B.espere
       A.dispara('precisao');
       await anda(0.3);
       confere(d.caiu, 'acertou de longe', [d.vida, d.q.pos, g.player.position]);
-      confere(passo() === 3 && C.nivel >= 3, 'e a cidade vai atrás', [passo(), C.nivel]);
+      confere(passo() === 6 && C.nivel >= 3, 'e a cidade vai atrás', [passo(), C.nivel]);
+      g.player.teleport(g.player.position.clone().set(552.6, 18.9, -48.4)); g.cam.yaw = Math.PI / 2; g.cam.pitch = 0; A.mirouNoToque = false; A.guarda?.(); await anda(0.6);
+      const e = g.ix.current && g.ix.current.actions().find((q) => q.label === 'Descer para a rua');
+      confere(e, 'dá para descer', g.ix.current && g.ix.current.name);
+      e?.run();
+      await espera(2400);
+      await ate(() => passo() === 7, 3, 'desceu de elevador');
+      confere(g.player.feet().y < 0, 'na calçada', g.player.feet());
       A.mirouNoToque = false;
       await some();
       vai(...D.volta);
@@ -1186,10 +1204,8 @@ confere(!B.espere, 'e, sem largar o carro, tenta de novo no mesmo dia', B.espere
       // errar: ele foge, e o rifle volta
       A.devolve('precisao'); B.feitas = 4;
       await noChefe(4);
-      vai(572, -609.5, 1.4);
-      await anda(0.5);
-      A.saca('precisao'); A.mirouNoToque = true;
-      await ate(() => passo() === 2, 3, 'de novo na luneta');
+      await beira();
+      await ate(() => passo() === 5, 25, 'de novo no palanque');
       g.cam.pitch = 0.6;
       await anda(0.2);
       A.dispara('precisao');

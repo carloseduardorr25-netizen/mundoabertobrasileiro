@@ -4,6 +4,8 @@ import type { Vehicle } from '../../vehicles/Vehicle';
 import type { Bonde } from './Bonde';
 import { cara } from './Bonde';
 import { BOCA } from '../armas/dados';
+import { BEIRA, ELEVADOR, ELEVADOR_NO_ALTO, LAJE_DO_HOTEL } from '../../world/city/Terraco';
+import { Comicio, PALANQUE } from './Comicio';
 import { BONDE, PONTO, PRACA, TRILHO, VOLTA, doBonde, doTrilho, visual, type NomeMissao } from './dados';
 import { ChaoDaLoja } from './lugar';
 import type { Membro } from './Membro';
@@ -98,9 +100,9 @@ export const PEDIDO: Record<NomeMissao, Linha<Bonde>[]> = {
     ['corisco', 'Toma umas granadas de fumaça. Na fumaça eles não enxergam.'],
   ],
   alvo: [
-    ['corisco', `Descobri quem banca a ${TRILHO}: um empresário, o Doutor Haroldo Fontes. Terno branco, dois seguranças, se acha dono da cidade.`, '=cruza'],
-    ['corisco', 'De perto ninguém chega. Mas da ladeira do Bairro Alto dá pra ver a calçada onde ele passa.'],
-    ['corisco', 'Leva o rifle. É um tiro só: errou, ele some. Acertou, a cidade inteira vai atrás de tu. Aí corre.'],
+    ['corisco', `Descobri quem banca a ${TRILHO}: um candidato, o Doutor Haroldo Fontes. Terno branco, dois seguranças, se acha dono da cidade.`, '=cruza'],
+    ['corisco', 'Hoje tem comício dele na Praça da Matriz. De perto ninguém chega. Mas o terraço do Hotel Central, no sétimo andar, fica bem de frente.', 'aponta'],
+    ['corisco', 'Sobe de elevador, se ajeita na beira e espera ele falar. É um tiro só: errou, ele some. Acertou, desce rápido, que a cidade inteira vai atrás de tu.'],
   ],
 };
 
@@ -521,14 +523,21 @@ export const ROTEIRO: Record<NomeMissao, (b: Bonde) => Roteiro> = {
     const { c } = b;
     const { arsenal, m } = c;
     const cel = m.celular;
-    const lugar = { x: 572, z: -609.5 };
-    const PASSA = [{ x: 696.6, z: -579.6 }, { x: 696.6, z: -576.8 }];
+    const pl = PALANQUE;
+    /** De onde ele vem, o canto do tablado, e os dois lugares em que ele para e fala. */
+    const CHEGA = { x: 652, z: -47.5 };
+    const SOBE = { x: 637.4, z: -49.8 };
+    const FALA = [{ x: 637.2, z: -54.4 }, { x: 637.2, z: -52.2 }];
     const TEMPO = 100;
+    const noAlto = () => c.ctx.player.position.y > LAJE_DO_HOTEL - 2 && b.perto(ELEVADOR_NO_ALTO, 24);
     let emprestado = false;
     let doutor: Membro | null = null;
     const guardas: Membro[] = [];
+    const povo: Membro[] = [];
+    let subiu = false;
+    let chegou = false;
     let t = 0;
-    let anda = 3;
+    let anda = 4;
     let vai = 0;
     let fugiu = 0;
     let caiu = false;
@@ -536,74 +545,106 @@ export const ROTEIRO: Record<NomeMissao, (b: Bonde) => Roteiro> = {
     const seAssusta = () => {
       if (fugiu || caiu || !doutor) return;
       fugiu = 0.01;
-      doutor.corre();
-      for (const q of guardas) q.corre();
+      for (const q of [doutor, ...guardas, ...povo]) q.corre();
       c.ctx.hud.toast('Ele percebeu e está correndo!', 3);
     };
+    const vira = (q: Membro) => () => (q.casa.rumo = -Math.PI / 2);
     return {
       etapas: [
         {
-          texto: 'Vá até a ladeira do Bairro Alto', dica: 'O rifle está com você. Pare onde a seta mostra e desça do veículo', alvo: () => lugar,
+          texto: 'Vá até o Hotel Central, no Centro', dica: 'O rifle está com você. O elevador do terraço fica do lado do hotel, na avenida', alvo: () => ELEVADOR,
           comeca: () => {
-            // (com a avenida cheia, a fila de carros tapa o alvo)
-            m.transito.densidade = 0.12;
             emprestado = !arsenal.tem.has('precisao');
             if (arsenal.balas('precisao') < 5) arsenal.ganha('precisao', 5);
-            const { clock } = c.ctx;
-            const h = clock.hour;
-            const ruim = h < 6.5 || h > 16.5;
-            b.passa(ruim ? (((8 - h + 24) % 24) * 60) : 0, 'Ele só aparece de dia...', () => undefined);
           },
-          feito: () => b.perto(lugar, 5) && !m.garage.driving,
+          feito: () => (b.perto(ELEVADOR, 5) && !m.garage.driving) || noAlto(),
+        },
+        { texto: 'Suba de elevador até o terraço', dica: 'Chegue na porta de aço, embaixo da placa TERRAÇO, e use o botão de subir', alvo: () => ELEVADOR, semRua: true, feito: noAlto },
+        {
+          texto: 'Vá até a beira do prédio', dica: 'A mureta da frente dá para a Praça da Matriz. O palanque está do lado esquerdo', alvo: () => ({ ...BEIRA, y: LAJE_DO_HOTEL }), semRua: true, alto: 1.9,
+          comeca: () => {
+            subiu = true;
+            // (com a avenida cheia, a fila de carros tapa o alvo)
+            m.transito.densidade = 0.12;
+            const palco = new Comicio(c);
+            b.monta(pl.x, pl.z, () => palco.fim());
+            const gente: [number, number][] = [[629.8, -55.6], [630.6, -52.6], [628.4, -54], [631.4, -57], [627.6, -51.4], [629.4, -49.8]];
+            for (const [i, [x, z]] of gente.slice(0, cel ? 3 : 6).entries()) {
+              const q = b.nasce('Eleitor', 'rua', visual(`comicio ${i}`, { shirt: ['#d8c23a', '#f1ede2', '#3f7d5a', '#a83a3a', '#e8a0b4', '#4a6fa8'][i], stripe: '#f4f1e8', estampa: i % 2 ? 'botoes' : 'faixa', shorts: '#3a4150', calca: i % 2 > 0 }), x, z, Math.PI / 2);
+              q.q.raiz.userData.sempre = true;
+              povo.push(q);
+            }
+          },
+          feito: () => noAlto() && b.perto(BEIRA, 2.4),
         },
         {
-          texto: 'Olhe pela luneta do Rifle Teju', dica: cel ? 'Escolha o rifle no botão das armas, ao lado do minimapa. Depois, o botão do ponto' : 'Tecla 5 para sacar e botão direito do mouse para mirar',
+          texto: 'Pegue o Rifle Teju e olhe pela luneta', dica: cel ? 'Escolha o rifle no botão das armas, ao lado do minimapa. Depois, o botão do ponto' : 'Tecla 5 para sacar e botão direito do mouse para mirar',
+          alvo: () => ({ x: pl.x, z: pl.z, y: m.city.data.pisoEm(pl.x, pl.z) }), alto: 5.2, semRua: true,
           comeca: () => {
             naMira = true;
             arsenal.aumento = 2.2;
             c.calmo = true;
-            doutor = b.nasce('Doutor Haroldo', 'alvo', visual('doutor haroldo', { shirt: '#f3f1ea', stripe: '#8a1f2a', estampa: 'botoes', shorts: '#efece2', calca: true, sandal: '#3a2416' }, { belly: true, mustache: true, hair: '#9a9690' }), PASSA[0].x, PASSA[0].z, -Math.PI / 2, 60);
-            doutor.aoCair = () => (caiu = true);
-            doutor.aoLevar = () => !caiu && seAssusta();
-            for (let i = 0; i < (cel ? 1 : 2); i++) guardas.push(b.nasce('Segurança', 'alvo', visual(`seguranca ${i}`, { shirt: '#1b1d22', stripe: '#0f1013', estampa: 'botoes', shorts: '#15171b', calca: true, sandal: '#101010' }), PASSA[i].x + 1.2, PASSA[i].z + (i ? 1.6 : -1.6), -Math.PI / 2));
           },
           feito: () => arsenal.luneta,
         },
         {
-          texto: 'Acerte o homem de terno branco', dica: 'Ele está embaixo da seta, do outro lado da avenida. Espere ele parar e atire. É um tiro só', alto: 2.5, semRua: true,
+          texto: 'Se prepare: o Doutor Haroldo está chegando', dica: 'Mantenha a mira no palanque e espere. Ele é o de terno branco, e vem com os seguranças', semRua: true, alto: 2.5,
+          alvo: () => (doutor ? { x: doutor.q.x, z: doutor.q.z, y: doutor.q.y } : null),
+          comeca: () => {
+            doutor = b.nasce('Doutor Haroldo', 'alvo', visual('doutor haroldo', { shirt: '#f3f1ea', stripe: '#8a1f2a', estampa: 'botoes', shorts: '#efece2', calca: true, sandal: '#3a2416' }, { belly: true, mustache: true, hair: '#9a9690' }), CHEGA.x, CHEGA.z, -Math.PI / 2, 60);
+            const d = doutor;
+            d.aoCair = () => (caiu = true);
+            d.aoLevar = () => !caiu && seAssusta();
+            d.vai(SOBE, 1.9, 0.4, () => d.vai(FALA[0], 1.5, 0.3, () => ((chegou = true), vira(d)())));
+            for (let i = 0; i < (cel ? 1 : 2); i++) {
+              const g = b.nasce('Segurança', 'alvo', visual(`seguranca ${i}`, { shirt: '#1b1d22', stripe: '#0f1013', estampa: 'botoes', shorts: '#15171b', calca: true, sandal: '#101010' }), CHEGA.x + 1.4, CHEGA.z + (i ? 1.2 : -1), -Math.PI / 2);
+              g.vai({ x: pl.x - (i ? 4 : 2.6), z: pl.z + (i ? -3.6 : 3.9) }, 1.9, 0.4, vira(g));
+              guardas.push(g);
+            }
+          },
+          feito: () => chegou || caiu || fugiu > 0,
+        },
+        {
+          texto: 'Acerte o homem de terno branco', dica: 'Ele está embaixo da seta. Espere ele parar, segure a respiração e atire. É um tiro só', alto: 2.5, semRua: true,
           alvo: () => (doutor ? { x: doutor.q.x, z: doutor.q.z, y: doutor.q.y } : null),
           barra: () => 1 - t / TEMPO,
           urgente: () => fugiu > 0 || t > TEMPO * 0.75,
           cada: (dt) => {
             t += dt;
-            if (fugiu) return void (fugiu += dt);
-            // anda um pouco e para, conversando
-            if ((anda -= dt) <= 0 && doutor && !doutor.caiu) {
-              anda = 5 + Math.random() * 3;
-              doutor.vai(PASSA[(vai = 1 - vai)], 1.3, 0.3);
+            // fala um pouco, anda até o outro lado do palanque e fala de novo
+            if (!fugiu && (anda -= dt) <= 0 && doutor && !doutor.caiu) {
+              anda = 6 + Math.random() * 3;
+              doutor.vai(FALA[(vai = 1 - vai)], 1.2, 0.3, vira(doutor));
             }
-            // o tiro que errou passa zunindo
-            if (arsenal.desdeOTiro > 0.35 && arsenal.desdeOTiro < 1 && !caiu) seAssusta();
           },
           feito: () => caiu,
         },
-        volta(b, VOLTA, () => {
-          naMira = false;
-          arsenal.aumento = 1;
-          m.transito.densidade = 1;
-          c.calmo = false;
-          for (const q of guardas) q.corre();
-          c.ctx.hud.toast('Foi ele! Agora a cidade inteira está atrás de você.', 4);
-          c.sobe(3, c.ctx.player.position);
-        }),
+        {
+          texto: 'Desça de elevador, rápido', dica: 'A polícia foi chamada. Volte para a porta de aço no meio do terraço', alvo: () => ({ ...ELEVADOR_NO_ALTO, y: LAJE_DO_HOTEL }), semRua: true, alto: 1.9, urgente: () => true,
+          comeca: () => {
+            naMira = false;
+            arsenal.aumento = 1;
+            m.transito.densidade = 1;
+            c.calmo = false;
+            for (const q of [...guardas, ...povo]) q.corre();
+            c.ctx.hud.toast('Foi ele! Agora a cidade inteira está atrás de você.', 4);
+            c.sobe(3, c.ctx.player.position);
+          },
+          feito: () => !noAlto(),
+        },
+        volta(b, VOLTA),
       ],
+      cada: (dt) => {
+        if (fugiu) fugiu += dt;
+        // o tiro que errou passa zunindo
+        else if (doutor && arsenal.desdeOTiro > 0.35 && arsenal.desdeOTiro < 1 && !caiu) seAssusta();
+      },
       vigia: () => {
-        if (!naMira) return '';
-        if (caiu) return '';
-        if (t > TEMPO) return 'O Doutor Haroldo foi embora.';
+        if (!subiu || caiu) return '';
+        if (t > TEMPO) return 'O comício acabou e o Doutor Haroldo foi embora.';
         if (fugiu > 9) return 'O Doutor Haroldo escapou.';
-        if (doutor && b.longeDe(doutor.q) < 65) return 'Você chegou perto demais e os seguranças viram.';
-        return b.longeDe(lugar) > 70 ? 'Você saiu do lugar combinado.' : '';
+        if (!noAlto()) return naMira ? 'Você saiu do terraço antes da hora.' : '';
+        return '';
       },
       larga: (ok) => {
         m.transito.densidade = 1;
