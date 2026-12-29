@@ -858,6 +858,15 @@ const PARTES = {
       await ate(() => { mexeu = Math.max(mexeu, t.q.pos.distanceTo(onde)); return passo() === 7; }, 110, 'sem pegar nada, o Piaba pega');
       confere(mexeu > 2, 'o Piaba anda pela loja', mexeu);
       r.mexeu = +mexeu.toFixed(1);
+      // quem joga parado no meio do caminho: ele dá a volta e chega sem ficar esperando
+      const ch = I.dentro, para = ch.em(-2.4, 0, -2), meio = ch.em(0, 1, -1.2);
+      t.naLojaVai(ch.em(2.4, 0, -1), ch.em(0, 0, 0), { v: 2.4 }); await anda(6);
+      g.player.teleport(meio); await anda(0.2);
+      t.naLojaVai(para, ch.em(0, 0, 0), { v: 2.4 });
+      let quieto = 0, maior = 0, la = t.q.pos.clone(), chegou = 0;
+      await anda(6, (k) => { if (Math.hypot(t.q.x - para.x, t.q.z - para.z) < 0.6) { chegou = k; return true; } quieto = t.q.pos.distanceTo(la) < 0.01 ? quieto + 0.05 : 0; maior = Math.max(maior, quieto); la = t.q.pos.clone(); });
+      confere(chegou > 0 && maior < 0.6, 'com quem joga no caminho, o Piaba dá a volta', [chegou, maior]);
+      r.volta = +chegou.toFixed(1);
       // hora de fechar no meio do assalto: ninguém põe para fora
       g.clock.minutes = Math.floor(g.clock.minutes / 1440) * 1440 + 23 * 60; C.relogio = g.clock.minutes;
       await anda(12);

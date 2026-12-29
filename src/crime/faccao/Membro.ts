@@ -7,7 +7,7 @@ import type { Crime } from '../Crime';
 import type { Corpo } from '../armas/Arsenal';
 import type { NomeArma } from '../armas/dados';
 import { NaMao } from '../armas/Gente';
-import { pontoLivre, type ChaoDaLoja } from './lugar';
+import { COLADO, pontoLivre, type ChaoDaLoja } from './lugar';
 
 export type Lado = 'bonde' | 'trilho' | 'alvo';
 /** Quem pode levar tiro de um membro. */
@@ -190,14 +190,14 @@ export class Membro {
 
   // ------------------------------------------------------------ dentro de uma loja
 
-  private dentro: { chao: ChaoDaLoja; rota: THREE.Vector3[]; olha: { x: number; z: number }; mira: boolean; mexe: boolean; v: number; preso: number; fim?: () => void } | null = null;
+  private dentro: { chao: ChaoDaLoja; rota: THREE.Vector3[]; olha: { x: number; z: number }; mira: boolean; mexe: boolean; v: number; preso: number; aperta: boolean; fim?: () => void } | null = null;
   /** Entra na loja pela porta e fica por lá. */
   entraNaLoja(chao: ChaoDaLoja, p: { x: number; z: number }): void {
     const { q } = this;
     const l = chao.perto(p);
     this.como = 'posto';
     this.destino = null;
-    this.dentro = { chao, rota: [], olha: chao.p.em(0, 0, 0), mira: false, mexe: false, v: 1.7, preso: 0 };
+    this.dentro = { chao, rota: [], olha: chao.p.em(0, 0, 0), mira: false, mexe: false, v: 1.7, preso: 0, aperta: false };
     q.raiz.visible = true;
     q.raiz.userData.dentro = true;
     q.a.poe(l.x, l.z, Math.PI);
@@ -210,7 +210,7 @@ export class Membro {
   naLojaVai(p: { x: number; z: number }, olha: { x: number; z: number }, o: { mira?: boolean; mexe?: boolean; v?: number; fim?: () => void } = {}): void {
     const d = this.dentro;
     if (!d) return;
-    Object.assign(d, { rota: d.chao.caminho({ x: this.q.x, z: this.q.z }, p), olha: { x: olha.x, z: olha.z }, mira: !!o.mira, mexe: !!o.mexe, v: o.v ?? 1.7, preso: 0, fim: o.fim });
+    Object.assign(d, { rota: d.chao.caminho({ x: this.q.x, z: this.q.z }, p), olha: { x: olha.x, z: olha.z }, mira: !!o.mira, mexe: !!o.mexe, v: o.v ?? 1.7, preso: 0, aperta: false, fim: o.fim });
   }
   private naLoja(dt: number): void {
     const { q } = this;
@@ -218,13 +218,18 @@ export class Membro {
     const d = this.dentro!;
     const eu = this.c.ctx.player.feet();
     a.base = 'parado';
+    // (quem joga está no caminho: dá a volta; se não tem por onde, espera um pouco e passa apertado)
+    const tapa = () => !d.aperta && q.longe(eu) < 1 && d.rota.slice(0, 3).some((k) => Math.hypot(k.x - eu.x, k.z - eu.z) < COLADO);
+    if (tapa()) {
+      const volta = d.chao.caminho(q, d.rota.at(-1)!, eu);
+      if (volta.length > 1) d.rota = volta.slice(1);
+    }
     const p = d.rota[0];
     if (p) {
       const longe = q.longe(p);
-      // (quem joga está bem na frente: espera ele sair; se não sai, passa apertado)
-      const tapa = q.longe(eu) < 0.75 && (eu.x - q.x) * (p.x - q.x) + (eu.z - q.z) * (p.z - q.z) > 0;
       d.preso += dt;
-      if (tapa && d.preso < 1.6) q.para();
+      if (d.preso > 1.6) d.aperta = true;
+      if (tapa()) q.para();
       else a.vai(p.x, p.z, d.v, 0.05);
       a.olha = null;
       if (longe < (d.rota.length > 1 ? 0.28 : 0.12) || d.preso > 3.5) {

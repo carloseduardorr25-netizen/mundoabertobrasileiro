@@ -29,6 +29,9 @@ export function pontoLivre(c: Crime, p: P2, de: number, ate: number, vista = fal
 /** Tamanho de cada quadradinho do chão da loja (m). */
 const Q = 0.3;
 
+/** Mais perto que isto (m), um corpo esbarra no outro. */
+export const COLADO = 0.5;
+
 /** O chão de uma loja por onde dá para andar a partir da porta: para não mandar ninguém para um canto fechado. */
 export class ChaoDaLoja {
   private static feitos = new WeakMap<Planta, ChaoDaLoja>();
@@ -71,7 +74,7 @@ export class ChaoDaLoja {
     return melhor;
   }
   /** Espalha a partir de `de` até `para` valer; devolve de onde se chegou em cada quadradinho. */
-  private anda(de: number, para: (i: number) => boolean): Map<number, number> {
+  private anda(de: number, para: (i: number) => boolean, gente?: P2): Map<number, number> {
     const { nx, nz, chega } = this;
     const veio = new Map([[de, -1]]);
     const fila = [de];
@@ -79,7 +82,7 @@ export class ChaoDaLoja {
       const i = fila[k];
       if (para(i)) break;
       const [x, z] = [i % nx, Math.floor(i / nx)];
-      const ok = (a: number, b: number) => a >= 0 && b >= 0 && a < nx && b < nz && !!chega[b * nx + a];
+      const ok = (a: number, b: number) => a >= 0 && b >= 0 && a < nx && b < nz && !!chega[b * nx + a] && !(gente && this.colado(b * nx + a, gente));
       for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
         const j = (z + b) * nx + x + a;
         // (na diagonal, sem raspar na quina)
@@ -91,14 +94,21 @@ export class ChaoDaLoja {
     return veio;
   }
 
+  /** Este quadradinho encosta em quem está em `p`? */
+  colado(i: number, p: P2): boolean {
+    const q = this.meio(i);
+    return Math.hypot(q.x - p.x, q.z - p.z) < COLADO;
+  }
+
   /** O lugar livre mais perto deste ponto. */
   perto(p: P2): THREE.Vector3 {
     return this.meio(this.maisPerto(p));
   }
-  /** O caminho andando de um ponto a outro, desviando dos móveis. */
-  caminho(de: P2, ate: P2): THREE.Vector3[] {
+  /** O caminho andando de um ponto a outro, desviando dos móveis e de quem está parado em `gente` (vazio: não dá para passar). */
+  caminho(de: P2, ate: P2, gente?: P2): THREE.Vector3[] {
     const [a, b] = [this.maisPerto(de), this.maisPerto(ate)];
-    const veio = this.anda(a, (i) => i === b);
+    const veio = this.anda(a, (i) => i === b, gente);
+    if (gente && !veio.has(b)) return [];
     const l: THREE.Vector3[] = [];
     for (let i = veio.has(b) ? b : a; i >= 0; i = veio.get(i)!) l.unshift(this.meio(i));
     return l;
