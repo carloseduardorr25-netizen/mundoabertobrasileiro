@@ -53,7 +53,8 @@ export const ROTEIRO_NOVAS: Record<Nova, (b: Bonde) => Roteiro> = {
     const cel = m.celular;
     const { rotas } = m;
     const DE = { x: -170, z: 140 };
-    const PARA = { x: 152, z: 180 };
+    // (na estrada de terra, perto da Casa de Farinha: longe de escola, igreja e posto de saúde)
+    const PARA = { x: -165, z: 726 };
     const cam = miudo(rotas.entre(rotas.perto(DE.x, DE.z), rotas.perto(PARA.x, PARA.z)))!;
     const em = (s: number) => {
       let k = 1;
@@ -147,7 +148,7 @@ export const ROTEIRO_NOVAS: Record<Nova, (b: Bonde) => Roteiro> = {
               q.pega('pistola');
             }
             if (k.turma[0]) piaba = k.turma[0];
-            diz('É aqui que eles guardam. São poucos, dá pra gente.');
+            diz('Então é aqui, no fim da estrada, que eles guardam. São poucos, dá pra gente.');
           },
           cada: (dt) => {
             // (o Piaba desce quando você descer)
@@ -164,6 +165,7 @@ export const ROTEIRO_NOVAS: Record<Nova, (b: Bonde) => Roteiro> = {
           texto: () => `Tire os vigias do caminho: ${caidos} de ${vigias.length}`, dica: 'Use o caminhão e as paredes para se proteger', barra: () => caidos / Math.max(1, vigias.length), pontos: () => vigias.filter((q) => !q.caiu).map((q) => q.q),
           comeca: () => {
             naBriga = true;
+            m.moradores?.assusta(caminhao!.position.x, caminhao!.position.z, 60);
             if (piaba?.noCarro) piaba.desce(0);
             piaba?.luta('mini');
             vigias.forEach((q, i) => !q.caiu && q.luta(i % 3 === 2 ? 'mini' : 'pistola'));
@@ -233,6 +235,10 @@ export const ROTEIRO_NOVAS: Record<Nova, (b: Bonde) => Roteiro> = {
       }
       return out;
     };
+    const lugar = (f: P2): [number, number] => {
+      const l = pontoLivre(c, f, 1.1, 3, true) ?? { x: f.x + 1.1, z: f.z + 0.4 };
+      return [l.x, l.z];
+    };
     const des = new Desconfia();
     let alvo: Membro | null = null;
     let contato: Membro | null = null;
@@ -284,7 +290,7 @@ export const ROTEIRO_NOVAS: Record<Nova, (b: Bonde) => Roteiro> = {
             const a = rota[0];
             alvo = b.nasce(s.nome, 'rua', cara(s.id), a.x, a.z, 0, 80);
             const f = rota.at(-1)!;
-            if (x9) contato = b.nasce('Homem de óculos', 'rua', visual('sargento', { shirt: '#8a93a0', stripe: '#3a4252', estampa: 'botoes', shorts: '#2b2f3a', calca: true, sandal: '#141414' }, { mustache: true }), f.x + 1.1, f.z + 0.4, -1.2);
+            if (x9) contato = b.nasce('Homem de bigode', 'rua', visual('sargento', { shirt: '#8a93a0', stripe: '#3a4252', estampa: 'botoes', shorts: '#2b2f3a', calca: true, sandal: '#141414' }, { mustache: true }), ...lugar(f), -1.2);
             saiu = false;
           },
           cada: (dt) => {
@@ -336,15 +342,21 @@ export const ROTEIRO_NOVAS: Record<Nova, (b: Bonde) => Roteiro> = {
     const etapas: Etapa[] = [
       ...segue(0), ...segue(1), ...segue(2),
       {
-        texto: `É o ${X.nome}! Vá falar com ele`, dica: 'O homem de óculos fugiu quando viu você. Chegue perto do X9', alvo: () => alvo!.q,
+        texto: `É o ${X.nome}! Vá falar com ele`, dica: 'O homem da camisa cinza fugiu quando viu você. Chegue perto do X9', alvo: () => alvo!.q,
         comeca: () => {
           contato?.corre();
           alvo!.para(alvo!.q.a.yaw);
         },
         cada: () => {
           if (b.cena || resolveu || b.longeDe(alvo!.q) > 2.6 || m.garage.driving) return;
-          alvo!.casa = { x: alvo!.q.x, z: alvo!.q.z, rumo: Math.atan2(c.ctx.player.position.x - alvo!.q.x, c.ctx.player.position.z - alvo!.q.z) };
+          // a conversa é no meio da rua, com a câmera olhando ao longo dela (na beirada, o muro fica em cima)
+          const r = miudo(rotas.entre(rotas.perto(PONTO.x + 8, PONTO.z + 10), rotas.perto(alvo!.q.x, alvo!.q.z)));
+          const [p1, p2] = r && r.pts.length > 5 ? [r.pts.at(-4)!, r.pts.at(-2)!] : [alvo!.q, alvo!.q];
+          alvo!.casa = { x: p2.x, z: p2.z, rumo: Math.atan2(p2.x - p1.x, p2.z - p1.z) + Math.PI / 2 };
+          const some = contato && !contato.caiu && Math.hypot(contato.q.x - p2.x, contato.q.z - p2.z) < 9 ? contato : null;
+          if (some) some.q.raiz.visible = false;
           const fim = () => {
+            if (some) some.q.raiz.visible = true;
             if (!b.x9) b.x9 = 1;
             resolveu = true;
             c.ctx.hud.toast(b.x9 === 2 ? `${X.nome}: "Eu não vou esquecer disso. Tu pode contar comigo."` : `${X.nome} pegou as coisas e foi embora do morro.`, 5);
@@ -580,6 +592,7 @@ export const ROTEIRO_NOVAS: Record<Nova, (b: Bonde) => Roteiro> = {
         b.municia('sub', 90);
         nossos.forEach((q, i) => ((q.vida = Math.max(q.vida, 120)), !q.caiu && q.luta(i ? 'pistola' : 'mini')));
         for (let i = 0; i < juntos; i++) manda(forte);
+        m.moradores?.assusta(PRACA.x, PRACA.z, 70);
         c.ctx.hud.toast(comeco, 4);
       },
       cada: (dt) => {
@@ -621,6 +634,7 @@ export const ROTEIRO_NOVAS: Record<Nova, (b: Bonde) => Roteiro> = {
             };
             d.luta('fuzil');
             for (let i = 0; i < juntos - 1; i++) manda(true);
+            m.moradores?.assusta(PRACA.x, PRACA.z, 70);
             c.ctx.hud.toast('Dentinho: "Vocês vieram na MINHA praça? Então vai ser comigo!"', 5);
           },
           feito: () => rendeu,

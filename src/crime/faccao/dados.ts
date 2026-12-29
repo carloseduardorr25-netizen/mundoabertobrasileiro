@@ -35,7 +35,7 @@ export const MISSOES: FichaDaMissao[] = [
   { id: 'trilho', nome: 'Acerto na praça', resumo: `Enfrente a ${TRILHO}`, hora: 'noite', arma: 'sub', municao: 120, dinheiro: 20000, respeito: 20 },
   { id: 'resiste', nome: 'O morro não desce', resumo: 'Segure a operação da polícia', hora: 'noite', arma: 'fuzil', municao: 120, dinheiro: 25000, respeito: 25 },
   { id: 'alvo', nome: 'Um tiro só', resumo: 'Acerte de longe quem paga o rival', hora: 'dia', arma: 'precisao', municao: 15, dinheiro: 40000, respeito: 30 },
-  { id: 'carga', nome: 'Carga do Trilho', resumo: `Siga o caminhão da ${TRILHO} e traga a carga`, hora: 'noite', pontos: ['Do começo', 'O caminhão já parou no galpão', 'Com o caminhão na mão'], municao: 0, dinheiro: 45000, respeito: 30 },
+  { id: 'carga', nome: 'Carga do Trilho', resumo: `Siga o caminhão da ${TRILHO} e traga a carga`, hora: 'noite', pontos: ['Do começo', 'O caminhão já parou', 'Com o caminhão na mão'], municao: 0, dinheiro: 45000, respeito: 30 },
   { id: 'x9', nome: 'Tem X9 no morro', resumo: 'Descubra quem conta tudo para a polícia', hora: 'dia', pontos: ['Do começo', 'Falta seguir dois', 'Falta seguir um'], municao: 0, dinheiro: 40000, respeito: 35 },
   { id: 'resgate', nome: 'Resgate do Corisco', resumo: 'Pare a viatura e fuja com o chefe', hora: 'dia', pontos: ['Do começo', 'Com o Corisco solto'], municao: 0, dinheiro: 60000, respeito: 40 },
   { id: 'final', nome: 'A última do Trilho', resumo: `Tome a praça da ${TRILHO}`, hora: 'noite', pontos: ['Do começo', 'A segunda leva', 'O Dentinho'], municao: 0, dinheiro: 100000, respeito: 60 },

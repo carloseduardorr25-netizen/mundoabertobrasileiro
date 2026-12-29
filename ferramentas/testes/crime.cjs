@@ -1,6 +1,6 @@
 // Crime: roubo de veículos, polícia, fuga, prisão, ficha e fama. O jogo anda sem desenhar, para ser rápido.
 // uso: node crime.cjs [celular] <roubo|parados|policia|fuga|prisao|salvo|armas|tiroteio|hospital|missao> ...   (sem nomes: todos)
-// pedaços, para rodar ao mesmo tempo: roubo:1 a roubo:5, parados:lugar, parados:vidro, parados:chave, parados:errar, fuga:carro, fuga:pe, policia:centro, policia:casa, policia:avenida, policia:morro, armas:compra, armas:treino, armas:granada, armas:proibido, tiroteio:policia, tiroteio:arma, missao:vizinho, missao:fuga, missao:falha, missao:assalto, missao:loja, missao:avenida, missao:sair, missao:parado, missao:mercadoria, missao:enrosca, missao:carro, missao:trilho, missao:resiste, missao:alvo, hospital:casa, hospital:centro, hospital:praia, hospital:morro
+// pedaços, para rodar ao mesmo tempo: roubo:1 a roubo:5, parados:lugar, parados:vidro, parados:chave, parados:errar, fuga:carro, fuga:pe, policia:centro, policia:casa, policia:avenida, policia:morro, armas:compra, armas:treino, armas:granada, armas:proibido, tiroteio:policia, tiroteio:arma, missao:vizinho, missao:fuga, missao:falha, missao:assalto, missao:loja, missao:avenida, missao:sair, missao:parado, missao:mercadoria, missao:enrosca, missao:carro, missao:trilho, missao:resiste, missao:alvo, missao:dia, missao:carga, missao:cargaruim, missao:x9, missao:x9fim, missao:resgate, missao:final, hospital:casa, hospital:centro, hospital:praia, hospital:morro
 const { chromium } = require('playwright');
 
 const PARTES = {
@@ -622,7 +622,7 @@ const PARTES = {
     confere(!C.preso && !C.ficha && C.reputacao === 50 && g.garage.list.length === inicio, 'jogo salvo antigo abre limpo', [C.preso, C.ficha, C.reputacao, g.garage.list.length, inicio]);
     return {};
   },
-  /** O vizinho, o chefe e as cinco missões do Bonde do Mirante, do começo ao fim. */
+  /** O vizinho, o chefe e as nove missões do Bonde do Mirante, do começo ao fim. */
   async missao() {
     const r = {}, B = C.bonde, A = C.arsenal, I = C.m.interiores;
     const quer = (q) => !parte || parte === q;
@@ -1250,6 +1250,8 @@ confere(!B.espere, 'e, sem largar o carro, tenta de novo no mesmo dia', B.espere
       const vig = B.turma.filter((q) => q.lado === 'trilho'); r.vigias = vig.length;
       await anda(3);
       confere(vig.some((q) => q.como === 'luta' && q.arma), 'os vigias lutam', vig.map((q) => q.como));
+      A.saca('mini'); await anda(0.3);
+      confere(A.sacada, 'ali dá para puxar arma', g.player.position); A.guardaNaCintura();
       for (let k = 0; k < 60 && passo() === 5; k++) { A.vida.enche(); vig.find((q) => !q.caiu)?.leva(60, g.player.position, true); await anda(0.4); }
       await ate(() => passo() === 6, 2, 'venceu os vigias');
       confere(C.nivel >= 1, 'a polícia vem', C.nivel);

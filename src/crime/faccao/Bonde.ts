@@ -172,7 +172,7 @@ export class Bonde {
     quem.q.raiz.visible = false;
     quem.ocupadoEmCena = true;
     this.cena = new Cena<Bonde>(
-      { titulo, gente: [{ id: 'eu', u: -0.75, w: 0 }, { id, u: 0.75, w: 0 }, ...mais.map((q, i) => ({ id: q, u: 0.1 + i, w: -0.9 }))], linhas },
+      { titulo, gente: [{ id: 'eu', u: -0.75, w: 0 }, { id, u: 0.75, w: 0 }, ...mais.map((q, i) => ({ id: q, u: i, w: -1.15 }))], linhas },
       { meio: new THREE.Vector3(x, m.city.data.pisoEm(x, z), z), ry: rumo + Math.PI / 2, raiz: ctx.b.scene, longe: 3.2 }, this,
       { player: ctx.player, camera: m.camera, tela: this.conversa, turma: null, origem: null, fim: () => {
         this.acabaFala(quem);
@@ -635,7 +635,7 @@ export class Bonde {
         ['Respeito', `+${ficha.respeito} (agora ${this.respeito})`],
         ...[this.brinde?.(this.feitas)].filter((q): q is [string, string] => !!q),
         ['Cargo', this.cargo === antes ? this.cargo : `${this.cargo}. Você subiu!`],
-        ['E agora', p ? `Por hoje chega. Próxima com o Corisco: ${p.nome}, amanhã ${NA_HORA[p.hora]}` : 'As próximas missões ainda vão chegar. As lojas continuam por aí'],
+        ['E agora', p ? `Por hoje chega. Próxima com o Corisco: ${p.nome}, amanhã ${NA_HORA[p.hora]}` : 'A praça é do Bonde e a cidade está em paz. As lojas continuam por aí'],
       ],
       botao: 'Boa!',
     }, () => {
