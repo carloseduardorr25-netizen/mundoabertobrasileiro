@@ -32,6 +32,11 @@ const { chromium } = require('playwright');
     let extra = 0;
     performance.now = () => agora() + extra;
     g.hud.fade = (texto, depois) => { depois(); extra += 2500; };
+    const I = g.servicos.interiores;
+    for (const k of ['entra', 'sai']) {
+      const faz = I[k].bind(I);
+      I[k] = (...a) => { extra += 2500; faz(...a); extra += 2500; };
+    }
     let t = performance.now();
     window.anda = async (n, cada) => {
       for (let i = 0; i < n; i++) {

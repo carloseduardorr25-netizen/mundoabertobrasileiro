@@ -195,6 +195,7 @@ body.flying .tbtn-fly { left: calc(var(--borda-e) + 104px); }
 }
 @media (max-height: 340px) {
   .overlay-box { padding: 6px 22px; }
+  .overlay-box .ov-opcoes button { min-height: 32px; padding: 3px 9px; font-size: 14px; }
   .overlay-box h1 { font-size: 20px; }
   .overlay-box .ov-ir { margin: 5px auto 6px; }
   .overlay-box .ov-nota { margin-top: 3px; }

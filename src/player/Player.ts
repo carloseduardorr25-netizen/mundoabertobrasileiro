@@ -248,19 +248,28 @@ export class Player {
     const de = { x: p.x + m.x, y: p.y + m.y, z: p.z + m.z };
     // (encostado numa parede ou porta, só a cápsula mais fina enxerga o chão)
     for (const menos of [0.005, 0.04, 0.14]) {
-      const d = this.chaoAbaixo(de, menos, DEGRAU);
+      const d = this.chaoAbaixo(de, menos);
       if (d !== null) return d;
     }
     return null;
   }
 
-  /** Altura do pé no chão embaixo de `de`, contada a partir dele (já com a folga). */
-  private chaoAbaixo(de: { x: number; y: number; z: number }, menos: number, fundo: number): number | null {
+  /** Quanto falta até o chão embaixo de `de` (já com a folga), sem contar o que só encosta de lado. */
+  private chaoAbaixo(de: { x: number; y: number; z: number }, menos: number): number | null {
     const { R, world } = this.physics;
+    const { HeightField, TriMesh } = R.ShapeType;
     const fina = new R.Capsule(HALF_HEIGHT + menos, RADIUS - menos);
-    const hit = world.castShape({ x: de.x, y: de.y + FOLGA, z: de.z }, SEM_GIRO, PARA_BAIXO, fina, 0, FOLGA * 2 + fundo, true, R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.collider);
-    if (!hit || hit.normal1.y < CHAO_DE_PE) return null;
-    return FOLGA * 2 - hit.time_of_impact;
+    const doLado = new Set<number>();
+    for (let k = 0; k < 5; k++) {
+      const hit = world.castShape({ x: de.x, y: de.y + FOLGA, z: de.z }, SEM_GIRO, PARA_BAIXO, fina, 0, FOLGA * 2 + DEGRAU, true, R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.collider, undefined, (c) => !doLado.has(c.handle));
+      if (!hit) return null;
+      if (hit.normal1.y >= CHAO_DE_PE) return FOLGA * 2 - hit.time_of_impact;
+      // (coluna, porta ou móvel encostado no corpo; no terreno e nas casas o chão pode ser a mesma peça)
+      const tipo = hit.collider.shape.type;
+      if (tipo === HeightField || tipo === TriMesh) return null;
+      doLado.add(hit.collider.handle);
+    }
+    return null;
   }
 
   /**

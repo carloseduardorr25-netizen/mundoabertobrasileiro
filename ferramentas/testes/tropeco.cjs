@@ -42,6 +42,10 @@ const [parte, partes] = (process.argv[3] ?? '1/1').split('/').map(Number);
         for (let i = 0; i < 15; i++) { P.update(1 / 60, no, 0); g.physics.step(); }
         // (nasceu apertado, embaixo de uma ponte ou dentro de um carro: não vale)
         if (!P.fits(P.position.setY(P.position.y - 0.87))) continue;
+        // parado ele não afunda nem sobe
+        const y0 = P.position.y;
+        for (let i = 0; i < 20; i++) { P.update(1 / 60, no, 0); g.physics.step(); }
+        if (Math.abs(P.position.y - y0) > 0.03) ruins.push(`parado mexeu ${(P.position.y - y0).toFixed(2)} em ${x.toFixed(1)},${z.toFixed(1)}`);
         const anda = { ...no, move: () => ({ x: 0, y: 1, run: q % 2 === 0 }) };
         const [fx, fz] = [Math.sin(rumo), Math.cos(rumo)];
         for (let i = 0; i < 50; i++) {
