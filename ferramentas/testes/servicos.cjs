@@ -18,8 +18,8 @@ const { chromium } = require('playwright');
     const g = window.__game;
     let quadro, dono;
     window.requestAnimationFrame = (q) => {
-      const k = q.toString().length;
-      if (!dono && k > 200) dono = k;
+      const k = q.toString().includes('quadro');
+      if (k) dono = k;
       if (k === dono) quadro = q;
       else setTimeout(() => q(performance.now()), 0);
       return 0;
