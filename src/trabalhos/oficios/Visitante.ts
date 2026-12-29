@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { CharacterModel, SENTADO } from '../../player/CharacterModel';
 import { MODELOS, twoWheels } from '../../vehicles/catalogo';
+import { assentado, molejo, rodado, type Rodado } from '../../vehicles/rodas';
 import { Feito, type NomeFeito } from '../../vehicles/oficina';
 import { FECHADO, type Estado } from '../../vehicles/oficina/ficha';
 import { TANQUES, giroDaBoca } from '../../vehicles/oficina/tanque';
@@ -154,6 +155,7 @@ export const corQualquer = (): string => CORES[Math.floor(Math.random() * CORES.
 export class Visitante implements Visita {
   readonly group = new THREE.Group();
   readonly feito: Feito;
+  private rodado: Rodado;
   readonly gente: CharacterModel;
   readonly estado: Estado = { ...FECHADO, parado: 0 };
   readonly meia: [number, number];
@@ -185,6 +187,7 @@ export class Visitante implements Visita {
     this.meia = [half[0], half[2]];
     this.moto = twoWheels(MODELOS[modelo].kind);
     this.feito = new Feito(this.group, modelo, cor);
+    this.rodado = rodado(modelo)!;
     this.group.name = 'veículo do freguês';
     this.gente = new CharacterModel(freguesLook({ nome: `${nome} ${Math.floor(Math.random() * 99)}`, jeito }));
     const { seat } = MODELOS[modelo].spec;
@@ -326,6 +329,7 @@ export class Visitante implements Visita {
     const pe = this.moto && !p ? 1 : 0;
     this.estado.parado += (pe - this.estado.parado) * Math.min(1, dt * 5);
     this.feito.mexe(this.estado);
+    molejo(this.rodado, this.group.matrixWorld, this.feito.pecas);
     const g = this.gente;
     if (this.dentro) {
       if (this.moto) g.pose('monta', dt, () => g.monta(this.feito.apoio(MODELOS[this.modelo].spec.seat)));
@@ -335,12 +339,9 @@ export class Visitante implements Visita {
 
   /** O desenho e o corpo sólido no lugar, acompanhando a ladeira. */
   private poe(m: P2): void {
-    const { data } = this;
-    const [s, c] = [Math.sin(this.rumo), Math.cos(this.rumo)];
-    const e = this.meia[1] * 0.62;
-    const [f, t] = [data.heightAt(m.x + s * e, m.z + c * e), data.heightAt(m.x - s * e, m.z - c * e)];
-    this.group.position.set(m.x, Math.max((f + t) / 2, data.heightAt(m.x, m.z) - 0.02) + 0.055, m.z);
-    this.group.rotation.set(-Math.atan2(f - t, e * 2), this.rumo, 0);
+    const { y, pitch, roll } = assentado(this.rodado, m.x, m.z, this.rumo, this.data.heightAt(m.x, m.z) + 0.6);
+    this.group.position.set(m.x, y, m.z);
+    this.group.rotation.set(-pitch, this.rumo, roll);
     this.group.updateMatrixWorld(true);
     this.corpo.setNextKinematicTranslation(this.group.position);
     this.corpo.setNextKinematicRotation(this.group.quaternion);

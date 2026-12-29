@@ -11,6 +11,8 @@ import type { Look } from '../player/CharacterModel';
 import type { Carro, Transito } from '../vehicles/Transito';
 import { RAY_DOWN, RAY_DOWN_Y, type Garage, type Vehicle } from '../vehicles/Vehicle';
 import { MODELOS } from '../vehicles/catalogo';
+import { molejo, rodado } from '../vehicles/rodas';
+import { alturaVista } from '../world/Terrain';
 import type { LuzesDosVeiculos } from '../vehicles/luzes';
 import { FICHAS } from '../vehicles/oficina';
 import { FECHADO, type Ficha } from '../vehicles/oficina/ficha';
@@ -323,7 +325,7 @@ export class Viatura implements Visita {
   desenha(noite: boolean, luzes: LuzesDosVeiculos): void {
     const { frota } = this.p.m.transito;
     frota.poe(this.vaga, this.m);
-    const pecas = frota.mexe(this.vaga, this.estado);
+    const pecas = frota.mexe(this.vaga, this.estado, this.dist < 60 ? (q) => molejo(rodado('viatura')!, this.m, q) : undefined);
     const pisca = (w: number) => (!this.embora && w < 0.36 && w % 0.18 < 0.11 ? 3 : 0);
     const q = (this.luz * 1.9) % 1;
     frota.acende(this.vaga, 0, pisca(q), pisca((q + 0.5) % 1));
@@ -386,7 +388,7 @@ export class Policia {
 
   /** Altura da rua: o que há de sólido embaixo ou o relevo. */
   chao(x: number, z: number, y: number | null): number {
-    const gy = this.m.city.data.heightAt(x, z) + 0.06;
+    const gy = alturaVista(x, z, (y ?? this.m.city.data.heightAt(x, z)) + 0.5);
     const { physics } = this.ctx.b;
     const topo = (y === null ? gy : Math.max(gy, y)) + 1;
     const bate = physics.world.castRay(new physics.R.Ray({ x, y: topo, z }, RAY_DOWN), 3.5, true, physics.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, undefined, (c) => !c.parent() || c.parent()!.isFixed());

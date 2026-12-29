@@ -59,6 +59,11 @@ function tronco(b: PB, x: number, y: number, z: number, r0: number, r1: number, 
   b.eixo = null;
 }
 
+/** O tronco sólido, na grossura e no lugar em que se vê: tronco torto (`tx`, `tz`: metros por metro) fica no meio dele entre a cintura e o peito. */
+function tora(coll: PropColliders, x: number, y: number, z: number, r: number, meia = 1.5, tx = 0, tz = 0): void {
+  coll.cyl.push(x + tx * 1.4, y + meia, z + tz * 1.4, r, meia);
+}
+
 /** Pedaço da textura do galho (metade de cima, à esquerda), direto e espelhado. */
 const GALHO = [0.005, 0.503, 0.495, 0.503, 0.495, 0.998, 0.005, 0.998];
 const GALHO_ESPELHO = [0.495, 0.503, 0.005, 0.503, 0.005, 0.998, 0.495, 0.998];
@@ -165,7 +170,7 @@ export function arvore(b: PB, lf: LF, x: number, y: number, z: number, sp: Espec
       const cy = y + ht + h * sp.ry * 0.85;
       copa(lf, x + lx, cy, z + lz, h * sp.rx, h * sp.ry, tinta, rnd, 14);
       sombra.push({ x: x + lx, y: cy, z: z + lz, rx: h * sp.rx * 0.95, ry: h * sp.ry * 0.9 });
-      coll.cyl.push(x, y + 1.5, z, rt + 0.05, 1.5);
+      tora(coll, x, y, z, rt * 0.95, Math.min(1.5, (ht + 0.2) / 2), lx / (ht + 0.4), lz / (ht + 0.4));
       break;
     }
     case 'camadas': {
@@ -178,7 +183,7 @@ export function arvore(b: PB, lf: LF, x: number, y: number, z: number, sp: Espec
       copa(lf, x, y + ht + h * 0.3, z, h * sp.rx * 0.72, h * sp.ry, sp.copa[1], rnd, 5, sp.copa[2], seca);
       copa(lf, x, y + h * 0.9, z, h * sp.rx * 0.45, h * sp.ry, sp.copa[0], rnd, 4, sp.copa[2], seca);
       sombra.push({ x, y: y + ht + h * 0.12, z, rx: h * sp.rx * 0.92, ry: h * 0.16 });
-      coll.cyl.push(x, y + 1.5, z, rt + 0.05, 1.5);
+      tora(coll, x, y, z, rt * 0.95);
       break;
     }
     case 'mata': {
@@ -190,7 +195,10 @@ export function arvore(b: PB, lf: LF, x: number, y: number, z: number, sp: Espec
         const rt = sp.raioTronco * (0.6 + h / 20);
         tronco(b, x, y - 0.4, z, rt * 1.15, rt * 0.6, h * (sp.tronco + sp.ry * 0.5) + 0.4, lx, lz, COL.tronco, 3);
         sombra.push({ x: x + lx, y: cy, z: z + lz, rx: h * sp.rx * 0.9, ry: h * sp.ry * 0.85 });
-        coll.cyl.push(x, y + 1.2, z, rt + 0.05, 1.6);
+        {
+          const alto = h * (sp.tronco + sp.ry * 0.5);
+          tora(coll, x, y - 0.4, z, rt, 1.6, lx / alto, lz / alto);
+        }
       }
       copa(lf, x + lx, cy, z + lz, h * sp.rx, h * sp.ry, tinta, rnd, sp.tronco ? 5 : 4);
       lf.soPerto(() => copa(lf, x + lx, cy + h * 0.03, z + lz, h * sp.rx * 0.95, h * sp.ry * 0.95, tinta, rnd, sp.tronco ? 5 : 2));
@@ -234,7 +242,7 @@ export function arvore(b: PB, lf: LF, x: number, y: number, z: number, sp: Espec
           lf.card([q(-W, 0.05), q(W, 0.05), q(W, R), q(-W, R)], LEQUE, cen, cc, [0.72, 0.72, 1, 1]);
         }
         sombra.push({ x: tx, y: ty + 0.2, z: tz, rx: 1.5, ry: 1.3 });
-        coll.cyl.push(x, y + 1.5, z, rt + 0.05, 1.5);
+        tora(coll, x, y, z, rt, 1.5, lx / h, lz / h);
         break;
       }
       if (sp === ESPECIES.palmeira_imperial) {
@@ -252,7 +260,7 @@ export function arvore(b: PB, lf: LF, x: number, y: number, z: number, sp: Espec
         }
       }
       sombra.push({ x: tx, y: ty, z: tz, rx: L * 0.62, ry: 0.35 });
-      coll.cyl.push(x, y + 1.5, z, rt + 0.05, 1.5);
+      tora(coll, x, y, z, rt, 1.5, lx / h, lz / h);
       break;
     }
     case 'bananeira': {

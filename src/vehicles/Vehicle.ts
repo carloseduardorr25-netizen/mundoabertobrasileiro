@@ -7,7 +7,7 @@ import { GRUPO_FINO } from '../core/Physics';
 import type { Action, Interactable } from '../interaction/Interaction';
 import type { Player, PoseAnchor } from '../player/Player';
 import type { Apoio } from '../player/CharacterModel';
-import { groundHeight, terrainAt, type TerrainInfo } from '../world/Terrain';
+import { alturaVista, groundHeight, terrainAt, versaoDoChao, type TerrainInfo } from '../world/Terrain';
 import { LUZ } from '../world/city/luz';
 import type { LuzesDosVeiculos } from './luzes';
 import { MODELOS, twoWheels, type Modelo, type Spec, type VehicleKind } from './catalogo';
@@ -17,6 +17,7 @@ import { FECHADO, type Abre, type Estado, type Portas } from './oficina/ficha';
 import { TANQUES, type Tanque } from './oficina/tanque';
 import { Empurrao } from './Empurrao';
 import { Reboque } from './Reboque';
+import { chaoDoPneu, molejo, plano, rodado, type Rodado } from './rodas';
 import { lista, num, type Dados } from '../core/Salvo';
 
 /**
@@ -31,9 +32,6 @@ import { lista, num, type Dados } from '../core/Salvo';
 const GRAVITY = -18;
 export const RAY_DOWN = { x: 1e-3, y: -1, z: 7e-4 };
 export const RAY_DOWN_Y = 1 / Math.hypot(RAY_DOWN.x, RAY_DOWN.y, RAY_DOWN.z);
-/** Onde o veículo sente o chão: [frente/traseira, esquerda/direita], de -1 a 1. */
-const PONTOS_MOTO: [number, number][] = [[1, 0], [0, 0], [-1, 0]];
-const PONTOS_CARRO: [number, number][] = [...PONTOS_MOTO, [0, 1], [0, -1]];
 export const KMH = 3.6;
 /** Abaixo desta parte do tanque o marcador fica na reserva. */
 export const RESERVA = 0.12;
@@ -79,6 +77,10 @@ export class Vehicle {
   protected controller: RAPIER.KinematicCharacterController;
   readonly group = new THREE.Group();
   readonly feito: Feito;
+  /** Onde os pneus encostam (null na água e no ar). */
+  readonly rodado: Rodado | null;
+  /** Versão do chão desenhado em que ele foi assentado (parado, ele só se ajeita de novo quando ela muda). */
+  private chaoVisto = -1;
   protected engine: EngineSound | null = null;
   /** Direção (rad): frente = (sen, cos). */
   heading: number;
@@ -194,6 +196,7 @@ export class Vehicle {
     this.controller.setSlideEnabled(true);
 
     this.feito = new Feito(this.group, o.modelo, o.color);
+    this.rodado = rodado(o.modelo);
     const { portas, reboque, festa } = this.feito.ficha;
     if (portas) this.meioDaPorta = portas.corredor ? portas.corredor[0][2] : portas.tras + 0.285;
     if (reboque) {
@@ -406,9 +409,15 @@ export class Vehicle {
     this.grau = this.vGrau = 0;
     this.steer = 0;
     // já inclinado como o chão do lugar (parado ele não faz a conta de novo)
-    const g = this.groundAt(pos.x, pos.z, pos.y);
-    this.pitch = g ? g.pitch : 0;
-    this.roll = g ? g.roll : 0;
+    this.pitch = this.roll = 0;
+    let g = this.groundAt(pos.x, pos.z, pos.y);
+    for (let i = 0; g && i < 2; i++) {
+      ({ pitch: this.pitch, roll: this.roll } = g);
+      g = this.groundAt(pos.x, pos.z, pos.y);
+    }
+    // (uns centímetros fora do chão: encosta)
+    if (g && g.y > pos.y - 0.12 && g.y < pos.y + 0.2) pos = pos.clone().setY(g.y);
+    this.chaoVisto = versaoDoChao();
     this.speed = 0;
     this.vel.set(0, 0, 0);
     this.vy = 0;
@@ -899,7 +908,11 @@ export class Vehicle {
       if (this.parou && !empurrao && !this.pedala) throttle = throttle > 0 ? (this.speed < -0.2 ? throttle : 0) : this.speed > 0.2 ? throttle : 0;
     }
     const idle = !this.driven && this.grau === 0 && Math.abs(this.speed) < 0.01 && this.grounded && this.vel.lengthSq() < 1e-4;
-    if (idle) return;
+    if (idle) {
+      // parado, a rua em volta acabou de ser desenhada: encosta nela
+      if (this.chaoVisto !== versaoDoChao()) this.place(pos, this.heading, this.reboque?.dobra(this.heading));
+      return;
+    }
 
     this.passaGrau(dt, empina, hand || throttle < -0.05);
     // com a roda da frente no ar, quase não vira
@@ -1130,37 +1143,40 @@ export class Vehicle {
       const parent = c.parent();
       return !parent || parent.isFixed();
     });
-    // o chão do mapa vale sempre, mesmo se o raio escapar
-    const gy = groundHeight(x, z);
+    // o chão que se vê vale sempre (a rua é desenhada acima do relevo da física)
+    const gy = alturaVista(x, z, top);
     const hy = hit ? top - hit.timeOfImpact * RAY_DOWN_Y : null;
     return hy === null ? (gy <= top ? gy : null) : Math.max(hy, gy);
   }
 
   /** Chão fixo sob o veículo (null = buraco): altura, inclinação entre frente e traseira e de um lado ao outro. */
   protected groundAt(x: number, z: number, y: number): { y: number; pitch: number; roll: number } | null {
+    const r = this.rodado;
     const f = this.forward();
     const l = this.left();
-    // (nos compridos, embaixo dos eixos: `m` é o meio entre eles, a partir da origem)
-    const { eixos } = this.spec;
-    const hz = eixos ? (eixos[0] - eixos[1]) / 2 : this.spec.half[2] * 0.8;
-    const m = eixos ? (eixos[0] + eixos[1]) / 2 : 0;
-    const hx = twoWheels(this.kind) ? 0 : this.spec.half[0] * 0.8;
-    const hs: (number | null)[] = [];
-    // frente, meio e traseira; no carro, também a esquerda e a direita
-    for (const [k, q] of hx ? PONTOS_CARRO : PONTOS_MOTO) {
-      const ox = x + f.x * (hz * k + m) + l.x * hx * q;
-      const oz = z + f.z * (hz * k + m) + l.z * hx * q;
-      const top = y + this.spec.step + 0.25 + (hz + Math.abs(m)) * Math.abs(Math.sin(this.pitch)) + hx * Math.abs(Math.sin(this.roll));
-      hs.push(this.chaoEm(ox, top, oz));
+    const folga = this.spec.step + 0.25 + (r?.meia ?? 0) * Math.abs(Math.sin(this.roll));
+    const em = (q: number, k: number, pneu = true) => {
+      const [px, pz, sobe] = [x + f.x * k + l.x * q, z + f.z * k + l.z * q, k * Math.sin(this.pitch)];
+      const teto = y + folga + Math.max(0, sobe) + 0.35 * Math.abs(sobe);
+      const h = this.chaoEm(px, teto, pz);
+      return h === null || !r || !pneu ? h : Math.max(h, chaoDoPneu(r, px, pz, f.x, f.z, teto, Math.tan(this.pitch), Math.tan(this.roll)));
+    };
+    const meio = em(0, r ? (r.frente + r.tras) / 2 : 0, false);
+    if (!r) return meio === null ? null : { y: meio, pitch: 0, roll: 0 };
+    // o chão embaixo de cada pneu (de um lado só no buraco: vale o do outro)
+    const m = r.meia;
+    const [fe, te] = [em(m, r.frente), em(m, r.tras)];
+    const [fd, td] = m ? [em(-m, r.frente), em(-m, r.tras)] : [fe, te];
+    const [fr, tr] = [fe ?? fd, te ?? td];
+    if (fr === null || tr === null) {
+      const so = fr ?? tr;
+      const alto = so === null ? meio : meio === null ? so : Math.max(so, meio);
+      return alto === null ? null : { y: alto, pitch: 0, roll: 0 };
     }
-    const [fr, mid, rear, esq = null, dir = null] = hs;
-    let best = mid;
-    const ends = fr !== null && rear !== null ? (fr + rear) / 2 : (fr ?? rear);
-    if (ends !== null) best = best === null ? ends : Math.max(best, ends);
-    if (best === null) return null;
-    const pitch = fr !== null && rear !== null ? THREE.MathUtils.clamp(Math.atan2(fr - rear, 2 * hz), -0.6, 0.6) : 0;
-    const roll = esq !== null && dir !== null ? THREE.MathUtils.clamp(Math.atan2(esq - dir, 2 * hx), -0.45, 0.45) : 0;
-    return { y: best - m * Math.sin(pitch), pitch, roll };
+    const g = plano(r, fe ?? fr, fd ?? fr, te ?? tr, td ?? tr);
+    // no topo da lombada ou da ladeira a barriga não encosta
+    if (meio !== null) g.y += Math.max(0, meio - this.spec.step * 0.45 - (fr + tr) / 2);
+    return g;
   }
 
   protected noite(): boolean {
@@ -1239,6 +1255,10 @@ export class Vehicle {
     const dobra = this.reboque?.dobra(this.heading) ?? 0;
     this.roda = (this.roda + (this.speed * dt) / this.feito.ficha.raio) % (Math.PI * 2);
     this.feito.mexe({ ...FECHADO, ...this.estado(), vira: this.steer, roda: this.roda, pedal: this.pedal, parado: parked, tomba: twoWheels(this.kind) ? this.group.rotation.z : 0, portaE: this.ladoDaPorta === 'portaE' ? porta : 0, portaD: this.ladoDaPorta === 'portaD' ? porta : 0, capo: tampas.capo.abre, tampa: tampas.tampa.abre, atrasE: tampas.atrasE.abre, atrasD: tampas.atrasD.abre, ...(this.reboque && { dobra, empina: this.reboque.pitch - this.pitch * Math.cos(dobra) }) });
+    if (this.rodado && this.grau === 0 && this.deitado < 0.01) {
+      this.group.updateMatrixWorld();
+      molejo(this.rodado, this.group.matrixWorld, this.feito.pecas, (x, z, teto) => this.chaoEm(x, teto, z));
+    }
     this.feito.pintura.gasto.value = this.visto?.risco ?? this.risco;
     // letreiro do táxi de noite; a sirene pisca dois lampejos de cada lado
     const { ficha, acesos } = this.feito;

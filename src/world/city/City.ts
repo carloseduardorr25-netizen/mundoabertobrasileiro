@@ -13,6 +13,7 @@ import { oficinasDoBloco } from '../oficinas/desenho';
 import { postosDoBloco } from '../postos/desenho';
 import { LUZ, lampadasDaCidade, mapaDeLuz, type Lampada } from './luz';
 import { materialDasPlacas } from './placas';
+import { Piso } from './pisos';
 import { deLonge, porQuartos } from './quartos';
 import { materialDasCasas, materialDasFolhas, montaBloco, type DaCena, type Pedaco } from './Buildings';
 import { pontosDoBloco } from './ponto';
@@ -778,6 +779,33 @@ export class City {
       b.terrain.matrix.elements[13] = d > LONGE ? -DESCE_LONGE : 0;
       if (b.props) deLonge(b.props, d > 2 * LONGE);
     }
+  }
+
+  /** Chão desenhado por fora dos blocos (o trecho do começo). */
+  readonly maisPisos: THREE.BufferGeometry[] = [];
+  private pisos = new WeakMap<THREE.BufferGeometry, Piso>();
+  private alturaEm(g: THREE.BufferGeometry, x: number, z: number, teto: number): number {
+    const c = g.boundingBox;
+    if (c && (x < c.min.x || x > c.max.x || z < c.min.z || z > c.max.z)) return -Infinity;
+    let p = this.pisos.get(g);
+    if (!p) this.pisos.set(g, (p = new Piso(g)));
+    return p.altura(x, z, teto);
+  }
+  /** Altura da rua, calçada ou cruzamento desenhado em (x, z), sem passar de `teto` (-Infinity = só o relevo ali). */
+  pisoDesenhado(x: number, z: number, teto = Infinity): number {
+    let y = -Infinity;
+    for (const g of this.maisPisos) y = Math.max(y, this.alturaEm(g, x, z, teto));
+    const { ox, oz, blockSize: B } = this.data;
+    const [bx, bz] = [Math.floor((x + ox) / B), Math.floor((z + oz) / B)];
+    // (o pedaço de rua é do bloco do meio dele, e pode passar da divisa)
+    const [fx, fz] = [x + ox - bx * B, z + oz - bz * B];
+    for (let i = fz < 20 ? -1 : 0; i <= (fz > B - 20 ? 1 : 0); i++) {
+      for (let j = fx < 20 ? -1 : 0; j <= (fx > B - 20 ? 1 : 0); j++) {
+        const s = this.blocks.get(`${bx + j},${bz + i}`)?.surface;
+        if (s) y = Math.max(y, this.alturaEm(s.geometry, x, z, teto));
+      }
+    }
+    return y;
   }
 
   /** Garante agora o chão e a física embaixo de um ponto (pouso do voo). */

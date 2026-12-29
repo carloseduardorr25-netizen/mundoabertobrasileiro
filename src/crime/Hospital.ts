@@ -8,6 +8,7 @@ import type { CenaDoCorpo } from '../vehicles/embarque';
 import { Feito } from '../vehicles/oficina';
 import { MACA, macaDoSocorro } from '../vehicles/oficina/ambulancia';
 import { FECHADO } from '../vehicles/oficina/ficha';
+import { molejo, rodado } from '../vehicles/rodas';
 import { Forja } from '../vehicles/oficina/forja';
 import { Pintura } from '../vehicles/oficina/pintura';
 import { visitas, type Visita } from '../vehicles/visitas';
@@ -404,6 +405,7 @@ export class CenaDoHospital extends CenaDeRua implements Visita, CenaDoCorpo {
     if (this.feito) {
       this.assenta();
       this.feito.mexe({ ...FECHADO, parado: this.anda ? 0 : 1, roda: this.andou / this.feito.ficha.raio, tampa: this.portas });
+      molejo(rodado('ambulancia')!, this.grupo.matrixWorld, this.feito.pecas);
       this.feito.pecas[MACA].makeScale(0, 0, 0);
       const q = (this.relogio * 1.7) % 1;
       const pisca = (w: number) => (w < 0.4 && w % 0.2 < 0.12 ? 3 : 0);
