@@ -43,18 +43,18 @@ const vista = (o: THREE.Object3D | null): boolean => !o || (o.visible && vista(o
       const s = m.geometry.boundingSphere!.clone().applyMatrix4(m.matrixWorld);
       return Math.hypot(s.center.x - x, s.center.z - z) < s.radius + B;
     });
-    varre(casas.get(ch)!, g.city, g.cityData, g.physics, new Desenho(null, fixos), achados, (c) => !!c.parent());
+    varre(casas.get(ch)!, g.city, g.cityData, g.physics, new Desenho(null, fixos, { x, z, raio: B * 1.6 }), achados, (c) => !!c.parent());
     return achados;
   },
   /** Corpos sólidos soltos (carros, gente) sem dono desenhado no lugar deles. */
   fantasmas(): string[] {
     const { traffic, garage } = g;
-    const donos: THREE.Vector3[] = [
+    const donos: { x: number; z: number }[] = [
       g.player.position,
       ...traffic.cars.map((c) => c.group.position),
       ...traffic.estacionados.map((e) => e.onde),
       ...garage.list.map((v) => v.position),
-      ...garage.list.flatMap((v) => (v.reboque ? [v.reboque.group.position] : [])),
+      ...garage.list.flatMap((v) => (v.reboque ? [v.reboque.body.translation()] : [])),
     ];
     // (os da polícia e dos fregueses: o grupo desenhado mais perto)
     g.scene.traverse((o) => void ((o as THREE.Group).isGroup && vista(o) && donos.push(o.position)));

@@ -58,7 +58,8 @@ export const conta = { raios: 0, batidas: 0 };
 export function varre(raios: Raio[], city: City, data: CityData, physics: Physics, fixos: Desenho, achados: Achado[], ignora: (c: RAPIER.Collider) => boolean = () => false): void {
   const { R, world } = physics;
   const altura = (x: number, z: number) => Math.max(data.heightAt(x, z), city.pisoDesenhado(x, z));
-  const desenho = new Desenho(city);
+  if (!raios.length) return;
+  const desenho = new Desenho(city, [], { x: raios[0].x, z: raios[0].z, raio: data.blockSize * 1.6 });
   for (const r of raios) {
     const y0 = altura(r.x, r.z);
     const y1 = altura(r.X, r.Z);

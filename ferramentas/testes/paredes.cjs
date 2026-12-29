@@ -19,6 +19,8 @@ else (async () => {
   await p.evaluate(([dia, hora]) => {
     const g = window.__game;
     g.renderer.render = () => {};
+    // (só o bloco da vez e os vizinhos: aqui o que interessa é a física de perto)
+    Object.defineProperty(g.city.opts, 'loadRadius', { get: () => 150, set() {} });
     g.clock.minutes = (dia - 1) * 1440 + hora * 60;
   }, [+(process.env.DIA ?? 1), +(process.env.HORA ?? 10)]);
   await p.addScriptTag({ content: junta('paredes-jogo', 'iife') });
@@ -27,6 +29,7 @@ else (async () => {
   const t0 = Date.now();
   for (let i = k - 1; i < blocos.length; i += n) {
     if (Date.now() - t0 > +(process.env.SEG ?? 600) * 1000) break;
+    if (vistos && vistos % 20 === 0) console.log(vistos, 'blocos,', await p.evaluate(() => Math.round(performance.memory.usedJSHeapSize / 1e6)), 'MB');
     const [ch, x, z] = blocos[i];
     const r = await p.evaluate(async ([ch, x, z]) => {
       const g = window.__game, V = g.player.position.constructor;

@@ -170,7 +170,7 @@ export function arvore(b: PB, lf: LF, x: number, y: number, z: number, sp: Espec
       const cy = y + ht + h * sp.ry * 0.85;
       copa(lf, x + lx, cy, z + lz, h * sp.rx, h * sp.ry, tinta, rnd, 14);
       sombra.push({ x: x + lx, y: cy, z: z + lz, rx: h * sp.rx * 0.95, ry: h * sp.ry * 0.9 });
-      tora(coll, x, y, z, rt * 0.95, 1.5, lx / (ht + 0.4), lz / (ht + 0.4));
+      tora(coll, x, y, z, rt * 0.95, Math.min(1.5, (ht + 0.2) / 2), lx / (ht + 0.4), lz / (ht + 0.4));
       break;
     }
     case 'camadas': {
