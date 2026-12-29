@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { brl } from '../../economy/Wallet';
 import { COR_DE_FABRICA } from '../../vehicles/teste';
-import { MODELOS, twoWheels } from '../../vehicles/catalogo';
+import { MODELOS } from '../../vehicles/catalogo';
 import type { Meus } from '../../vehicles/Meus';
 import { Feito } from '../../vehicles/oficina';
 import type { Garage } from '../../vehicles/Vehicle';
@@ -74,13 +74,13 @@ export class Lojas {
         const [x, z] = naLoja(l, u, v);
         const y = m.data.heightAt(x, z);
         const M = MODELOS[q.modelo];
-        // (carro: o ponto fica no meio dele, e dá para chegar também pela frente)
+        // (o ponto fica no meio do veículo, e dá para chegar também pela frente)
         const meio = Math.max(...M.spec.half);
         ctx.ix.add({
           name: MODELOS[q.modelo].nome,
           pos: new THREE.Vector3(x, y + 0.9, z),
-          radius: twoWheels(M.kind) ? 1.35 : meio + 0.8,
-          corpo: twoWheels(M.kind) ? undefined : meio + 0.4,
+          radius: meio + 1,
+          corpo: meio + 0.4,
           actions: () => (this.livre() ? [{ label: `Comprar: ${MODELOS[q.modelo].nome} · ${brl(q.preco)}`, run: () => this.quer(l, s, q) }] : []),
         });
       }

@@ -48,7 +48,8 @@ const faz = (q) => !partes || partes.includes(q);
         const r = Math.atan2(la[0] - eu[0], la[1] - eu[1]);
         g.player.facing = r;
         g.cam.yaw = r + Math.PI; g.cam.pitch = -0.2; F(6);
-        foi.push([q.modelo, mira, g.ix.current?.actions()[0]?.label ?? '-']);
+        const it = g.ix.current;
+        foi.push([q.modelo, mira, it && Math.hypot(it.pos.x - la[0], it.pos.z - la[1]) < 0.2 ? it.actions()[0].label : `outro: ${it?.name ?? '-'}`]);
       }
       g.poeMira(false);
       return foi;
