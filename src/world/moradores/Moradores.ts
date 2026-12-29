@@ -143,6 +143,7 @@ export class Moradores {
       name: 'Morador',
       pos: new THREE.Vector3(0, -1e4, 0),
       radius: 1.7,
+      passagem: 0.9,
       actions: () => {
         const p = this.perto;
         if (!p || ocupado() || ctx.player.anchor || ctx.player.carregando) return [];

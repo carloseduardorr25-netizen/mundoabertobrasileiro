@@ -12,7 +12,7 @@ const so = process.argv[2]?.split(',');
 const { FOTOS, CELULAR, ESCALA } = process.env;
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const page = await (await browser.newContext({ viewport: CELULAR ? { width: 390, height: 780 } : { width: 844, height: 390 }, deviceScaleFactor: +(ESCALA ?? 1), isMobile: !!CELULAR, hasTouch: !!CELULAR })).newPage();
+  const page = await (await browser.newContext({ viewport: CELULAR === 'deitado' ? { width: 809, height: 317 } : CELULAR ? { width: 390, height: 780 } : { width: 844, height: 390 }, deviceScaleFactor: +(ESCALA ?? 1), isMobile: !!CELULAR, hasTouch: !!CELULAR })).newPage();
   const erros = [];
   page.on('pageerror', (e) => erros.push(e.message + (e.stack || '').split('\n').slice(1, 4).join('|')));
   page.on('console', (m) => m.type() === 'error' && erros.push(m.text()));

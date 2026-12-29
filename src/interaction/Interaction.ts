@@ -20,6 +20,8 @@ export interface Interactable {
   pos: THREE.Vector3;
   /** Distância máxima (horizontal) para usar. */
   radius?: number;
+  /** Quem só está de passagem: perde a vez (m) para o que estiver por perto. */
+  passagem?: number;
   /** Ações disponíveis agora (podem mudar com o estado do objeto). */
   actions: () => Action[];
 }
@@ -98,7 +100,7 @@ export class Interactions {
       if (dist > (it.radius ?? 1.3) || dy < -0.6 || dy > 2.4) continue;
       const dot = dist > 0.01 ? (dx * fx + dz * fz) / dist : 1;
       if (dot < -0.3) continue;
-      const score = dist - dot * 0.7;
+      const score = dist - dot * 0.7 + (it.passagem ?? 0);
       if (score >= bestScore) continue;
       if (it.actions().length === 0) continue;
       if (!this.visible(chest, it.pos)) continue;
