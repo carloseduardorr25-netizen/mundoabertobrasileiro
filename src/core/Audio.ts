@@ -125,7 +125,7 @@ export class AudioManager {
       return;
     }
     this.master = this.ctx.createGain();
-    this.master.gain.value = this.mudo ? 0 : VOLUME;
+    this.master.gain.value = this.mudo ? 0 : VOLUME * this.volume;
     this.master.connect(this.ctx.destination);
     for (const l of this.loops) this.startLoop(l);
     for (const e of this.engines) this.startEngine(e);
@@ -133,9 +133,15 @@ export class AudioManager {
   }
 
   /** Jogo parado (menu aberto): baixa todos os sons. */
+  /** Volume que quem joga escolheu (1 = o normal). */
+  volume = 1;
+  poeVolume(v: number): void {
+    this.volume = v;
+    this.silencio(this.mudo);
+  }
   silencio(sim: boolean): void {
     this.mudo = sim;
-    if (this.ctx) this.master.gain.setTargetAtTime(sim ? 0 : VOLUME, this.ctx.currentTime, 0.05);
+    if (this.ctx) this.master.gain.setTargetAtTime(sim ? 0 : VOLUME * this.volume, this.ctx.currentTime, 0.05);
   }
   private mudo = false;
 

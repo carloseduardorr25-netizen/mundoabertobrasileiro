@@ -57,6 +57,18 @@ export function pier(nivel: number, chao: HeightFn, dentro: (x: number, z: numbe
     m.tri(b, 'liso', [u - r, v - r, Y + alto + 0.005], [u + r, v - r, Y + alto + 0.005], [u, v + r, Y + alto + 0.005], [0, 0, 1], VIGA);
   };
 
+  // ------ a barraca de quem aluga os barcos: guarda-sol e a tábua de preços
+  no(7, -7, (m) => {
+    const [u, v] = [7.4, -7.6];
+    const g = fundo(u, v);
+    m.cano(m.o.b, [u, v, g - 0.2], [u, v, g + 2.55], 0.03, cor('#eceae2'), 5);
+    m.torno(m.o.b, u, v, g + 2.1, [[1.5, 0], [0, 0.5]], cor('#d8352a'), 10);
+    m.torno(m.o.b, u, v, g + 2.08, [[0, 0.49], [1.5, 0]], cor('#b5281f'), 10);
+    m.torno(m.o.b, u, v, g + 1.96, [[1.5, 0], [1.5, 0.14]], cor('#f4efe2'), 10);
+    for (const s of [-0.5, 0.5]) m.cano(m.o.d, [u + 0.03, -8.4 + s, g - 0.1], [u + 0.03, -8.4 + s, g + 1.86], 0.025, ESTACA, 4);
+    m.caixa(m.o.d, 'tabua', u + 0.015, u + 0.05, -8.94, -7.86, g + 0.98, g + 1.86, VIGA);
+  });
+
   // ------ a escada da areia
   no(1, 0, (m) => {
     const { b, d } = m.o;

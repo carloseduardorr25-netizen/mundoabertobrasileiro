@@ -186,7 +186,7 @@ export class Barco extends Vehicle {
           this.ctx.audio.oneShot('bump', p);
           this.shakeT = 0.35;
           this.bumpCool = 0.7;
-          if (this.driven && pancada > 6) this.ctx.hud.toast(raspou ? 'Raso demais aqui! Volte pro meio da lagoa.' : 'Pancada! Chegue devagar no cais.', 2);
+          if (this.driven && pancada > 6) this.ctx.hud.toast(raspou ? 'Raso demais aqui! Volte para o fundo.' : 'Pancada! Chegue devagar no cais.', 2);
         }
         this.vel.set(mx / dt, 0, mz / dt);
       }

@@ -144,6 +144,18 @@
       "horarios": [{ "dias": [1, 2, 3, 4, 5], "faixas": [[8, 18]] }, { "dias": [6], "faixas": [[8, 15]] }],
       "falas": ["Azul calcinha tá saindo que é uma beleza."]
     },
+    "bicicletas": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5, 6], "faixas": [[8, 19]] }, { "dias": [0], "faixas": [[8, 13]] }],
+      "falas": ["Bicicleta boa não gasta gasolina.", "A de 18 marchas sobe a ladeira do morro sorrindo.", "Corrente seca acaba com qualquer pedal. Bota um oleozinho!"]
+    },
+    "motos": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5, 6], "faixas": [[8, 19]] }, { "dias": [0], "faixas": [[8, 13]] }],
+      "falas": ["Moto é liberdade, visse? Mas vai com calma.", "A Trovão não é para quem está começando.", "Gasolina de moto dá pra semana toda."]
+    },
+    "carros": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5, 6], "faixas": [[8, 19]] }, { "dias": [0], "faixas": [[8, 13]] }],
+      "falas": ["Esse Opalino foi de um doutor. Só saía domingo.", "Tudo com documento, pode levar no mecânico.", "Fusquete não quebra: ele descansa."]
+    },
     "posto": {
       "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[5, 24]] }],
       "falas": ["Completa? É só brincadeira, aqui ninguém completa.", "A gasolina tá pela hora da morte!", "Quer que olhe a água e o óleo?"],

@@ -77,7 +77,7 @@ async function vive(page) {
 async function aparelho(browser) {
   const ctx = await celular(browser);
   let page = await abre(ctx, false);
-  confere('jogo novo mostra "Começar" e não oferece "Começar de novo"', JSON.stringify(await botao(page)) === '["Começar","Tela cheia","Ajeitar a tela","Mira: desligada","Medidor: desligado","Desenvolvedor"]', (await botao(page)).join(' | '));
+  confere('jogo novo mostra "Começar" e não oferece "Começar de novo"', JSON.stringify(await botao(page)) === '["Começar","Como jogar","Ajustes","Tela cheia","Créditos","Desenvolvedor"]', (await botao(page)).join(' | '));
   const parado = await page.evaluate(async () => {
     const g = window.__game;
     const a = [g.clock.minutes, g.needs.fome, g.player.position.y];
@@ -103,7 +103,7 @@ async function aparelho(browser) {
   await page.close();
 
   page = await abre(ctx, false);
-  confere('voltou: oferece "Continuar"', JSON.stringify(await botao(page)) === '["Continuar","Tela cheia","Ajeitar a tela","Mira: ligada","Medidor: desligado","Desenvolvedor","Começar de novo"]', await page.evaluate(() => document.querySelector('.ov-resumo').innerText.replace(/\n/g, ' | ')));
+  confere('voltou: oferece "Continuar"', JSON.stringify(await botao(page)) === '["Continuar","Caderninho","Como jogar","Ajustes","Tela cheia","Créditos","Desenvolvedor","Começar de novo"]', await page.evaluate(() => document.querySelector('.ov-resumo').innerText.replace(/\n/g, ' | ')));
   const depois = await partes(page);
   const d = diferencas(antes, depois);
   confere('voltou igual', d.length === 0, d.join('; '));

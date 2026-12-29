@@ -21,7 +21,9 @@ const FALAS = [
  * no fim da tarde fica sentada na calçada na cadeira de balanço; no resto do
  * tempo atende na porta (até as 22h). Recebe o aluguel e a conta de luz.
  */
-export function buildSocorro(ctx: PropCtx, home: Household, casa: CasaComPorta | null): void {
+export function buildSocorro(ctx: PropCtx, home: Household, casa: CasaComPorta | null): { emCena: boolean; pos: THREE.Vector3 } {
+  /** (quando está numa cena, a cadeira fica vazia) */
+  const ela = { emCena: false, pos: v(-5.6, 0.45, casa?.porta.z ?? 31.1) };
   const b = ctx.b;
   const pz = casa?.porta.z ?? 31.1;
   // a cadeira fica encostada na parede, do lado da porta que tem mais fachada
@@ -51,7 +53,7 @@ export function buildSocorro(ctx: PropCtx, home: Household, casa: CasaComPorta |
 
   const outside = () => {
     const h = ctx.clock.hour;
-    return (h >= 6.5 && h < 11) || (h >= 15.5 && h < 20.5);
+    return !ela.emCena && ((h >= 6.5 && h < 11) || (h >= 15.5 && h < 20.5));
   };
   const awake = () => ctx.clock.hour >= 6 && ctx.clock.hour < 22;
   let talk = 0;
@@ -95,4 +97,5 @@ export function buildSocorro(ctx: PropCtx, home: Household, casa: CasaComPorta |
     npc.group.rotation.z = Math.sin(t * 1.4) * 0.05;
     npc.head.rotation.y = Math.sin(t * 0.31) * 0.45;
   });
+  return ela;
 }

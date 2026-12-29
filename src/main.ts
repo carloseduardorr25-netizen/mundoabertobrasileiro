@@ -70,6 +70,10 @@ import { luzesDosMarcos, marcoEm, nivelDoMar } from './world/marcos';
 import { luzesDosPostos } from './world/postos/desenho';
 import { Postos } from './world/postos/Postos';
 import { luzesDasOficinas } from './world/oficinas/desenho';
+import { LOJAS } from './world/lojas/dados';
+import { luzesDasLojas } from './world/lojas/desenho';
+import { Lojas } from './world/lojas/Lojas';
+import { Meus } from './vehicles/Meus';
 import { Oficinas } from './world/oficinas/Oficinas';
 import { Cinema } from './ui/Cinema';
 import { Marcos } from './world/marcos/Uso';
@@ -86,7 +90,14 @@ import { noMapaGrande } from './world/servicos/noMapa';
 import { Servicos } from './world/servicos/Servicos';
 import { LUZ, acendeAsDePerto, fechaOsDePerto, lugarFechado, luzNosObjetos } from './world/city/luz';
 import { Minimap } from './ui/Minimap';
-import { BigMap, type MapPoi } from './ui/BigMap';
+import { BigMap, type MapMark, type MapPoi } from './ui/BigMap';
+import { Ajustes } from './ui/Ajustes';
+import { Caderno } from './ui/Caderno';
+import { Abertura } from './historia/Abertura';
+import { Palco } from './historia/Palco';
+import { mostraVagas, paginas, type MundoDoCaderno } from './historia/anotacoes';
+import { Trilha } from './trabalhos/entregas/Trilha';
+import { VIZINHO } from './crime/faccao/dados';
 import { nomeDaVia } from './world/city/CityData';
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
@@ -186,7 +197,7 @@ async function start(): Promise<void> {
   const lagoa = new Lagoa(builder, city);
   const heliponto = new Heliponto(builder, city);
   const serra = new Serra(builder, city);
-  const outrasLuzes = [...lagoa.lampadas, ...heliponto.lampadas, ...serra.lampadas, ...luzesDosMarcos(cityData), ...luzesDosPostos(cityData), ...luzesDasOficinas(cityData)];
+  const outrasLuzes = [...lagoa.lampadas, ...heliponto.lampadas, ...serra.lampadas, ...luzesDosMarcos(cityData), ...luzesDosPostos(cityData), ...luzesDasOficinas(cityData), ...luzesDasLojas(cityData)];
   city.iluminar(outrasLuzes);
   const luzinhas = new Luzinhas(scene, cityData, outrasLuzes, serra.vermelhas);
   const longe = new Longe(scene, cityData);
@@ -229,9 +240,10 @@ async function start(): Promise<void> {
   salvo.parte('locadora', fita, { importante: true });
   let crime: Crime | undefined;
   let dev: Dev | undefined;
-  const anyPanel = () => panel.isOpen || bag.isOpen || escolha.isOpen || bigMap.isOpen || visual.escolhendo || !!dev?.isOpen || !!crime?.lendo;
+  const anyPanel = () => panel.isOpen || bag.isOpen || escolha.isOpen || bigMap.isOpen || visual.escolhendo || caderno.isOpen || !!dev?.isOpen || !!crime?.lendo;
   const comer: Comer = new Comer(() => ctx);
   const visual: Visual = new Visual(() => ctx);
+  const caderno = new Caderno();
   bag.mostra = (id) => comer.mostra(id);
   const ctx = {
     wallet,
@@ -274,7 +286,7 @@ async function start(): Promise<void> {
   ];
   payphone(ctx, new THREE.Vector3(30.5, 1.45, 7.95));
   job.onEvent((msg) => hud.toast(msg, 6));
-  buildSocorro(ctx, household, info.vizinha);
+  const socorro = buildSocorro(ctx, household, info.vizinha);
   household.onEvent((msg) => hud.toast(msg, 7));
   // cadeiras e bancos da rua: todos dá para sentar
   for (const st of builder.seats) seat(ctx, st.name, st.pos, st.yaw, () => [], 'Sentar', 0.6);
@@ -333,6 +345,11 @@ async function start(): Promise<void> {
     });
   }
   for (const [modelo, color, x, z, heading] of BARCOS) garage.add(novoVeiculo(ctx, { id: modelo, modelo, name: MODELOS[modelo].nome, color, pos: new THREE.Vector3(x, cityData.waterLevelAt(x, z) ?? 0, z), heading }));
+  // na beira da Praia do Sol, dos dois lados do píer
+  for (const [modelo, color, u, v] of [['jetski', '#c8262b', 27, -7], ['lancha', '#1f4fa8', 31, 8]] as const) {
+    const { x, z } = emPier(u, v);
+    garage.add(novoVeiculo(ctx, { id: `${modelo}-praia`, modelo, name: MODELOS[modelo].nome, color, pos: new THREE.Vector3(x, cityData.waterLevelAt(x, z) ?? 0, z), heading: Math.atan2(PIER.dx, PIER.dz) }));
+  }
   const traffic = new Transito(ctx, garage, city, { celular: touch, camera });
   const onibus = new Onibus(ctx, traffic, city, escolha, (nome, pos, yaw, extra) => seat(ctx, nome, pos, yaw, extra));
   onibus.onChegou = (olha) => {
@@ -360,11 +377,12 @@ async function start(): Promise<void> {
   // Celular: há esquinas da cidade (a Rua da Pipa) com triângulos demais. Quando a tela enche, os
   // detalhes e os objetos pequenos aparecem de mais perto; quando esvazia, volta tudo devagar.
   let [cheia, aliviaT] = [0, 0];
+  let tetoDosDetalhes = 1;
   const alivia = (dt: number) => {
     cheia = Math.max(cheia, renderer.info.render.triangles);
     if ((aliviaT += dt) < 0.12) return;
     const k = cheia > 285e3 ? detail.aperto - 0.15 : cheia < 235e3 ? detail.aperto + 0.03 : detail.aperto;
-    detail.aperto = city.aperto = THREE.MathUtils.clamp(k, 0.5, 1);
+    detail.aperto = city.aperto = THREE.MathUtils.clamp(k, 0.5, tetoDosDetalhes);
     cheia = aliviaT = 0;
   };
   const detail = new DetailCull(scene, touch ? 45 : 90, builder.comodos, 30, builder.salas, (r) => city.recorta(r));
@@ -475,6 +493,8 @@ async function start(): Promise<void> {
   };
   const postos = new Postos(ctx, mundoDaRua);
   const oficinas = new Oficinas(ctx, mundoDaRua);
+  const meus = new Meus(ctx, garage, (m) => LOJAS.some((l) => l.vendas.some((q) => q.modelo === m)));
+  const lojasDeVeiculos = new Lojas(ctx, { data: cityData, scene, garage, lista: servicos.lista }, meus);
   const marcos = new Marcos(ctx, { data: cityData, scene, ficha: servicos.ficha });
   bigMap.servicos = [...noMapaGrande(servicos.lista, clock), ...marcos.noMapa];
   const moradores = new Moradores(ctx, {
@@ -633,6 +653,11 @@ async function start(): Promise<void> {
     colisoes: (sim) => colisoes.liga(sim),
     veiculos: Object.entries(MODELOS).map(([id, m]) => [id, m.nome, { bike: 'Bicicletas', moto: 'Motos', car: 'Carros e caminhões', barco: 'Barcos', heli: 'Helicóptero' }[m.kind]] as [string, string, string]),
     veiculo: (modelo) => trazVeiculo(modelo),
+    trapacas: (infinito, imortal) => {
+      wallet.poeInfinito(infinito);
+      needs.imortal = imortal;
+      if (imortal) (needs.enche(), crime!.arsenal.vida.enche());
+    },
     lugar: () => {
       const p = garage.driving?.position ?? player.position;
       const f = colisoes.frente;
@@ -641,6 +666,62 @@ async function start(): Promise<void> {
     aviso: (t) => hud.toast(t, 5),
     mudou: () => undefined,
   });
+
+  // ---------- a história: a cobrança do aluguel e o caderninho ----------
+  const palco = new Palco({ player: () => player, camera, input, celular: touch, canvas: renderer.domElement });
+  const trabalhando = () => job.onDuty || mercado.trabalhando || entregas.trabalhando || cozinha.trabalhando || oficios.trabalhando;
+  /** O caminho pelas ruas até o ponto marcado, quando nenhum trabalho ou missão está usando as setas. */
+  const caminho = new Trilha(cityData, entregas.rotas, { minimap, bigMap });
+  caminho.malha.name = 'caminho do mapa';
+  scene.add(caminho.malha);
+  let guiado: MapMark | null = null;
+  const guia = (dt: number): void => {
+    const livre = !trabalhando() && !crime!.bonde.missao && !servicos.bicos.atual && !player.flying && !interiores.dentro && garage.driving?.kind !== 'barco' && garage.driving?.kind !== 'heli';
+    const v = garage.driving;
+    const p = v ? v.position : player.position;
+    const olha = v ? { x: Math.sin(v.heading), z: Math.cos(v.heading) } : null;
+    const alvo = livre && bigMap.mark && Math.hypot(bigMap.mark.x - p.x, bigMap.mark.z - p.z) > 25 ? bigMap.mark : null;
+    if (alvo !== guiado) {
+      guiado = alvo;
+      if (alvo) caminho.vai(p, alvo, olha);
+      else if (livre) caminho.some();
+      // (outro trabalho já pôs o caminho dele nos mapas: não apaga)
+      else (caminho.caminho = null), (caminho.malha.visible = false);
+    }
+    if (alvo) caminho.update(dt, p, olha, true);
+  };
+  const marcaNoMapa = (p: { x: number; z: number }, texto: string): void => {
+    bigMap.mark = { x: p.x, z: p.z };
+    bigMap.onMark?.(bigMap.mark);
+    hud.toast(texto, 5);
+  };
+  const abertura = new Abertura({
+    palco, raiz: scene, audio, clock, porta: house.frontDoor, socorro,
+    sala: new THREE.Vector3(HOUSE.x1 - 1.45, HOUSE.floor, 16.6),
+    escolheu: (p) => {
+      if (p === 'emprego') mostraVagas(anota);
+      else if (p === 'estudar') {
+        const s = servicos.lista.find((q) => q.id === LICEU)!;
+        marcaNoMapa(s.portas[0] ?? s, 'O Liceu está no mapa: siga as setas no chão. A matrícula é com a Dona Lúcia.');
+      } else if (p === 'cadim') marcaNoMapa(VIZINHO, 'O Cadim fica na calçada do lado. Ele está marcado no mapa.');
+      if (p !== 'emprego' && p !== 'estudar' && p !== 'cadim') hud.toast('Está tudo anotado no caderninho. Ele fica na tela de pausa.', 6);
+    },
+  });
+  salvo.parte('historia', abertura, { importante: true });
+  const anota: MundoDoCaderno = {
+    ctx, lista: servicos.lista, casa: household, job,
+    padaria: { x: info.lojas.padaria, z: -7.5 }, taxi: { x: -82.9, z: 60 }, socorro: { x: socorro.pos.x, z: socorro.pos.z },
+    eu: () => garage.driving?.position ?? interiores.porta ?? player.position,
+    marca: marcaNoMapa,
+    contas: () => contasDeAgora(),
+    veiculos: () => garage.list.filter((v) => v === bike || meus.todos.has(v) || crime!.roubados.has(v)).map((v) => ({ nome: v.name, detalhe: v.driven ? 'Com você agora' : crime!.roubados.has(v) ? `Roubado · ${lugarDe(v.position.x, v.position.z)}` : lugarDe(v.position.x, v.position.z), x: v.position.x, z: v.position.z })),
+    tarefas: () => [],
+    premio: () => '',
+    reve: () => {
+      if (player.anchor || garage.driving || interiores.dentro || crime!.nivel || trabalhando() || !inHouse(player.feet())) hud.toast('Para rever, fique em pé dentro de casa.', 4);
+      else abertura.abre(true);
+    },
+  };
 
   // "Voar até aqui" no mapa: aparece voando lá em cima do ponto
   bigMap.onFlyTo = (x, z) => {
@@ -664,6 +745,8 @@ async function start(): Promise<void> {
 
   // ---------- jogo salvo ----------
   let started = false;
+  /** Os testes automáticos começam direto no jogo. */
+  const semAbertura = location.search === '?sem-abertura';
   /** Tela de começo ou de pausa aberta: o tempo, a rua e as contas ficam parados. */
   let parado = true;
   let lastNeedMin = clock.minutes;
@@ -684,10 +767,22 @@ async function start(): Promise<void> {
   };
   salvo.parte('mira', { guarda: () => ({ ligada: miraLigada }), volta: (d) => ligaMira(d.ligada === true) });
   const ajusta = new AjustaHud(touch);
+  const ajustes = new Ajustes((e) => {
+    audio.poeVolume((e.volume / 8) ** 1.6);
+    cam.giro = Ajustes.giro(e.camera);
+    // imagem: nitidez e de quão longe aparecem os objetos pequenos
+    const nitidez = { leve: 1, normal: touch ? 1.5 : 2, alta: touch ? 2 : 2.5 }[e.qualidade];
+    const razao = Math.min(window.devicePixelRatio, nitidez);
+    if (renderer.getPixelRatio() !== razao) (renderer.setPixelRatio(razao), renderer.setSize(window.innerWidth, window.innerHeight));
+    tetoDosDetalhes = e.qualidade === 'leve' ? 0.7 : 1;
+    if (!touch) detail.aperto = city.aperto = tetoDosDetalhes;
+  });
   salvo.parte('tela', { guarda: () => ajusta.guarda(), volta: (d) => ajusta.volta(d) });
-  salvo.parte('dev', { guarda: () => dev!.guarda(), volta: (d) => dev!.liga(d.ligado === true) });
+  salvo.parte('dev', { guarda: () => dev!.guarda(), volta: (d) => dev!.liga(d.ligado === true, d.infinito === true, d.imortal === true) });
+  salvo.parte('ajustes', ajustes);
   salvo.parte('medidor', { guarda: () => ({ ligado: medidor.ligado }), volta: (d) => medidor.liga(d.ligado === true) });
   salvo.parte('roubados', crime.carros, { lugar: true });
+  salvo.parte('comprados', meus, { importante: true, lugar: true });
   salvo.parte('veiculos', garage, { lugar: true });
   salvo.parte('combustivel', garage.tanques);
   salvo.parte('desgaste', garage.desgaste);
@@ -784,6 +879,7 @@ async function start(): Promise<void> {
       ...crime!.contas(),
     ];
   };
+  const abreCaderno = (depois: (() => void) | null = null): void => caderno.abre(() => paginas(anota), depois);
   const opcoes = () => ({ medidor: medidor.ligado, mira: miraLigada });
 
   let salvaT = 0;
@@ -810,6 +906,7 @@ async function start(): Promise<void> {
     panel.close();
     bag.close();
     bigMap.close();
+    caderno.close();
     salvo.aplica(j);
     ultimoImportante = salvo.importante(j);
     assenta();
@@ -817,6 +914,7 @@ async function start(): Promise<void> {
   };
 
   const menu = new Menu(touch, {
+    ajustes,
     segue: () => {
       started = true;
       parado = false;
@@ -831,13 +929,16 @@ async function start(): Promise<void> {
       const antes = opcoes();
       const eraDev = dev!.ligado;
       const tela = ajusta.guarda();
+      const meus = ajustes.guarda();
+      const [infinito, imortal] = [dev!.infinito, dev!.imortal];
       cofre.onChegou = (j) => salvo.depoisDe(j.n); // (o jogo antigo não volta mais)
       bigMap.clearMark();
       salvo.recomeca();
       medidor.liga(antes.medidor);
       ligaMira(antes.mira);
       ajusta.volta(tela);
-      dev!.liga(eraDev);
+      ajustes.volta(meus);
+      dev!.liga(eraDev, infinito, imortal);
       assenta();
       started = true;
       salva(true);
@@ -848,6 +949,10 @@ async function start(): Promise<void> {
       return medidor.ligado;
     },
     mira: () => ligaMira(!miraLigada),
+    caderno: () => {
+      menu.confirma();
+      abreCaderno();
+    },
     ajeita: () => {
       ajusta.abre(!!garage.driving, () => {
         pausouEm = performance.now();
@@ -887,7 +992,7 @@ async function start(): Promise<void> {
     hud.toast('A imagem voltou. O jogo ficou pausado enquanto isso.', 4);
   });
   /** Numa tela em que se escolhe com o mouse solto (tinta, caixa do supermercado). */
-  const escolhendo = () => oficinas.escolhendo || mercado.escolhendo || entregas.escolhendo || cozinha.escolhendo || oficios.escolhendo || escola.escolhendo || crime!.escolhendo;
+  const escolhendo = () => oficinas.escolhendo || mercado.escolhendo || entregas.escolhendo || cozinha.escolhendo || oficios.escolhendo || escola.escolhendo || crime!.escolhendo || palco.aberto;
   let wasLocked = false;
   document.addEventListener('pointerlockchange', () => {
     if (input.pointerLocked) {
@@ -1003,7 +1108,7 @@ async function start(): Promise<void> {
     } else if (now - pausouEm > 400 && (input.justPressed('Escape') || (input.justPressed('Enter') && document.activeElement === document.body))) menu.confirma();
     const dt = parado ? 0 : real;
     // (numa cena de cinema os botões e o andar não valem)
-    input.mudo = comer.filmando || visual.filmando || postos.filmando || oficinas.filmando || crime!.filmando || mercado.escolhendo || entregas.escolhendo || cozinha.escolhendo || oficios.escolhendo || escola.escolhendo || crime!.escolhendo;
+    input.mudo = comer.filmando || visual.filmando || postos.filmando || oficinas.filmando || crime!.filmando || mercado.escolhendo || entregas.escolhendo || cozinha.escolhendo || oficios.escolhendo || escola.escolhendo || crime!.escolhendo || palco.aberto;
 
     // ações (E / R ou botões de toque)
     // (com o painel de compra aberto o jogo não anda)
@@ -1028,13 +1133,15 @@ async function start(): Promise<void> {
       if (dev!.ligado && input.justPressed('KeyV')) toggleFly();
       if (dev!.ligado && input.justPressed('F2')) dev!.abre();
       if (input.justPressed('KeyM')) openMap();
+      if (input.justPressed('KeyN') && !escolhendo()) abreCaderno();
       if (wasPanel && !touch && !anyPanel()) input.lockPointer(renderer.domElement);
     } else if (crime!.lendo) {
       if (['Escape', 'Enter', 'Space', 'KeyE'].some((k) => input.justPressed(k))) crime!.placar.tecla();
-    } else if (input.justPressed('Escape') || (bag.isOpen && input.justPressed('KeyI')) || (bigMap.isOpen && input.justPressed('KeyM'))) {
+    } else if (input.justPressed('Escape') || (bag.isOpen && input.justPressed('KeyI')) || (caderno.isOpen && input.justPressed('KeyN')) || (bigMap.isOpen && input.justPressed('KeyM'))) {
       panel.close();
       bag.close();
       bigMap.close();
+      caderno.close();
       escolha.larga();
       dev!.fecha();
     }
@@ -1086,6 +1193,7 @@ async function start(): Promise<void> {
     if ([comer, visual, postos, oficinas, crime!].some((q) => q.camera(dt) && !q.filmando)) cam.snap();
     if (mercado.camera(camera) && !mercado.escolhendo) cam.snap();
     if (escola.camera(camera, dt)) cam.snap();
+    if (palco.camera(dt)) cam.snap();
     if (crime!.arsenal.tremor > 0 && !crime!.filmando) {
       const f = crime!.arsenal.tremor ** 2 * 0.16;
       camera.position.x += (Math.random() - 0.5) * f;
@@ -1167,8 +1275,14 @@ async function start(): Promise<void> {
     tenta('comer', () => comer.update(anyPanel() ? 0 : dt, input));
     tenta('visual', () => visual.update(dt, input));
     tenta('oficinas', () => oficinas.update(anyPanel() ? 0 : dt, input, dayNight.daylight));
+    tenta('lojas', () => lojasDeVeiculos.update(anyPanel() ? 0 : dt));
     tenta('moradores', () => moradores.update(anyPanel() ? 0 : dt, !interiores.dentro));
     tenta('crime', () => crime!.update(anyPanel() ? 0 : dt));
+    tenta('história', () => {
+      palco.update(anyPanel() ? 0 : dt);
+      abertura.update(dt, !semAbertura && !anyPanel() && !escolhendo() && !ocupado() && !player.anchor && inHouse(player.feet()));
+      guia(anyPanel() ? 0 : dt);
+    });
     hud.setProcurado(crime!.estrelas.n, crime!.estrelas.some);
     minimap.policia = crime!.nivel ? crime!.policia.noMapa : [];
     // pedalar cansa e dá sede; dar uma volta de carro distrai
@@ -1301,7 +1415,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
+  (window as unknown as { __game: unknown }).__game = { ajustes, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
 }
 
 start().catch((err) => {

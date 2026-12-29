@@ -1,4 +1,5 @@
 import { GameClock } from '../core/GameClock';
+import type { Dados } from '../core/Salvo';
 
 /**
  * Modo desenvolvedor: painel com senha para testar o jogo (data, tempo, voo, colisões e veículos).
@@ -33,6 +34,8 @@ export interface AcoesDoDev {
   veiculos: [string, string, string][];
   /** Põe o veículo na frente do jogador (null tira); devolve por que não deu, ou nada. */
   veiculo(modelo: string | null): string | void;
+  /** Dinheiro que não acaba, e nada de fome, sede, sono ou perder vida. */
+  trapacas(infinito: boolean, imortal: boolean): void;
   /** Texto com o lugar e o que está à frente, para mandar num relato de defeito. */
   lugar(): string;
   aviso(t: string): void;
@@ -43,6 +46,8 @@ export class Dev {
   ligado = false;
   velocidade = 1;
   colisoes = false;
+  infinito = false;
+  imortal = false;
   private root: HTMLElement;
   private chip: HTMLButtonElement;
   private leitura: HTMLElement;
@@ -71,12 +76,13 @@ export class Dev {
     });
   }
 
-  guarda(): { ligado: boolean } {
-    return { ligado: this.ligado };
+  guarda(): Dados {
+    return { ligado: this.ligado, infinito: this.infinito, imortal: this.imortal };
   }
   /** Liga ou desliga (desligado, nada do modo continua valendo). */
-  liga(sim: boolean): void {
+  liga(sim: boolean, infinito = this.infinito, imortal = this.imortal): void {
     this.ligado = sim;
+    this.poeTrapacas(sim && infinito, sim && imortal);
     if (!sim) {
       this.velocidade = 1;
       this.poeColisoes(false);
@@ -86,6 +92,11 @@ export class Dev {
     this.chip.classList.toggle('hidden', !sim);
     document.body.classList.toggle('dev', sim);
     this.a.mudou();
+  }
+
+  private poeTrapacas(infinito: boolean, imortal: boolean): void {
+    [this.infinito, this.imortal] = [infinito, imortal];
+    this.a.trapacas(infinito, imortal);
   }
 
   abre(): void {
@@ -135,6 +146,8 @@ export class Dev {
     const ops = (n: number, de: number, qual: number, t: (i: number) => string) => Array.from({ length: n }, (_, i) => `<option value="${i + de}"${i + de === qual ? ' selected' : ''}>${t(i + de)}</option>`).join('');
     const grupos = [...new Set(this.a.veiculos.map((v) => v[2]))];
     const c = this.caixa(`
+      <section><h3>Para testar</h3><div class="dev-linha"><button class="dev-inf"></button><button class="dev-imo"></button></div>
+        <p class="dev-nota">Imortal: sem fome, sede, sono nem calor, e tiro não machuca. Desligando, o seu dinheiro de antes volta.</p></section>
       <section><h3>Data: <span class="dev-agora"></span></h3>
         <div class="dev-linha">
           <select class="dev-dia" aria-label="Dia">${ops(31, 1, day, String)}</select>
@@ -156,6 +169,7 @@ export class Dev {
     const pinta = () => {
       q('.dev-agora').textContent = `${clock.dateText()} · ${clock.timeText()}`;
       for (const b of c.querySelectorAll<HTMLElement>('[data-vel]')) b.classList.toggle('on', Number(b.dataset.vel) === this.velocidade);
+      for (const [s, nome, liga] of [['.dev-inf', 'Dinheiro infinito', this.infinito], ['.dev-imo', 'Imortal', this.imortal]] as const) (q(s).textContent = `${nome}: ${liga ? 'ligado' : 'desligado'}`), q(s).classList.toggle('on', liga);
       q('.dev-voa').textContent = this.a.voando() ? 'Pousar' : 'Voar';
       q('.dev-col').textContent = this.colisoes ? 'Esconder colisões' : 'Ver colisões';
       q('.dev-col').classList.toggle('on', this.colisoes);
@@ -176,6 +190,8 @@ export class Dev {
         this.velocidade = Number(b.dataset.vel);
         pinta();
       });
+    toca('.dev-inf', () => (this.poeTrapacas(!this.infinito, this.imortal), pinta()));
+    toca('.dev-imo', () => (this.poeTrapacas(this.infinito, !this.imortal), pinta()));
     toca('.dev-voa', () => {
       this.fecha();
       this.a.voa();

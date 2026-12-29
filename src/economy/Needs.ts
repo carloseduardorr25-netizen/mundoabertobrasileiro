@@ -51,6 +51,12 @@ export class Needs {
   higiene = 80;
   calor = 40;
   diversao = 60;
+  /** Modo desenvolvedor: sem fome, sede, sono nem calor. */
+  imortal = false;
+  enche(): void {
+    this.fome = this.sede = this.energia = this.higiene = this.diversao = 100;
+    this.calor = this.starving = 0;
+  }
   /** Horas do jogo seguidas com fome ou sede zerada. */
   starving = 0;
   private sources: Source[] = [];
@@ -91,6 +97,7 @@ export class Needs {
 
   /** Avança `hours` horas do jogo. */
   update(hours: number, c: NeedsContext): void {
+    if (this.imortal) return this.enche();
     if (hours <= 0) return;
     // dormindo, o tempo pode pular várias horas de uma vez: anda em passos de 15 min
     const steps = Math.max(1, Math.ceil(hours / 0.25));

@@ -1,3 +1,4 @@
+import { LOJAS } from '../lojas/dados';
 import { PINTURA } from '../oficinas/dados';
 import type { GameClock } from '../../core/GameClock';
 import { hoursText, isOpenNow, nextOpening, type PlaceHours } from '../../economy/Schedule';
@@ -130,10 +131,11 @@ function vaos(r: number[], k: number, placas: number[], vira: boolean): [number,
 /** O restaurante da ilha da lagoa: só se chega de barco ou de helicóptero. */
 export const ILHA = 140;
 
-/** Os 144 serviços da cidade (dois postos e a oficina de pintura entraram depois do mapa), com a porta de cada um. */
+/** Os 147 serviços da cidade (dois postos, a oficina de pintura e as três lojas de veículos entraram depois do mapa), com a porta de cada um. */
 export function servicosDaCidade(data: CityData): Servico[] {
   const novos = POSTOS.filter((p) => p.id > ILHA).map((p): [number, string, string, string, number, number] => [p.id, 'posto', p.nome, p.regiao, 0, 0]);
   novos.push([PINTURA.id, 'pintura', PINTURA.nome, PINTURA.regiao, PINTURA.x + PINTURA.piso[1] + data.ox, PINTURA.z + data.oz]);
+  for (const l of LOJAS) novos.push([l.id, l.tipo, l.nome, l.regiao, l.x + Math.cos(l.ang) * 4 + data.ox, l.z + Math.sin(l.ang) * 4 + data.oz]);
   return [...(casas as [number, string, string, string, number, number, string?, number?][]), ...novos].map(([id, tipo, nome, regiao, X0, Z0, bloco0, indice0]) => {
     // (a igreja do morro subiu para o alto: ver marcos/dados.ts)
     const marco = servicoNoMarco(id, data.ox, data.oz);
@@ -173,7 +175,7 @@ export function servicosDaCidade(data: CityData): Servico[] {
       predio,
       horario: dados ? { nome, horarios: muda.horarios ?? dados.horarios } : null,
       dados,
-      dono: muda.dono ?? CARGO[tipo] ?? T.donos[jeito][Math.floor(r() * T.donos[jeito].length)],
+      dono: muda.dono ?? LOJAS.find((l) => l.id === id)?.vendedor ?? CARGO[tipo] ?? T.donos[jeito][Math.floor(r() * T.donos[jeito].length)],
       jeito,
       semente: id * 104729 + 71,
     };

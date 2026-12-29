@@ -5,9 +5,12 @@ import { lista, num, type Dados } from '../../core/Salvo';
 import type { Action } from '../../interaction/Interaction';
 import type { Garage, Vehicle } from '../../vehicles/Vehicle';
 import { freguesLook, Pessoa } from '../comercio/gente';
-import { conversa, ocupado, sorteia } from '../comercio/util';
+import { conversa, ocupado } from '../comercio/util';
 import type { CityData, Lagoa } from '../city/CityData';
 import type { CtxServico } from './Planta';
+import { plaqueTexture } from '../textures';
+import { emPier } from '../marcos/pier';
+import { PIER } from '../marcos/dados';
 import { atende, ILHA, type Servico } from './dados';
 import type { Casa } from '../../comer/Comer';
 import { AVENTAL, cardapio } from './usos';
@@ -73,24 +76,28 @@ interface Preco {
   nome: string;
   detalhe: string;
   cor: string;
-  /** Três horas de aluguel, e o barco para sempre (centavos). */
+  /** Três horas de aluguel (centavos). */
   aluga: number;
-  compra: number;
+  /** De onde sai: do cais da lagoa ou da Praia do Sol. */
+  ponto: 'cais' | 'praia';
 }
 export const BARCOS_DE_ALUGUEL: Record<string, Preco> = {
-  pedalinho: { o: 'o pedalinho', nome: 'Pedalinho', detalhe: 'devagar e sempre, na força da perna', cor: '#2467b8', aluga: 300, compra: 18000 },
-  barquinho: { o: 'o barquinho', nome: 'Barquinho a remo', detalhe: 'cabe a família', cor: '#1f6db0', aluga: 400, compra: 26000 },
-  jetski: { o: 'o jet ski', nome: 'Jet ski', detalhe: 'o mais ligeiro da lagoa', cor: '#d9a800', aluga: 1200, compra: 180000 },
-  lancha: { o: 'a lancha', nome: 'Lancha', detalhe: 'motor forte e banco macio', cor: '#c0202a', aluga: 1500, compra: 320000 },
+  pedalinho: { o: 'o pedalinho', nome: 'Pedalinho', detalhe: 'devagar e sempre, na força da perna', cor: '#2467b8', aluga: 300, ponto: 'cais' },
+  barquinho: { o: 'o barquinho', nome: 'Barquinho a remo', detalhe: 'cabe a família', cor: '#1f6db0', aluga: 400, ponto: 'cais' },
+  jetski: { o: 'o jet ski', nome: 'Jet ski', detalhe: 'o mais ligeiro da lagoa', cor: '#d9a800', aluga: 1200, ponto: 'cais' },
+  lancha: { o: 'a lancha', nome: 'Lancha', detalhe: 'motor forte e banco macio', cor: '#c0202a', aluga: 1500, ponto: 'cais' },
+  'jetski-praia': { o: 'o jet ski', nome: 'Jet ski', detalhe: 'para furar onda', cor: '#c8262b', aluga: 1400, ponto: 'praia' },
+  'lancha-praia': { o: 'a lancha', nome: 'Lancha', detalhe: 'dá para ver a cidade toda lá de fora', cor: '#1f4fa8', aluga: 1800, ponto: 'praia' },
 };
 const HORAS = 3;
-const BARQUEIRO = 'Seu Zequinha';
-/** O barqueiro fica no cais das 6h às 22h. */
+const BARQUEIRO = { cais: 'Seu Zequinha', praia: 'Dona Iracema' };
+/** Quem aluga fica lá das 6h às 22h. */
 const ABRE = 6;
 const FECHA = 22;
 
 /**
- * Os barcos do Cais da Lagoa: aluga por três horas ou compra. Quem está na água ou na ilha quando o
+ * Os barcos do Cais da Lagoa e da Praia do Sol, só de aluguel, por três horas (quem comprou um no tempo
+ * em que se vendia continua dono). Quem está na água ou na ilha quando o
  * tempo acaba continua, pagando por hora; ninguém fica preso na ilha.
  */
 export class AluguelDeBarcos {
@@ -110,23 +117,33 @@ export class AluguelDeBarcos {
       v.tranca = () => this.preso(v);
     }
     const cais = data.lagoa?.pieres.find((p) => p.id === 'cais');
-    if (!cais) return;
-    const [nx, nz] = [-cais.dz, cais.dx];
-    const lado = -(cais.larg / 2 + 1.15);
-    const pe = new THREE.Vector3(cais.x - cais.dx * 1.5 + nx * lado, 0, cais.z - cais.dz * 1.5 + nz * lado);
-    pe.y = data.heightAt(pe.x, pe.z) + 0.04;
+    if (cais) {
+      const [nx, nz] = [-cais.dz, cais.dx];
+      const lado = -(cais.larg / 2 + 1.15);
+      this.atende('cais', cais.x - cais.dx * 1.5 + nx * lado, cais.z - cais.dz * 1.5 + nz * lado, Math.atan2(-cais.dx, -cais.dz), data);
+    }
+    const p = emPier(7, -7);
+    const q = emPier(7.4, -8.4);
+    ctx.b.plane(1.05, 0.8, [q.x, data.heightAt(q.x, q.z) + 1.42, q.z], plaqueTexture(['ALUGUEL DE BARCOS', '3 horas:', 'Jet ski  R$ 14,00', 'Lancha  R$ 18,00'], '#f4e7c3', '#1c3f6e'), undefined, Math.atan2(-PIER.dx, -PIER.dz));
+    this.atende('praia', p.x, p.z, Math.atan2(-PIER.dx, -PIER.dz), data);
+  }
+
+  private atende(ponto: Preco['ponto'], x: number, z: number, yaw: number, data: CityData): void {
+    const { ctx } = this;
+    const nome = BARQUEIRO[ponto];
+    const pe = new THREE.Vector3(x, data.heightAt(x, z) + 0.04, z);
     const loja = { get open() { return ctx.clock.hour >= ABRE && ctx.clock.hour < FECHA; } };
     const look = () => {
-      const l = freguesLook({ nome: BARQUEIRO, jeito: 'senhor' });
+      const l = freguesLook({ nome, jeito: ponto === 'cais' ? 'senhor' : 'senhora' });
       l.outfit = { ...l.outfit, shirt: '#e8dcc0', stripe: '#2467b8', estampa: 'listras', shorts: '#2f4f86', cap: '#e9d9a6' };
       return l;
     };
-    const ele = new Pessoa(ctx, loja, { look, pos: pe, yaw: Math.atan2(-cais.dx, -cais.dz), jeito: 'atende' });
+    const quem = new Pessoa(ctx, loja, { look, pos: pe, yaw, jeito: 'atende' });
     ctx.ix.add({
-      name: BARQUEIRO,
+      name: nome,
       pos: pe.clone().setY(pe.y + 1.3),
       radius: 2.1,
-      actions: () => (!ele.aqui || ocupado() ? [] : [{ label: 'Alugar um barco', run: () => this.mostra('aluga') }, { label: 'Comprar um barco', run: () => this.mostra('compra') }]),
+      actions: () => (!quem.aqui || ocupado() ? [] : [{ label: 'Alugar um barco', run: () => this.mostra(ponto) }]),
     });
   }
 
@@ -146,27 +163,24 @@ export class AluguelDeBarcos {
     // ficou longe do cais (jogo salvo antigo, ou o tempo acabou): volta de graça
     if (this.longeDeCasa(v) > 40) return [{ label: `Levar ${p.o} de volta`, run: () => this.comeca(v.id, 1) }];
     const h = this.ctx.clock.hour;
-    if (h < ABRE || h >= FECHA) return [{ label: 'Alugar', run: () => this.ctx.hud.toast(`O barqueiro só chega às ${ABRE}h.`) }];
-    return [
-      { label: `Alugar por ${HORAS}h (${brl(p.aluga)})`, run: () => this.aluga(v.id) },
-      { label: `Comprar (${brl(p.compra)})`, run: () => this.mostra('compra') },
-    ];
+    if (h < ABRE || h >= FECHA) return [{ label: 'Alugar', run: () => this.ctx.hud.toast(`${BARQUEIRO[p.ponto]} só chega às ${ABRE}h.`) }];
+    return [{ label: `Alugar por ${HORAS}h (${brl(p.aluga)})`, run: () => this.aluga(v.id) }];
   }
 
-  private mostra(jeito: 'aluga' | 'compra'): void {
+  private mostra(ponto: Preco['ponto']): void {
     const { ctx } = this;
     ctx.escolha.open(
-      jeito === 'aluga' ? 'BARCOS DE ALUGUEL' : 'BARCOS À VENDA',
-      jeito === 'aluga' ? `${BARQUEIRO}: "São ${HORAS} horas de água. A ilha fica ali em frente, uns dois minutinhos."` : `${BARQUEIRO}: "${sorteia(['Vendo todos! Tô querendo descansar.', 'Comprou, é teu pra sempre. Fica guardado aqui no cais.'])}"`,
-      Object.entries(BARCOS_DE_ALUGUEL).map(([id, p]) => {
+      'BARCOS DE ALUGUEL',
+      `${BARQUEIRO[ponto]}: "São ${HORAS} horas de água. ${ponto === 'cais' ? 'A ilha fica ali em frente, uns dois minutinhos.' : 'O barco está ali na beira. Cuidado com as ondas!'}"`,
+      Object.entries(BARCOS_DE_ALUGUEL).filter(([, p]) => p.ponto === ponto).map(([id, p]) => {
         const meu = this.meus.has(id);
         const comigo = this.aluguel?.id === id;
         return {
           nome: p.nome,
-          detalhe: meu ? 'Já é teu!' : comigo && jeito === 'aluga' ? `Está contigo até as ${horaDe(this.aluguel!.ate)}` : `${p.detalhe} · ${brl(jeito === 'aluga' ? p.aluga : p.compra)}`,
+          detalhe: meu ? 'Já é teu!' : comigo ? `Está contigo até as ${horaDe(this.aluguel!.ate)}` : `${p.detalhe} · ${brl(p.aluga)}`,
           cor: p.cor,
-          botao: meu ? 'Teu' : comigo && jeito === 'aluga' ? 'Alugado' : jeito === 'aluga' ? 'Alugar' : 'Comprar',
-          faz: () => (meu || (comigo && jeito === 'aluga') ? undefined : jeito === 'aluga' ? this.aluga(id) : this.compra(id)),
+          botao: meu ? 'Teu' : comigo ? 'Alugado' : 'Alugar',
+          faz: () => (meu || comigo ? undefined : this.aluga(id)),
         };
       }),
     );
@@ -181,19 +195,10 @@ export class AluguelDeBarcos {
     const { ctx } = this;
     const p = BARCOS_DE_ALUGUEL[id];
     if (this.garage.driving) return;
-    if (!ctx.wallet.pay(p.aluga)) return ctx.hud.toast(`${BARQUEIRO}: "Tá faltando dinheiro, meu filho. ${p.nome} é ${brl(p.aluga)}."`);
+    if (!ctx.wallet.pay(p.aluga)) return ctx.hud.toast(`${BARQUEIRO[p.ponto]}: "Tá faltando dinheiro, meu filho. ${p.nome} é ${brl(p.aluga)}."`);
     if (this.aluguel) this.devolve(this.aluguel.id);
     this.comeca(id, HORAS);
-    ctx.hud.toast(`${BARQUEIRO}: "Pode levar ${p.o}! É teu até as ${horaDe(this.aluguel!.ate)}. Tá amarrado na ponta do cais."`, 6);
-  }
-
-  private compra(id: string): void {
-    const { ctx } = this;
-    const p = BARCOS_DE_ALUGUEL[id];
-    if (!ctx.wallet.pay(p.compra)) return ctx.hud.toast(`${BARQUEIRO}: "${p.nome} é ${brl(p.compra)}. Junta mais um pouco e volta aqui!"`);
-    this.meus.add(id);
-    if (this.aluguel?.id === id) this.aluguel = null;
-    ctx.hud.toast(`${BARQUEIRO}: "Negócio fechado! ${p.nome} é teu. Cuida bem dele, visse?"`, 6);
+    ctx.hud.toast(`${BARQUEIRO[p.ponto]}: "Pode levar ${p.o}! É teu até as ${horaDe(this.aluguel!.ate)}. ${p.ponto === 'cais' ? 'Tá amarrado na ponta do cais.' : 'Tá na beira da água, do lado do píer.'}"`, 6);
   }
 
   private devolve(id: string): void {
@@ -221,7 +226,7 @@ export class AluguelDeBarcos {
       const hora = Math.round(p.aluga / HORAS / 5) * 5;
       a.ate = ctx.clock.minutes + 60;
       this.avisou = true;
-      ctx.hud.toast(ctx.wallet.pay(hora) ? `Passou da hora: mais uma hora d${p.o}, ${brl(hora)}.` : `Passou da hora, mas ${BARQUEIRO} deixa tu voltar sem pagar.`, 5);
+      ctx.hud.toast(ctx.wallet.pay(hora) ? `Passou da hora: mais uma hora d${p.o}, ${brl(hora)}.` : `Passou da hora, mas ${BARQUEIRO[p.ponto]} deixa tu voltar sem pagar.`, 5);
       return;
     }
     this.aluguel = null;

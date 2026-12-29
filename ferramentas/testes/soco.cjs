@@ -136,6 +136,7 @@ const { chromium } = require('playwright');
   // ---------------------------------------------------------------- ajeitar a tela
   await p.tap('.tbtn-menu');
   await E(() => anda(2));
+  await p.tap('.ov-ajustes');
   await p.tap('.ov-ajeita');
   await foto('ajeitar-1');
   const onde = (s) => p.locator(s).boundingBox();

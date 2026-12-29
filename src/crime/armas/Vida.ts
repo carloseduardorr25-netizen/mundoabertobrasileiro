@@ -34,7 +34,7 @@ export class Vida {
   }
   /** Perde vida; `lado` = de que lado da tela veio (rad, 0 = da frente). Devolve se acabou. */
   leva(n: number, lado: number | null = null): boolean {
-    if (this.caiu) return false;
+    if (this.caiu || this.ctx.needs?.imortal) return false;
     this.agora = Math.max(0, this.agora - n);
     this.semApanhar = 0;
     this.dor = Math.min(1, this.dor + 0.35 + n / 50);

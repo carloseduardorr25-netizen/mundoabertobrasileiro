@@ -88,13 +88,11 @@ body.parado .hud, body.parado .touch-ui, body.parado .minimap { visibility: hidd
 .ov-confirma p { flex-basis: 100%; margin: 12px 0 4px; font-size: 19px; }
 .overlay-box .ov-confirma .ov-sim { background: #a32a1c; }
 .overlay-box .ov-nota { margin: 10px 0 0; font-size: 15px; opacity: .7; }
-.ov-teclas { margin: 16px 0 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.25); display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px;
-  text-align: left; font-size: 16px; line-height: 1.2; }
+.ov-teclas { margin: 6px 0 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; text-align: left; font-size: 16px; line-height: 1.25; }
 .ov-teclas div { display: flex; gap: 8px; align-items: baseline; }
 .ov-teclas dt { flex: none; min-width: 62px; padding: 1px 7px; border-radius: 5px; background: rgba(255,255,255,.16);
   text-align: center; }
 .ov-teclas dd { margin: 0; }
-.ov-teclas + .ov-opcoes { padding-top: 14px; border-top: 1px solid rgba(255,255,255,.25); }
 
 /* ajeitar a tela */
 .ajusta { position: fixed; inset: 0; z-index: 75; font-family: var(--letra); color: #fff; background: rgba(8,12,14,.35); touch-action: none; -webkit-user-select: none; user-select: none; }
@@ -1321,3 +1319,67 @@ body.no-visual :is(.hud, .minimap, .touch-ui, .comandas, .missao, .mira-arma, .m
   .bm-tools { display: grid; grid-template-columns: 50px 50px; gap: 7px; }
   .bm-tools button { height: 46px; }
 }
+
+/* ---------- caderninho ---------- */
+.caderno .panel-box { width: min(640px, 100%); height: min(560px, 100%); border-color: #24407a; }
+.caderno .panel-head { background: #24407a; }
+.cad-abas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px 8px 0; background: #dfe6f3; }
+.caderno .cad-abas button { min-height: 42px; padding: 4px; border: 0; border-radius: 8px 8px 0 0; background: #b9c7e2; color: #1c2f57; font-size: 15px; }
+.caderno .cad-abas button[aria-pressed=true] { background: #fffdf2; }
+.cad-folha { flex: 1; overflow-y: auto; padding: 4px 12px 12px 34px; background: linear-gradient(90deg, transparent 25px, #e39a9a 25px, #e39a9a 27px, transparent 27px) , #fffdf2; }
+.cad-recado { margin: 6px 0 2px; font-size: 14px; font-style: italic; color: #5b5a4a; }
+.cad-folha ul { list-style: none; margin: 0; padding: 0; }
+.cad-folha li { position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #bcd0ea; }
+.cad-folha li > div { flex: 1; min-width: 0; }
+.cad-folha li b { display: block; font-size: 16px; color: #1c2f57; line-height: 1.2; }
+.cad-folha li span { display: block; font-size: 14px; line-height: 1.3; color: #4a463a; }
+.cad-folha li > i { position: absolute; left: -27px; top: 11px; width: 13px; height: 13px; border: 2px solid #24407a; border-radius: 3px; background: #fff; }
+.cad-folha li.feito > i { background: #2b8a3e; border-color: #2b8a3e; }
+.cad-folha li.feito > i::after { content: ''; position: absolute; left: 3px; top: -1px; width: 4px; height: 8px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(42deg); }
+.cad-folha li.feito b { text-decoration: line-through; opacity: .65; }
+.cad-folha li.trancado > div { opacity: .5; }
+.cad-folha li.grave b { color: #b3261e; }
+.caderno .cad-folha button { flex: none; background: #24407a; border-color: #24407a; }
+@media (max-height: 500px) {
+  .caderno .cad-abas button { min-height: 34px; font-size: 13px; }
+  .cad-folha li { padding: 5px 0; }
+  .cad-folha li b { font-size: 15px; }
+  .cad-folha li span { font-size: 13px; }
+}
+
+/* ---------- telas de começo e de pausa ---------- */
+.pg { display: none; }
+.overlay-box[data-pagina=inicio] .pg-inicio, .overlay-box[data-pagina=como] .pg-como, .overlay-box[data-pagina=ajustes] .pg-ajustes, .overlay-box[data-pagina=creditos] .pg-creditos { display: block; }
+.overlay-box[data-pagina=inicio] .ov-voltar { display: none; }
+.overlay-box:not([data-pagina=inicio]) h1 { display: none; }
+.overlay-box h2 { margin: 0 0 8px; font-size: 26px; color: #ffd21f; line-height: 1.1; }
+.overlay-box .ov-voltar { position: sticky; bottom: 0; width: min(260px, 100%); margin-top: 10px; background: #ffd21f; color: #1d1a0c; }
+.ov-idade { display: flex; align-items: center; justify-content: center; gap: 10px; text-align: left; font-size: 15px; line-height: 1.2; }
+.ov-idade b { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 6px; background: #111; box-shadow: inset 0 0 0 2px #fff; font-size: 20px; }
+.pg-creditos p { max-width: 560px; margin: 8px auto; font-size: 17px; }
+.aj-lista { display: grid; gap: 8px; margin: 4px 0 12px; }
+.aj-linha { display: grid; grid-template-columns: 190px minmax(0, 1fr) 44px; align-items: center; gap: 12px; text-align: left; font-size: 18px; }
+.aj-linha .aj-opcoes { grid-column: 2 / 4; display: flex; gap: 6px; }
+.aj-linha .aj-opcoes button { flex: 1; min-height: 40px; padding: 4px 8px; font-size: 16px; }
+.aj-linha .aj-opcoes button[aria-pressed=true] { background: #ffd21f; color: #1d1a0c; }
+.aj-linha input { width: 100%; height: 34px; margin: 0; accent-color: #ffd21f; }
+.aj-linha output { text-align: right; font-weight: 700; }
+@media (max-height: 500px) {
+  .overlay-box h2 { font-size: 21px; margin-bottom: 4px; }
+  .ov-teclas { font-size: 14px; gap: 3px 14px; }
+  .aj-lista { gap: 4px; margin-bottom: 8px; }
+  .aj-linha { font-size: 16px; }
+  .aj-linha input { height: 30px; }
+  .aj-linha .aj-opcoes button, .overlay-box .ov-voltar { min-height: 36px; font-size: 15px; padding: 3px 8px; }
+  .overlay-box .ov-voltar { margin-top: 5px; }
+  .pg-creditos p { font-size: 15px; margin: 4px auto; }
+  .ov-idade { font-size: 13px; }
+  .ov-idade b { width: 28px; height: 28px; font-size: 16px; }
+}
+@media (max-width: 520px) { .aj-linha { grid-template-columns: 1fr 44px; } .aj-linha > span { grid-column: 1 / 3; } .aj-linha .aj-opcoes { grid-column: 1 / 3; } .ov-teclas { grid-template-columns: 1fr; } }
+
+/* tamanho do texto (ajustes) */
+.overlay-box, .panel-box, .cv-caixa p, .cv-caixa b, .cv-opcoes button, .hud-toast, .missao, .licao, .placar > *, .hud-work { zoom: var(--letras, 1); }
+body.em-conversa .touch-ui { visibility: hidden; }
+.panel-msg, .panel-status, .panel-head, .panel-foot { flex: none; }
+.caderno .panel-close { background: none; border: 0; }

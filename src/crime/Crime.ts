@@ -29,6 +29,8 @@ import { CenaDaPrisao, type MundoDaPrisao } from './Prisao';
 import { Roubo, alvoDe } from './Roubo';
 
 const DELEGACIA = 34;
+/** Veículo roubado e largado some a esta distância (m). */
+const LONGE_DO_ROUBADO = 160;
 
 export interface MundoDoCrime extends MundoDaPrisao {
   garage: Garage;
@@ -354,6 +356,17 @@ export class Crime {
     };
   }
 
+  /** Largou o roubado e foi embora: alguém leva (só o comprado e o ganhado ficam onde você deixa). */
+  private largado(eu: { x: number; z: number }): void {
+    if (this.m.interiores.dentro) return;
+    for (const v of this.roubados.keys()) {
+      if (v.driven || this.bonde.usa(v) || Math.hypot(v.position.x - eu.x, v.position.z - eu.z) < LONGE_DO_ROUBADO) continue;
+      this.some(v);
+      this.ctx.hud.toast('O veículo roubado que você largou já não está mais lá.', 4);
+      return;
+    }
+  }
+
   /** Um veículo roubado deixa de existir. (Antes, quem ainda conta com ele o larga: depois disto não dá nem para saber onde ele estava.) */
   some(v: Vehicle): void {
     this.bonde.semCarro(v);
@@ -580,6 +593,7 @@ export class Crime {
     if (this.preso) return this.naCela(dt);
 
     const eu = this.eu();
+    this.largado(eu);
     for (const d of [...this.denuncias]) {
       d.em -= dt;
       if ((d.avisa -= dt) <= 0 && !this.nivel) {

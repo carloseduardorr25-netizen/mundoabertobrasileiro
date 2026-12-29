@@ -39,6 +39,8 @@ export class ThirdPersonCamera {
   private puxada = 0;
   /** Quanto a vista gira com o dedo ou o mouse (menos com a luneta). */
   sens = 1;
+  /** Velocidade escolhida nos ajustes. */
+  giro = 1;
   private ombro = OMBRO;
   /** A câmera em relação ao alvo: ela anda grudada nele, e só o giro e a distância são suavizados. */
   private current = new THREE.Vector3();
@@ -95,7 +97,7 @@ export class ThirdPersonCamera {
 
   update(dt: number, input: Input, target: THREE.Vector3): void {
     const { dx, dy, wheel } = input.consumeMouse();
-    const sens = 0.0024 * this.sens;
+    const sens = 0.0024 * this.sens * this.giro;
     this.yaw -= dx * sens;
     this.pitch -= dy * sens;
     // Z/C também giram (útil sem mouse)

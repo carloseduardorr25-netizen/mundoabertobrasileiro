@@ -1,6 +1,7 @@
 import type { GameClock } from '../../core/GameClock';
 import { nextOpening } from '../../economy/Schedule';
 import type { MapServico } from '../../ui/BigMap';
+import { LOJAS } from '../lojas/dados';
 import { atende, type Servico } from './dados';
 
 const COMIDA = '#d9702e';
@@ -16,12 +17,13 @@ const COR: Record<string, string> = {
   lanhouse: LAZER, locadora: LAZER, shows: LAZER, campo: LAZER, quadra: LAZER, praca: LAZER, mirante: LAZER, pedalinho: LAZER, salao: LAZER, hotel: LAZER,
   terminal: PUBLICO, delegacia: PUBLICO, bombeiros: PUBLICO, escola: PUBLICO, igreja: PUBLICO, evangelica: PUBLICO, loterica: PUBLICO, cemiterio: PUBLICO,
   posto: OFICIO, borracharia: OFICIO, oficina: OFICIO, pintura: OFICIO, deposito: OFICIO, fabrica: OFICIO, casa_farinha: OFICIO,
+  bicicletas: COMPRAS, motos: COMPRAS, carros: COMPRAS,
 };
 
 /** Os serviços para o botão SERVIÇOS do mapa grande (os que já funcionam). */
 export function noMapaGrande(lista: Servico[], clock: GameClock): MapServico[] {
   return lista
-    .filter((s) => COR[s.tipo] && (s.portas.length || !s.dados || s.tipo === 'posto' || s.tipo === 'pintura' || s.tipo === 'feira'))
+    .filter((s) => COR[s.tipo] && (s.portas.length || !s.dados || s.tipo === 'posto' || s.tipo === 'pintura' || LOJAS.some((l) => l.id === s.id) || s.tipo === 'feira'))
     .map((s) => ({
       x: s.portas[0]?.x ?? s.x,
       z: s.portas[0]?.z ?? s.z,

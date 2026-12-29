@@ -2,6 +2,7 @@ import { inteiro, lista, type Dados } from '../core/Salvo';
 
 /** Dinheiro no bolso no primeiro dia (centavos). */
 const COMECO = 3750;
+const INFINITO = 99_999_999;
 
 /**
  * Dinheiro, fiado e o que o jogador carrega. Valores em centavos para não
@@ -17,11 +18,24 @@ export class Wallet {
   /** Itens: id -> quantidade. */
   items = new Map<string, number>();
   private listeners: (() => void)[] = [];
+  /** Modo desenvolvedor: a carteira nunca esvazia. Guarda o dinheiro de verdade para devolver. */
+  private deVerdade: number | null = null;
+
+  get infinito(): boolean {
+    return this.deVerdade !== null;
+  }
+  poeInfinito(sim: boolean): void {
+    if (sim === this.infinito) return;
+    if (sim) [this.deVerdade, this.cents] = [this.cents, INFINITO];
+    else [this.cents, this.deVerdade] = [this.deVerdade!, null];
+    this.changed();
+  }
 
   onChange(fn: () => void): void {
     this.listeners.push(fn);
   }
   private changed(): void {
+    if (this.infinito) this.cents = INFINITO;
     for (const fn of this.listeners) fn();
   }
 
@@ -86,13 +100,14 @@ export class Wallet {
 
   guarda(): Dados {
     return {
-      dinheiro: this.cents,
+      dinheiro: this.deVerdade ?? this.cents,
       fiado: [...this.debts].filter(([, v]) => v > 0).map(([lugar, v]) => [lugar, v, this.debtSince.get(lugar) ?? 0]),
       sacola: [...this.items].filter(([, n]) => n > 0),
     };
   }
 
   volta(d: Dados): void {
+    this.deVerdade = null;
     this.cents = inteiro(d.dinheiro, COMECO, 0, 1e10);
     this.debts.clear();
     this.debtSince.clear();
@@ -114,5 +129,5 @@ export class Wallet {
 export function brl(cents: number): string {
   const neg = cents < 0;
   const v = Math.abs(cents);
-  return `${neg ? '-' : ''}R$ ${Math.floor(v / 100)},${String(v % 100).padStart(2, '0')}`;
+  return `${neg ? '-' : ''}R$ ${String(Math.floor(v / 100)).replace(/\B(?=(\d{3})+$)/g, '.')},${String(v % 100).padStart(2, '0')}`;
 }
