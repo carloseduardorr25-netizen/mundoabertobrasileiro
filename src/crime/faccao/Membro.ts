@@ -85,10 +85,12 @@ export class Membro {
   /** O mais perto que já chegou do destino, há quanto tempo não melhora (s), e o desvio que está tentando. */
   private melhor = Infinity;
   private parado = 0;
+  /** Quando procurar de novo um lugar para reaparecer. */
+  private procura = 0;
   private desvio = { t: 0, rumo: 0, n: 0 };
   private recomeca(): void {
     this.melhor = Infinity;
-    this.parado = this.desvio.t = this.desvio.n = 0;
+    this.parado = this.procura = this.desvio.t = this.desvio.n = 0;
   }
   /**
    * Quem anda e não chega mais perto de `p` se solta: primeiro sai de lado; se não adianta, aparece num lugar livre perto
@@ -110,11 +112,14 @@ export class Membro {
       desvio.n++;
     }
     if (this.parado < 10) return false;
+    // (procura lugar de segundo em segundo; o tempo preso continua contando)
+    if (this.parado < this.procura) return false;
+    this.procura = this.parado + 1;
     const vista = insiste && this.parado > 14;
     if (!vista && !c.m.transito.escondido(q.x, q.z)) return false;
-    const l = pontoLivre(c, p, de, ate, vista);
-    // (sem lugar nenhum: olha de novo daqui a pouco)
-    if (!l) return ((this.parado -= 1), false);
+    // (à vista e sem lugar nenhum em volta: aparece no próprio destino, para a missão não parar)
+    const l = pontoLivre(c, p, de, ate, vista) ?? (insiste && this.parado > 20 ? p : null);
+    if (!l) return false;
     q.a.poe(l.x, l.z, Math.atan2(p.x - l.x, p.z - l.z));
     q.y = c.m.city.data.pisoEm(l.x, l.z);
     this.recomeca();
