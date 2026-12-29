@@ -155,7 +155,7 @@ async function veiculos(browser) {
     ['de bicicleta', (g) => g.bike.enter(), (a, d) => d.jogador.veiculo === 'bicicleta'],
     ['de lancha no meio da lagoa', (g, V) => { const v = g.pega('lancha'); g.city.prime(830, 580); v.place(new V(830, -9.39, 580), 1); v.enter(); }, (a, d) => d.jogador.veiculo === 'lancha' && Math.abs(d.jogador.x - 830) < 3],
     ['jogo antigo, no ar com o helicóptero que saiu: volta a pé, no chão', (g) => g.player.flyTo(560, 300, 45), (a, d) => d.jogador.veiculo === null && d.jogador.y < 30, (d) => Object.assign(d.jogador, { voando: false, veiculo: 'helicoptero' })],
-    ['voando', (g) => g.player.flyTo(120, -90, 45), (a, d) => d.jogador.voando === true && d.jogador.y > 30],
+    ['voando, sem o modo desenvolvedor: volta para casa', (g) => g.player.flyTo(120, -90, 45), (a, d) => a.jogador.voando === true && d.jogador.voando === false && d.jogador.y < 5],
     ['trabalhando na padaria', (g, V) => { g.job.hired = true; g.job.firstDay = 0; g.player.teleport(new V(g.padaria.store.x0 + 2, 1.4, -14)); g.job.start(g.clock); }, (a, d) => d.emprego.trabalhando === true],
     ['deitado na cama', (g) => g.ix.list.find((i) => /cama/i.test(i.name)).actions()[0].run(), () => true],
   ];

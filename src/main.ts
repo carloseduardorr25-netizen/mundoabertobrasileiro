@@ -668,7 +668,7 @@ async function start(): Promise<void> {
     {
       guarda: () => {
         const drv = garage.driving;
-        const p = onibus.calcada() ?? escolar.calcada() ?? servicos.calcada() ?? (drv ? drv.position : player.flying || (player.grounded && !player.anchor) ? player.position : safeFoot);
+        const p = onibus.calcada() ?? escolar.calcada() ?? servicos.calcada() ?? (drv && !drv.avulso ? drv.position : drv && (drv.kind === 'car' || drv.kind === 'moto' || drv.kind === 'bike') ? drv.position.clone().setY(drv.position.y + FOOT_OFFSET) : drv ? safeFoot : player.flying || (player.grounded && !player.anchor) ? player.position : safeFoot);
         return { x: p.x, y: p.y, z: p.z, olha: drv ? drv.heading : player.facing, camera: [cam.yaw, cam.pitch], voando: player.flying, veiculo: drv && !drv.avulso ? drv.id : null };
       },
       volta: (d) => {
