@@ -23,7 +23,7 @@ const { chromium } = require('playwright');
     const { look } = player;
     const out = [];
     const palma = (i) => (i ? look.elbowL : look.elbowR).localToWorld(new V(0, -0.315, 0));
-    const carros = g.garage.list.filter((v) => v.feito.ficha.abre);
+    const carros = ['fusca', 'magrela18', 'magrelaMotor', 'cinquentinha', 'popinha', 'titania125', 'titania150', 'trovao', 'motoGas', 'motoAgua', 'unico', 'golaco', 'kombosa', 'opalino', 'santino', 'viatura', 'ambulancia', 'ht100', 'bombeiros', 'ht1600', 'carreta', 'circular', 'escolar'].map(g.pega).filter((v) => v.feito.ficha.abre);
     for (const v of carros.filter((_, i) => i % partes === parte - 1)) {
       const passa = (s, cada) => {
         for (let i = 0; i < s * 60; i++) {

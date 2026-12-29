@@ -1,3 +1,4 @@
+import type { NomeFeito } from '../../vehicles/oficina';
 import type { Outfit } from '../../player/CharacterModel';
 import type { Icone } from '../../ui/icones';
 import type { Figura, Grade, Volume } from './Carga';
@@ -95,7 +96,7 @@ export const nivelDe = (l: Linha, xp: number): number => LINHAS[l].niveis.reduce
 export interface Firma {
   s: number;
   linha: Linha;
-  veiculo: string;
+  veiculo: NomeFeito;
   /** Artigo e nome do veículo na conversa. */
   chama: string;
   despacha: string;

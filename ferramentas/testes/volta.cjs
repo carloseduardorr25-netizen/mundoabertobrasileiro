@@ -20,14 +20,14 @@ const { chromium } = require('playwright');
     const g = window.__game;
     g.city.prime(0, 50, 120);
     // (os barcos e o helicóptero têm o teste deles: agua-ar.cjs)
-    return g.garage.list.filter((v) => v.kind !== 'barco' && v.kind !== 'heli').map((v) => v.id);
+    return ['bicicleta', 'fusca', 'magrela18', 'magrelaMotor', 'cinquentinha', 'popinha', 'titania125', 'titania150', 'trovao', 'motoGas', 'motoAgua', 'unico', 'golaco', 'kombosa', 'opalino', 'santino', 'viatura', 'ambulancia', 'ht100', 'bombeiros', 'ht1600', 'carreta', 'circular', 'escolar'];
   });
   let ruim = 0;
   for (const id of (pedidos ?? ids).filter((_, i) => i % partes === parte - 1)) {
     const r = await p.evaluate((id) => {
       const g = window.__game;
       const V = g.player.position.constructor;
-      const v = g.garage.list.find((q) => q.id === id);
+      const v = g.pega(id);
       const mao = { x: 0, y: 0, freio: false };
       const input = { move: () => ({ x: mao.x, y: mao.y }), isDown: (k) => k === 'Space' && mao.freio, wasPressed: () => false };
       const passa = (seg, x = 0, y = 0, freio = false) => {

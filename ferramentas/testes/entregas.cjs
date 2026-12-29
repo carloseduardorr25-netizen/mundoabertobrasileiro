@@ -223,7 +223,7 @@ const ESTAS = process.argv[3] ? LINHAS.filter((l) => process.argv[3].split(',').
         }, [linha, nivel]);
         const antes = await page.evaluate(() => window.__game.wallet.cents);
         const casa = await page.evaluate(([l]) => {
-          const v = window.__game.garage.list.find((q) => q.id === { pizza: 'popinha', gas: 'motoGas', agua: 'motoAgua', frete: 'ht100' }[l]);
+          const v = window.__game.pega({ pizza: 'popinha', gas: 'motoGas', agua: 'motoAgua', frete: 'ht100' }[l]);
           return [v.position.x, v.position.z, v.litros];
         }, [linha]);
         const c = await comeca(linha, id, hora);
@@ -278,7 +278,7 @@ const ESTAS = process.argv[3] ? LINHAS.filter((l) => process.argv[3].split(',').
           return { a, media, estrelas, texto: texto.slice(0, 60), total: g.wallet.cents, xp: E.carreiras[t.f.linha].xp, turno: !!E.turno };
         });
         const voltou = await page.evaluate(([l]) => {
-          const v = window.__game.garage.list.find((q) => q.id === { pizza: 'popinha', gas: 'motoGas', agua: 'motoAgua', frete: 'ht100' }[l]);
+          const v = window.__game.pega({ pizza: 'popinha', gas: 'motoGas', agua: 'motoAgua', frete: 'ht100' }[l]);
           return [v.position.x, v.position.z, v.litros];
         }, [linha]);
         confere(`${linha} nível ${nivel}: turno inteiro`, fim.a.startsWith('Encerrar') && !fim.turno && fim.total > antes && fim.estrelas >= 2, `${q.saidas} saídas de até ${q.max}, ${q.entregas} entregas, nota ${fim.media.toFixed(1)}, ${fim.estrelas} estrelas, R$ ${((fim.total - antes) / 100).toFixed(2)}, ${fim.xp} pontos`);

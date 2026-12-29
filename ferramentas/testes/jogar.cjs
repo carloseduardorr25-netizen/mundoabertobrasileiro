@@ -492,7 +492,7 @@ async function rua(browser) {
   confere('sobe os degraus da calçada alta', r.chegou && r.pe[1] > 0.3, r.pe.join(' '));
   // o carro não pode subir na calçada alta (45 cm)
   const carro = await page.evaluate(async () => {
-    const g = __game, c = g.car;
+    const g = __game, c = g.pega('fusca');
     g.player.teleport(new g.player.root.position.constructor(3, 1.2, 40));
     g.city.solidify(0, 40);
     c.enter();

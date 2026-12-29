@@ -145,7 +145,7 @@ const OUT = SAIDA + '/voo-';
   await page.waitForTimeout(300);
   console.log('fechou com Esc', !(await E(() => window.__game.bigMap.isOpen)));
   // dentro do carro: V recusa
-  await E(() => { const g = window.__game; const p = g.car.body.translation(); g.player.teleport({ x: p.x + 1.6, y: p.y + 1.2, z: p.z }); });
+  await E(() => { const g = window.__game; const p = g.pega('fusca').body.translation(); g.player.teleport({ x: p.x + 1.6, y: p.y + 1.2, z: p.z }); });
   await page.waitForTimeout(1000);
   }
   console.log('erros', errors);

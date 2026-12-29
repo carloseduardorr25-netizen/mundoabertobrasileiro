@@ -13,7 +13,7 @@ const { chromium } = require('playwright');
   const [parte, partes] = (process.argv[3] || '1/1').split('/').map(Number);
   const res = await page.evaluate(([filtro, parte, partes]) => {
     const g = window.__game;
-    const car = g.car;
+    const car = g.pega('fusca');
     const d = g.cityData;
     const out = [];
     const vias = d.vias.filter((v) => !v.pedestre && v.s[v.s.length - 1] > 120 && (!filtro || v.tipo === filtro || v.id === filtro)).filter((_, i) => i % partes === parte - 1);

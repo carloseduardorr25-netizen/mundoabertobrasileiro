@@ -1,3 +1,4 @@
+import type { NomeFeito } from '../../vehicles/oficina';
 import * as THREE from 'three';
 import type { Input } from '../../core/Input';
 import { inteiro, num, type Dados } from '../../core/Salvo';
@@ -205,6 +206,7 @@ export class EmpregoEntregas {
   }
   volta(d: Dados): void {
     this.larga();
+    this.devolve();
     for (const l of TODAS) {
       const q = (d[l] ?? {}) as Dados;
       const c = this.carreiras[l];
@@ -313,7 +315,8 @@ export class EmpregoEntregas {
   comeca(f: Firma, s: Servico, aula: boolean, treino = false): void {
     if (this.turno) return;
     const { ctx, m } = this;
-    const v = m.garage.list.find((q) => q.id === f.veiculo);
+    if (this.casa && this.casa.id !== f.veiculo) this.devolve();
+    const v = m.garage.list.find((q) => q.id === f.veiculo) ?? this.traz(f.veiculo);
     const porta = s.portas[0];
     if (!v || !porta) return;
     const def = LINHAS[f.linha];
@@ -357,6 +360,15 @@ export class EmpregoEntregas {
     ctx.audio.oneShot('click', ctx.player.position);
     if (aula) this.ensina();
     else this.diz(this.novidade(f.linha) || sorteia(['Os pedidos já tão saindo. Fala comigo aqui na calçada!', 'Hoje tem serviço! Vem pegar a primeira leva.', 'Bora que o povo tá esperando!']), 6);
+  }
+
+  /** O veículo da firma só fica na rua durante o turno. */
+  private traz(id: NomeFeito): Vehicle | null {
+    const v = this.m.garage.daFirma?.(id);
+    if (!v) return null;
+    v.avulso = true;
+    v.tranca = () => (this.turno?.v === v ? null : [{ label: 'É da firma', run: () => this.ctx.hud.toast('O turno acabou: este veículo é da firma.') }]);
+    return this.m.garage.add(v);
   }
 
   /** Conta uma vez só o que muda ao subir de cargo. */
@@ -1067,8 +1079,7 @@ export class EmpregoEntregas {
     this.devolver = false;
     const v = c && this.m.garage.list.find((q) => q.id === c.id);
     if (!c || !v) return;
-    v.place(new THREE.Vector3(c.x, c.y, c.z), c.rumo);
-    [v.litros, v.dano, v.risco] = [c.litros, c.dano, c.risco];
+    this.m.garage.tira(v);
   }
 
   // ------------------------------------------------------------------ mouse solto nas telas

@@ -33,7 +33,7 @@ const [, , id = 'bombeiros', ini = '0'] = process.argv;
         for (let k = 0; k < 60; k++) g.traffic.update(1 / 30);
       }
       W.step();
-      const v = g.garage.list.find((q) => q.id === id);
+      const v = g.pega(id);
       const nada = { move: () => ({ x: 0, y: 0 }), isDown: () => false, wasPressed: () => false };
       const l = { x: 0, z: 0, hx: 0, hz: 0 };
       const R = { passos: 0, presos: [] };

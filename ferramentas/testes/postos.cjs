@@ -25,7 +25,7 @@ const [parte, partes] = (process.argv[3] || '1/1').split('/').map(Number);
     const g = window.__game;
     window.T = {
       posto: (id) => g.postos.postos.find((u) => u.p.id === id),
-      v: (id) => g.garage.list.find((q) => q.id === id),
+      v: (id) => g.pega(id),
       /** Anda `s` segundos do jogo com um botão apertado (ou nenhum). */
       anda(s, anda = [0, 0]) {
         const input = { ...g.input, move: () => ({ x: anda[0], y: anda[1] }), isDown: () => false, justPressed: () => false, apertou: () => false };
@@ -127,7 +127,7 @@ const [parte, partes] = (process.argv[3] || '1/1').split('/').map(Number);
 
   if (so === 'veiculos') {
     // cada veículo com tanque passa pela cena inteira, com o bico na boca do tanque dele
-    const ids = (await roda(() => __game.garage.list.filter((v) => v.tanque).map((v) => v.id))).filter((_, i) => i % partes === parte - 1);
+    const ids = ['fusca', 'magrelaMotor', 'cinquentinha', 'popinha', 'titania125', 'titania150', 'trovao', 'motoGas', 'motoAgua', 'unico', 'golaco', 'kombosa', 'opalino', 'santino', 'viatura', 'ambulancia', 'ht100', 'bombeiros', 'ht1600', 'carreta', 'circular', 'escolar', 'lancha', 'jetski', 'helicoptero'].filter((_, i) => i % partes === parte - 1);
     for (const id of ids) {
       const r = await roda((id) => {
         const g = __game;

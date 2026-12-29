@@ -86,6 +86,8 @@ export class Vehicle {
   speed = 0;
   /** Tem dono (barco de aluguel): o que dá para fazer com ele enquanto não é do jogador; null se já pode usar. */
   tranca: (() => Action[] | null) | null = null;
+  /** Trazido pelo modo desenvolvedor ou por um teste: não vai para o jogo salvo. */
+  avulso = false;
   protected vel = new THREE.Vector3();
   protected vy = 0;
   protected steer = 0;
@@ -977,7 +979,7 @@ export class Vehicle {
           this.bumpCool = 0.6;
           // (os grandes aguentam mais; a moto, menos)
           if (this.driven) this.estraga(Math.min(0.22, Math.max(0, impact - 4) * (sp.eixos ? 0.009 : 0.015)), Math.min(0.4, (impact - 3) * 0.028));
-          if (this.driven && impact > 7) this.ctx.hud.toast(this.kind === 'car' ? this.id === 'fusca' ? 'Pancada! Cuidado com o carro do Joca.' : this.modelo.fala ? 'Pancada! Esse é grande, vá devagar.' : 'Pancada! Cuidado com o carro.' : this.kind === 'moto' ? 'Eita! Quase cai da moto.' : 'Eita! Quase caiu da bicicleta.', 2);
+          if (this.driven && impact > 7) this.ctx.hud.toast(this.kind === 'car' ? this.modelo.fala ? 'Pancada! Esse é grande, vá devagar.' : 'Pancada! Cuidado com o carro.' : this.kind === 'moto' ? 'Eita! Quase cai da moto.' : 'Eita! Quase caiu da bicicleta.', 2);
         }
         this.speed *= Math.max(0, ratio);
         this.vel.multiplyScalar(Math.max(0, ratio));
@@ -1310,12 +1312,12 @@ export class Vehicle {
 
 // ------------------------------------------------------------------ garagem
 
-/** Quanto há em cada tanque num jogo novo: uns mais cheios, outros menos. O do Joca vem quase vazio. */
+/** Quanto há em cada tanque num jogo novo: uns mais cheios, outros menos. */
 function deFabrica(v: Vehicle): number {
   if (!v.tanque) return 0;
   let h = 7;
   for (const c of v.id) h = (h * 31 + c.charCodeAt(0)) % 9973;
-  return v.tanque.litros * (v.id === 'fusca' ? 0.3 : 0.4 + (h % 40) / 100);
+  return v.tanque.litros * (0.4 + (h % 40) / 100);
 }
 
 /** Todos os veículos do jogador. */
@@ -1329,6 +1331,12 @@ export class Garage {
     if (v.driven) this.driving = null;
     this.list.splice(i, 1);
     v.fim();
+  }
+  /** Faz o veículo de uma firma, para o turno (quem chama põe na garagem e tira no fim). */
+  daFirma: ((modelo: NomeFeito) => Vehicle) | null = null;
+  /** Os que vão para o jogo salvo. */
+  private get salvos(): Vehicle[] {
+    return this.list.filter((v) => !v.avulso);
   }
   /** O que o posto (ou a falta de gasolina) deixa fazer com um veículo agora. */
   extra: ((v: Vehicle) => Action | null) | null = null;
@@ -1357,7 +1365,7 @@ export class Garage {
   /** Onde cada veículo está parado (x, y, z e rumo; na carreta, também quanto o reboque está dobrado). */
   guarda(): Dados {
     return Object.fromEntries(
-      this.list.map((v) => {
+      this.salvos.map((v) => {
         const p = v.position;
         return [v.id, [p.x, p.y, p.z, v.heading, ...v.maisUm()]];
       }),
@@ -1366,7 +1374,7 @@ export class Garage {
 
   /** Litros de cada tanque (parte à parte: vale mesmo quando o lugar salvo não serve mais). */
   readonly tanques = {
-    guarda: (): Dados => Object.fromEntries(this.list.filter((v) => v.tanque).map((v) => [v.id, Math.round(v.litros * 1000) / 1000])),
+    guarda: (): Dados => Object.fromEntries(this.salvos.filter((v) => v.tanque).map((v) => [v.id, Math.round(v.litros * 1000) / 1000])),
     volta: (d: Dados): void => {
       for (const v of this.list) if (v.tanque) v.litros = num(d[v.id], deFabrica(v), 0, v.tanque.litros);
     },
@@ -1374,7 +1382,7 @@ export class Garage {
 
   /** Motor e lataria de cada um. */
   readonly desgaste = {
-    guarda: (): Dados => Object.fromEntries(this.list.filter((v) => v.dano || v.risco).map((v) => [v.id, [v.dano, v.risco].map((q) => Math.round(q * 1e4) / 1e4)])),
+    guarda: (): Dados => Object.fromEntries(this.salvos.filter((v) => v.dano || v.risco).map((v) => [v.id, [v.dano, v.risco].map((q) => Math.round(q * 1e4) / 1e4)])),
     volta: (d: Dados): void => {
       for (const v of this.list) {
         const [a, b] = lista(d[v.id]);
@@ -1386,7 +1394,7 @@ export class Garage {
   };
   /** Quem já foi pintado. */
   readonly cores = {
-    guarda: (): Dados => Object.fromEntries(this.list.filter((v) => v.cor !== v.corDeFabrica).map((v) => [v.id, v.cor])),
+    guarda: (): Dados => Object.fromEntries(this.salvos.filter((v) => v.cor !== v.corDeFabrica).map((v) => [v.id, v.cor])),
     volta: (d: Dados): void => {
       for (const v of this.list) {
         const cor = d[v.id];

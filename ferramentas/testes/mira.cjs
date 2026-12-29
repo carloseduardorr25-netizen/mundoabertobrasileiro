@@ -99,7 +99,7 @@ const { chromium } = require('playwright');
     confere('ligada pelo botão (Q): ponto livre', (await est()).ponto === 'livre', await est());
     // carro: o ponto na porta escolhe entrar; no porta-malas da frente, abrir
     const vai = (lado, frente, y, alvo) => E(async ([lado, frente, y, alvo]) => {
-      const g = window.__game, v = g.car, p = v.position, l = v.left(), f = v.forward();
+      const g = window.__game, v = g.pega('fusca'), p = v.position, l = v.left(), f = v.forward();
       g.player.teleport({ x: p.x + l.x * lado + f.x * frente, y: p.y + 1.1, z: p.z + l.z * lado + f.z * frente });
       await window.__quadro(); await window.__quadro();
       await window.__mira({ x: p.x + l.x * alvo[0] + f.x * alvo[1], y: p.y + y, z: p.z + l.z * alvo[0] + f.z * alvo[1] }, 10);
@@ -112,28 +112,28 @@ const { chromium } = require('playwright');
     confere('mirando na frente do carro', lata[1] === 'Abrir o porta-malas', lata);
     confere('sem nome na tela', !(await est()).aviso && (cel ? (await E(() => document.querySelector('.tbtn-a1').textContent.trim())) === '' : true));
     await usa();
-    confere(cel ? 'um toque abriu o porta-malas' : 'um clique abriu o porta-malas', await page.waitForFunction(() => { const c = window.__game.car; return c.tampas.capo.alvo && !c.cena; }, null, { timeout: 30000 }).then(() => true, () => false));
+    confere(cel ? 'um toque abriu o porta-malas' : 'um clique abriu o porta-malas', await page.waitForFunction(() => { const c = window.__game.pega('fusca'); return c.tampas.capo.alvo && !c.cena; }, null, { timeout: 30000 }).then(() => true, () => false));
     // arrastar o dedo (ou o mouse) só gira a câmera
-    const antes = await E(() => [window.__game.cam.yaw, window.__game.car.tampas.capo.alvo]);
+    const antes = await E(() => [window.__game.cam.yaw, window.__game.pega('fusca').tampas.capo.alvo]);
     if (cel) {
       const cdp = await ctx.newCDPSession(page), t = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: 150, id: 1 }] });
       await t('touchStart', 560); for (let x = 566; x < 590; x += 6) await t('touchMove', x); await t('touchEnd');
       await page.waitForTimeout(500);
-      const depois = await E(() => [window.__game.cam.yaw, window.__game.car.tampas.capo.alvo]);
+      const depois = await E(() => [window.__game.cam.yaw, window.__game.pega('fusca').tampas.capo.alvo]);
       confere('arrastar só gira a câmera', depois[1] === antes[1] && Math.abs(depois[0] - antes[0]) > 0.01, [antes, depois]);
     }
     // entra no carro mirando na porta: o ponto some, e o toque na tela não faz sair
     const volta = await vai(1.7, 0.2, 0.9, [0.7, 0.1]);
     if (volta[1] !== 'Entrar no carro') confere('de volta na porta', false, volta);
     await usa();
-    confere('usar na porta: entrou', await page.waitForFunction(() => { const g = window.__game; return g.garage.driving === g.car && !g.car.cena; }, null, { timeout: 30000 }).then(() => true, () => false));
+    confere('usar na porta: entrou', await page.waitForFunction(() => { const g = window.__game; return g.garage.driving === g.pega('fusca') && !g.pega('fusca').cena; }, null, { timeout: 30000 }).then(() => true, () => false));
     await page.waitForTimeout(400);
     confere('dirigindo: sem ponto', (await est()).ponto === 'nao');
     await usa();
     await page.waitForTimeout(600);
-    confere('dirigindo: tocar na tela não faz nada', await E(() => { const g = window.__game; return g.garage.driving === g.car && !g.car.cena; }));
+    confere('dirigindo: tocar na tela não faz nada', await E(() => { const g = window.__game; return g.garage.driving === g.pega('fusca') && !g.pega('fusca').cena; }));
     // parado, olhando para os lados: o corpo e a cabeça acompanham o ponto
-    await E(() => { const g = window.__game; g.car.leave(); g.player.teleport({ x: 0.5, y: 1.2, z: 12 }); });
+    await E(() => { const g = window.__game; g.pega('fusca').leave(); g.player.teleport({ x: 0.5, y: 1.2, z: 12 }); });
     for (const yaw of [0, 1.6, 3.1, -1.5]) {
       await E((y) => { const g = window.__game; g.cam.yaw = y; g.cam.pitch = -0.2; }, yaw);
       // (a máquina de teste é lenta: espera virar em vez de contar segundos)

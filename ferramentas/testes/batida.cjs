@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
   await page.goto(process.env.URL_JOGO || 'http://localhost:4173/');
   await page.waitForFunction(() => window.__game, null, { timeout: 60000 });
   const res = await page.evaluate((id) => {
-    const g = window.__game, car = g.car, d = g.cityData;
+    const g = window.__game, car = g.pega('fusca'), d = g.cityData;
     const v = d.vias.find((v) => v.id === id);
     const n = v.x.length, L = v.s[n - 1];
     const lane = Math.min(v.pista / 4, 2.2);

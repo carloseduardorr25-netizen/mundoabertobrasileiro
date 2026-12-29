@@ -55,6 +55,7 @@ export class PontoDeTaxi {
   constructor(private e: EmpregoOficios) {
     const { ctx, m } = e;
     const v = m.garage.list.find((q) => q.id === 'santino');
+    if (v) v.tranca = () => (this.dia ? null : [{ label: 'É o táxi da cooperativa', run: () => ctx.hud.toast('Só dirige quem está no turno. Fale com Seu Nonato, aqui no ponto.') }]);
     this.vaga = { pos: v ? v.position.clone() : new THREE.Vector3(), rumo: v?.heading ?? 0 };
     const { data } = m.city;
     // na calçada, do lado do carro que não é a rua

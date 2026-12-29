@@ -180,7 +180,7 @@ const PARTES = {
   async fuga() {
     const r = {};
     if (parte !== 'pe') {
-    const v = g.garage.list.find((q) => q.id === 'unico');
+    const v = g.pega('unico');
     vai(579, -60);
     await anda(2);
     const rot = C.m.rotas;

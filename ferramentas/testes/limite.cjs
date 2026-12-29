@@ -55,7 +55,7 @@ const LUGARES = [
     };
   }, [hora, dia]);
   const emVolta = process.env.ABERTO ? await page.evaluate(() => {
-    const v = window.__game.car;
+    const v = window.__game.pega('fusca');
     for (const t of Object.values(v.tampas)) t.abre = t.alvo = 1;
     const p = v.position, l = v.left(), f = v.forward();
     return [['frente do carro aberto', 0, 3.2], ['atrás do carro aberto', 0, -3.2], ['lado do carro aberto', 2.2, 0]].map(([n, x, z]) => [n, p.x + l.x * x + f.x * z, p.z + l.z * x + f.z * z]);

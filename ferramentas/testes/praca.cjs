@@ -48,7 +48,7 @@ const SAIDA = process.env.SAIDA || require('os').tmpdir(); // onde ficam os prin
   const l2 = await E(() => window.__game.player.landing);
   console.log('pousando', l1, 'depois do Espaço', l2);
   // dentro do carro: V recusa
-  await E(() => { const g = window.__game; g.player.endFlight(); const p = g.car.body.translation(); g.player.teleport({ x: p.x + 1.7, y: p.y + 1.2, z: p.z }); });
+  await E(() => { const g = window.__game; g.player.endFlight(); const p = g.pega('fusca').body.translation(); g.player.teleport({ x: p.x + 1.7, y: p.y + 1.2, z: p.z }); });
   await page.waitForTimeout(1200);
   await page.keyboard.press('KeyE');
   await page.waitForTimeout(900);

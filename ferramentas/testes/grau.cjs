@@ -30,7 +30,7 @@ const { chromium, devices } = require('playwright');
     const r = await p.evaluate((id) => {
       const g = window.__game;
       const V = g.player.position.constructor;
-      const v = g.garage.list.find((q) => q.id === id);
+      const v = g.pega(id);
       window.requestAnimationFrame = (f) => ((window.__volta = f), 0);
       const { via, s } = (() => { let m = null; for (const w of g.cityData.vias) { const L = w.s[w.s.length - 1]; if (!w.pedestre && w.tipo === 'avenida' && (!m || L > m.s)) m = { via: w, s: L }; } return m ?? { via: g.cityData.vias.find((w) => !w.pedestre && w.s[w.s.length - 1] > 300), s: 300 }; })();
       const q = { x: 0, z: 0, dx: 0, dz: 0 };
@@ -76,7 +76,7 @@ const { chromium, devices } = require('playwright');
   const outros = await p.evaluate(() => window.__game.garage.list.filter((v) => v.empina).map((v) => v.id));
   diz('só os dois', outros.join() === 'bicicleta,titania150', outros.join());
   if (celular) {
-    await p.evaluate(() => { const g = window.__game; const v = g.garage.list.find((q) => q.id === 'titania150'); v.enter(); for (let i = 0; i < 3; i++) window.__volta(performance.now() + i * 16); });
+    await p.evaluate(() => { const g = window.__game; const v = g.pega('titania150'); v.enter(); for (let i = 0; i < 3; i++) window.__volta(performance.now() + i * 16); });
     diz('botão Grau na tela', await p.isVisible('.tbtn-grau'));
     if (pasta) await p.screenshot({ path: `${pasta}/tela.jpg`, type: 'jpeg', timeout: 90000 }).catch((e) => console.log(String(e).slice(0, 100)));
   }

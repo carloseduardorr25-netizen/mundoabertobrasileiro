@@ -57,7 +57,7 @@ const [, , parte = 'aula', oficio = 'frentista', xp = '0', id = '0'] = process.a
         for (let i = 0; i < seg / dt; i++) { g.clock.update(dt); O.update(dt, T.camera); g.input.endFrame(); }
         T.tempoReal += seg;
       },
-      carro() { return g.garage.list.find((v) => v.id === 'santino'); },
+      carro() { return g.pega('santino'); },
       itens: () => (T.p ? T.p.cena.itens : g.ix.list),
       vai(q) {
         const de = g.player.feet();

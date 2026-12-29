@@ -74,7 +74,7 @@ const { chromium } = require('playwright');
     const r = await p.evaluate(async (id) => {
       const g = window.__game;
       const { V, passa } = T;
-      const v = g.garage.list.find((q) => q.id === id);
+      const v = g.pega(id);
       const casa = [v.position, v.heading];
       const fora = [];
       const dados = {};

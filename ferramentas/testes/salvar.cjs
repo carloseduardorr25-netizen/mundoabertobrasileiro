@@ -151,17 +151,15 @@ async function veiculos(browser) {
   const ctx = await celular(browser);
   // onde o jogador está, e como a página salva e volta
   const casos = [
-    ['dirigindo o Fusca longe de casa', (g, V) => { g.city.prime(300, 160); g.car.place(new V(...g.pontoDaRua(300, 160)), 1.1); g.car.enter(); }, (a, d) => d.jogador.veiculo === 'fusca'],
+    ['com um carro do modo desenvolvedor: volta a pé', (g, V) => { g.city.prime(300, 160); g.pega('fusca').place(new V(...g.pontoDaRua(300, 160)), 1.1); g.pega('fusca').enter(); }, (a, d) => d.jogador.veiculo === null && !d.veiculos.fusca],
     ['de bicicleta', (g) => g.bike.enter(), (a, d) => d.jogador.veiculo === 'bicicleta'],
-    ['na Moto do Gás', (g) => { const v = g.garage.list.find((q) => q.id === 'motoGas'); g.city.prime(v.position.x, v.position.z); v.enter(); }, (a, d) => d.jogador.veiculo === 'motoGas'],
-    ['na Kombosa', (g) => { const v = g.garage.list.find((q) => q.id === 'kombosa'); g.city.prime(v.position.x, v.position.z); v.enter(); }, (a, d) => d.jogador.veiculo === 'kombosa'],
-    ['de lancha no meio da lagoa', (g, V) => { const v = g.garage.list.find((q) => q.id === 'lancha'); g.city.prime(830, 580); v.place(new V(830, -9.39, 580), 1); v.enter(); }, (a, d) => d.jogador.veiculo === 'lancha' && Math.abs(d.jogador.x - 830) < 3],
-    ['no helicóptero, no ar', (g, V) => { const v = g.garage.list.find((q) => q.id === 'helicoptero'); g.city.prime(560, 300); v.place(new V(560, 45, 300), 1, 1); v.enter(); }, (a, d) => d.jogador.veiculo === 'helicoptero' && d.jogador.y > 30],
+    ['de lancha no meio da lagoa', (g, V) => { const v = g.pega('lancha'); g.city.prime(830, 580); v.place(new V(830, -9.39, 580), 1); v.enter(); }, (a, d) => d.jogador.veiculo === 'lancha' && Math.abs(d.jogador.x - 830) < 3],
+    ['jogo antigo, no ar com o helicóptero que saiu: volta a pé, no chão', (g) => g.player.flyTo(560, 300, 45), (a, d) => d.jogador.veiculo === null && d.jogador.y < 30, (d) => Object.assign(d.jogador, { voando: false, veiculo: 'helicoptero' })],
     ['voando', (g) => g.player.flyTo(120, -90, 45), (a, d) => d.jogador.voando === true && d.jogador.y > 30],
     ['trabalhando na padaria', (g, V) => { g.job.hired = true; g.job.firstDay = 0; g.player.teleport(new V(g.padaria.store.x0 + 2, 1.4, -14)); g.job.start(g.clock); }, (a, d) => d.emprego.trabalhando === true],
     ['deitado na cama', (g) => g.ix.list.find((i) => /cama/i.test(i.name)).actions()[0].run(), () => true],
   ];
-  for (const [nome, monta, ok] of casos.filter((_, i) => i % metades === metade - 1)) {
+  for (const [nome, monta, ok, muda] of casos.filter((_, i) => i % metades === metade - 1)) {
     let page = await abre(ctx);
     await page.evaluate((fonte) => {
       const g = window.__game;
@@ -178,6 +176,13 @@ async function veiculos(browser) {
       window.dispatchEvent(new Event('pagehide'));
       return { partes: JSON.parse(localStorage.getItem('bairro-real:jogo')).partes, fps: g.job.onDuty };
     });
+    if (muda)
+      await page.evaluate((fonte) => {
+        const tudo = JSON.parse(localStorage.getItem('bairro-real:jogo'));
+        new Function('d', `(${fonte})(d)`)(tudo.partes);
+        window.__game.cofre.guarda = () => {};
+        localStorage.setItem('bairro-real:jogo', JSON.stringify(tudo));
+      }, muda.toString());
     await page.close();
     page = await abre(ctx);
     await page.waitForTimeout(1500);
@@ -201,7 +206,7 @@ async function novo(browser) {
   const zero = await partes(page);
   await page.tap('.ov-ir');
   await vive(page);
-  await page.evaluate(() => window.__game.car.enter());
+  await page.evaluate(() => window.__game.pega('fusca').enter());
   await page.waitForTimeout(300);
   await page.tap('.tbtn-menu');
   await page.waitForTimeout(400);

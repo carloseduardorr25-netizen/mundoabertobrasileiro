@@ -16,7 +16,8 @@ const { chromium } = require('playwright');
   const res = await page.evaluate((parte) => {
     const g = window.__game;
     const V = g.player.position.constructor;
-    const { car, moto, bike, player } = g;
+    const { bike, player } = g;
+    const [car, moto] = [g.pega('fusca'), g.pega('cinquentinha')];
     const look = player.look;
     const out = [];
     const confere = (nome, ok, extra = '') => out.push(`${ok ? 'OK  ' : 'FALHA'} ${nome} ${extra}`);

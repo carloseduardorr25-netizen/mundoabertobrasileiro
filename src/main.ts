@@ -55,7 +55,7 @@ import { fabrica, nivelaFeitos, type NomeFeito } from './vehicles/oficina';
 import { reflexoDoCeu } from './vehicles/oficina/pintura';
 import { Colisoes } from './world/Colisoes';
 import { Dev } from './ui/Dev';
-import { criaDeTeste, tiraDeTeste } from './vehicles/teste';
+import { COR_DE_FABRICA, criaDeTeste, pegaParaTeste, tiraDeTeste } from './vehicles/teste';
 import { groundHeight, terrainAt, setCity } from './world/Terrain';
 import { CityData } from './world/city/CityData';
 import { City } from './world/city/City';
@@ -101,20 +101,6 @@ const NO_MAPA: Record<PlaceId, { cor: string; sigla: string }> = {
   locadora: { cor: '#5a4bb0', sigla: 'V' },
 };
 
-/** Veículos novos e a cor de cada um, na ordem da fila. */
-const FILA: [NomeFeito, string][] = [
-  ['magrela18', '#1c7f4b'], ['magrelaMotor', '#8e1b1f'], ['popinha', '#1f4fa8'], ['titania125', '#b3131b'],
-  ['titania150', '#a9afb5'], ['trovao', '#16171a'], ['motoGas', '#e8eaec'], ['motoAgua', '#4aa3d6'],
-];
-/** Carros à espera do dono, estacionados na outra beira do campinho. */
-const CARROS: [NomeFeito, string][] = [
-  ['unico', '#8a1a22'], ['golaco', '#1f5fa8'], ['kombosa', '#b5532c'], ['opalino', '#1f4a34'], ['santino', '#f2b705'], ['viatura', '#f1f0ea'],
-];
-/** Os grandes, lado a lado no pátio de terra da avenida de baixo, com a frente alinhada e a carreta bem no portão. */
-const GRANDES: [NomeFeito, string, number][] = [
-  ['ambulancia', '#f1f0ea', 2.6], ['ht100', '#1d4f91', 2.65], ['bombeiros', '#b3131a', 4.2], ['ht1600', '#b5371f', 4.3],
-  ['carreta', '#6a2bc2', 4.3], ['circular', '#1f5fae', 5.6], ['escolar', '#f0b40e', 3.7],
-];
 /** Os da água, amarrados no cais da lagoa: cor, lugar (x, z) e rumo. */
 const BARCOS: [NomeFeito, string, number, number, number][] = [
   ['pedalinho', '#2467b8', 740.7, 509.3, 0], ['barquinho', '#1f6db0', 744.6, 512.27, Math.PI / 2],
@@ -308,19 +294,12 @@ async function start(): Promise<void> {
       });
     }
   });
-  // veículos: sua bicicleta na calçada e o Fusquete do primo Joca na rua
+  // o primeiro veículo é a bicicleta, na calçada de casa; o resto se consegue jogando
   const garage = new Garage();
-  const bike = garage.add(novoVeiculo(ctx, { id: 'bicicleta', modelo: 'bicicleta', name: 'Sua Magrela', color: '#1f5fbf', pos: new THREE.Vector3(-5.0, 0.45, 19.0), heading: 0 }));
-  const car = garage.add(novoVeiculo(ctx, { id: 'fusca', modelo: 'fusca', name: 'Fusquete do primo Joca', color: '#c8262b', pos: new THREE.Vector3(2.4, 0, 31), heading: Math.PI }));
-  const moto = garage.add(novoVeiculo(ctx, { id: 'cinquentinha', modelo: 'cinquentinha', name: 'Cinquentinha Jangada 50', color: '#7a1414', pos: new THREE.Vector3(-2.6, 0, 24.5), heading: Math.PI }));
-  // os veículos novos esperam em fila na beira do campinho, de frente para a travessa
-  for (const [i, [modelo, color]] of FILA.entries()) garage.add(novoVeiculo(ctx, { id: modelo, modelo, name: MODELOS[modelo].nome, color, pos: new THREE.Vector3(-56.1, cityData.heightAt(-56.1, 37.5 + i * 1.75), 37.5 + i * 1.75), heading: Math.PI / 2 }));
-  // e os carros ficam enfileirados do outro lado, entre a calçada e a linha do campo
-  for (const [i, [modelo, color]] of CARROS.entries()) garage.add(novoVeiculo(ctx, { id: modelo, modelo, name: MODELOS[modelo].nome, color, pos: new THREE.Vector3(-82.9, cityData.heightAt(-82.9, 37 + i * 6.7), 37 + i * 6.7), heading: Math.PI }));
-  for (const [i, [modelo, color, frente]] of GRANDES.entries()) {
-    const [x, z] = [-99.8 + i * 6.2, 126 + frente];
-    garage.add(novoVeiculo(ctx, { id: modelo, modelo, name: MODELOS[modelo].nome, color, pos: new THREE.Vector3(x, cityData.heightAt(x, z), z), heading: Math.PI }));
-  }
+  const bike = garage.add(novoVeiculo(ctx, { id: 'bicicleta', modelo: 'bicicleta', name: 'Sua Magrela', color: COR_DE_FABRICA.bicicleta, pos: new THREE.Vector3(-5.0, 0.45, 19.0), heading: 0 }));
+  // o táxi da cooperativa, parado no ponto (só anda no turno), e os das firmas, que vêm na hora do serviço
+  garage.add(novoVeiculo(ctx, { id: 'santino', modelo: 'santino', name: MODELOS.santino.nome, color: COR_DE_FABRICA.santino, pos: new THREE.Vector3(-82.9, cityData.heightAt(-82.9, 63.8), 63.8), heading: Math.PI }));
+  garage.daFirma = (modelo) => novoVeiculo(ctx, { id: modelo, modelo, name: MODELOS[modelo].nome, color: COR_DE_FABRICA[modelo], pos: new THREE.Vector3(-82.9, cityData.heightAt(-82.9, 50), 50), heading: Math.PI });
   for (const it of heliponto.itens) {
     ix.add({
       name: it.titulo,
@@ -345,8 +324,6 @@ async function start(): Promise<void> {
     });
   }
   for (const [modelo, color, x, z, heading] of BARCOS) garage.add(novoVeiculo(ctx, { id: modelo, modelo, name: MODELOS[modelo].nome, color, pos: new THREE.Vector3(x, cityData.waterLevelAt(x, z) ?? 0, z), heading }));
-  // e o helicóptero, em cima do hospital
-  garage.add(novoVeiculo(ctx, { id: 'helicoptero', modelo: 'helicoptero', name: MODELOS.helicoptero.nome, color: '#b3201e', pos: heliponto.vaga, heading: heliponto.rumo }));
   const traffic = new Transito(ctx, garage, city, { celular: touch, camera });
   const onibus = new Onibus(ctx, traffic, city, escolha, (nome, pos, yaw, extra) => seat(ctx, nome, pos, yaw, extra));
   onibus.onChegou = (olha) => {
@@ -692,7 +669,7 @@ async function start(): Promise<void> {
       guarda: () => {
         const drv = garage.driving;
         const p = onibus.calcada() ?? escolar.calcada() ?? servicos.calcada() ?? (drv ? drv.position : player.flying || (player.grounded && !player.anchor) ? player.position : safeFoot);
-        return { x: p.x, y: p.y, z: p.z, olha: drv ? drv.heading : player.facing, camera: [cam.yaw, cam.pitch], voando: player.flying, veiculo: drv?.id ?? null };
+        return { x: p.x, y: p.y, z: p.z, olha: drv ? drv.heading : player.facing, camera: [cam.yaw, cam.pitch], voando: player.flying, veiculo: drv && !drv.avulso ? drv.id : null };
       },
       volta: (d) => {
         interiores.larga();
@@ -703,8 +680,10 @@ async function start(): Promise<void> {
         const salvoEm = new THREE.Vector3(num(d.x, NaN), num(d.y, NaN), num(d.z, NaN));
         // (voo só no modo desenvolvedor: sem ele, quem salvou no ar volta para casa)
         const noAr = d.voando === true && dev!.ligado;
-        const valido = (d.voando !== true || noAr) && Number.isFinite(salvoEm.x + salvoEm.y + salvoEm.z) && !cityData.outside(salvoEm.x, salvoEm.z, 2);
-        const v = valido ? garage.list.find((q) => q.id === d.veiculo) : undefined;
+        // (num veículo que saiu do jogo, ou no táxi sem o turno: volta a pé, para casa)
+        const dele = typeof d.veiculo === 'string' ? garage.list.find((q) => q.id === d.veiculo && q.id !== 'santino') : null;
+        const valido = dele !== undefined && (d.voando !== true || noAr) && Number.isFinite(salvoEm.x + salvoEm.y + salvoEm.z) && !cityData.outside(salvoEm.x, salvoEm.z, 2);
+        const v = valido ? dele : undefined;
         // o chão e as paredes em volta precisam existir para conferir se o lugar está livre
         const chega = (p: THREE.Vector3) => {
           city.prime(p.x, p.z);
@@ -1277,7 +1256,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { crime, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, car, moto, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes };
+  (window as unknown as { __game: unknown }).__game = { crime, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
 }
 
 start().catch((err) => {

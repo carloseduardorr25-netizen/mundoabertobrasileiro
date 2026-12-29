@@ -337,10 +337,10 @@ const NO_MAPA = ['.bm-title', '.bm-hint', '.so-serv', '.bm-close', '.bm-tools bu
   await E(() => { const g = window.__game; g.player.flyTo(150, -30, 49); g.cam.yaw = 3.14; g.cam.pitch = -0.6; g.cam.snap(); });
   await espera(2500);
   await confere('voo', NO_JOGO);
-  await E(() => { const g = window.__game; g.player.flying = false; g.car.enter(); });
+  await E(() => { const g = window.__game; g.player.flying = false; g.pega('fusca').enter(); });
   await espera(2500);
   await confere('carro', NO_JOGO);
-  await E(() => window.__game.car.leave());
+  await E(() => window.__game.pega('fusca').leave());
   await espera(400);
   await vai(30.5, -13);
   await espera(1800);
