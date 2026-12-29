@@ -1,6 +1,6 @@
 // Crime: roubo de veículos, polícia, fuga, prisão, ficha e fama. O jogo anda sem desenhar, para ser rápido.
 // uso: node crime.cjs [celular] <roubo|parados|policia|fuga|prisao|salvo|armas|tiroteio|hospital|missao> ...   (sem nomes: todos)
-// pedaços, para rodar ao mesmo tempo: roubo:1 a roubo:5, parados:lugar, parados:vidro, parados:chave, parados:errar, fuga:carro, fuga:pe, policia:centro, policia:casa, policia:avenida, policia:morro, armas:compra, armas:treino, armas:granada, armas:proibido, tiroteio:policia, tiroteio:arma, missao:vizinho, missao:fuga, missao:falha, missao:assalto, missao:loja, missao:trilho, missao:resiste, missao:alvo, hospital:casa, hospital:centro, hospital:praia, hospital:morro
+// pedaços, para rodar ao mesmo tempo: roubo:1 a roubo:5, parados:lugar, parados:vidro, parados:chave, parados:errar, fuga:carro, fuga:pe, policia:centro, policia:casa, policia:avenida, policia:morro, armas:compra, armas:treino, armas:granada, armas:proibido, tiroteio:policia, tiroteio:arma, missao:vizinho, missao:fuga, missao:falha, missao:assalto, missao:loja, missao:sair, missao:parado, missao:mercadoria, missao:enrosca, missao:carro, missao:trilho, missao:resiste, missao:alvo, hospital:casa, hospital:centro, hospital:praia, hospital:morro
 const { chromium } = require('playwright');
 
 const PARTES = {
@@ -54,6 +54,8 @@ const PARTES = {
         confere(v.driven && !v.cena && !v.portaAberta, 'depois dá para entrar no carro', [v.driven, !!v.cena, v.portaAberta]);
       } else {
         await anda(1.4);
+        // (subir na cabine alta leva 4,6 s, mais o tempo de andar até a porta)
+        await anda(2, () => !v.cena);
         confere(v.driven && !v.cena, `${nome}: assumiu o volante`, [v.driven, !!v.cena]);
         confere(w && w.q.raiz.position.y > p.y - 0.5, 'o motorista ficou em cima da rua');
         const d = w ? w.q.longe(v.position) : 99;
@@ -798,6 +800,149 @@ const PARTES = {
       confere(C.loja.fase === 'foi' && !C.loja.alarme, 'no mesmo dia o caixa está vazio', C.loja.fase);
       I.volta();
       await anda(0.3);
+    }
+    /** Uma gaiola de paredes em volta de alguém. */
+    const gaiola = (x, y, z) => [[1.1, 0, 0.2, 2.4], [-1.1, 0, 0.2, 2.4], [0, 1.1, 2.4, 0.2], [0, -1.1, 2.4, 0.2]].map(([dx, dz, w, d]) => g.physics.addStaticBox([w, 3, d], [x + dx, y + 1, z + dz]));
+    const naLoja = async () => {
+      A.ganha('pistola', 24); A.leu = true;
+      await noChefe(1);
+      const v = await entraNoCarro();
+      const s = C.m.servicos.find((q) => q.id === 104);
+      await leva(s.portas[0].x + 1.5, s.portas[0].z - 6);
+      await ate(() => passo() === 3, 3, 'chegou na loja');
+      v.sai();
+      await ate(() => !g.player.anchor, 4, 'desceu');
+      I.poe(s, s.portas[parte === 'parado' ? 1 : 0]);
+      await ate(() => passo() === 4, 2, 'entrou');
+      await espera(2300);
+      return v;
+    };
+    if (quer('sair')) {
+      const fim = (que) => confere(!B.cena && !g.player.anchor && !document.body.classList.contains('no-jogo') && !document.body.classList.contains('em-conversa') && !g.input.mudo, `${que}: fechou e devolveu o personagem`, [!!B.cena, !!g.player.anchor]);
+      const sair = async (esc) => { await espera(350); if (esc) { tecla('Escape', true); tecla('Escape', false); } else document.querySelector('.conversa:not(.hidden) .cv-sair').click(); await anda(0.3); };
+      vai(-2, 28.4, -1.5);
+      await anda(1.2);
+      const onde = g.player.position.clone(), lente = g.traffic.camera.fov;
+      B.comVizinho(); await anda(0.3);
+      const b = document.querySelector('.conversa:not(.hidden) .cv-sair').getBoundingClientRect();
+      confere(b.width >= 44 && b.height >= 40 && b.right <= innerWidth && b.top >= 0, 'o botão Sair cabe na tela e no dedo', b);
+      await sair();
+      fim('Cadim, primeira fala');
+      confere(g.player.position.distanceTo(onde) < 0.5 && Math.abs(g.traffic.camera.fov - lente) < 0.5 && B.viz.q.raiz.visible, 'no mesmo lugar, com a mesma câmera');
+      confere(!B.ouviu && !g.bigMap.mark, 'sem ouvir nada, nada vale');
+      B.comVizinho(); await anda(0.3);
+      confere(B.cena, 'dá para conversar de novo');
+      await espera(350); document.querySelector('.conversa:not(.hidden) .cv-pular').click(); await anda(4, () => document.querySelector('.conversa:not(.hidden) .cv-opcoes button')); await espera(320);
+      confere(document.querySelectorAll('.conversa:not(.hidden) .cv-opcoes button').length === 3 && getComputedStyle(document.querySelector('.conversa:not(.hidden) .cv-sair')).visibility === 'visible', 'na hora de escolher o Sair continua lá');
+      document.querySelectorAll('.conversa:not(.hidden) .cv-opcoes button')[1].click();
+      await sair(true);
+      fim('Cadim, depois de perguntar (Esc)');
+      confere(B.ouviu && g.bigMap.mark, 'já sabe do morro: marcou no mapa');
+      vai(D.ponto[0] + 1.6, D.ponto[1] + 0.6, -1.9); await anda(1.5);
+      B.comChefe(); await sair();
+      fim('Corisco');
+      confere(!B.entrou && !B.missao, 'sem responder ao Corisco não entra nem começa missão', [B.entrou, !!B.missao]);
+      B.comChefe(); await anda(0.3); await espera(350); for (let k = 0; k < 8 && ![...document.querySelectorAll('.conversa:not(.hidden) .cv-opcoes button')].some((q) => q.textContent.includes('Tô dentro')); k++) { document.querySelector('.conversa:not(.hidden) .cv-pular').click(); await anda(4, () => document.querySelector('.conversa:not(.hidden) .cv-opcoes button')); if (![...document.querySelectorAll('.conversa:not(.hidden) .cv-opcoes button')].some((q) => q.textContent.includes('Tô dentro'))) document.querySelector('.conversa:not(.hidden) .cv-opcoes button')?.click(); await espera(320); }
+      [...document.querySelectorAll('.conversa:not(.hidden) .cv-opcoes button')].find((q) => q.textContent.includes('Tô dentro')).click();
+      await sair(true);
+      confere(B.missao && B.missao.ficha.id === 'fuga', 'quem já aceitou e sai não perde a resposta');
+    }
+    if (quer('parado')) {
+      // entra pela outra porta e não faz nada: a missão anda assim mesmo
+      await naLoja();
+      const t = B.turma[0], onde = t.q.pos;
+      confere(A.saca('pistola') && await ate(() => passo() === 5, 3, 'sacou'), 'arma na mão');
+      g.cam.yaw = 0;
+      let mexeu = 0;
+      await ate(() => { g.cam.yaw = Math.PI; mexeu = Math.max(mexeu, t.q.pos.distanceTo(onde)); return passo() === 6; }, 45, 'de costas para o dono, a sacola enche do mesmo jeito');
+      await ate(() => { mexeu = Math.max(mexeu, t.q.pos.distanceTo(onde)); return passo() === 7; }, 110, 'sem pegar nada, o Piaba pega');
+      confere(mexeu > 2, 'o Piaba anda pela loja', mexeu);
+      r.mexeu = +mexeu.toFixed(1);
+      // hora de fechar no meio do assalto: ninguém põe para fora
+      g.clock.minutes = Math.floor(g.clock.minutes / 1440) * 1440 + 23 * 60; C.relogio = g.clock.minutes;
+      await anda(12);
+      confere(I.dentro && B.missao, 'a loja não fecha no meio do assalto', [!!I.dentro, B.recado]);
+      I.volta();
+      await ate(() => passo() === 8, 2, 'saiu');
+      // o jogo salvo aberto no meio da missão
+      const j = g.salvo.foto();
+      g.salvo.aplica(j);
+      await anda(0.6);
+      confere(!B.missao && !B.turma.length && !document.body.classList.contains('em-missao') && B.feitas === 1, 'recarregar no meio larga a missão sem sobra', [!!B.missao, B.turma.length]);
+      await noChefe(1);
+      confere(B.missao.i === 0, 'e ela pode começar de novo');
+    }
+    if (quer('mercadoria')) {
+      // os lugares da mercadoria: onde quem joga estiver, sempre dá para chegar andando
+      const s = C.m.servicos.find((q) => q.id === 104);
+      for (const pt of s.portas) {
+        I.poe(s, pt); await anda(0.2);
+        const o = I.dentro;
+        for (const [x, z] of [[0, -0.8], [-2.4, -3.8], [0.6, -5.8], [2.4, -2.4]]) {
+          g.player.teleport(o.em(x, 1, z)); await anda(0.1);
+          const l = B.cantos(o, 3);
+          confere(l.length === 3 && l.every((q) => q.z > o.origem.z - 4.5), 'três lugares na frente do balcão', l);
+          for (const q of l) {
+            g.player.teleport(o.em(0, 1, -0.8));
+            await anda(7, () => { const e = g.player.position; g.cam.yaw = Math.atan2(e.x - q.x, e.z - q.z); const d = Math.hypot(q.x - e.x, q.z - e.z); tecla('KeyW', d > 0.5); return d <= 0.5; });
+            tecla('KeyW', false);
+            const e = g.player.position;
+            confere(Math.hypot(q.x - e.x, q.z - e.z) < 0.95, 'chega andando reto da porta', [q.x - o.origem.x, q.z - o.origem.z, e.x - o.origem.x, e.z - o.origem.z]);
+          }
+        }
+        I.volta(); await anda(0.2);
+      }
+    }
+    if (quer('enrosca')) {
+      // o companheiro preso entre quatro paredes entra no carro do mesmo jeito
+      await noChefe(0);
+      const v = B.carro;
+      v.entra();
+      await ate(() => passo() === 1, 9, 'entrou no carro');
+      const q = B.turma[0].q; gaiola(q.x, q.y, q.z);
+      await ate(() => passo() === 2, 40, 'enroscado, entra no carro mesmo assim');
+      await leva(566, -110);
+      await ate(() => passo() === 3, 3, 'chegou');
+      const w = B.turma[1].q; await anda(0.1); gaiola(w.x, w.y, w.z);
+      await ate(() => passo() === 4, 60, 'a turma volta para o carro');
+      // chega à porta, entra ou sai: parado longe do destino por muito tempo, reaparece fora da vista
+      const e = B.nasce('Sagui', 'bonde', B.turma[1].q.modelo.look ?? { skin: '#8a5a3b', outfit: { name: 'x', shirt: '#111111', stripe: '#222222', shorts: '#333333', cap: null, sandal: '#444444' } }, v.position.x + 7, v.position.z, 0);
+      gaiola(e.q.x, e.q.y, e.q.z);
+      const alvo = C.m.rotas.perto(v.position.x + 40, v.position.z);
+      e.vai(alvo, 4.4, 0.6);
+      let t = 0; await anda(40, (k) => { t = k; return e.como === 'posto'; });
+      confere(e.como === 'posto' && e.q.longe(alvo) < 1.5, 'chega aonde ia, mesmo preso', [t, e.q.longe(alvo)]);
+      r.t = Math.round(t);
+    }
+    if (quer('carro')) {
+      // preso dirigindo com a turma dentro, vender, e o carro sumir de outro jeito: nada trava
+      await noChefe(0);
+      let v = await entraNoCarro();
+      C.nivel = 2; C.prende();
+      await anda(1);
+      confere(C.preso && !B.missao && !g.garage.list.includes(v), 'preso com a turma no carro: o jogo continua', [C.preso, !!B.missao]);
+      confere(!B.turma.length, 'a turma foi embora');
+      C.pulaCena(); await anda(1); await espera(300);
+      g.escolha.close(); C.preso = 0; I.volta(); await espera(2300); await anda(0.3);
+      if (document.body.classList.contains('parado')) g.menu.confirma();
+      await noChefe(0);
+      v = await entraNoCarro();
+      g.clock.minutes = Math.floor(g.clock.minutes / 1440) * 1440 + 11 * 60; while (g.clock.weekday === 0) g.clock.minutes += 1440; C.relogio = g.clock.minutes;
+      v.place(v.position.clone().set(-266, g.cityData.heightAt(-266, 273) + 0.05, 273), 0); v.speed = 0;
+      await anda(0.4);
+      const n = g.garage.list.length, d = g.wallet.cents;
+      const a = C.noDesmanche(v); confere(a, 'o Seu Biu olha o carro'); a?.run();
+      await espera(2300); await anda(0.5);
+      confere(g.garage.list.length === n && g.wallet.cents === d && B.missao, 'e não compra o carro da missão', [g.garage.list.length, n, B.recado]);
+      C.some(v);
+      await anda(1);
+      confere(!B.missao && !g.player.anchor, 'o carro sumiu: a missão falha e o jogo continua', [passo(), B.recado]);
+      // depois de falhar, o carro é um roubado como os outros: aí vende
+      await espera(2300);
+      const w = R.nasce('golaco', '#17191d', g.player.position.clone().set(-266, g.cityData.heightAt(-266, 273) + 0.1, 273), 0, false);
+      w.enter(); await anda(0.3);
+      C.noDesmanche(w).run(); await espera(2300); await anda(0.5);
+      confere(!g.garage.list.includes(w) && g.wallet.cents > d, 'vende dirigindo e o jogo continua');
     }
     if (quer('loja')) {
       // assalto por conta própria, em vários tipos de loja
