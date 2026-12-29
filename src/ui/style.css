@@ -300,6 +300,7 @@ body.touch .hud-vehicle small, body.touch .veh-sinal { font-size: 14px; }
   border-radius: 50%; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
 body.touch .minimap { left: var(--borda-e); top: 8px; width: 94px; height: 94px; }
 body.touch .hud-top-left { left: calc(var(--borda-e) + 202px); top: 14px; }
+body.touch.dev:not(.driving) .hud-top-left { left: calc(var(--borda-e) + 246px); }
 body.touch .zone { font-size: 17px; }
 body.touch .hud-needs { left: var(--borda-e); top: 112px; gap: 6px; width: 190px; }
 body.touch .need { width: 34px; height: 34px; }
