@@ -93,6 +93,7 @@ import { Minimap } from './ui/Minimap';
 import { BigMap, type MapMark, type MapPoi } from './ui/BigMap';
 import { Ajustes } from './ui/Ajustes';
 import { Caderno } from './ui/Caderno';
+import { Tarefas } from './historia/Tarefas';
 import { Abertura } from './historia/Abertura';
 import { Palco } from './historia/Palco';
 import { mostraVagas, paginas, type MundoDoCaderno } from './historia/anotacoes';
@@ -507,7 +508,7 @@ async function start(): Promise<void> {
   });
 
   crime = new Crime(ctx, {
-    city, garage, transito: traffic, rotas: entregas.rotas, cinema: mundoDaRua.cinema, camera, celular: touch, moradores, servicos: servicos.lista, interiores, cam, input, minimap, bigMap, tela: renderer.domElement,
+    city, garage, transito: traffic, rotas: entregas.rotas, cinema: mundoDaRua.cinema, camera, celular: touch, moradores, servicos: servicos.lista, lojas: places.lojas, interiores, cam, input, minimap, bigMap, tela: renderer.domElement,
     marca: (x, z) => {
       bigMap.mark = { x, z };
       bigMap.onMark?.(bigMap.mark);
@@ -715,8 +716,8 @@ async function start(): Promise<void> {
     marca: marcaNoMapa,
     contas: () => contasDeAgora(),
     veiculos: () => garage.list.filter((v) => v === bike || meus.todos.has(v) || crime!.roubados.has(v)).map((v) => ({ nome: v.name, detalhe: v.driven ? 'Com você agora' : crime!.roubados.has(v) ? `Roubado · ${lugarDe(v.position.x, v.position.z)}` : lugarDe(v.position.x, v.position.z), x: v.position.x, z: v.position.z })),
-    tarefas: () => [],
-    premio: () => '',
+    tarefas: () => tarefas.linhas(marcaNoMapa),
+    premio: (n) => tarefas.premio(n),
     reve: () => {
       if (player.anchor || garage.driving || interiores.dentro || crime!.nivel || trabalhando() || !inHouse(player.feet())) hud.toast('Para rever, fique em pé dentro de casa.', 4);
       else abertura.abre(true);
@@ -783,6 +784,9 @@ async function start(): Promise<void> {
   salvo.parte('medidor', { guarda: () => ({ ligado: medidor.ligado }), volta: (d) => medidor.liga(d.ligado === true) });
   salvo.parte('roubados', crime.carros, { lugar: true });
   salvo.parte('comprados', meus, { importante: true, lugar: true });
+  const tarefas = new Tarefas({ crime: crime!, palco, casa: household, meus, socorro, livre: () => !anyPanel() && !escolhendo() && !ocupado() && !crime!.placar.aberto });
+  salvo.parte('tarefas', tarefas, { importante: true });
+  crime!.loja.demite = () => void (job.hired = cozinha.carreiras.padaria.contratado = false);
   salvo.parte('veiculos', garage, { lugar: true });
   salvo.parte('combustivel', garage.tanques);
   salvo.parte('desgaste', garage.desgaste);
@@ -1280,6 +1284,7 @@ async function start(): Promise<void> {
     tenta('crime', () => crime!.update(anyPanel() ? 0 : dt));
     tenta('história', () => {
       palco.update(anyPanel() ? 0 : dt);
+      tarefas.update(anyPanel() ? 0 : dt);
       abertura.update(dt, !semAbertura && !anyPanel() && !escolhendo() && !ocupado() && !player.anchor && inHouse(player.feet()));
       guia(anyPanel() ? 0 : dt);
     });
@@ -1415,7 +1420,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { ajustes, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
+  (window as unknown as { __game: unknown }).__game = { ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
 }
 
 start().catch((err) => {

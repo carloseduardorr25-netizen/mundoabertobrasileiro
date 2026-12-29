@@ -264,7 +264,6 @@ export class Planta {
 
   pessoa(look: () => Look, x: number, z: number, ry: number, jeito: Jeito, y = 0, quando?: () => boolean): Pessoa {
     const p = new Pessoa(this.ctx, this, { look, pos: this.em(x, y, z), yaw: this.e * ry, jeito, quando });
-    this.pessoas.push(p);
     return p;
   }
 

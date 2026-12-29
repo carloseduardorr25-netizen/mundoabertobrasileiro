@@ -701,7 +701,7 @@ P.update(DT, { move: () => ({ x: 0, y: 1, run: true }), justPressed: () => false
     confere('conversa vira amizade', r.amigos >= 1);
     confere('de tarde, cada um na sua', r.quadra.length >= 6 && r.piscina.length >= 4, `quadra ${r.quadra} · piscina ${r.piscina}`);
     confere('três atividades', r.tarde.every(Boolean), r.tarde.join(', '));
-    confere('dia completo paga o auxílio', r.dias === 1 && r.ganhou === 800, `${r.dias} · ${r.ganhou}`);
+    confere('dia completo paga o auxílio', r.dias === 1 && r.ganhou === 1500, `${r.dias} · ${r.ganhou}`);
     confere('às 16 h todo mundo vai embora', r.ficaram === 0, `${r.ficaram} ficaram`);
     confere('sai com a roupa de casa e o relógio normal', r.roupa !== 'Farda do Liceu' && r.ritmo === 1, r.roupa);
   }

@@ -9,7 +9,7 @@ import type { NomeArma } from '../armas/dados';
 import { NaMao } from '../armas/Gente';
 import { COLADO, pontoLivre, type ChaoDaLoja } from './lugar';
 
-export type Lado = 'bonde' | 'trilho' | 'alvo';
+export type Lado = 'bonde' | 'trilho' | 'alvo' | 'rua';
 /** Quem pode levar tiro de um membro. */
 export type Rival = Corpo & { eu?: boolean };
 
@@ -26,11 +26,15 @@ const gira = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export class Membro {
   readonly q: Alguem;
   arma: NaMao | null = null;
-  como: 'posto' | 'luta' | 'vai' | 'carro' | 'some' | 'corre' = 'posto';
+  como: 'posto' | 'luta' | 'maos' | 'vai' | 'carro' | 'some' | 'corre' = 'posto';
   vida: number;
   caiu = false;
   /** Parou de atirar por um instante: levou um tiro. */
   private tonto = 0;
+  /** Briga de mão: é a vez dele de vir para cima (os outros rodeiam). */
+  vez = false;
+  private golpe = 0;
+  private bate = 0.9;
   private alvo: Rival | null = null;
   private escolhe = 0;
   private atira = 0.8 + Math.random();
@@ -276,16 +280,16 @@ export class Membro {
 
   get corpo(): Corpo {
     const { q } = this;
-    return { x: q.x, y: q.y, z: q.z, alto: 1.76, raio: 0.29, leva: (n, de) => this.leva(n, de, true) };
+    return { x: q.x, y: q.y, z: q.z, alto: 1.76, raio: 0.29, leva: (n, de, _p, mao) => this.leva(n, de, true, mao) };
   }
   /** Quem foi avisado de que caiu (`eu`: foi quem joga). */
   aoCair: ((eu: boolean) => void) | null = null;
   aoLevar: ((eu: boolean) => void) | null = null;
-  leva(n: number, de: THREE.Vector3, eu: boolean): void {
+  leva(n: number, de: THREE.Vector3, eu: boolean, mao = false): void {
     if (this.caiu || this.como === 'carro' || this.como === 'some') return;
     if (eu && this.lado === 'bonde') return void this.aoLevar?.(true);
     this.vida -= n;
-    if (eu) this.c.arsenal.acertos++;
+    if (eu && !mao) this.c.arsenal.acertos++;
     this.aoLevar?.(eu);
     if (this.vida > 0) {
       this.q.a.faz('leva');
@@ -295,7 +299,7 @@ export class Membro {
     this.caiu = true;
     this.arma?.fim();
     this.arma = null;
-    this.c.arsenal.gente.recebe(this.q, 'foge').cai(de);
+    this.c.arsenal.gente.recebe(this.q, 'foge').cai(de, mao);
     this.aoCair?.(eu);
   }
 
@@ -314,6 +318,7 @@ export class Membro {
     const eu = c.ctx.player.feet();
     let alto = 0;
     if (this.como === 'luta') alto = this.briga(dt);
+    else if (this.como === 'maos') this.naMao(dt, eu);
     else if (this.como === 'vai' && this.destino) {
       const d = this.destino;
       q.a.base = 'parado';
@@ -342,6 +347,35 @@ export class Membro {
     this.arma?.update(dt, alto);
   }
   ocupadoEmCena = false;
+
+  /** Briga só de soco com quem joga. */
+  private naMao(dt: number, eu: THREE.Vector3): void {
+    const { q, c } = this;
+    const { player } = c.ctx;
+    const longe = q.longe(eu);
+    const rodeia = this.vez ? 1 : 2.7;
+    q.a.base = 'parado';
+    q.olhaPara(eu);
+    this.bate -= dt;
+    if (this.tonto > 0) {
+      this.golpe = 0;
+      return q.para();
+    }
+    if (c.m.garage.driving || c.arsenal.vida.caiu || c.escolhendo || player.anchor) return q.para();
+    if (longe > rodeia + 0.2) q.vai(eu, 3.7, rodeia);
+    else if (!this.vez && longe < 2) q.corre(Math.atan2(q.x - eu.x, q.z - eu.z), 1.9);
+    else q.para();
+    if (this.golpe > 0 && (this.golpe -= dt) <= 0) {
+      if (longe < 1.55) {
+        c.ctx.audio.arma('soco', q.pos);
+        c.arsenal.fere(5, q.pos);
+      }
+    } else if (this.vez && longe < 1.3 && this.bate <= 0 && !q.a.gesto) {
+      q.a.faz('soco');
+      this.golpe = 0.16;
+      this.bate = 1 + Math.random() * 0.6;
+    }
+  }
 
   /** O tiroteio: escolhe o rival, chega perto, dá um passo de lado e atira em sequência. Devolve a altura da mira. */
   private briga(dt: number): number {

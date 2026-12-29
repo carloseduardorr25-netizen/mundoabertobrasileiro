@@ -568,7 +568,7 @@ export class Arsenal {
     this.desdeOTiro = 0;
     const { c } = this;
     c.policia.ouviu = 10;
-    if (c.m.interiores.dentro) return c.loja.ouviuTiro();
+    if (c.m.interiores.dentro || c.loja.dentro) return c.loja.ouviuTiro();
     if (Math.hypot(p.x - BOCA.x, p.z - BOCA.z) < 26 && !c.nivel) return;
     if (performance.now() - this.avisou < 3500) return;
     this.avisou = performance.now();

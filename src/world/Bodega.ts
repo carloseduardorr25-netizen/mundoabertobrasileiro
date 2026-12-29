@@ -1,3 +1,4 @@
+import type { Atendente } from './comercio/gente';
 import * as THREE from 'three';
 import { plaqueTexture } from './textures';
 import type { PropCtx } from '../interaction/props';
@@ -296,6 +297,8 @@ export function buildBodega(ctx: ShopCtx, cx: number): Storefront {
   });
   const zeHome = v(cx - 0.6, F, counterZ - 0.85);
   ze.group.position.copy(zeHome);
+  const dono: Atendente = { o: { pos: zeHome, jeito: 'atende' }, manda: null };
+  s.pessoas.push(dono);
   b.scene.add(ze.group);
 
   const products = bodegaData.produtos;
@@ -435,6 +438,7 @@ export function buildBodega(ctx: ShopCtx, cx: number): Storefront {
     // Seu Zé olha para o jogador quando ele chega perto
     ze.group.visible = s.open;
     if (!s.open) return;
+    if (dono.manda) return dono.manda(ze, dt);
     ze.idle(t);
     const p = ctx.player.feet();
     const dx = p.x - zeHome.x;

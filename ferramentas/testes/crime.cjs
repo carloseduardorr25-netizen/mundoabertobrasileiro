@@ -1,6 +1,6 @@
 // Crime: roubo de veículos, polícia, fuga, prisão, ficha e fama. O jogo anda sem desenhar, para ser rápido.
 // uso: node crime.cjs [celular] <roubo|parados|policia|fuga|prisao|salvo|armas|tiroteio|hospital|missao> ...   (sem nomes: todos)
-// pedaços, para rodar ao mesmo tempo: roubo:1 a roubo:5, parados:lugar, parados:vidro, parados:chave, parados:errar, fuga:carro, fuga:pe, policia:centro, policia:casa, policia:avenida, policia:morro, armas:compra, armas:treino, armas:granada, armas:proibido, tiroteio:policia, tiroteio:arma, missao:vizinho, missao:fuga, missao:falha, missao:assalto, missao:loja, missao:sair, missao:parado, missao:mercadoria, missao:enrosca, missao:carro, missao:trilho, missao:resiste, missao:alvo, hospital:casa, hospital:centro, hospital:praia, hospital:morro
+// pedaços, para rodar ao mesmo tempo: roubo:1 a roubo:5, parados:lugar, parados:vidro, parados:chave, parados:errar, fuga:carro, fuga:pe, policia:centro, policia:casa, policia:avenida, policia:morro, armas:compra, armas:treino, armas:granada, armas:proibido, tiroteio:policia, tiroteio:arma, missao:vizinho, missao:fuga, missao:falha, missao:assalto, missao:loja, missao:avenida, missao:sair, missao:parado, missao:mercadoria, missao:enrosca, missao:carro, missao:trilho, missao:resiste, missao:alvo, hospital:casa, hospital:centro, hospital:praia, hospital:morro
 const { chromium } = require('playwright');
 
 const PARTES = {
@@ -490,11 +490,11 @@ const PARTES = {
     clica('Pagar');
     await espera(1100); await anda(0.3);
     confere(!C.preso && C.ficha === 1 && g.wallet.cents === 100000 - f && !I.dentro, 'pagou a fiança: na rua, com a ficha suja', [C.preso, C.ficha, g.wallet.cents]);
-    confere(C.semEmprego.length > 0, 'com a ficha suja não há emprego novo');
+    confere(!C.semEmprego({ id: 'x', x: 0, z: 0 }), 'com a ficha suja ainda se arruma emprego');
     await espera(1500);
     C.noBalcao()[0].run();
     clica('Contratar');
-    confere(C.ficha === 0 && !C.semEmprego, 'a advogada limpa a ficha', C.ficha);
+    confere(C.ficha === 0, 'a advogada limpa a ficha', C.ficha);
     // cumprir a pena
     C.ficha = 2;
     const m = g.clock.minutes;
@@ -505,7 +505,7 @@ const PARTES = {
     await espera(1100); await anda(0.3);
     confere(!C.preso && C.ficha === 0 && g.clock.minutes - m > 700 && g.needs.fome >= 40, 'cumpriu 12 horas: ficha limpa', [C.ficha, g.clock.minutes - m, g.needs.fome]);
     C.reputacao = 20;
-    confere(C.semFiado.length > 0 && C.semEmprego.length > 0, 'com fama ruim: sem fiado e sem emprego');
+    confere(C.semFiado.length > 0, 'com fama ruim: sem fiado');
     // o carro roubado é apreendido
     await espera(1500);
     // (o clique do teste é mais rápido do que o de gente: soltar o mouse pausou o jogo)
@@ -953,6 +953,44 @@ const PARTES = {
       w.enter(); await anda(0.3);
       C.noDesmanche(w).run(); await espera(2300); await anda(0.5);
       confere(!g.garage.list.includes(w) && g.wallet.cents > d, 'vende dirigindo e o jogo continua');
+    }
+    if (quer('avenida')) {
+      // as nove lojas do começo, abertas para a rua, e quem contrata depois
+      A.ganha('pistola', 24);
+      g.job.hired = true;
+      for (const l of C.m.lojas) {
+        some();
+        const dono = l.pessoas.find((q) => q.o.jeito === 'atende');
+        const { pos } = dono.o;
+        const [x, z] = [Math.max(l.v0 + 0.6, Math.min(l.v1 - 0.6, pos.x)), -10.4];
+        vai(x, z + 4);
+        // (procura um dia e uma hora em que ela abre)
+        for (let k = 0; k < 14; k++) {
+          g.clock.minutes = (Math.floor(g.clock.minutes / 1440) + (k ? k % 2 : 0)) * 1440 + (k % 2 ? 12.5 : 17) * 60;
+          await anda(0.1);
+          if (l.open) break;
+        }
+        g.player.teleport(g.player.position.clone().set(x, l.F + 1, z));
+        await anda(0.2);
+        confere(l.open && A.saca('pistola'), `${l.o.id}: dá para sacar`, [l.open, A.naoDa]);
+        const antes = g.wallet.cents;
+        await anda(9, () => { mira(pos.x, pos.y + 1.2, pos.z); return C.loja.fase === 'foi'; });
+        confere(C.loja.fase === 'foi' && g.wallet.cents > antes && dono.manda, `${l.o.id}: assaltou`, [C.loja.fase, C.loja.enche, Math.hypot(pos.x - x, pos.z - z)]);
+        r[l.o.id] = (g.wallet.cents - antes) / 100;
+        confere(!C.nivel, `${l.o.id}: a polícia só vem depois de sair`, C.nivel);
+        g.player.teleport(g.player.position.clone().set(x, 1, -5)); await anda(0.3);
+        confere(C.nivel >= 2 && !dono.manda, `${l.o.id}: saiu com a polícia atrás`, C.nivel);
+      }
+      some();
+      confere(!g.job.hired, 'quem assalta a padaria perde o emprego dela');
+      confere(C.semEmprego({ id: 'padaria', x: 0, z: -9 }), 'a loja assaltada não contrata');
+      confere(!C.semEmprego({ id: 104, x: 0, z: 0 }), 'outra loja contrata');
+      const s0 = JSON.parse(JSON.stringify(C.guarda())); C.volta(s0);
+      confere(C.semEmprego({ id: 'bodega', x: 0, z: -9 }) && C.loja.roubadas.size === 9, 'a loja lembra depois de salvar', [...C.loja.roubadas]);
+      B.feitas = 5;
+      const perto = C.m.servicos.filter((q) => C.semEmprego(q)).length;
+      confere(perto > 0 && perto < 40, 'famoso: só perto do morro ninguém contrata', perto);
+      r.pertoDoMorro = perto;
     }
     if (quer('loja')) {
       // assalto por conta própria, em vários tipos de loja

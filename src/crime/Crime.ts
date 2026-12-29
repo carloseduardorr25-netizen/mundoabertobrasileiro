@@ -15,6 +15,8 @@ import type { Moradores } from '../world/moradores/Moradores';
 import type { Servico } from '../world/servicos/dados';
 import type { Interiores } from '../world/servicos/Interiores';
 import type { CtxServico, Planta } from '../world/servicos/Planta';
+import type { Storefront } from '../world/Storefront';
+import { PERTO_DO_MORRO, PONTO } from './faccao/dados';
 import type { Action, Interactable } from '../interaction/Interaction';
 import { ocupa, ocupado } from '../world/comercio/util';
 import { ADVOGADA, DESMANCHE_POR_DIA, FIANCA, PENA, PRECO_DA_CHAVE, REPUTACAO, SOME_EM, fama } from './dados';
@@ -36,6 +38,8 @@ export interface MundoDoCrime extends MundoDaPrisao {
   garage: Garage;
   moradores: Moradores | null;
   servicos: Servico[];
+  /** As lojas da avenida, abertas para a rua. */
+  lojas: Storefront[];
   interiores: Interiores;
   cam: ThirdPersonCamera;
   input: Input;
@@ -303,10 +307,15 @@ export class Crime {
   get semFiado(): string {
     return this.reputacao < REPUTACAO.fiado ? '"Fiado pra tu, não. O povo anda falando umas coisas... Só no dinheiro."' : '';
   }
-  /** Emprego novo: ficha suja ou fama ruim fecham a porta. */
-  get semEmprego(): string {
-    if (this.ficha) return '"Pedi tua ficha na delegacia e ela tá suja. Limpa isso primeiro e depois a gente conversa."';
-    return this.reputacao < REPUTACAO.emprego ? '"Tua fama tá correndo o bairro. Assim não dá pra te contratar, não."' : '';
+  /** Loja que você assaltou não quer mais saber de você (vazio = nada contra). */
+  expulsou(id: number | string): string {
+    return this.loja.roubadas.has(id) ? 'Tu assaltou a minha loja! Aqui tu não trabalha nunca mais.' : '';
+  }
+  /** Emprego novo: loja assaltada nunca contrata; depois da quinta missão, perto do morro também não. */
+  semEmprego(q: { id: number | string; x: number; z: number }): string {
+    const nunca = this.expulsou(q.id);
+    if (nunca) return `"${nunca}"`;
+    return this.bonde.famoso && Math.hypot(q.x - PONTO.x, q.z - PONTO.z) < PERTO_DO_MORRO ? '"Aqui perto do morro todo mundo sabe quem tu é agora. Vai procurar serviço mais longe daqui."' : '';
   }
 
   /** O que o Seu Biu vende por baixo do balcão. */
@@ -508,7 +517,7 @@ export class Crime {
         faz: () => {
           if (!wallet.pay(f)) return hud.toast('Escrivão: "Sem o dinheiro todo, não tem conversa."', 4);
           this.ficha++;
-          this.sai('Você pagou a fiança', `Livre, mas com a ficha suja (${this.ficha} ${this.ficha > 1 ? 'passagens' : 'passagem'}). Emprego novo agora só com a ficha limpa.`);
+          this.sai('Você pagou a fiança', `Livre, mas com a ficha suja (${this.ficha} ${this.ficha > 1 ? 'passagens' : 'passagem'}). A Doutora Salete, na delegacia, limpa. Concurso da polícia só com a ficha limpa.`);
         },
       },
       {

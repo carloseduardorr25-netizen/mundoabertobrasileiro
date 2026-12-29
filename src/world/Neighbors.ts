@@ -21,9 +21,9 @@ const FALAS = [
  * no fim da tarde fica sentada na calçada na cadeira de balanço; no resto do
  * tempo atende na porta (até as 22h). Recebe o aluguel e a conta de luz.
  */
-export function buildSocorro(ctx: PropCtx, home: Household, casa: CasaComPorta | null): { emCena: boolean; pos: THREE.Vector3 } {
+export function buildSocorro(ctx: PropCtx, home: Household, casa: CasaComPorta | null): { emCena: boolean; pos: THREE.Vector3; fora: () => boolean; tarefa: () => Action | null } {
   /** (quando está numa cena, a cadeira fica vazia) */
-  const ela = { emCena: false, pos: v(-5.6, 0.45, casa?.porta.z ?? 31.1) };
+  const ela = { emCena: false, pos: v(-5.6, 0.45, casa?.porta.z ?? 31.1), fora: (): boolean => outside(), tarefa: (): Action | null => null };
   const b = ctx.b;
   const pz = casa?.porta.z ?? 31.1;
   // a cadeira fica encostada na parede, do lado da porta que tem mais fachada
@@ -63,6 +63,8 @@ export function buildSocorro(ctx: PropCtx, home: Household, casa: CasaComPorta |
     const days = home.rentDue - ctx.clock.day;
     if (days <= 10) list.push({ label: `Pagar aluguel (${brl(home.rentOwed(ctx.clock))})`, run: () => ctx.hud.toast(home.payRent(ctx.wallet, ctx.clock), 6) });
     if (home.bill) list.push({ label: `Pagar a luz (${brl(home.billOwed())})`, run: () => ctx.hud.toast(home.payBill(ctx.wallet, ctx.clock), 6) });
+    const t = ela.tarefa();
+    if (t) list.push(t);
     list.push({
       label: 'Conversar',
       run: () => {
@@ -72,7 +74,8 @@ export function buildSocorro(ctx: PropCtx, home: Household, casa: CasaComPorta |
         ctx.needs?.add('diversao', 5);
       },
     });
-    return list.slice(0, 2);
+    // (com aluguel e luz para pagar, o pedido dela aparece no lugar da luz: as contas ela lembra depois)
+    return t && !list.slice(0, 2).includes(t) ? [list[0], t] : list.slice(0, 2);
   };
 
   ctx.ix.add({ name: 'Dona Socorro', pos: v(seatPos.x + 0.3, 1.5, seatPos.z), radius: 1.8, actions: () => (outside() ? deal() : []) });

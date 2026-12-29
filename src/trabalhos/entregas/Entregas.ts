@@ -276,6 +276,8 @@ export class EmpregoEntregas {
 
   /** Por que não dá para começar agora (vazio: dá). */
   private porque(f: Firma, s: Servico): string {
+    const nunca = this.ctx.crime?.expulsou(s.id);
+    if (nunca) return nunca;
     if (this.carreiras[f.linha].ultimo === this.ctx.clock.day) return 'Por hoje tu já trabalhou. Descansa e volta amanhã!';
     return this.semVez() || (this.duracao(s) < TURNO_CURTO ? quaseFechando(s.horario!, this.ctx.clock) : '');
   }
@@ -288,7 +290,7 @@ export class EmpregoEntregas {
   }
 
   private pede(f: Firma, s: Servico): void {
-    const naoDa = this.ctx.crime?.semEmprego;
+    const naoDa = this.ctx.crime?.semEmprego(s);
     if (naoDa) return this.ctx.hud.toast(`${s.dono}: ${naoDa}`, 6);
     const def = LINHAS[f.linha];
     this.abreMouse();
@@ -297,11 +299,13 @@ export class EmpregoEntregas {
         titulo: def.titulo,
         estrelas: null,
         fala: `${s.dono}: "18 anos feitos e carteira na mão? Então ${f.chama} é tua no horário do serviço!"`,
-        linhas: [['Turno', 'Até 4 horas do jogo, uma vez por dia'], ['Diária de novato', brl(def.niveis[0].diaria)], ['Por entrega feita', `+ ${brl(def.porEntrega)}`], ['Gorjeta', 'Para quem chega no prazo com tudo inteiro'], ['O que se faz', f.linha === 'gas' || f.linha === 'agua' ? 'Conferir a carga, montar a rota e entregar' : 'Montar a rota, arrumar a carga e entregar']],
+        linhas: [['Turno', 'Até 4 horas do jogo, uma vez por dia'], this.o.extra() ? [`Com o diploma já entra como ${def.niveis[1].nome}`, brl(def.niveis[1].diaria)] : ['Diária de novato', brl(def.niveis[0].diaria)], ['Por entrega feita', `+ ${brl(def.porEntrega)}`], ['Gorjeta', 'Para quem chega no prazo com tudo inteiro'], ['O que se faz', f.linha === 'gas' || f.linha === 'agua' ? 'Conferir a carga, montar a rota e entregar' : 'Montar a rota, arrumar a carga e entregar']],
         botao: 'Aceitar o emprego',
       },
       () => {
-        this.carreiras[f.linha].contratado = true;
+        const c = this.carreiras[f.linha];
+        c.contratado = true;
+        if (this.o.extra()) c.xp = Math.max(c.xp, def.niveis[1].xp);
         this.fechaMouse();
         const nao = this.porque(f, s);
         if (nao) this.ctx.hud.toast(`${s.dono}: "Contratado! ${nao}"`, 7);

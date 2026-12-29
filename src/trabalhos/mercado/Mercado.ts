@@ -202,6 +202,8 @@ export class EmpregoMercado {
   /** Por que não dá para começar agora (vazio: dá). */
   private porque(p: Planta): string {
     const { clock } = this.ctx;
+    const nunca = this.ctx.crime?.expulsou(p.s.id);
+    if (nunca) return nunca;
     if (this.ultimo === clock.day) return 'Por hoje tu já trabalhou. Descansa e volta amanhã!';
     if (this.ctx.bicos?.atual) return 'Termina primeiro o bico que tu já pegou.';
     if (this.ctx.entregas?.trabalhando || this.ctx.cozinha?.trabalhando || this.ctx.oficios?.trabalhando) return 'Tu já tá num turno! Um emprego de cada vez.';
@@ -214,7 +216,7 @@ export class EmpregoMercado {
   }
 
   private pede(loja: Loja): void {
-    const naoDa = this.ctx.crime?.semEmprego;
+    const naoDa = this.ctx.crime?.semEmprego(loja.p.s);
     if (naoDa) return this.ctx.hud.toast(`${loja.gerente.nome}: ${naoDa}`, 6);
     this.loja = loja;
     this.abreMouse();
@@ -223,11 +225,12 @@ export class EmpregoMercado {
         titulo: 'EMPREGO: FUNCIONÁRIO',
         estrelas: null,
         fala: `${loja.gerente.nome}: "18 anos feitos? Então pode trabalhar! Aqui a gente começa por baixo, e quem se esforça sobe."`,
-        linhas: [['Turno', '4 horas do jogo, uma vez por dia'], ['Diária de novato', brl(NIVEIS[0].diaria)], ['Por freguês atendido', `+ ${brl(POR_FREGUES)}`], ['O que se faz', 'Repor, atender no caixa e conferir entregas']],
+        linhas: [['Turno', '4 horas do jogo, uma vez por dia'], this.o.extra() ? [`Com o diploma já entra como ${NIVEIS[1].nome}`, brl(NIVEIS[1].diaria)] : ['Diária de novato', brl(NIVEIS[0].diaria)], ['Por freguês atendido', `+ ${brl(POR_FREGUES)}`], ['O que se faz', 'Repor, atender no caixa e conferir entregas']],
         botao: 'Aceitar o emprego',
       },
       () => {
         this.contratado = true;
+        if (this.o.extra()) this.xp = Math.max(this.xp, NIVEIS[1].xp);
         this.fechaMouse();
         const nao = this.porque(loja.p);
         if (nao) this.diz(`Contratado! ${nao}`, 7);

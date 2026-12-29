@@ -200,7 +200,17 @@ export class EmpregoCozinha {
     if (!s.horario) return TURNO;
     return Math.min(TURNO, Math.round(faltaParaFechar(s.horario, clock) * 60) - 20);
   }
+  /** Quem terminou os estudos já entra um cargo acima. */
+  comDiploma(casa: CasaId): string {
+    const c = this.carreiras[casa];
+    const n = CASA[casa].niveis[1];
+    if (!this.o.extra() || c.xp >= n.xp) return '';
+    c.xp = n.xp;
+    return n.nome;
+  }
   private porque(casa: CasaId, s: Servico): string {
+    const nunca = this.ctx.crime?.expulsou(s.id);
+    if (nunca) return nunca;
     if (this.carreiras[casa].ultimo === this.ctx.clock.day) return 'Por hoje tu já trabalhou aqui. Descansa e volta amanhã!';
     return this.o.outro() || (this.duracao(s) < TURNO_CURTO ? quaseFechando(s.horario!, this.ctx.clock) : '');
   }
@@ -231,7 +241,7 @@ export class EmpregoCozinha {
   }
 
   private pede(p: Planta, coz: Cozinha): void {
-    const naoDa = this.ctx.crime?.semEmprego;
+    const naoDa = this.ctx.crime?.semEmprego(p.s);
     if (naoDa) return this.ctx.hud.toast(`${coz.chefe}: ${naoDa}`, 6);
     const def = CASA[coz.casa];
     this.coz = coz;
@@ -241,11 +251,12 @@ export class EmpregoCozinha {
         titulo: `EMPREGO: ${def.cargo.toUpperCase()}`,
         estrelas: null,
         fala: `${coz.chefe}: "${def.convite}"`,
-        linhas: [['Turno', 'Até 4 horas do jogo, uma vez por dia'], ['Diária de novato', brl(def.niveis[0].diaria)], ['Por freguês atendido', `+ ${brl(def.porFregues)}`], ['O que se faz', def.oque]],
+        linhas: [['Turno', 'Até 4 horas do jogo, uma vez por dia'], this.o.extra() ? [`Com o diploma já entra como ${def.niveis[1].nome}`, brl(def.niveis[1].diaria)] : ['Diária de novato', brl(def.niveis[0].diaria)], ['Por freguês atendido', `+ ${brl(def.porFregues)}`], ['O que se faz', def.oque]],
         botao: 'Aceitar o emprego',
       },
       () => {
         this.carreiras[coz.casa].contratado = true;
+        this.comDiploma(coz.casa);
         this.fechaMouse();
         const nao = this.porque(coz.casa, p.s);
         if (nao) this.diz(`Contratado! ${nao}`, 7);

@@ -1,3 +1,4 @@
+import type { Atendente } from './comercio/gente';
 import * as THREE from 'three';
 import { plaqueTexture } from './textures';
 import { RoomLight, type PropCtx } from '../interaction/props';
@@ -66,6 +67,8 @@ export class Storefront {
   /** 0 = porta enrolada em cima, 1 = fechada até o chão. */
   shut: number;
   readonly lights: RoomLight[] = [];
+  /** Quem está na loja (dono e fregueses). */
+  readonly pessoas: Atendente[] = [];
   private warned = false;
   private warnedSoon = -1;
 

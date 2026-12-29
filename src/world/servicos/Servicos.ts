@@ -63,7 +63,7 @@ export class Servicos {
     const { data } = c.city;
     this.guia = new Guia(c.scene, m);
     this.bicos = ctx.bicos = new Bicos(ctx, { data, guia: this.guia, ficha: this.ficha, lista: this.lista });
-    this.mercado = ctx.mercado = new EmpregoMercado(ctx, { touch: m.touch, input: m.input, canvas: c.renderer.domElement, extra: () => (this.ficha.diploma ? 0.1 : 0) });
+    this.mercado = ctx.mercado = new EmpregoMercado(ctx, { touch: m.touch, input: m.input, canvas: c.renderer.domElement, extra: () => (this.estudado ? 0.1 : 0) });
     ctx.salvo.parte('mercado', this.mercado, { importante: true });
     this.entregas = ctx.entregas = new EmpregoEntregas(
       ctx,
@@ -71,11 +71,11 @@ export class Servicos {
         city: c.city, garage: m.garage, guia: this.guia, minimap: m.minimap, bigMap: m.bigMap, lista: this.lista, dentro: () => this.interiores.dentro,
         outro: () => (this.bicos.atual ? 'Termina primeiro o bico que tu já pegou.' : m.job.onDuty ? 'Tu tá no turno da padaria! Um emprego de cada vez.' : this.mercado.trabalhando ? 'Tu tá no turno do supermercado! Um emprego de cada vez.' : this.cozinha.trabalhando || this.oficios.trabalhando ? 'Tu já tá num turno! Um emprego de cada vez.' : ''),
       },
-      { touch: m.touch, input: m.input, canvas: c.renderer.domElement, extra: () => (this.ficha.diploma ? 0.1 : 0) },
+      { touch: m.touch, input: m.input, canvas: c.renderer.domElement, extra: () => (this.estudado ? 0.1 : 0) },
     );
     ctx.salvo.parte('entregas', this.entregas, { importante: true });
     this.cozinha = ctx.cozinha = new EmpregoCozinha(ctx, {
-      touch: m.touch, input: m.input, canvas: c.renderer.domElement, extra: () => (this.ficha.diploma ? 0.1 : 0), job: m.job,
+      touch: m.touch, input: m.input, canvas: c.renderer.domElement, extra: () => (this.estudado ? 0.1 : 0), job: m.job,
       outro: () => (this.bicos.atual ? 'Termina primeiro o bico que tu já pegou.' : m.job.onDuty ? 'Tu tá no turno da padaria! Um emprego de cada vez.' : this.mercado.trabalhando || this.entregas.trabalhando || this.oficios.trabalhando ? 'Termina primeiro o trabalho que tu já pegou.' : ''),
     });
     ctx.salvo.parte('cozinha', this.cozinha, { importante: true });
@@ -85,7 +85,7 @@ export class Servicos {
         city: c.city, garage: m.garage, guia: this.guia, minimap: m.minimap, bigMap: m.bigMap, lista: this.lista, rotas: this.entregas.rotas, trilha: this.entregas.trilha, dentro: () => this.interiores.dentro,
         outro: () => (this.bicos.atual ? 'Termina primeiro o bico que tu já pegou.' : m.job.onDuty || this.mercado.trabalhando || this.entregas.trabalhando || this.cozinha.trabalhando ? 'Tu já tá num turno! Um emprego de cada vez.' : ''),
       },
-      { touch: m.touch, input: m.input, canvas: c.renderer.domElement, extra: () => (this.ficha.diploma ? 0.1 : 0) },
+      { touch: m.touch, input: m.input, canvas: c.renderer.domElement, extra: () => (this.estudado ? 0.1 : 0) },
     );
     ctx.salvo.parte('oficios', this.oficios, { importante: true });
     this.escola = ctx.escola = new Escola(ctx, { touch: m.touch, input: m.input, canvas: c.renderer.domElement, camera: c.camera });
@@ -109,6 +109,11 @@ export class Servicos {
     }
     this.abertas = new PortasAbertas(this.lista, ctx.clock);
     c.scene.add(this.abertas.malha);
+  }
+
+  /** Terminou os estudos, no Liceu ou no supletivo: ganha mais e já entra um cargo acima. */
+  get estudado(): boolean {
+    return this.ficha.diploma || this.escola.historia.formado;
   }
 
   /** Dentro de um serviço, o lugar que vale para salvar é a calçada na frente da porta. */

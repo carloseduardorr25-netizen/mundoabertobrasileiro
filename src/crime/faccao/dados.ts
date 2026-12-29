@@ -40,6 +40,8 @@ export interface Lugar {
 export const VIZINHO: Lugar = { x: -3.4, z: 28.4, rumo: 1.4 };
 /** O ponto do chefe, no mato do lado da barraca do Catraca. */
 export const PONTO: Lugar = { x: 123.5, z: -501, rumo: 1.2 };
+/** Até onde a fama de quem é do Bonde chega (m, a partir do ponto do chefe). */
+export const PERTO_DO_MORRO = 420;
 /** O carro da fuga, no acostamento, e onde se para na volta. */
 export const CARRO: Lugar = { x: 124, z: -489.5, rumo: Math.atan2(-0.56, 0.83) };
 export const VOLTA = { x: 134, z: -494 };

@@ -1,3 +1,5 @@
+import type { Atendente } from './comercio/gente';
+import type { CtxServico } from './servicos/Planta';
 import * as THREE from 'three';
 import type { Casa } from '../comer/Comer';
 import type { LojaCtx } from './comercio/util';
@@ -352,6 +354,8 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
   });
   const fatHome = v(caixaX, F, counterZ - 0.85);
   fatima.group.position.copy(fatHome);
+  const dona: Atendente = { o: { pos: fatHome, jeito: 'atende' }, manda: null };
+  s.pessoas.push(dona);
   b.scene.add(fatima.group);
 
   // ---------- o turno ----------
@@ -469,8 +473,12 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
         job.hired
           ? { label: 'Conversar', run: () => (ctx.hud.toast(fatimaTalk(), 5), ctx.needs?.add('diversao', 4)) }
           : { label: 'Pedir emprego', run: () => {
-              const nao = (ctx as { crime?: { semEmprego: string } }).crime?.semEmprego;
-              ctx.hud.toast(nao ? `Dona Fátima: ${nao}` : job.hire(ctx.clock), 8);
+              const c = ctx as unknown as Pick<CtxServico, 'crime' | 'cozinha'>;
+              const nao = c.crime?.semEmprego({ id: 'padaria', x: cx, z: s.zf });
+              if (nao) return ctx.hud.toast(`Dona Fátima: ${nao}`, 8);
+              const fala = job.hire(ctx.clock);
+              const cargo = job.hired ? c.cozinha?.comDiploma('padaria') : '';
+              ctx.hud.toast(cargo ? `${fala} Com o teu diploma, já entra como ${cargo}.` : fala, 8);
             } },
       );
       return list;
@@ -532,7 +540,8 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
 
     // Dona Fátima
     fatima.group.visible = s.open;
-    if (s.open) {
+    if (s.open && dona.manda) dona.manda(fatima, dt);
+    else if (s.open) {
       fatima.idle(performance.now() / 1000);
       const dx = feet.x - fatHome.x;
       const dz = feet.z - fatHome.z;

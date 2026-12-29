@@ -256,6 +256,8 @@ export class EmpregoOficios {
   // ------------------------------------------------------------------ contratar e começar
 
   private porque(o: Oficio, l: Local): string {
+    const nunca = l.s && this.ctx.crime?.expulsou(l.s.id);
+    if (nunca) return nunca;
     if (this.carreiras[o].ultimo === this.ctx.clock.day) return 'Por hoje tu já trabalhou. Descansa e volta amanhã!';
     return this.m.outro() || (this.duracao(l) < TURNO_CURTO ? quaseFechando(l.s!.horario!, this.ctx.clock) : '');
   }
@@ -267,17 +269,19 @@ export class EmpregoOficios {
   }
 
   private pede(o: Oficio, l: Local): void {
-    const naoDa = this.ctx.crime?.semEmprego;
+    const naoDa = this.ctx.crime?.semEmprego(l.s ?? { id: o, x: l.onde().x, z: l.onde().z });
     if (naoDa) return this.ctx.hud.toast(`${l.chefe}: ${naoDa}`, 6);
     const def = OFICIOS[o];
     this.placar.abre(
       {
         titulo: def.emprego.toUpperCase(), estrelas: null, fala: `${l.chefe}: "${def.contrata}"`,
-        linhas: [['Turno', 'Até 4 horas do jogo, uma vez por dia'], ['Diária de novato', brl(def.cargos[0].diaria)], [`Por ${def.feitos[0].toLowerCase()}`, `+ ${brl(def.porServico)}`], [o === 'fabrica' || o === 'obra' ? 'Prêmio' : 'Gorjeta', def.gorjeta], ['O que se faz', def.faz]],
+        linhas: [['Turno', 'Até 4 horas do jogo, uma vez por dia'], this.o.extra() ? [`Com o diploma já entra como ${def.cargos[1].nome}`, brl(def.cargos[1].diaria)] : ['Diária de novato', brl(def.cargos[0].diaria)], [`Por ${def.feitos[0].toLowerCase()}`, `+ ${brl(def.porServico)}`], [o === 'fabrica' || o === 'obra' ? 'Prêmio' : 'Gorjeta', def.gorjeta], ['O que se faz', def.faz]],
         botao: 'Aceitar o emprego',
       },
       () => {
-        this.carreiras[o].contratado = true;
+        const c = this.carreiras[o];
+        c.contratado = true;
+        if (this.o.extra()) c.xp = Math.max(c.xp, def.cargos[1].xp);
         const nao = this.porque(o, l);
         if (nao) this.ctx.hud.toast(`${l.chefe}: "Contratado! ${nao}"`, 7);
         else this.comeca(o, l, true);

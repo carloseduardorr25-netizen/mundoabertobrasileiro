@@ -36,8 +36,9 @@ interface Nota {
 }
 /** Minuto da aula em que o professor vai para a lousa. */
 const PERGUNTA = 8;
-/** Ajuda do governo para quem não falta (centavos por dia completo). */
-const AUXILIO = 800;
+/** Ajuda do governo por dia de estudo (centavos): por aula assistida, mais o prêmio do dia completo. */
+const POR_AULA = 150;
+const COMPLETO = 600;
 /** No intervalo o relógio anda devagar: dá tempo de atravessar a escola. */
 const DEVAGAR = 0.2222;
 const ATVS = Object.keys(ATIVIDADES) as Atividade[];
@@ -304,7 +305,7 @@ export class Escola {
           ['Aulas', 'Segunda a sexta, das 8:05 às 12:00: seis aulas de 35 minutos'],
           ['Almoço', 'Das 12:00 às 14:00, na cantina'],
           ['À tarde', 'Das 14:05 às 16:00: esporte ou clube, você escolhe'],
-          ['Auxílio do estudante', `${brl(AUXILIO)} por dia completo (seis aulas e uma atividade)`],
+          ['Ajuda por dia', `${brl(POR_AULA)} por aula. Com as seis e uma atividade à tarde, ${brl(POR_AULA * 6 + COMPLETO)} no dia`],
           ['Ônibus escolar', 'De graça: passa na frente da sua casa às 7:55 e chega às 8:00'],
           ['Se faltar', 'Fica marcado na caderneta'],
         ],
@@ -473,11 +474,14 @@ export class Escola {
           }
         }
         const saida = d * 1440 + TARDE[2][1];
-        if (saida > this.visto && saida <= agoraMin && d === this.dia && this.hoje.every((q) => q === 'p' || q === 'a') && this.tarde.some(Boolean)) {
-          this.diasCompletos++;
-          this.ctx.wallet.earn(AUXILIO);
-          this.som('estrela');
-          this.ctx.hud.toast(`Dia completo! Auxílio do estudante: ${brl(AUXILIO)}.`, 7);
+        const foi = this.hoje.filter((q) => q === 'p' || q === 'a').length;
+        if (saida > this.visto && saida <= agoraMin && d === this.dia && foi) {
+          const completo = foi === 6 && this.tarde.some(Boolean);
+          const ganhou = foi * POR_AULA + (completo ? COMPLETO : 0);
+          if (completo) this.diasCompletos++;
+          this.ctx.wallet.earn(ganhou);
+          this.som(completo ? 'estrela' : 'moeda');
+          this.ctx.hud.toast(completo ? `Dia completo de estudo! Ajuda de hoje: ${brl(ganhou)}.` : `Ajuda de hoje pelos estudos: ${brl(ganhou)} (${foi} ${foi > 1 ? 'aulas' : 'aula'}). Dia completo paga ${brl(POR_AULA * 6 + COMPLETO)}.`, 7);
         }
       }
     }

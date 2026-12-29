@@ -43,7 +43,10 @@ export class Bonde {
   respeito = 0;
   readonly painel = new PainelDaMissao();
   cena: Cena<Bonde> | null = null;
-  missao: { ficha: FichaDaMissao; r: Roteiro; i: number } | null = null;
+  /** `avulsa`: tarefa de outra pessoa, com o nome de quem pediu e o que acontece quando ela acaba bem. */
+  missao: { ficha: Pick<FichaDaMissao, 'nome'> & Partial<FichaDaMissao>; r: Roteiro; i: number; avulsa?: { quem: string; fim: () => void } } | null = null;
+  /** Presente que vem junto da missão de número `n` (linha do placar), ou nada. */
+  brinde: ((n: number) => [string, string] | null) | null = null;
   /** Quem está na missão de agora. */
   readonly turma: Membro[] = [];
   /** O que o chefe ofereceu e quem joga aceitou, quando a conversa acabar. */
@@ -100,6 +103,10 @@ export class Bonde {
   }
   get cargo(): string {
     return cargo(this.feitas);
+  }
+  /** Fez as cinco primeiras: todo mundo perto do morro sabe quem é. */
+  get famoso(): boolean {
+    return this.feitas >= 5;
   }
   get proxima(): FichaDaMissao | null {
     return MISSOES[this.feitas] ?? null;
@@ -365,6 +372,15 @@ export class Bonde {
     this.c.ctx.b.scene.add(this.seta.grupo);
     this.anda();
   }
+  /** Uma tarefa que não é do Corisco, com os mesmos passos, setas e explicações. */
+  tarefa(nome: string, resumo: string, r: Roteiro, quem: string, fim: () => void): void {
+    if (this.missao) this.larga(false);
+    this.painel.abre(nome, resumo);
+    this.c.ctx.audio.oneShot('estrela', this.c.ctx.player.position);
+    this.missao = { ficha: { nome }, r, i: -1, avulsa: { quem, fim } };
+    this.c.ctx.b.scene.add(this.seta.grupo);
+    this.anda();
+  }
   private anda(): void {
     const m = this.missao;
     if (!m) return;
@@ -398,18 +414,24 @@ export class Bonde {
     this.indo = null;
   }
   private falhou(motivo: string): void {
-    const nome = this.missao!.ficha.nome;
+    const { ficha: { nome }, avulsa } = this.missao!;
     this.larga(false);
     this.c.ctx.audio.oneShot('erro', this.c.ctx.player.position);
-    this.recado = `${motivo} A missão "${nome}" falhou. Fale com o Corisco para tentar de novo.`;
+    this.recado = `${motivo} A missão "${nome}" falhou. Fale com ${avulsa?.quem ?? 'o Corisco'} para tentar de novo.`;
   }
   private cumpriu(): void {
-    const { ficha } = this.missao!;
+    const { avulsa } = this.missao!;
+    if (avulsa) {
+      this.larga(true);
+      return avulsa.fim();
+    }
+    const ficha = this.missao!.ficha as FichaDaMissao;
     const { c } = this;
     this.larga(true);
     const antes = this.cargo;
     this.feitas = Math.max(this.feitas, MISSOES.indexOf(ficha) + 1);
     this.respeito += ficha.respeito;
+    if (this.feitas === 5 && MISSOES.indexOf(ficha) === 4) this.recado = 'Você ficou famoso no morro. Por ali ninguém mais dá emprego, mas longe dali contratam normalmente.';
     c.ctx.wallet.earn(ficha.dinheiro);
     c.arsenal.ganha(ficha.arma, ficha.municao);
     const primeira = !c.arsenal.leu;
@@ -425,6 +447,7 @@ export class Bonde {
         ['Arma nova', ARMA[ficha.arma].nome],
         ['Dinheiro', brl(ficha.dinheiro)],
         ['Respeito', `+${ficha.respeito} (agora ${this.respeito})`],
+        ...[this.brinde?.(this.feitas)].filter((q): q is [string, string] => !!q),
         ['Cargo', this.cargo === antes ? this.cargo : `${this.cargo}. Você subiu!`],
         ['E agora', p ? `Assalte lojas por conta própria ou pegue a próxima com o Corisco: ${p.nome}` : 'As próximas missões ainda vão chegar. As lojas continuam por aí'],
       ],

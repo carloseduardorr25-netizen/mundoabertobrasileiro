@@ -51,7 +51,7 @@ export function vagas(m: MundoDoCaderno): Vaga[] {
   const { ctx, lista } = m;
   const eu = m.eu();
   const longe = (q: P2) => Math.hypot(q.x - eu.x, q.z - eu.z);
-  const perto = (ok: (s: Servico) => boolean) => lista.filter((s) => ok(s) && (s.portas.length || s.tipo === 'posto')).sort((a, b) => longe(a) - longe(b))[0];
+  const perto = (ok: (s: Servico) => boolean) => lista.filter((s) => ok(s) && !ctx.crime?.semEmprego(s) && (s.portas.length || s.tipo === 'posto')).sort((a, b) => longe(a) - longe(b))[0];
   const porta = (s: Servico): P2 => s.portas[0] ?? s;
   const l: Vaga[] = [];
   const poe = (nome: string, s: Servico | undefined, ganha: string, minha: boolean, p?: P2) => s && l.push({ nome, onde: s.nome, ganha, minha, x: (p ?? porta(s)).x, z: (p ?? porta(s)).z });

@@ -50,6 +50,12 @@ export interface OpcoesPessoa {
   quando?: () => boolean;
 }
 
+/** Alguém dentro de uma loja que pode ser rendido num assalto. */
+export interface Atendente {
+  readonly o: { pos: THREE.Vector3; jeito: Jeito };
+  manda: ((m: CharacterModel, dt: number) => void) | null;
+}
+
 /**
  * Dono ou freguês parado dentro de uma loja. Só nasce quando o jogador chega perto pela primeira
  * vez, e só se mexe enquanto ele está por ali.
@@ -62,9 +68,10 @@ export class Pessoa {
 
   constructor(
     private ctx: PropCtx,
-    private loja: { readonly open: boolean },
+    private loja: { readonly open: boolean; pessoas?: Atendente[] },
     readonly o: OpcoesPessoa,
   ) {
+    loja.pessoas?.push(this);
     ctx.ix.onUpdate((dt) => this.update(dt));
   }
 
