@@ -17,7 +17,7 @@
 | A8 | Conversa sem saída | Toda conversa tem o botão Sair (ou Esc) | Pronto |
 | A9 | Rodas afundando no chão | A altura das rodas segue o chão desenhado, em todos os veículos | Pronto |
 | A10 | Companheiros parados na loja dos Dois Irmãos | Eles acham outro caminho; se em 20 s não houver, aparecem no destino. A missão não trava mais | Pronto |
-| A11 | Paredes invisíveis | Corrigidas as que foram achadas, como a do tronco das árvores. Nenhuma parede grande apareceu na busca | Falta confirmar jogando |
+| A11 | Paredes invisíveis | Achada a causa: não havia parede. O pé do boneco às vezes agarrava no próprio chão plano, na quina da calçada ou numa porta encostada. Corrigido e com teste próprio (`tropeco.cjs`) | Pronto |
 | A12 | Quem passava na rua tomava a vez da Dona Socorro na hora de pagar o aluguel | Quem está só de passagem perde a vez para quem tem serviço | Pronto |
 | A6 | Outros defeitos que aparecerem no teste do jogo | O dono do jogo está testando | Aberto |
 

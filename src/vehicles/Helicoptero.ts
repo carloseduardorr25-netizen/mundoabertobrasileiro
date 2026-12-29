@@ -293,7 +293,7 @@ export class Helicoptero extends Vehicle {
   }
 
   protected override poeDesenho(dt: number, agora: number, treme: number): void {
-    const p = this.position;
+    const p = this.naTela;
     const { forca } = this;
     this.helicePos = (this.helicePos + forca * forca * 31 * dt) % (Math.PI * 200);
     const v = this.speed / this.spec.max;
@@ -305,7 +305,7 @@ export class Helicoptero extends Vehicle {
     // parado no ar ele flutua um pouquinho; no chão, com a hélice girando, treme
     const flutua = noAr * (1 - Math.min(1, Math.abs(v) * 2)) * 0.05;
     this.group.position.set(p.x, p.y + treme + flutua * Math.sin(agora * 1.3) + (1 - noAr) * forca * 0.004 * Math.sin(agora * 71), p.z);
-    this.group.rotation.set(-this.pitch + this.bico + flutua * 0.2 * Math.sin(agora * 0.9), this.heading, this.roll + this.deita + flutua * 0.24 * Math.sin(agora * 0.7), 'YXZ');
+    this.group.rotation.set(-this.pitch + this.bico + flutua * 0.2 * Math.sin(agora * 0.9), this.rumoNaTela, this.roll + this.deita + flutua * 0.24 * Math.sin(agora * 0.7), 'YXZ');
     const some = THREE.MathUtils.smoothstep(forca, 0.35, 1);
     this.disco.visible = this.discoDeTras.visible = some > 0.01;
     this.disco.material.opacity = some * 0.2;

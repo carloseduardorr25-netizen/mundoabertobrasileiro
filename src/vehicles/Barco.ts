@@ -260,7 +260,7 @@ export class Barco extends Vehicle {
 
   protected override poeDesenho(dt: number, agora: number, treme: number): void {
     const { nada } = this;
-    const p = this.position;
+    const p = this.naTela;
     const v = Math.abs(this.speed) / this.spec.max;
     this.helicePos = (this.helicePos + (this.puxa * 9 + this.speed * 1.4) * dt) % (Math.PI * 2);
     // correndo ele sobe na água e bate nas ondinhas; parado só balança
@@ -275,9 +275,9 @@ export class Barco extends Vehicle {
     this.group.position.set(p.x, p.y + this.sobe + treme + onda * Math.sin(t * 1.35) + plana * 0.018 * Math.sin(t * 9.1), p.z);
     // peso de quem dirige: senta de um lado, o barco inclina um tiquinho para lá
     const peso = this.driven ? -this.spec.seat.x * 0.045 : 0;
-    this.group.rotation.set(-this.bico + onda * 0.75 * Math.sin(t * 1.05 + 1) + plana * 0.008 * Math.sin(t * 8.3), this.heading, this.deita + peso + onda * 1.2 * Math.sin(t * 0.83), 'YXZ');
+    this.group.rotation.set(-this.bico + onda * 0.75 * Math.sin(t * 1.05 + 1) + plana * 0.008 * Math.sin(t * 8.3), this.rumoNaTela, this.deita + peso + onda * 1.2 * Math.sin(t * 0.83), 'YXZ');
     this.escuro.position.set(p.x, this.nivel + 0.015, p.z);
-    this.escuro.rotation.y = this.heading;
+    this.escuro.rotation.y = this.rumoNaTela;
     // (de noite a água já é quase preta)
     this.escuro.material.color.setScalar(REFLEXO.uDia.value ** 2);
     // (planando o casco sai quase todo da água)

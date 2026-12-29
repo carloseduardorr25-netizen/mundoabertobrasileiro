@@ -1030,6 +1030,7 @@ async function start(): Promise<void> {
       physics.step();
       acc -= Physics.STEP;
     }
+    physics.entre = anyPanel() || parado ? 1 : acc / Physics.STEP;
     rescue(dt);
 
     garage.syncVisual(dt);

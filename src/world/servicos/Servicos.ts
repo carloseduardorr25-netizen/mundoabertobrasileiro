@@ -102,7 +102,10 @@ export class Servicos {
     ctx.sair = (t) => this.interiores.sai(t);
     for (const s of this.lista) {
       if (!PLANTAS[s.tipo]) continue;
-      for (const porta of s.portas) ctx.ix.add(pontoDaPorta(s, porta, ctx, () => this.interiores.entra(s, porta)));
+      for (const porta of s.portas) {
+        this.interiores.liga(s, porta);
+        ctx.ix.add(pontoDaPorta(s, porta, ctx, () => this.interiores.entra(s, porta)));
+      }
     }
     this.abertas = new PortasAbertas(this.lista, ctx.clock);
     c.scene.add(this.abertas.malha);

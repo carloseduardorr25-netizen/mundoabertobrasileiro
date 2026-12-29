@@ -390,6 +390,23 @@ export class Vehicle {
     return new THREE.Vector3(p.x, p.y, p.z);
   }
 
+  /** Onde ele estava antes do último passo da física: o desenho fica entre os dois (ver `Physics.entre`). */
+  private antes = { p: new THREE.Vector3(NaN, 0, 0), rumo: 0 };
+  marca(): void {
+    this.antes.p.copy(this.body.translation());
+    this.antes.rumo = this.heading;
+  }
+  /** Lugar e rumo dele neste quadro da tela. */
+  get naTela(): THREE.Vector3 {
+    const p = this.position;
+    const d = this.antes.p.distanceToSquared(p);
+    return d < 9 ? p.lerpVectors(this.antes.p, p, this.ctx.b.physics.entre) : p;
+  }
+  get rumoNaTela(): number {
+    const d = Math.atan2(Math.sin(this.heading - this.antes.rumo), Math.cos(this.heading - this.antes.rumo));
+    return Number.isNaN(this.antes.p.x) || Math.abs(d) > 0.5 ? this.heading : this.antes.rumo + d * this.ctx.b.physics.entre;
+  }
+
   forward(): THREE.Vector3 {
     return new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading));
   }
@@ -425,6 +442,7 @@ export class Vehicle {
     this.body.setNextKinematicTranslation({ x: pos.x, y: pos.y, z: pos.z });
     this.body.setRotation(this.quat(), true);
     this.body.setNextKinematicRotation(this.quat());
+    this.marca();
     if (!this.reboque) return;
     this.reboque.rumo = heading + dobra;
     this.poeReboque(pos, 1, true);
@@ -867,10 +885,11 @@ export class Vehicle {
   }
 
   protected updateSeat(): void {
-    const p = this.position;
+    const p = this.naTela;
     const s = this.spec.seat;
-    const f = this.forward();
-    const l = this.left();
+    const rumo = this.rumoNaTela;
+    const f = { x: Math.sin(rumo), z: Math.cos(rumo) };
+    const l = { x: f.z, z: -f.x };
     this.seatWorld.set(p.x + l.x * s.x + f.x * s.z, p.y + s.y, p.z + l.z * s.x + f.z * s.z);
     if (this.anchor) this.anchor.yaw = this.heading;
   }
@@ -1308,13 +1327,13 @@ export class Vehicle {
 
   /** Lugar do desenho neste quadro (`treme` = sacudida, m). */
   protected poeDesenho(_dt: number, _agora: number, treme: number): void {
-    const p = this.position;
+    const p = this.naTela;
     this.group.position.set(p.x, p.y + treme, p.z);
   }
 
   /** Giro do desenho neste quadro. */
   protected giraDesenho(rough: number, now: number, parked: number): void {
-    this.group.rotation.set(-this.pitch + rough * 0.012 * Math.sin(now * 31), this.heading, twoWheels(this.kind) ? parked * (this.kind === 'moto' ? -0.09 : -0.14) - this.lean() * (1 - parked) : this.roll + rough * 0.015 * Math.sin(now * 23), 'YXZ');
+    this.group.rotation.set(-this.pitch + rough * 0.012 * Math.sin(now * 31), this.rumoNaTela, twoWheels(this.kind) ? parked * (this.kind === 'moto' ? -0.09 : -0.14) - this.lean() * (1 - parked) : this.roll + rough * 0.015 * Math.sin(now * 23), 'YXZ');
   }
 
   /** Pontos de entrar e de abrir: a porta do lado em que o jogador está (quem vem da calçada chega pelo lado do carona). */
@@ -1373,7 +1392,10 @@ export class Garage {
   }
 
   step(dt: number, input: Input, strength: number): void {
-    for (const v of this.list) v.step(dt, v === this.driving ? input : null, strength);
+    for (const v of this.list) {
+      v.marca();
+      v.step(dt, v === this.driving ? input : null, strength);
+    }
   }
 
   syncVisual(dt: number): void {

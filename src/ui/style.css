@@ -1269,3 +1269,9 @@ body.no-visual :is(.hud, .minimap, .touch-ui, .comandas, .missao, .mira-arma, .m
   .panel .visual-opcao { flex: 0 0 124px; }
   .visual-opcao .foto { height: auto; flex: 1; min-height: 60px; }
 }
+
+/* mapa grande no celular deitado: os botões em duas colunas, longe do X */
+@media (max-height: 480px) and (orientation: landscape) {
+  .bm-tools { display: grid; grid-template-columns: 50px 50px; gap: 7px; }
+  .bm-tools button { height: 46px; }
+}

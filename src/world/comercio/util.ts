@@ -43,8 +43,8 @@ export function passaTempo(ctx: PropCtx, texto: string, minutos: number, diversa
   });
   return true;
 }
-/** Vai escurecer a tela por conta própria (elevador): segura os outros. */
-export const ocupa = () => void (ate = performance.now() + 2200);
+/** Vai escurecer a tela por conta própria (elevador) ou passar por uma porta: segura os outros (`ms`). */
+export const ocupa = (ms = 2200) => void (ate = performance.now() + ms);
 /** Está no meio de alguma coisa (tela escura)? */
 export const ocupado = () => performance.now() < ate;
 

@@ -621,7 +621,7 @@ As portas, os horários e os trabalhos dos serviços entram na entrega 6. As pla
 
 **Portas e interiores**
 
-- Os serviços com prédio na rua agora **abrem**: são 110 interiores novos, além das nove lojas do começo do jogo. Pela porta aberta já se vê a loja por dentro; *Entrar* escurece a tela por um instante.
+- Os serviços com prédio na rua agora **abrem**: são 110 interiores novos, além das nove lojas do começo do jogo. Pela porta aberta já se vê a loja por dentro; a loja se monta sozinha quando o jogador chega perto, e ele entra sem tela escura: **andando**, onde a porta de enrolar está levantada, ou com *Abrir a porta*, onde ela é de vidro ou madeira. Para sair é do mesmo jeito.
 - São 33 tipos, cada um com a sua planta: mercadinho, supermercado, padaria, bar, salão, farmácia, restaurante, pizzaria, lan house, hotel, roupas, calçados, 1,99, papelaria, eletrônica, sorveteria, açougue, material de construção, locadora, lotérica, casa de shows, hospital, posto de saúde, escola, igreja, igreja evangélica, delegacia, bombeiros, oficina, borracharia, depósito e gás, fábrica e casa de farinha. O tamanho, as cores e a arrumação mudam de uma para outra.
 - Cada um tem **horário** de semana e de domingo. Fechado, a porta desce e a tela diz quando abre. Quem está dentro é avisado e, na hora de fechar, sai para a calçada.
 - Dá para comprar, comer sentado, dormir no hotel, cortar o cabelo, se tratar, jogar na lotérica e conversar com quem atende. Jogar nas máquinas e nos computadores dessas lojas fica para depois; as da Vila Nova continuam funcionando.

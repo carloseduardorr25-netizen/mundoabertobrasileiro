@@ -14,11 +14,17 @@ import { atende, quandoAbre, type PortaDaRua, type Servico } from './dados';
 
 /** O interior fica embaixo da própria porta, tão fundo que nada da rua chega lá (m). */
 const FUNDURA = 60;
-/** Interiores prontos guardados (o de agora e o anterior). */
-const GUARDA = 2;
+/** Interiores prontos guardados (o de agora e os últimos). */
+const GUARDA = 3;
+/** A loja começa a se montar quando o jogador chega a esta distância da porta (m). */
+const PERTO = 10;
+const GRANDES = new Set(['escola', 'supermercado', 'hospital', 'fabrica', 'deposito']);
 /** Metade da abertura da foto da rua (tangente). */
 const ABRE = 1.7;
 const LADO = 512;
+
+/** O ângulo `a`, mas a no máximo uns 50° de `meio`. */
+const perto = (a: number, meio: number): number => meio + THREE.MathUtils.clamp(Math.atan2(Math.sin(a - meio), Math.cos(a - meio)), -0.9, 0.9);
 
 export interface Cenario {
   scene: THREE.Scene;
@@ -31,7 +37,9 @@ export interface Cenario {
 }
 
 /**
- * Entrar e sair dos serviços da cidade. A sala é montada com a tela escura, embaixo da porta: o
+ * Entrar e sair dos serviços da cidade. A sala é montada aos poucos quando o jogador chega perto,
+ * embaixo da porta, e ele entra sem tela escura: andando, onde a porta de enrolar está levantada, ou
+ * abrindo a porta (vidro ou madeira), com a câmera virada para o mesmo lado. O
  * lugar no mapa continua o mesmo (rua, minimapa e contas não percebem), e enquanto o jogador está
  * lá dentro só ela é desenhada. Pela porta aparece uma foto da rua, tirada na hora de entrar.
  */
@@ -40,6 +48,12 @@ export class Interiores {
   dentro: Planta | null = null;
   porta: PortaDaRua | null = null;
   private prontos: Planta[] = [];
+  /** A loja que está sendo montada: um pedaço por quadro. */
+  private obra: { planta: Planta; porta: PortaDaRua; falta: (() => void)[] } | null = null;
+  private portas: { s: Servico; p: PortaDaRua }[] = [];
+  private olhaT = 0;
+  private naoT = 0;
+  private fotoDe: PortaDaRua | null = null;
   private lampada = new LuzDeDentro('#fff4e0', 0, 16, 1.0);
   private quarto = quartoComLuz(1e6, 1e6, -1e6, -1e6);
   /** Num prédio de várias salas, as salas vizinhas também têm a lâmpada delas. */
@@ -101,6 +115,50 @@ void main() {
     return !!this.dentro && atende(this.dentro.s, this.ctx.clock);
   }
 
+  /** Portas por onde se entra. */
+  liga(s: Servico, p: PortaDaRua): void {
+    this.portas.push({ s, p });
+  }
+
+  /** Na rua: monta a loja de que o jogador se aproxima e deixa entrar andando pela porta levantada. */
+  private chega(dt: number): void {
+    const { player } = this.c;
+    this.naoT -= dt;
+    if (this.obra) this.obra.falta.shift()!();
+    if (player.anchor || player.flying || ocupado()) return;
+    const pe = player.position;
+    // (a volta por todas as portas só de vez em quando)
+    if ((this.olhaT -= dt) <= 0) {
+      this.olhaT = 0.12;
+      this.perto = null;
+      let d0 = PERTO;
+      for (const q of this.portas) {
+        const d = Math.hypot(q.p.x - pe.x, q.p.z - pe.z);
+        if (d < d0 && Math.abs(q.p.y - pe.y) < 3 && atende(q.s, this.ctx.clock)) [d0, this.perto] = [d, q];
+      }
+      // (os prédios grandes demoram mais: só com o jogador quase na porta)
+      if (this.perto && !this.obra && (d0 < 5 || !GRANDES.has(this.perto.s.tipo))) this.prepara(this.perto.s, this.perto.p);
+    }
+    const q = this.perto;
+    if (!q || q.p.vao !== 'enrolar' || this.naoT > 0 || player.speed < 0.3 || this.ctx.ix.locked) return;
+    const { fora, lado } = this.naPorta(q.p);
+    const [c, n] = [Math.cos(q.p.ang), Math.sin(q.p.ang)];
+    const indo = -(Math.sin(player.facing) * c + Math.cos(player.facing) * n);
+    if (fora < 0.55 && fora > -0.3 && Math.abs(lado) < q.p.largura / 2 - 0.1 && indo > 0.6) {
+      this.entra(q.s, q.p);
+      // (não deu: não fica repetindo o aviso)
+      if (!this.dentro) this.naoT = 4;
+    }
+  }
+  private perto: { s: Servico; p: PortaDaRua } | null = null;
+
+  /** Onde o jogador está em relação à porta: quanto para fora e quanto para o lado (m). */
+  private naPorta(p: PortaDaRua): { fora: number; lado: number } {
+    const pe = this.c.player.position;
+    const [dx, dz, c, n] = [pe.x - p.x, pe.z - p.z, Math.cos(p.ang), Math.sin(p.ang)];
+    return { fora: dx * c + dz * n, lado: dz * c - dx * n };
+  }
+
   entra(s: Servico, porta: PortaDaRua): void {
     const { ctx } = this;
     if (ocupado() || this.dentro) return;
@@ -115,17 +173,32 @@ void main() {
       ctx.hud.toast(quandoAbre(s, ctx.clock), 4);
       return;
     }
-    ocupa();
-    ctx.audio.oneShot('door', new THREE.Vector3(porta.x, porta.y + 1, porta.z));
-    ctx.hud.fade(s.nome, () => this.poe(s, porta), 750);
+    ocupa(350);
+    if (porta.vao !== 'enrolar') ctx.audio.oneShot('door', new THREE.Vector3(porta.x, porta.y + 1, porta.z));
+    // o que está do lado continua do lado, e a câmera olha para onde olhava
+    const { player, cam } = this.c;
+    const { lado } = this.naPorta(porta);
+    const [yaw, pitch, rumo] = [cam.yaw, cam.pitch, player.facing];
+    this.poe(s, porta);
+    const { origem, o } = this.dentro!;
+    const cabe = Math.max(0, o.porta[0] / 2 - 0.4);
+    const p = player.position;
+    player.teleport(new THREE.Vector3(origem.x - THREE.MathUtils.clamp(lado, -cabe, cabe), p.y, p.z));
+    const gira = porta.ang - Math.PI / 2;
+    // (quem abriu a porta de costas ou de lado entra olhando para dentro)
+    player.facing = perto(rumo + gira, Math.PI);
+    cam.yaw = perto(yaw + gira, 0);
+    cam.pitch = pitch;
+    player.syncVisual(1);
+    cam.snap();
   }
 
-  /** Põe o jogador lá dentro agora (com a tela já escura). */
+  /** Põe o jogador lá dentro agora. */
   poe(s: Servico, porta: PortaDaRua): void {
     const { cam, player } = this.c;
     const t0 = performance.now();
     this.larga();
-    this.fotografa(porta);
+    if (this.fotoDe !== porta || Math.abs(this.ctx.clock.minutes - this.fotoEm) > 5) this.fotografa(porta);
     const planta = this.monta(s, porta);
     this.dentro = planta;
     this.porta = porta;
@@ -176,9 +249,29 @@ void main() {
     const porta = this.porta;
     if (!this.dentro || !porta || ocupado()) return;
     if (!texto && ((this.ctx.mercado && !this.ctx.mercado.podeSair()) || (this.ctx.cozinha && !this.ctx.cozinha.podeSair()) || (this.ctx.oficios && !this.ctx.oficios.podeSair()) || (this.ctx.escola && !this.ctx.escola.podeSair()))) return;
-    ocupa();
-    ctx.audio.oneShot('door', this.dentro.em(0, 1, this.dentro.o.frente ?? 0));
-    ctx.hud.fade(texto, () => this.volta(), 600);
+    if (texto) {
+      ocupa();
+      ctx.audio.oneShot('door', this.dentro.em(0, 1, this.dentro.o.frente ?? 0));
+      ctx.hud.fade(texto, () => this.volta(), 600);
+      return;
+    }
+    ocupa(350);
+    if (porta.vao !== 'enrolar') ctx.audio.oneShot('door', this.dentro.em(0, 1, this.dentro.o.frente ?? 0));
+    const { player, cam } = this.c;
+    const lado = this.dentro.origem.x - player.position.x;
+    const [yaw, pitch, rumo] = [cam.yaw, cam.pitch, player.facing];
+    this.volta();
+    const cabe = Math.max(0, porta.largura / 2 - 0.4);
+    const l = THREE.MathUtils.clamp(lado, -cabe, cabe);
+    const p = player.position;
+    player.teleport(new THREE.Vector3(p.x - Math.sin(porta.ang) * l, p.y, p.z + Math.cos(porta.ang) * l));
+    const gira = Math.PI / 2 - porta.ang;
+    const olha = Math.atan2(Math.cos(porta.ang), Math.sin(porta.ang));
+    player.facing = perto(rumo + gira, olha);
+    cam.yaw = perto(yaw + gira, olha + Math.PI);
+    cam.pitch = pitch;
+    player.syncVisual(1);
+    cam.snap();
   }
 
   /** De volta à calçada, agora. */
@@ -224,8 +317,17 @@ void main() {
   }
 
   private monta(s: Servico, porta: PortaDaRua): Planta {
-    const pronto = this.prontos.find((q) => q.s === s && q.origem.x === porta.x && q.origem.z === porta.z);
-    if (pronto) return pronto;
+    this.prepara(s, porta);
+    // (chegou correndo: o que falta sai de uma vez)
+    while (this.obra) this.obra.falta.shift()!();
+    return this.prontos.find((q) => q.s === s && q.origem.x === porta.x && q.origem.z === porta.z)!;
+  }
+
+  /** Começa a montar o interior desta porta, se ele não está pronto; a obra anda um pedaço por quadro. */
+  private prepara(s: Servico, porta: PortaDaRua): void {
+    const i = this.prontos.findIndex((q) => q.s === s && q.origem.x === porta.x && q.origem.z === porta.z);
+    if (i >= 0) return void this.prontos.push(...this.prontos.splice(i, 1));
+    while (this.obra) this.obra.falta.shift()!();
     while (this.prontos.length >= GUARDA) this.prontos.shift()!.descarta();
     const { physics } = this.ctx.b;
     const tipo = tipoDe(s);
@@ -241,11 +343,31 @@ void main() {
     tipo.monta(planta, this.jogo);
     this.ctx.entregas?.quadro(planta);
     planta.ponto('Porta da rua', 0, 1.1, (medida.frente ?? 0) - 0.1, Math.max(1.1, planta.o.porta[0] / 2), () => [{ label: 'Sair', run: () => this.sai() }]);
-    planta.fecha();
     physics.coleta = null;
     planta.colisores.push(...colisores);
-    this.prontos.push(planta);
-    return planta;
+    for (const c of colisores) c.setEnabled(false);
+    const { renderer, camera, scene } = this.c;
+    const falta = [
+      () => {
+        physics.coleta = colisores;
+        const n = colisores.length;
+        planta.fecha();
+        physics.coleta = null;
+        planta.colisores.push(...colisores.slice(n));
+        for (const c of colisores.slice(n)) c.setEnabled(false);
+      },
+      // o cartão de vídeo recebe as peças antes de elas aparecerem
+      () => renderer.compile(planta.raiz, camera, scene),
+      ...planta.pessoas.map((p) => () => p.prepara()),
+      () => {
+        if (!this.dentro) this.fotografa(porta);
+      },
+      () => {
+        this.prontos.push(planta);
+        this.obra = null;
+      },
+    ];
+    this.obra = { planta, porta, falta };
   }
 
   private toca(sim: boolean): void {
@@ -277,6 +399,7 @@ void main() {
     this.rua.needsUpdate = true;
     player.root.visible = antes;
     this.fotoEm = this.ctx.clock.minutes;
+    this.fotoDe = porta;
   }
 
   /** Desenha num quadrado no canto da tela (com a tela escura por cima, ou refeito no mesmo quadro). */
@@ -295,13 +418,21 @@ void main() {
   /** `horas`: quanto passou no jogo (para o ventilador e o ar refrescarem). */
   update(dt: number, horas: number): void {
     const p = this.dentro;
-    if (!p || !this.porta) return;
+    if (!p || !this.porta) return this.chega(dt);
     const { ctx } = this;
     // foi levado para outro lugar (desmaiou, voou pelo mapa, abriu outro jogo salvo)
     const pe = this.c.player.position;
     if (pe.y > p.origem.y + p.o.H + 3 || pe.y < p.origem.y - 3) {
       this.larga();
       return;
+    }
+    // pela porta levantada sai andando, como entrou
+    const { player } = this.c;
+    this.naoT -= dt;
+    if (this.porta.vao === 'enrolar' && this.naoT <= 0 && player.speed > 0.3 && !player.anchor && Math.cos(player.facing) > 0.5 && pe.z > p.origem.z + (p.o.frente ?? 0) + 0.1) {
+      this.sai();
+      if (!this.dentro) return;
+      this.naoT = 4;
     }
     if (p.predio) this.acende(p);
     if (p.o.fresco) ctx.needs?.add('calor', -22 * horas);
@@ -372,6 +503,6 @@ export function pontoDaPorta(s: Servico, porta: PortaDaRua, ctx: CtxServico, ent
     name: s.nome,
     pos: new THREE.Vector3(porta.x + c * 0.35, porta.y + 1.1, porta.z + n * 0.35),
     radius: Math.max(1.5, porta.largura / 2 + 0.3),
-    actions: () => (ocupado() ? [] : atende(s, ctx.clock) ? [{ label: 'Entrar', run: entra }] : [{ label: 'Bater na porta', run: entra }]),
+    actions: () => (ocupado() ? [] : atende(s, ctx.clock) ? [{ label: porta.vao === 'enrolar' ? 'Entrar' : 'Abrir a porta', run: entra }] : [{ label: 'Bater na porta', run: entra }]),
   };
 }

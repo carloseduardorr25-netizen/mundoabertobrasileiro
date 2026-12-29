@@ -19,6 +19,9 @@ const LENTE_VOO = 1;
 const CANTOS = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
 const SEM_GIRO = { x: 0, y: 0, z: 0, w: 1 };
 
+/** Quanto andar para o alvo neste quadro: a mesma suavidade em qualquer ritmo de tela. */
+const suave = (dt: number, ritmo: number): number => 1 - Math.exp(-dt * ritmo);
+
 /**
  * Câmera em terceira pessoa por cima do ombro. O mouse gira (com o ponteiro
  * travado), a rodinha aproxima ou afasta. Se tiver parede entre o boneco e a
@@ -37,7 +40,14 @@ export class ThirdPersonCamera {
   /** Quanto a vista gira com o dedo ou o mouse (menos com a luneta). */
   sens = 1;
   private ombro = OMBRO;
+  /** A câmera em relação ao alvo: ela anda grudada nele, e só o giro e a distância são suavizados. */
   private current = new THREE.Vector3();
+  private rel = new THREE.Vector3();
+  /** Altura do alvo já sem os degrauzinhos do chão. */
+  private alto = 0;
+  /** Tempo (s) que ela ainda espera antes de se afastar da parede ou de voltar para o ombro. */
+  private espera = 0;
+  private esperaOmbro = 0;
   private initialized = false;
   /** Dirigindo: a câmera volta sozinha para trás do veículo. */
   follow: number | null = null;
@@ -101,12 +111,14 @@ export class ThirdPersonCamera {
     this.pitch = THREE.MathUtils.clamp(this.pitch, this.minPitch, 0.6);
     this.wanted = THREE.MathUtils.clamp(this.wanted + wheel * (this.wanted > 9 ? 2.5 : 0.6), 2, this.maxDistance);
     const wantNow = Math.min(this.perto, Math.max(this.wanted, this.minDistance));
-    this.distance += (wantNow - this.distance) * Math.min(1, dt * 4);
+    this.distance += (wantNow - this.distance) * suave(dt, 4);
     // ponto que a câmera mira: um pouco acima da cabeça e para o lado (ombro). Com parede do lado
     // o ombro encolhe: senão a mira entrava na parede e a câmera pulava para dentro do boneco
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-    const alto = target.clone();
-    alto.y += 0.75;
+    // (degrau, meio-fio e calçamento não sacodem a vista; queda, pulo grande e teletransporte acompanham na hora)
+    const falta = target.y - this.alto;
+    this.alto = this.initialized && Math.abs(falta) < 1.2 ? this.alto + falta * suave(dt, 11) : target.y;
+    const alto = target.clone().setY(this.alto + 0.75);
     const naDireita = this.livre(alto, right, OMBRO + FOLGA_DIREITA) - FOLGA_DIREITA;
     const naEsquerda = this.livre(alto, right.clone().negate(), OMBRO) - FOLGA_ESQUERDA;
     const quer = Math.min(OMBRO, Math.max(naDireita, -Math.max(0, naEsquerda)));
@@ -125,30 +137,38 @@ export class ThirdPersonCamera {
       m.addScaledVector(back, this.livreBola(m, back, this.distance));
       const cabeca = target.clone();
       cabeca.y += 0.5;
-      if (!this.enxerga(cabeca, m)) ombro = 0;
+      if (!this.enxerga(cabeca, m)) this.esperaOmbro = 0.5;
+      // (na dúvida fica: trocando de ombro a cada quadro, a vista balança)
+      if (this.esperaOmbro > 0) ombro = 0;
+      this.esperaOmbro -= dt;
     }
     if (!this.initialized) {
       this.puxada = 0;
       this.ombro = ombro;
     }
     const ate = Math.min(this.ombro, quer);
-    this.ombro = ate + (ombro - ate) * Math.min(1, dt * (ombro < ate ? 12 : 5));
+    this.ombro = ate + (ombro - ate) * suave(dt, ombro < ate ? 9 : 4);
     const pivot = mira(this.ombro);
 
-    // parede atrás: chega perto na hora; passou a quina, volta aos poucos (senão a câmera fica pulando)
+    // parede atrás: chega perto num instante (uns 5 quadros, sem corte seco); passou a quina, espera um pouco e volta devagar (senão ela
+    // fica indo e vindo a cada janela, poste e muro)
     const cabe = Math.max(PERTO, this.livreBola(pivot, back, this.distance));
     const presa = cabe < this.distance - 0.001;
-    this.puxada = Math.max(this.distance - cabe, this.puxada * (1 - Math.min(1, dt * 5)));
+    const puxa = this.distance - cabe;
+    if (puxa > this.puxada - 0.02) this.espera = 0.35;
+    else this.espera -= dt;
+    if (puxa > this.puxada) this.puxada = this.initialized ? this.puxada + (puxa - this.puxada) * suave(dt, 22) : puxa;
+    else if (this.espera <= 0) this.puxada = Math.max(puxa, this.puxada * (1 - suave(dt, 3.5)));
     const desired = pivot.clone().addScaledVector(back, Math.max(PERTO, this.distance - this.puxada));
     if (!this.initialized) {
-      this.current.copy(desired);
+      this.rel.copy(desired).sub(alto);
       this.initialized = true;
     } else {
-      // segue rápido, mas sem tremer
-      this.current.lerp(desired, Math.min(1, dt * 18));
-      // nunca fica atrás de uma parede durante a suavização
-      if (presa) this.current.copy(desired);
+      // o giro é suave, sem ficar para trás de quem anda (com o ritmo da tela mudando, isso tremia);
+      // e nunca fica atrás de uma parede durante a suavização
+      this.rel.lerp(desired.sub(alto), presa ? 1 : suave(dt, 24));
     }
+    this.current.copy(alto).add(this.rel);
     this.camera.position.copy(this.current);
     // (olha para um ponto além da mira: com a câmera colada nela a vista não vira de repente)
     this.camera.lookAt(pivot.addScaledVector(back, -2));

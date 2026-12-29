@@ -20,6 +20,16 @@ const climbSpeed = (alt: number) => 6 + 0.25 * alt;
 
 const HALF_HEIGHT = 0.55; // metade do cilindro da cápsula
 const RADIUS = 0.32;
+/** Folga que o controlador guarda entre a cápsula e o mundo (m). */
+const FOLGA = 0.02;
+/** Descendo até isto, o pé acompanha o chão em vez de cair (m). */
+const DEGRAU = 0.4;
+/** Degrau que ele sobe andando (m). */
+const SOBE = 0.36;
+/** Chão em que dá para ficar em pé: até 50 graus. */
+const CHAO_DE_PE = Math.cos((50 * Math.PI) / 180);
+const SEM_GIRO = { x: 0, y: 0, z: 0, w: 1 };
+const PARA_BAIXO = { x: 0, y: -1, z: 0 };
 /** Distância do centro da cápsula até os pés. */
 export const FOOT_OFFSET = HALF_HEIGHT + RADIUS;
 
@@ -60,6 +70,8 @@ export class Player {
   anchor: PoseAnchor | null = null;
 
   private vy = 0;
+  /** Onde o corpo estava antes do último passo (o desenho fica entre os dois). */
+  private antes = new THREE.Vector3();
   /** Relógio das poses (s). */
   private t = 0;
   grounded = false;
@@ -93,9 +105,9 @@ export class Player {
     );
     this.collider = world.createCollider(R.ColliderDesc.capsule(HALF_HEIGHT, RADIUS), this.body);
 
-    this.controller = world.createCharacterController(0.02);
-    this.controller.enableAutostep(0.36, 0.15, false);
-    this.controller.enableSnapToGround(0.4);
+    this.controller = world.createCharacterController(FOLGA);
+    this.controller.enableAutostep(SOBE, 0.15, false);
+    this.controller.enableSnapToGround(DEGRAU);
     this.controller.setMaxSlopeClimbAngle((50 * Math.PI) / 180);
     this.controller.setMinSlopeSlideAngle((35 * Math.PI) / 180);
     this.controller.setApplyImpulsesToDynamicBodies(true);
@@ -120,6 +132,7 @@ export class Player {
    * câmera olha.
    */
   update(dt: number, input: Input, camYaw: number): void {
+    this.antes.copy(this.body.translation());
     const mv = input.move();
     if (this.flying) {
       this.flyStep(dt, input, camYaw);
@@ -180,16 +193,26 @@ export class Player {
       this.vy = JUMP_SPEED;
       this.grounded = false;
     }
+    // no chão ele anda de lado, sem ser empurrado para baixo: empurrando, o controlador do Rapier às
+    // vezes "bate" no próprio chão plano e devolve movimento zero (as paredes invisíveis no meio da rua)
+    const pisando = this.grounded && this.vy <= 0;
     this.vy += GRAVITY * dt;
 
     const desiredMove = {
       x: moveDir.x * this.speed * dt,
-      y: this.vy * dt,
+      y: pisando ? 0 : this.vy * dt,
       z: moveDir.z * this.speed * dt,
     };
     this.controller.computeColliderMovement(this.collider, desiredMove);
     const m = this.controller.computedMovement();
-    this.grounded = this.controller.computedGrounded();
+    if (pisando) {
+      const quer = Math.hypot(desiredMove.x, desiredMove.z);
+      if (quer > 1e-4 && m.x * desiredMove.x + m.z * desiredMove.z < 0.7 * quer * quer) Object.assign(m, this.passaPorCima(desiredMove, quer));
+      // (subindo numa quina o corpo já está apoiado nela)
+      const desce = m.y > 0.002 ? 0 : this.ateOChao(m);
+      this.grounded = desce !== null;
+      m.y += desce ?? this.vy * dt;
+    } else this.grounded = this.controller.computedGrounded();
     if (this.grounded && this.vy < 0) this.vy = 0;
     // bateu a cabeça
     if (this.vy > 0 && m.y < desiredMove.y * 0.5) this.vy = 0;
@@ -214,6 +237,54 @@ export class Player {
     if (this.carregando) this.look.carrega();
     this.look.olhaPara(this.cabeca.x, this.cabeca.y);
     this.porCima?.(dt);
+  }
+
+  /**
+   * Quanto descer (ou subir um tiquinho) para o pé ficar na folga certa do chão depois de andar `m`:
+   * acompanha degrau e ladeira. null = não tem chão perto, ou ele é íngreme demais para ficar em pé.
+   */
+  private ateOChao(m: { x: number; y: number; z: number }): number | null {
+    const p = this.body.translation();
+    const de = { x: p.x + m.x, y: p.y + m.y, z: p.z + m.z };
+    // (encostado numa parede ou porta, só a cápsula mais fina enxerga o chão)
+    for (const menos of [0.005, 0.04, 0.14]) {
+      const d = this.chaoAbaixo(de, menos, DEGRAU);
+      if (d !== null) return d;
+    }
+    return null;
+  }
+
+  /** Altura do pé no chão embaixo de `de`, contada a partir dele (já com a folga). */
+  private chaoAbaixo(de: { x: number; y: number; z: number }, menos: number, fundo: number): number | null {
+    const { R, world } = this.physics;
+    const fina = new R.Capsule(HALF_HEIGHT + menos, RADIUS - menos);
+    const hit = world.castShape({ x: de.x, y: de.y + FOLGA, z: de.z }, SEM_GIRO, PARA_BAIXO, fina, 0, FOLGA * 2 + fundo, true, R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.collider);
+    if (!hit || hit.normal1.y < CHAO_DE_PE) return null;
+    return FOLGA * 2 - hit.time_of_impact;
+  }
+
+  /**
+   * O controlador segurou o passo. Se por cima de um degrau baixo (ou de nada) o corpo passa, ele anda
+   * o que queria: meio-fio, quina de calçada e porta encostada não prendem. null = é parede mesmo.
+   */
+  private passaPorCima(d: { x: number; z: number }, quer: number): { x: number; y: number; z: number } | null {
+    const { R, world } = this.physics;
+    const p = this.body.translation();
+    const rumo = { x: d.x / quer, y: 0, z: d.z / quer };
+    const alto = { x: p.x, y: p.y + SOBE + FOLGA, z: p.z };
+    const corpo = new R.Capsule(HALF_HEIGHT, RADIUS - 0.005);
+    const F = R.QueryFilterFlags.EXCLUDE_SENSORS;
+    if (world.castShape(alto, SEM_GIRO, rumo, corpo, 0, quer + 0.15, false, F, undefined, this.collider)) return null;
+    // tem chão em que dá para ficar em pé logo depois da quina?
+    const pe = p.y - FOOT_OFFSET;
+    const longe = RADIUS + 0.12;
+    const raio = new R.Ray({ x: p.x + rumo.x * longe, y: pe + SOBE + 0.1, z: p.z + rumo.z * longe }, PARA_BAIXO);
+    const chao = world.castRayAndGetNormal(raio, SOBE + 0.1 + DEGRAU, true, F, undefined, this.collider);
+    if (!chao || chao.normal.y < CHAO_DE_PE) return null;
+    const fina = new R.Capsule(HALF_HEIGHT + 0.005, RADIUS - 0.005);
+    const cai = world.castShape({ x: alto.x + d.x, y: alto.y, z: alto.z + d.z }, SEM_GIRO, PARA_BAIXO, fina, 0, SOBE + DEGRAU, true, F, undefined, this.collider);
+    if (!cai || cai.time_of_impact === 0) return { x: d.x, y: 0, z: d.z };
+    return { x: d.x, y: Math.max(0, SOBE + FOLGA * 2 - cai.time_of_impact), z: d.z };
   }
 
   /** Apontando uma arma: o corpo acompanha a câmera. */
@@ -385,8 +456,8 @@ export class Player {
       this.poseVisual(this.anchor);
       return;
     }
+    const p = this.naTela();
     if (this.flying) {
-      const p = this.body.translation();
       this.root.position.set(p.x, p.y - FOOT_OFFSET, p.z);
       // inclina em volta da cintura, não dos pés
       const c = 0.9;
@@ -395,7 +466,6 @@ export class Player {
       this.model.position.set(-Math.sin(this.facing) * c * Math.sin(t), c * (1 - Math.cos(t)), -Math.cos(this.facing) * c * Math.sin(t));
       return;
     }
-    const p = this.body.translation();
     const target = new THREE.Vector3(p.x, p.y - FOOT_OFFSET, p.z);
     // suaviza a subida de degraus
     if (alpha < 1 && Math.abs(this.root.position.y - target.y) < 0.5) {
@@ -403,6 +473,12 @@ export class Player {
     }
     this.root.position.copy(target);
     this.model.rotation.y = this.facing;
+  }
+
+  /** Onde o corpo aparece neste quadro: entre o passo anterior e o de agora. */
+  private naTela(): THREE.Vector3 {
+    const p = this.position;
+    return this.antes.distanceToSquared(p) > 4 ? p : p.lerpVectors(this.antes, p, this.physics.entre);
   }
 
   private poseVisual(a: PoseAnchor): void {
@@ -556,6 +632,7 @@ export class Player {
   teleport(v: THREE.Vector3): void {
     this.body.setTranslation({ x: v.x, y: v.y, z: v.z }, true);
     this.body.setNextKinematicTranslation({ x: v.x, y: v.y, z: v.z });
+    this.antes.copy(v);
     this.vy = 0;
   }
 }

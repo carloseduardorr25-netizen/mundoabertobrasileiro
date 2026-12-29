@@ -72,6 +72,18 @@ export class Pessoa {
     return this.loja.open && (this.o.quando?.() ?? true);
   }
 
+  /** Faz o boneco agora (a loja que se monta com o jogador chegando já deixa todos prontos). */
+  prepara(): void {
+    if (this.modelo || !this.aqui) return;
+    const { o, ctx } = this;
+    const m = (this.modelo = new CharacterModel(o.look()));
+    const sentado = o.jeito === 'digita' || o.jeito === 'come' || o.jeito === 'sentado' || o.jeito === 'domino';
+    m.group.position.copy(o.pos);
+    if (sentado) m.group.position.y -= SENTADO;
+    m.group.rotation.y = o.yaw;
+    ctx.b.scene.add(m.group);
+  }
+
   private update(dt: number): void {
     const { o, ctx } = this;
     const p = ctx.player.feet();
@@ -82,14 +94,9 @@ export class Pessoa {
     if (!this.modelo) {
       if (!aqui || d > 24 || performance.now() - ultima < 40) return;
       ultima = performance.now();
-      const m = (this.modelo = new CharacterModel(o.look()));
-      const sentado = o.jeito === 'digita' || o.jeito === 'come' || o.jeito === 'sentado' || o.jeito === 'domino';
-      m.group.position.copy(o.pos);
-      if (sentado) m.group.position.y -= SENTADO;
-      m.group.rotation.y = o.yaw;
-      ctx.b.scene.add(m.group);
+      this.prepara();
     }
-    const m = this.modelo;
+    const m = this.modelo!;
     m.group.visible = aqui;
     if (!aqui || d > 26) return;
     const t = (this.t += dt);

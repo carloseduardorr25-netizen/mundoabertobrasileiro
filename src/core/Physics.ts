@@ -23,6 +23,11 @@ export class Physics {
   R!: Rapier;
   /** Quando não é nulo, os colisores parados criados agora entram aqui (para tirar tudo de uma vez depois). */
   coleta: RAPIER.Collider[] | null = null;
+  /**
+   * Quanto do próximo passo já passou neste quadro (0 a 1). A física anda em passos fixos e a tela
+   * desenha no ritmo do aparelho: o desenho fica entre o passo anterior e o de agora, senão treme.
+   */
+  entre = 1;
 
   async init(): Promise<void> {
     await RAPIER.init();
