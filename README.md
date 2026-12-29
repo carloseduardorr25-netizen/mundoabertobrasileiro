@@ -37,7 +37,7 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
 | M | Tocar no minimapa | Mapa grande da cidade |
 | V | Botão das asas | Voar para conhecer a cidade |
 | Espaço / Shift (voando) | Seta para cima / para baixo | Mudar a altura |
-| Esc | Botão dos três traços | Pausa: necessidades, contas, mira, medidor de velocidade, desenvolvedor (com senha) e começar de novo |
+| Esc | Botão dos três traços | Pausa: necessidades, contas, mira, medidor de velocidade, tela cheia, desenvolvedor (com senha) e começar de novo |
 | Esc (na conversa) | Botão Sair | Sair da conversa sem passar pelas falas |
 | Segurar T | — | Acelerar o tempo 40x (para testar) |
 | W / S (no veículo) | Analógico para frente / para trás | Acelerar / frear e dar ré |

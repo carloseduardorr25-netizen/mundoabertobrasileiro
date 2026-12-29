@@ -79,6 +79,7 @@ export class Menu {
           </div>
           ${touch ? '' : `<dl class="ov-teclas">${TECLAS.map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('')}</dl>`}
           <div class="ov-opcoes">
+            <button class="ov-cheia">Tela cheia</button>
             <button class="ov-mira"></button>
             <button class="ov-medidor"></button>
             <button class="ov-dev">Desenvolvedor</button>
@@ -107,6 +108,14 @@ export class Menu {
     });
     botao('medidor', () => this.poe('medidor', this.acoes.medidor()));
     botao('dev', () => this.acoes.dev());
+    // tela cheia (o aplicativo ou o navegador pode não deixar: o botão avisa)
+    const cheia = q('cheia');
+    const nomeia = () => (cheia.textContent = document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia');
+    document.addEventListener('fullscreenchange', nomeia);
+    botao('cheia', () => {
+      const vai = async () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' }));
+      vai().catch(() => (cheia.textContent = 'Tela cheia: não funciona aqui'));
+    });
     botao('mira', () => this.poe('mira', this.acoes.mira()));
   }
 
