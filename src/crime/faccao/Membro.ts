@@ -312,7 +312,9 @@ export class Membro {
     else if (this.como === 'vai' && this.destino) {
       const d = this.destino;
       q.a.base = 'parado';
-      if (this.destrava(dt, d, 0.4, 5.2, true)) void 0;
+      // (já está lá, mesmo que no meio de um desvio: chegou)
+      const chegou = q.longe(d) < d.chega + 0.15;
+      if (!chegou && this.destrava(dt, d, 0.4, 5.2, true)) void 0;
       else if (q.vai(d, d.v, d.chega) < d.chega + 0.15) {
         this.destino = null;
         this.como = 'posto';
