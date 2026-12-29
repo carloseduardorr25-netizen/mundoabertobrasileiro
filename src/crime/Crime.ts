@@ -331,7 +331,7 @@ export class Crime {
     const { clock, hud, wallet, audio, player } = this.ctx;
     const preco = alvoDe(v.modeloId).desmanche;
     const aberto = clock.weekday !== 0 && clock.hour >= 7 && clock.hour < 18;
-    const nao = !aberto ? 'O desmanche só compra de segunda a sábado, das 7h às 18h.'
+    const nao = this.bonde.usa(v) ? 'Seu Biu: "Esse aí é do Corisco! Quer me arrumar problema? Leva embora!"' : !aberto ? 'O desmanche só compra de segunda a sábado, das 7h às 18h.'
       : this.nivel ? 'Seu Biu: "Com a polícia atrás de tu? Some daqui com isso!"'
         : !preco ? 'Seu Biu: "Viatura? Tá maluco? Tira isso da minha frente!"'
           : this.vendas.dia === clock.day && this.vendas.n >= DESMANCHE_POR_DIA ? 'Seu Biu: "Por hoje chega. Amanhã eu compro mais."' : '';
@@ -354,8 +354,10 @@ export class Crime {
     };
   }
 
-  /** Um veículo roubado deixa de existir. */
+  /** Um veículo roubado deixa de existir. (Antes, quem ainda conta com ele o larga: depois disto não dá nem para saber onde ele estava.) */
   some(v: Vehicle): void {
+    this.bonde.semCarro(v);
+    this.roubo.esquece(v);
     if (v.driven) this.ctx.player.standUp();
     this.roubados.delete(v);
     this.m.garage.tira(v);

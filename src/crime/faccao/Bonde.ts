@@ -18,6 +18,7 @@ import type { Crime } from '../Crime';
 import type { Corpo } from '../armas/Arsenal';
 import { ARMA, ORDEM, type NomeArma } from '../armas/dados';
 import { BONDE, CARRO, MISSOES, PONTO, POSTOS, POSTOS_DO_TRILHO, PRACA, TRILHO, VENDE, VIZINHO, cargo, doBonde, doTrilho, type FichaDaMissao, type Lugar, type NomeMissao } from './dados';
+import { ChaoDaLoja } from './lugar';
 import { Membro, type Lado, type Rival } from './Membro';
 import { PEDIDO, ROTEIRO, falaDoChefe, falaDoVizinho, type Etapa, type Roteiro } from './missoes';
 
@@ -119,7 +120,7 @@ export class Bonde {
     if (document.pointerLockElement) document.exitPointerLock();
   }
   /** `quem` fica à direita, você à esquerda, no lugar onde ele está. */
-  private fala(quem: Membro, id: string, titulo: string, linhas: Linhas<Bonde>, fim: () => void): void {
+  private fala(quem: Membro, id: string, titulo: string, linhas: Linhas<Bonde>, fim: () => void, sai: (respondeu: boolean) => void = () => undefined): void {
     const { ctx, m } = this.c;
     if (this.cena || ocupado()) return;
     this.c.arsenal.guardaNaCintura();
@@ -134,6 +135,9 @@ export class Bonde {
       { player: ctx.player, camera: m.camera, tela: this.conversa, turma: null, origem: null, fim: () => {
         this.acabaFala(quem);
         fim();
+      }, sai: (respondeu) => {
+        this.acabaFala(quem);
+        sai(respondeu);
       } },
     );
   }
@@ -147,13 +151,15 @@ export class Bonde {
   comVizinho(): void {
     if (!this.viz) return;
     const antes = this.ouviu;
-    this.fala(this.viz, 'cadim', antes ? '' : 'O VIZINHO', falaDoVizinho(this), () => {
+    const ouviu = () => {
       this.ouviu = true;
       this.poeNoMapa();
       if (this.entrou) return;
       this.c.m.marca(PONTO.x, PONTO.z);
       this.c.ctx.hud.toast('O ponto do Corisco está marcado no mapa: Vila do Morro, do lado da barraca do Catraca.', 7);
-    });
+    };
+    // (saiu no meio: se já perguntou alguma coisa, já sabe do morro; senão, o Cadim chama de novo outra hora)
+    this.fala(this.viz, 'cadim', antes ? '' : 'O VIZINHO', falaDoVizinho(this), ouviu, (respondeu) => (respondeu ? ouviu() : (this.chamou = 90)));
   }
   comChefe(): void {
     const { chefe, c } = this;
@@ -291,27 +297,38 @@ export class Bonde {
     const y = c.m.city.data.pisoEm(CARRO.x, CARRO.z);
     return (this.carro = c.roubo.nasce(nome, cor, new THREE.Vector3(CARRO.x, y + 0.3, CARRO.z), CARRO.rumo, false));
   }
+  /** A missão de agora depende deste veículo? */
+  usa(v: Vehicle): boolean {
+    return !!this.missao && this.carro === v;
+  }
+  /** Este veículo vai deixar de existir (apreendido, vendido): quem está nele desce antes. */
+  semCarro(v: Vehicle): void {
+    for (const q of this.todos()) q.semCarro(v);
+    if (this.carro === v) this.carro = null;
+  }
   private espera = new Map<Membro, number>();
+  private segue = 0;
   /** Manda cada um para o seu lugar no carro, atrás dele se ele andar. Devolve se já entraram todos. */
   embarca(l: Membro[], v: Vehicle, dt: number): boolean {
     let falta = 0;
     l.forEach((q, i) => {
       if (q.caiu || q.noCarro) return;
       falta++;
-      const t = (this.espera.get(q) ?? 0) + dt;
+      const quieto = Math.abs(v.speed) < 1;
+      const t = (this.espera.get(q) ?? 0) + (quieto ? dt : 0);
       this.espera.set(q, t);
-      if (q.como !== 'vai' || (Math.abs(v.speed) > 1 && t % 0.6 < dt)) q.entraNoCarro(v, i);
-      // (enroscou num muro no caminho)
-      if (t > 9 && Math.abs(v.speed) < 1 && q.q.longe(v.position) < 14) q.senta(v, i);
+      if (q.como !== 'vai' || (!quieto && (this.segue = (this.segue + dt) % 0.6) < dt)) q.entraNoCarro(v, i);
+      // (enroscou num muro no caminho: com o carro parado, ninguém fica para fora)
+      if (quieto && (t > 22 || (t > 9 && q.q.longe(v.position) < 14))) q.senta(v, i);
     });
     if (!falta) this.espera.clear();
     return !falta;
   }
   /** Se a loja está fechada (ou quase fechando), o tempo passa até ela abrir. */
-  ateAbrir(s: Servico, pronto: () => void): void {
+  ateAbrir(s: Servico, pronto: () => void, folga = 120): void {
     const { clock } = this.c.ctx;
     const daqui = (min: number) => ({ weekday: (clock.weekday + Math.floor((clock.minuteOfDay + min) / 1440)) % 7, hour: ((clock.minuteOfDay + min) % 1440) / 60 });
-    const boa = (min: number) => [0, 60, 120].every((k) => atende(s, daqui(min + k) as typeof clock));
+    const boa = (min: number) => [0, folga / 2, folga].every((k) => atende(s, daqui(min + k) as typeof clock));
     let m = 0;
     while (!boa(m) && m < 3000) m += 15;
     this.passa(m, `Esperando abrir: ${s.nome}`, pronto);
@@ -326,23 +343,9 @@ export class Bonde {
       pronto();
     });
   }
-  /** Lugares livres no chão da loja, longe uns dos outros. */
+  /** Lugares no chão da loja onde se chega andando, longe uns dos outros. */
   cantos(p: Planta, n: number): THREE.Vector3[] {
-    const { physics } = this.c.ctx.b;
-    const livres: THREE.Vector3[] = [];
-    const forma = new physics.R.Capsule(0.5, 0.3);
-    const { W, D } = p.o;
-    for (let x = -W / 2 + 0.6; x < W / 2 - 0.5; x += 0.4) for (let z = -1.6; z > -D * 0.56; z -= 0.4) {
-      const q = p.em(x, 0, z);
-      if (!physics.world.intersectionWithShape({ x: q.x, y: q.y + 0.95, z: q.z }, { x: 0, y: 0, z: 0, w: 1 }, forma, physics.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.c.ctx.player.collider, undefined, (k) => k.isEnabled())) livres.push(q);
-    }
-    const l: THREE.Vector3[] = [];
-    while (l.length < n && livres.length) {
-      const de = l.length ? l : [this.c.ctx.player.feet()];
-      livres.sort((a, b) => Math.min(...de.map((q) => q.distanceTo(b))) - Math.min(...de.map((q) => q.distanceTo(a))));
-      l.push(livres.shift()!);
-    }
-    return l;
+    return ChaoDaLoja.de(this.c, p).cantos(n, this.c.ctx.player.feet());
   }
   /** Quem chega sem bala para um tiroteio recebe um pouco. */
   municia(n: NomeArma, balas: number): void {

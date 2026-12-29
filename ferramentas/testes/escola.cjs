@@ -1,6 +1,6 @@
 // O Liceu por dentro: dá para chegar em todo lugar, um dia inteiro de aluno (matrícula, passo a passo, seis
 // aulas, merenda, atividades da tarde, auxílio) e o que dá errado (atraso, sair no meio, faltar, jogo salvo).
-// uso: node escola.cjs <lugares | dia | erros | aulas | onibus | esportes [qual...] | clubes | aprontar | grupos | historia | namoro>
+// uso: node escola.cjs <lugares | dia | erros | aulas | onibus | esportes [qual...] | clubes | aprontar | grupos | historia | sair | namoro>
 const { chromium } = require('playwright');
 let falhas = 0;
 const confere = (nome, ok, mais = '') => {
@@ -432,6 +432,64 @@ P.update(DT, { move: () => ({ x: 0, y: 1, run: true }), justPressed: () => false
     confere('errar a prova inteira não passa', r.reprova);
     confere('pular vai até a próxima escolha', r.pulou);
     confere('guarda no meio, jogo antigo e dados estragados', r.meio && r.velho && r.torto, `${r.meio} ${r.velho} ${r.torto}`);
+  }
+
+  if (parte === 'sair') {
+    // botão Sair: fechar no meio não dá nada, não prende ninguém e a conversa acontece de novo
+    const r = await page.evaluate(() => {
+      const g = window.__game; const E = g.escola; const T = window.T; const H = E.historia; const N = E.encrenca; const P = g.player; const o = {};
+      Object.assign(E, { matriculado: true, aula: true }); H.cap = 0; H.passo = 0; N.viu.add('fuga'); N.viu.add('gazeta');
+      const D = E.daTarde; const ID = ['livia', 'beatriz', 'rita'];
+      const calma = () => { N.paz = 1e9; N.rita.dia = g.clock.day; };
+      const dia = (h) => { if (E.planta) T.sai(); T.hora(1 + ((g.clock.weekday ?? 0) % 5), h); T.entra(); g.physics.step(); calma(); E.desde = g.clock.minutes; T.anda(0.4); };
+      const de = (id) => E.turma.gente.get(id);
+      const sozinho = (id, x = 7.3, z = -53.6) => { for (const f of E.turma.gente.values()) if (f.g.turma && f.g.id !== id) { f.rota = []; f.x = 0; f.z = -3; } const f = de(id); f.rota = []; f.pedido = false; f.x = x; f.z = z; P.standUp(); P.teleport(T.p.em(x + 1, 0.97, z)); E.jogador.x = x + 1; T.anda(0.1); return f; };
+      const estado = () => JSON.stringify([H.cap, H.passo, [...H.marcas], H.lacos, E.amizade, N.respeito, g.wallet.cents, D.cenas, N.rita.cena, H.onibus?.n]);
+      const livre = () => !H.jogando && !H.tela.aberta && !P.anchor && !document.body.classList.contains('em-conversa') && !document.body.classList.contains('no-jogo') && !g.input.mudo;
+      const botao = () => document.querySelector('.conversa:not(.hidden) .cv-sair');
+      const sai = () => { T.anda(0.4); botao().click(); T.anda(0.3); };
+      /** Vai até a primeira pergunta, responde a primeira e para ali. */
+      const pergunta = () => { for (let i = 0; i < 200 && !document.querySelector('.cv-opcoes button'); i++) { T.anda(0.35); H.tela.letras = 9999; H.tela.toca(); } return !!document.querySelector('.cv-opcoes button'); };
+
+      // cena de capítulo: sair no começo e na pergunta não avança; ver de novo avança
+      dia(12.1); const a = H.alvo(E.jogador);
+      const cena = () => { P.standUp(); P.teleport(T.p.em(a.x, 0.97, a.z)); T.anda(0.3); return T.usa('Ver o que'); };
+      let antes = estado(); cena(); o.temBotao = !!botao(); sai(); const c1 = livre() && estado() === antes;
+      cena(); const p1 = pergunta(); T.anda(0.4); sai(); const c2 = livre() && estado() === antes;
+      cena(); const c = T.conversa(); o.capitulo = [c1, p1, c2, c.acabou, estado() !== antes].join();
+
+      // conversas de amizade: a mesma cena volta
+      H.cap = 1; H.passo = 0; H.depoisDe = 1e9;
+      N.rita.cena = 0; N.rita.ajudas = 9; N.salvou('conversa'); const am = JSON.stringify([E.amizade, H.lacos]); if (!H.jogando) { o.rita = 'sem cena'; } else { pergunta(); T.anda(0.4); sai(); o.rita = [livre(), N.rita.cena === 0 && JSON.stringify([E.amizade, H.lacos]) === am].join(); }
+
+      D.time = 'futebol'; D.clube = 'ciencia'; D.cenas.livia = D.cenas.beatriz = 3; N.rita.cena = 3; N.rita.ajudas = 5; g.wallet.earn(50000);
+      const z = () => { for (const id of ID) Object.assign(H.lacos[id], { estado: 'namoro', v: 70, susp: 0, junto: -1, deu: -1, saiu: -1, mentiras: 0 }); H.combinado.ids = []; };
+      // juntos: não gasta o dia
+      z(); dia(12.1); const f1 = sozinho('rita'); antes = estado(); H.juntos('rita', f1); sai(); o.juntos = [livre(), estado() === antes].join(); H.juntos('rita', f1); o.juntos += ',' + T.conversa().acabou;
+      // flagra: escolha indispensável. Sair adia, com a desconfiança no alto, e ela volta
+      z(); dia(12.1); H.flagra(ID.slice()); sai(); const s1 = livre(); const ainda = ID.every((id) => H.lacos[id].estado === 'namoro' && H.lacos[id].susp === 100);
+      sozinho('livia'); T.anda(3); const sossego = !H.jogando; g.clock.minutes += 25; T.ate(() => H.jogando, 20); const voltou = H.jogando; T.conversa(['Errei com vocês']);
+      o.flagra = [s1, ainda, sossego, voltou, ID.every((id) => H.lacos[id].estado === 'magoada')].join();
+      // desconfiança: não abre outra vez no mesmo instante
+      z(); dia(12.1); H.lacos.beatriz.susp = 70; sozinho('beatriz'); T.anda(0.6); const abriu = H.jogando; antes = estado(); sai(); T.anda(3); o.desconfia = [abriu, livre(), estado() === antes].join();
+      // depois da última resposta, sair não perde o que escolheu
+      z(); dia(12.1); H.lacos.beatriz.susp = 70; sozinho('beatriz'); T.anda(0.6); pergunta(); T.anda(0.4); [...document.querySelectorAll('.cv-opcoes button')].find((q) => q.textContent.includes('É verdade')).click(); sai(); o.respondeu = [livre(), H.lacos.beatriz.estado].join();
+      // encontro fora da escola: sair leva de volta à cidade
+      Object.assign(H.lacos.livia, { estado: 'nada', v: 40, enc: 0 }); for (const id of ['beatriz', 'rita']) H.lacos[id].estado = 'nada';
+      dia(12.1); sozinho('livia'); const m = H.acoesCom(de('livia')).l[0]; m?.run(); if (E.lousa.aberta) { T.responde(true); T.anda(0.2); } T.escolhe('Convidar para sair');
+      g.clock.minutes = Math.floor(g.clock.minutes / 1440) * 1440 + 16 * 60 + 6; T.anda(0.5); calma(); const f = de('livia'); T.ate(() => Math.hypot(f.x - 1.9, f.z - 12.3) < 1.6, 60);
+      P.teleport(T.p.em(1.9, 0.97, 11.2)); T.anda(0.2); const q = H.acoesCom(f); const enc = H.lacos.livia.enc; const din = g.wallet.cents; if (q.antes) q.l[0].run(); T.anda(0.3); const abre = H.jogando; if (abre) sai(); T.anda(2.4);
+      o.encontro = [abre, livre(), H.lacos.livia.enc === enc, g.wallet.cents === din, P.position.y > -5].join();
+      return o;
+    });
+    console.log(JSON.stringify(r));
+    confere('cena de capítulo: sair não avança, e dá para ver de novo', r.temBotao && r.capitulo === 'true,true,true,true,true', r.capitulo);
+    confere('conversa de amizade não se perde', r.rita === 'true,true', r.rita);
+    confere('juntos: sair não gasta o dia', r.juntos === 'true,true,true', r.juntos);
+    confere('flagra: sair só adia', r.flagra === 'true,true,true,true,true', r.flagra);
+    confere('desconfiança: não prende numa conversa que reabre', r.desconfia === 'true,true,true', r.desconfia);
+    confere('depois de responder, sair vale a resposta', r.respondeu === 'true,amiga', r.respondeu);
+    confere('sair do encontro volta para a cidade', r.encontro === 'true,true,true,true,true', r.encontro);
   }
 
   if (parte === 'namoro') {

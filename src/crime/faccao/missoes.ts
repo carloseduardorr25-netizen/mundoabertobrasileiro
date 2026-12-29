@@ -5,6 +5,7 @@ import type { Bonde } from './Bonde';
 import { cara } from './Bonde';
 import { BOCA } from '../armas/dados';
 import { BONDE, PONTO, PRACA, TRILHO, VOLTA, doBonde, doTrilho, visual, type NomeMissao } from './dados';
+import { ChaoDaLoja } from './lugar';
 import type { Membro } from './Membro';
 
 type P2 = { x: number; z: number };
@@ -113,11 +114,13 @@ const volta = (b: Bonde, onde: P2, comeca?: () => void, cada?: (dt: number) => v
   feito: () => !b.c.nivel && b.perto(onde, 16) && Math.abs(b.c.m.garage.driving?.speed ?? 0) < 1.5,
 });
 /** O carro no acostamento e quem vai junto. */
-function noCarro(b: Bonde, nomes: string[]): { v: () => Vehicle; turma: Membro[]; etapas: Etapa[]; fora: (e: Etapa) => Etapa; vigia: () => string } {
+function noCarro(b: Bonde, nomes: string[]): { v: () => Vehicle; tem: () => boolean; turma: Membro[]; etapas: Etapa[]; fora: (e: Etapa) => Etapa; vigia: () => string } {
   let v: Vehicle | null = null;
   const turma: Membro[] = [];
   let saiu = 0;
   const c0 = b.c.ctx;
+  /** O carro ainda existe? (Preso, a polícia leva; e só dá para saber onde está o que existe.) */
+  const tem = () => !!v && b.c.m.garage.list.includes(v);
   const etapas: Etapa[] = [
     {
       texto: 'Entre no carro preto',
@@ -132,11 +135,12 @@ function noCarro(b: Bonde, nomes: string[]): { v: () => Vehicle; turma: Membro[]
     { texto: nomes.length > 1 ? 'Espere a turma entrar' : `Espere o ${nomes[0]} entrar`, dica: 'Fique com o carro parado', cada: (dt) => void b.embarca(turma, v!, dt), feito: () => turma.every((q) => q.noCarro) },
   ];
   return {
-    v: () => v!, turma, etapas,
+    v: () => v!, tem, turma, etapas,
     // fora do carro, primeiro volta para ele
     fora: (e) => ({ ...e, texto: () => (v!.driven ? (typeof e.texto === 'function' ? e.texto() : e.texto) : 'Volte para o carro'), alvo: () => (v!.driven ? (e.alvo?.() ?? null) : v!.position), feito: () => v!.driven && e.feito() }),
     vigia: () => {
       if (!v) return '';
+      if (!tem()) return 'O carro da fuga sumiu.';
       if (v.quebrado) return 'O carro da fuga quebrou.';
       saiu = v.driven || turma.every((q) => !q.noCarro) ? 0 : b.longeDe(v.position);
       return saiu > 70 ? 'Você largou a turma no carro.' : '';
@@ -218,11 +222,12 @@ export const ROTEIRO: Record<NomeMissao, (b: Bonde) => Roteiro> = {
     const { loja, arsenal, m } = c;
     const cel = m.celular;
     const s = m.servicos.find((q) => q.id === DOIS_IRMAOS)!;
-    const p = s.portas[0];
+    let p = s.portas[0];
     const em = (d: number) => ({ x: p.x + Math.cos(p.ang) * d, z: p.z + Math.sin(p.ang) * d });
     const rua = em(6);
     const k = noCarro(b, ['Piaba']);
     const piaba = () => k.turma[0];
+    const diz = (fala: string) => c.ctx.hud.toast(`Piaba: "${fala}"`, 3.5);
     let pontos: THREE.Vector3[] = [];
     let n = 0;
     let parado = 0;
@@ -230,7 +235,22 @@ export const ROTEIRO: Record<NomeMissao, (b: Bonde) => Roteiro> = {
     /** O que ainda falta pegar antes de sair. */
     let falta = 'dinheiro';
     let embarca = false;
+    /** Há quanto tempo está neste passo sem adiantar nada (s), e o que o Piaba já fez nele. */
+    let demora = 0;
+    let fez = 0;
     const dentro = () => m.interiores.dentro?.s.id === s.id;
+    /** O posto do Piaba, do lado da porta: vigia a rua e vira para o dono quando é hora. */
+    const noPosto = (o: { mira?: boolean; v?: number } = {}) => {
+      const q = m.interiores.dentro!;
+      const dono = q.pessoas.find((w) => w.o.jeito === 'atende')?.o.pos ?? q.em(0, 0, -5);
+      piaba().naLojaVai(q.em(q.o.W / 2 - 1.1, 0, -1.0), o.mira ? dono : q.em(0, 0, 0.6), o);
+    };
+    const pega = () => {
+      parado = demora = 0;
+      n++;
+      c.ctx.audio.oneShot('moeda', c.ctx.player.feet());
+      c.ctx.wallet.earn(1500);
+    };
     return {
       etapas: [
         { ...k.etapas[0], comeca: () => {
@@ -242,55 +262,102 @@ export const ROTEIRO: Record<NomeMissao, (b: Bonde) => Roteiro> = {
         k.etapas[1],
         k.fora({ texto: `Vá até o ${s.nome}`, dica: 'Siga as setas amarelas. Pare o carro na porta: você vai precisar dele na saída', alvo: () => rua, feito: () => b.perto(rua, 13) && Math.abs(k.v().speed) < 1 }),
         {
-          texto: 'Entre na loja', dica: 'Saia do carro e entre pela porta. O Piaba vai com você', alvo: () => em(0.6),
+          texto: () => (c.barra() ? 'Despiste a polícia' : 'Entre na loja'),
+          dica: () => (c.barra() ? 'Com a polícia na sua cola ninguém abre a porta. Suma da vista e volte' : 'Saia do carro e entre pela porta. O Piaba vai com você'), alvo: () => em(0.6),
           comeca: () => {
+            // (demorou no caminho e a loja está fechando: espera ela abrir de novo)
+            b.ateAbrir(s, () => undefined, 60);
             piaba().desce(0);
             piaba().vai(em(0.9), 4.6, 0.9, () => piaba().mostra(false));
           },
           feito: dentro,
         },
         {
-          texto: 'Saque a pistola', dica: cel ? 'Toque no desenho da arma' : 'Tecla F (ou os números de 1 a 7)',
+          texto: 'Saque a pistola', dica: () => (arsenal.sacada ? 'Essa aí não serve para apontar: troque de arma' : cel ? 'Toque no desenho da arma' : 'Tecla F (ou os números de 1 a 7)'),
           comeca: () => {
             entrou = true;
-            const o = m.interiores.dentro!;
-            const q = o.em(o.o.W / 2 - 1.1, 0, -1.0);
-            piaba().ficaDentro(q, Math.PI);
+            p = m.interiores.porta!;
+            const q = m.interiores.dentro!;
+            piaba().entraNaLoja(ChaoDaLoja.de(c, q), q.em(0.9, 0, -0.5));
+            noPosto();
+            diz('Eu seguro a porta. Vai lá, saca!');
           },
-          feito: () => arsenal.sacada || loja.fase !== 'quieta',
+          feito: () => loja.armado || loja.fase !== 'quieta',
         },
-        { texto: 'Aponte para o dono da loja', dica: 'Chegue perto do balcão e continue virado para ele até a sacola encher', barra: () => loja.enche, feito: () => loja.fase === 'foi' && !!(falta = 'mercadorias') },
         {
-          texto: () => `Pegue as mercadorias: ${n} de 3`, dica: 'Vá até a seta amarela e fique parado um instante', barra: () => parado / 1.4, alto: 1.7,
+          texto: 'Aponte para o dono da loja', dica: () => (loja.aponta ? 'Continue apontando até a sacola encher' : 'Ele está embaixo da seta: vire para ele com a arma na mão'), barra: () => loja.enche, alto: 2.3,
+          alvo: () => loja.lugarDoDono,
+          comeca: () => {
+            demora = 0;
+            noPosto({ mira: true });
+          },
+          cada: (dt) => {
+            // (parou e nada acontece: o Piaba resolve)
+            demora = loja.aponta ? 0 : demora + dt;
+            if (demora > 14 && fez < 1) (fez = 1), diz('Aponta pro homem! Vira pra ele!');
+            if (demora > 26) loja.ajuda(dt);
+          },
+          feito: () => loja.fase === 'foi' && !!(falta = 'mercadorias'),
+        },
+        {
+          texto: () => `Pegue as mercadorias: ${n} de ${Math.min(3, pontos.length)}`, dica: 'Vá até a seta amarela e fique parado um instante', barra: () => parado / 1.4, alto: 1.7,
           alvo: () => pontos[n] ?? null,
-          comeca: () => (pontos = b.cantos(m.interiores.dentro!, 3)),
+          comeca: () => {
+            demora = fez = 0;
+            const q = m.interiores.dentro!;
+            pontos = b.cantos(q, 3);
+            // ele também não fica parado: vai na prateleira do outro lado
+            const l = b.cantos(q, 5).at(-1);
+            if (l) piaba().naLojaVai(l, { x: q.em(0, 0, 0).x + Math.sign(l.x - q.origem.x || 1) * q.o.W, z: l.z }, { mexe: true, v: 2.4 });
+          },
           cada: (dt) => {
             const q = pontos[n];
             const eu = c.ctx.player.feet();
             if (!q) return;
+            demora += dt;
+            // (quem não acha o lugar não fica preso na loja: o Piaba pega essa)
+            if (demora > 24 && !fez) {
+              fez = 1;
+              piaba().naLojaVai(q, { x: q.x, z: q.z - 1 }, { mexe: true, v: 2.6, fim: () => {
+                if (pontos[n] !== q) return void (fez = 0);
+                pega();
+                fez = 0;
+                diz(n < pontos.length ? 'Deixa que essa eu pego. Bora, falta mais!' : 'Peguei a última. Bora!');
+              } });
+            }
             parado = Math.hypot(eu.x - q.x, eu.z - q.z) < 0.95 ? parado + dt : 0;
-            if (parado < 1.4) return;
-            parado = 0;
-            n++;
-            c.ctx.audio.oneShot('moeda', eu);
-            c.ctx.wallet.earn(1500);
+            if (parado >= 1.4) pega();
           },
           feito: () => n >= Math.min(3, pontos.length),
         },
-        { texto: 'Saia da loja', comeca: () => void (falta = ''), dica: 'A porta fica atrás de você. Lá fora a polícia já foi chamada', urgente: () => true, alvo: () => m.interiores.dentro?.em(0, 0, -0.5) ?? null, alto: 2, feito: () => !dentro() },
+        {
+          texto: 'Saia da loja', dica: 'A porta fica atrás de você. Lá fora a polícia já foi chamada', urgente: () => true, alvo: () => m.interiores.dentro?.em(0, 0, -0.5) ?? null, alto: 2,
+          comeca: () => {
+            falta = '';
+            noPosto({ v: 3 });
+            diz('Já deu, já deu! Pra porta!');
+          },
+          feito: () => !dentro(),
+        },
         volta(b, VOLTA, () => {
           piaba().saiDeDentro();
-          piaba().mostra(true, { ...em(1.2), rumo: 0 });
-          embarca = b.longeDe(k.v().position) < 40;
-          c.ctx.hud.toast('Piaba: "Vambora, vambora! Pro carro!"', 3);
+          piaba().mostra(true, { ...em(1.2), rumo: Math.atan2(Math.cos(p.ang), Math.sin(p.ang)) });
+          embarca = k.tem() && b.longeDe(k.v().position) < 40;
+          diz(embarca ? 'Vambora, vambora! Pro carro!' : 'Eu vou por outro lado! Te vejo no morro!');
+          if (!embarca) b.solta(piaba());
         }, (dt) => {
-          if (embarca && !piaba().noCarro) b.embarca(k.turma, k.v(), dt);
+          if (!embarca || piaba().noCarro) return;
+          // (o carro sumiu, ou foi embora sem ele: cada um por si)
+          if (k.tem() && piaba().q.longe(k.v().position) < 70) return void b.embarca(k.turma, k.v(), dt);
+          embarca = false;
+          b.solta(piaba());
         }),
       ],
       vigia: () => (!entrou ? k.vigia() : falta && !dentro() ? `Vocês saíram sem ${falta === 'dinheiro' ? 'o dinheiro' : 'as mercadorias'}.` : ''),
       larga: (ok) => k.turma.forEach((q) => {
         if (q.noCarro) q.desce(0);
-        q.saiDeDentro();
+        // (falhou lá dentro: ele sai pela porta, e não some no ar)
+        if (q.saiDeDentro()) q.mostra(true, { ...em(1.2), rumo: 0 });
         b.solta(q, ok ? PONTO : undefined);
       }),
     };

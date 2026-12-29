@@ -1091,11 +1091,12 @@ body.touch .turno.fuga p { font-size: 15px; margin-bottom: 2px; }
 .conversa.hidden, body.parado .conversa { display: none; }
 body.em-conversa .hud-toast { visibility: hidden; }
 .cv-faixa { position: absolute; left: 0; right: 0; top: 0; height: 7%; background: #000; }
-.cv-titulo { position: absolute; left: max(20px, env(safe-area-inset-left)); right: 150px; top: calc(7% + 12px); margin: 0; font-weight: 800; font-size: clamp(21px, 3vw, 32px); text-shadow: 0 2px 10px #000; opacity: 0; pointer-events: none; }
+.cv-titulo { position: absolute; left: max(20px, env(safe-area-inset-left)); right: 260px; top: calc(7% + 12px); margin: 0; font-weight: 800; font-size: clamp(21px, 3vw, 32px); text-shadow: 0 2px 10px #000; opacity: 0; pointer-events: none; }
 .cv-titulo.show { animation: cv-titulo 3.4s ease-out; }
 @keyframes cv-titulo { 0% { opacity: 0; transform: translateY(10px); } 15%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 .conversa button { font: 700 18px/1.2 var(--letra); color: #fff; border: 0; cursor: pointer; }
-.cv-pular { position: absolute; z-index: 1; top: max(8px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); min-height: 42px; padding: 4px 16px; border-radius: 10px; background: rgba(12,14,16,.62); }
+.cv-pular, .cv-sair { position: absolute; z-index: 1; top: max(8px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); min-height: 42px; padding: 4px 16px; border-radius: 10px; background: rgba(12,14,16,.62); }
+.conversa .cv-pular { right: calc(max(12px, env(safe-area-inset-right)) + 104px); }
 .conversa.escolhendo .cv-pular { visibility: hidden; }
 .cv-caixa { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px max(20px, calc(50vw - 390px)) max(26px, calc(env(safe-area-inset-bottom) + 14px)); background: linear-gradient(transparent, rgba(0,0,0,.72) 24%, rgba(0,0,0,.9)); }
 .cv-caixa b { display: inline-block; padding: 1px 12px 2px; border-radius: 7px; font-size: 18px; }

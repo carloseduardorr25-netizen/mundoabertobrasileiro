@@ -93,7 +93,7 @@ export class Cena<H> {
     readonly r: Roteiro<H>,
     readonly chao: Chao,
     private h: H,
-    private o: { player: Player; camera: THREE.PerspectiveCamera; tela: TelaDaConversa; turma: Turma | null; origem: { x: number; z: number } | null; fim: () => void },
+    private o: { player: Player; camera: THREE.PerspectiveCamera; tela: TelaDaConversa; turma: Turma | null; origem: { x: number; z: number } | null; fim: () => void; sai?: (respondeu: boolean) => void },
   ) {
     const { player, camera, tela, turma } = o;
     this.lente = camera.fov;
@@ -120,7 +120,7 @@ export class Cena<H> {
         mira: () => this.em(eu.a.u, 1.2, eu.a.w),
       }),
     });
-    tela.abre(r.titulo ?? '', () => this.pula());
+    tela.abre(r.titulo ?? '', () => this.pula(), () => this.sai());
     this.anda();
     this.poeCorpos(0);
   }
@@ -196,6 +196,7 @@ export class Cena<H> {
       this.tomada = 'dois';
       this.o.tela.pergunta(op, (i) => {
         const q = op[i];
+        this.respondeu = true;
         q.faz?.(this.h);
         this.fila.unshift(...this.linhas(q.linhas));
         // a resposta do jogador aparece na boca dele (se já não vier escrita)
@@ -252,6 +253,27 @@ export class Cena<H> {
       else if ('se' in l) this.fila.unshift(...this.linhas(l.se(this.h) ? l.sim : l.nao));
     }
     this.anda();
+  }
+
+  /** Já escolheu alguma resposta? */
+  private respondeu = false;
+  /**
+   * Fecha agora. Quem já deu a última resposta não perde o que escolheu: a cena conta como vista. Antes disso ela não
+   * aconteceu, e quem abriu decide como desfazer (`sai`).
+   */
+  private sai(): void {
+    if (this.acabou) return;
+    for (let n = 0; this.respondeu && n < 200; n++) {
+      const l = this.fila[0];
+      if (!l) return this.larga(true);
+      if (!Array.isArray(l) && 'escolha' in l) break;
+      this.fila.shift();
+      if (Array.isArray(l)) continue;
+      if ('faz' in l) l.faz(this.h, this);
+      else if ('se' in l) this.fila.unshift(...this.linhas(l.se(this.h) ? l.sim : l.nao));
+    }
+    this.larga(false);
+    this.o.sai?.(this.respondeu);
   }
 
   /** Muda alguém de lugar ou de postura no meio da cena. */

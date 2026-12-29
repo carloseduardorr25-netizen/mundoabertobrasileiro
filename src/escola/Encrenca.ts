@@ -837,7 +837,11 @@ export class Encrenca {
     e.historia.papo('rita', c.fala, c.opcoes.map((o) => ({ diz: o.diz, volta: o.volta, faz: () => {
       e.amizade.rita = Math.min(999, (e.amizade.rita ?? 0) + o.vale);
       e.historia.vale('rita', o.vale * 4);
-    } })));
+    } })), undefined, () => {
+      // (saiu sem responder: ela tenta de novo na próxima vez)
+      this.rita.cena--;
+      this.visualDaRita();
+    });
   }
   /** Depois da terceira conversa ela aparece do jeito que escolheu. */
   private visualDaRita(): void {

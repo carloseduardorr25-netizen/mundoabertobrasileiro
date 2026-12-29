@@ -126,6 +126,7 @@ export class Historia {
     this.combinado = { dia: inteiro(c.dia, -1, -1), ids: AMORES.filter((q) => lista(c.ids).includes(q)) };
     this.viuComo = d.viu === true;
     this.recusou.clear();
+    this.sossego = 0;
     this.avisou = '';
   }
 
@@ -202,12 +203,13 @@ export class Historia {
     return { meio: p.em(x, 0, z), ry, raiz: p.raiz, longe };
   }
   /** Abre uma cena neste chão. */
-  abre(r: RoteiroH, chao: Chao, fim: () => void): void {
+  abre(r: RoteiroH, chao: Chao, fim: () => void, sai: () => void = () => undefined): void {
     const { ctx, e } = this;
     this.cena?.larga(false);
     if (ctx.player.anchor) ctx.player.standUp();
     e.abreMouse();
     const p = e.planta;
+    const desfaz = this.lembra();
     this.cena = new Cena<Historia>(r, chao, this, {
       player: ctx.player, camera: e.camera3d, tela: this.tela, turma: p ? e.turma : null, origem: p ? p.origem : null,
       fim: () => {
@@ -215,16 +217,48 @@ export class Historia {
         e.fechaMouse();
         fim();
       },
+      sai: () => {
+        this.cena = null;
+        e.fechaMouse();
+        desfaz();
+        sai();
+      },
     });
   }
+  /** Como estava tudo o que uma resposta muda: quem sai no meio da conversa volta para cá, e ela pode acontecer de novo. */
+  private lembra(): () => void {
+    const { e, ctx } = this;
+    const marcas = [...this.marcas];
+    const lacos = structuredClone(this.lacos);
+    const respeito = { ...e.encrenca.respeito };
+    const amizade = { ...e.amizade };
+    const { cents } = ctx.wallet;
+    return () => {
+      this.marcas.clear();
+      marcas.forEach((m) => this.marcas.add(m));
+      // (os mesmos objetos: quem abriu a conversa ainda guarda o laço)
+      for (const id of AMORES) Object.assign(this.lacos[id], lacos[id]);
+      Object.assign(e.encrenca.respeito, respeito);
+      for (const id of Object.keys(e.amizade)) if (!(id in amizade)) delete e.amizade[id];
+      Object.assign(e.amizade, amizade);
+      if (ctx.wallet.cents !== cents) ctx.wallet.earn(cents - ctx.wallet.cents);
+    };
+  }
+  /** Fugiu da pergunta: ninguém esquece. Elas vêm de novo daqui a pouco. */
+  private sossego = 0;
+  private adia(ids: Amor[] = []): void {
+    this.sossego = this.ctx.clock.minutes + 20;
+    for (const id of ids) if (this.lacos[id].estado === 'namoro') this.lacos[id].susp = 100;
+    this.ctx.hud.toast('Você saiu sem responder. Essa conversa ainda vai voltar.', 5);
+  }
   /** Conversa de perto com uma pessoa, na sala em que se está. */
-  conversa(id: string, linhas: Linha<Historia>[], fim: () => void = () => undefined): void {
+  conversa(id: string, linhas: Linha<Historia>[], fim: () => void = () => undefined, sai?: () => void): void {
     const [x, z, ry, longe] = LOCAL[this.e.ala ?? 'patio'] ?? LOCAL.patio!;
-    this.abre({ gente: [{ id: 'eu', u: -0.52, w: 0 }, { id, u: 0.52, w: 0 }], linhas }, this.aqui(x, z, ry, longe), fim);
+    this.abre({ gente: [{ id: 'eu', u: -0.52, w: 0 }, { id, u: 0.52, w: 0 }], linhas }, this.aqui(x, z, ry, longe), fim, sai);
   }
   /** Uma fala com respostas, como as da amizade do time, do clube e do almoço. */
-  papo(id: string, fala: string, opcoes: { diz: string; volta: string; faz: () => void }[], fim?: () => void): void {
-    this.conversa(id, [[id, fala], { escolha: opcoes.map((o) => ({ diz: o.diz, faz: () => o.faz(), linhas: [[id, o.volta] as [string, string]] })) }], fim);
+  papo(id: string, fala: string, opcoes: { diz: string; volta: string; faz: () => void }[], fim?: () => void, sai?: () => void): void {
+    this.conversa(id, [[id, fala], { escolha: opcoes.map((o) => ({ diz: o.diz, faz: () => o.faz(), linhas: [[id, o.volta] as [string, string]] })) }], fim, sai);
   }
 
   // ------------------------------------------------------------------ capítulos
@@ -515,6 +549,7 @@ export class Historia {
   private juntos(id: Amor, f: Figura): void {
     const l = this.lacos[id];
     const [fala, fim] = JUNTINHOS[id][(l.enc + this.ctx.clock.day) % 3];
+    const antes = l.junto;
     l.junto = this.ctx.clock.day;
     const pego = this.vista(id, f);
     const { ala } = this.e;
@@ -525,6 +560,9 @@ export class Historia {
       if (pego) return this.flagra(pego);
       this.vale(id, ala === CANTINHO[id].ala ? 10 : 5);
       this.ctx.needs?.add('diversao', 8);
+    }, () => {
+      if (pego) this.adia(pego);
+      else l.junto = antes;
     });
   }
 
@@ -557,15 +595,16 @@ export class Historia {
       hora();
       this.fora = true;
       const volta = ctx.player.position.clone();
-      this.abre(q.roteiro, this.mundo!.vai(q.lugar, id), () => {
-        acabou();
+      const levaEla = () => {
         ocupa();
         ctx.hud.fade('Você leva ela em casa...', () => {
           this.fora = false;
           ctx.clock.advance(25);
           this.mundo!.volta(volta);
         }, 800);
-      });
+      };
+      // (saiu no meio do encontro: vão para casa, e ele fica para outro dia)
+      this.abre(q.roteiro, this.mundo!.vai(q.lugar, id), () => (acabou(), levaEla()), levaEla);
     });
   }
   /** Depois dos três encontros da história: passear quando quiser. */
@@ -603,7 +642,7 @@ export class Historia {
     ];
     const vai = () => this.abre({ titulo: 'Flagrante!', gente: [{ id: 'eu', u: -1.3, w: 0.2 }, ...ids.map((id, i) => ({ id, u: u[i], w: i % 2 ? 0.1 : -0.1, olha: i ? -85 : 80 }))], linhas }, this.aqui(x, z, ry, longe), () => {
       ctx.hud.toast(this.namoradas.length ? 'Acabou o segredo. Agora é cuidar de quem ficou.' : 'Você ficou só. Dá para pedir desculpa daqui a dois dias.', 7);
-    });
+    }, () => this.adia(ids));
     vai();
   }
   private magoa(id: Amor, v = 6): void {
@@ -640,7 +679,7 @@ export class Historia {
       { diz: '"A gente só estuda junto."', detalhe: 'Mentir', faz: () => (l.mentiras++, (l.susp = longe ? 100 : 30)), linhas: [[id, longe ? 'Foi o que tu disse da outra vez. Igualzinho.' : 'Hum. Tá. Vou acreditar em ti.', longe ? '=cruza' : '=parado']] },
       { diz: '"É verdade. Eu devia ter te contado."', detalhe: 'O namoro acaba, a amizade fica', faz: () => (this.amigo(id), (l.v = 40)), linhas: [[id, TERMINO[id], '=cabisbaixo']] },
       { diz: '(Mudar de assunto)', detalhe: 'Ganha um tempo, mas ela percebe', faz: () => ((l.susp = 52), this.vale(id, -10)), linhas: [[id, 'Tu mudou de assunto. Eu reparei, viu?']] },
-    ] }]);
+    ] }], undefined, () => this.adia());
   }
 
   // ------------------------------------------------------------------ no ônibus
@@ -655,7 +694,7 @@ export class Historia {
       const banco = (id: string, u: number, w: number, olha = 180) => ({ id, u, w, olha, base: 'banco' as const, chao: 1.24 });
       const p = this.e.planta!;
       this.onibus.n++;
-      this.abre({ titulo: 'No ônibus, chegando na escola', gente: [banco('eu', -0.44, -1.2), banco('dudu', 0.44, -1.2), banco('rita', -0.44, -0.44), banco('livia', 0.44, -0.44)], linhas: l }, { meio: p.em(x, 0, z), ry: 0, raiz: p.raiz, longe: 1.6, dentro: true }, () => undefined);
+      this.abre({ titulo: 'No ônibus, chegando na escola', gente: [banco('eu', -0.44, -1.2), banco('dudu', 0.44, -1.2), banco('rita', -0.44, -0.44), banco('livia', 0.44, -0.44)], linhas: l }, { meio: p.em(x, 0, z), ry: 0, raiz: p.raiz, longe: 1.6, dentro: true }, () => undefined, () => void this.onibus.n--);
     };
     return true;
   }
@@ -719,7 +758,7 @@ export class Historia {
   /** Desconfiada ou de coração partido: ela vem falar quando chega perto. */
   private olhos(): void {
     const { turma, agora } = this.e;
-    if (!turma || this.namoradas.length < 2 || !['cedo', 'almoco', 'saida', 'troca'].includes(agora.fase) || this.e.encrenca.chamaNaCantina || this.ctx.player.anchor) return;
+    if (!turma || this.namoradas.length < 2 || this.ctx.clock.minutes < this.sossego || !['cedo', 'almoco', 'saida', 'troca'].includes(agora.fase) || this.e.encrenca.chamaNaCantina || this.ctx.player.anchor) return;
     const o = this.e.planta!.origem;
     const j = this.ctx.player.position;
     const perto = (id: Amor) => {

@@ -136,7 +136,9 @@ export class Arsenal {
     const { player } = ctx;
     if (this.c.preso || this.c.filmando || this.vida.caiu) return ' ';
     if (m.interiores.dentro && !this.c.loja.deixa(m.interiores.dentro)) return 'Aqui dentro não dá pra sacar arma. Ela continua com você.';
-    if (m.ocupado() || ocupado()) return 'Trabalhando, a arma fica guardada.';
+    // (a tela ainda está escura: é só um instante)
+    if (ocupado()) return ' ';
+    if (m.ocupado()) return 'Trabalhando, a arma fica guardada.';
     if (player.anchor || player.flying) return ' ';
     if (player.carregando) return 'Com as mãos ocupadas não dá.';
     if (m.interiores.dentro) return '';
@@ -153,6 +155,7 @@ export class Arsenal {
     const nao = this.naoDa;
     if (nao) {
       if (nao !== ' ') this.c.ctx.hud.toast(nao, 3.5);
+      else if (ocupado()) this.jaVai = n;
       return false;
     }
     if (this.sacada && this.atual === n) return true;
@@ -167,6 +170,8 @@ export class Arsenal {
     // apontar arma na frente da polícia já é motivo
     return true;
   }
+  /** Pediu a arma com a tela ainda escura (acabou de entrar na loja): ela sai assim que der. */
+  private jaVai: NomeArma | null = null;
   /** Tira a arma da mão (sem barulho nem animação). */
   private larga(): void {
     this.a?.descarta();
@@ -226,6 +231,11 @@ export class Arsenal {
     this.nuvem(dt);
     this.vida.update(dt, this.sacada || this.c.nivel > 2);
     this.vendedor.update(dt);
+    if (this.jaVai && !ocupado()) {
+      const q = this.jaVai;
+      this.jaVai = null;
+      if (livre && !this.sacada) this.saca(q);
+    }
     if (this.sacada) {
       const nao = this.naoDa;
       if (nao && !(nao === ' ' && player.anchor && !this.c.m.garage.driving && !this.c.filmando)) {

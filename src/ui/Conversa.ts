@@ -14,31 +14,36 @@ export class TelaDaConversa {
   private avanca: (() => void) | null = null;
   private escolhe: ((i: number) => void) | null = null;
   private pula: (() => void) | null = null;
+  private sai: (() => void) | null = null;
   /** Um toque que abriu a cena não pode já passar a primeira fala. */
   private desde = 0;
 
   constructor(private touch: boolean) {
     this.root.className = 'conversa hidden';
-    this.root.innerHTML = `<div class="cv-faixa cima"></div><button class="cv-pular">Pular ▸▸</button><p class="cv-titulo"></p>
+    this.root.innerHTML = `<div class="cv-faixa cima"></div><button class="cv-pular">Pular ▸▸</button><button class="cv-sair">Sair ✕</button><p class="cv-titulo"></p>
       <div class="cv-caixa"><b></b><p></p><span class="cv-segue">${touch ? 'toque para continuar' : 'E ou clique para continuar'}</span></div><div class="cv-opcoes"></div>`;
     document.body.appendChild(this.root);
     segura(this.root);
     this.root.addEventListener('click', () => this.toca());
     this.root.querySelector('.cv-pular')!.addEventListener('click', (e) => (e.stopPropagation(), this.pula?.()));
+    this.root.querySelector('.cv-sair')!.addEventListener('click', (e) => (e.stopPropagation(), this.sair()));
     addEventListener('keydown', (e) => {
-      if (!this.aberta) return;
+      if (!this.aberta || document.body.classList.contains('parado')) return;
       const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
       if (n && this.escolhe) this.responde(Number(n[1]) - 1);
       else if (['KeyE', 'Space', 'Enter'].includes(e.code)) !e.repeat && this.toca();
-      else if (e.code !== 'Escape') return;
+      else if (e.code === 'Escape') !e.repeat && this.sair();
+      else return;
       e.preventDefault();
       e.stopImmediatePropagation();
     }, true);
   }
 
-  abre(titulo: string, pula: () => void): void {
+  /** `pula` vai direto para a próxima resposta; `sai` fecha a conversa agora, sem ver o resto. */
+  abre(titulo: string, pula: () => void, sai: () => void): void {
     this.aberta = true;
     this.pula = pula;
+    this.sai = sai;
     this.desde = performance.now();
     this.root.classList.remove('hidden');
     const t = this.root.querySelector<HTMLElement>('.cv-titulo')!;
@@ -58,7 +63,7 @@ export class TelaDaConversa {
     if (!this.aberta) return;
     this.aberta = false;
     this.limpa();
-    this.pula = null;
+    this.pula = this.sai = null;
     this.root.classList.add('hidden');
     document.body.classList.remove('no-jogo', 'em-conversa');
   }
@@ -95,6 +100,10 @@ export class TelaDaConversa {
     if (!f || i < 0 || i >= this.root.querySelectorAll('.cv-opcoes button').length || performance.now() - this.desde < 300) return;
     this.limpa();
     f(i);
+  }
+  /** (O mesmo toque que abriu a conversa não pode já fechar.) */
+  private sair(): void {
+    if (performance.now() - this.desde >= 300) this.sai?.();
   }
   /** Primeiro toque completa o texto; o segundo passa adiante. */
   toca(): void {

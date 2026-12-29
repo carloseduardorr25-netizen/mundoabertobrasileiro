@@ -7,6 +7,7 @@ import type { Crime } from '../Crime';
 import type { Corpo } from '../armas/Arsenal';
 import type { NomeArma } from '../armas/dados';
 import { NaMao } from '../armas/Gente';
+import { COLADO, pontoLivre, type ChaoDaLoja } from './lugar';
 
 export type Lado = 'bonde' | 'trilho' | 'alvo';
 /** Quem pode levar tiro de um membro. */
@@ -70,12 +71,54 @@ export class Membro {
     this.como = 'luta';
   }
   vai(p: { x: number; z: number }, v = 4.4, chega = 0.5, fim?: () => void): void {
+    if (this.como !== 'vai' || !this.destino || Math.hypot(this.destino.x - p.x, this.destino.z - p.z) > 6) this.recomeca();
     this.como = 'vai';
     this.destino = { x: p.x, z: p.z, v, chega, fim };
   }
   corre(): void {
     this.pega(null);
     this.como = 'corre';
+  }
+
+  // ------------------------------------------------------------ enroscou no caminho
+
+  /** O mais perto que já chegou do destino, há quanto tempo não melhora (s), e o desvio que está tentando. */
+  private melhor = Infinity;
+  private parado = 0;
+  private desvio = { t: 0, rumo: 0, n: 0 };
+  private recomeca(): void {
+    this.melhor = Infinity;
+    this.parado = this.desvio.t = this.desvio.n = 0;
+  }
+  /**
+   * Quem anda e não chega mais perto de `p` se solta: primeiro sai de lado; se não adianta, aparece num lugar livre perto
+   * de lá, fora da vista (`insiste`: depois de muito tempo, mesmo à vista). Devolve se está saindo de lado agora.
+   */
+  private destrava(dt: number, p: { x: number; z: number }, de: number, ate: number, insiste: boolean): boolean {
+    const { q, c, desvio } = this;
+    const d = q.longe(p);
+    if (d < this.melhor - 0.4) return (this.recomeca(), (this.melhor = d), false);
+    this.parado += dt;
+    if (desvio.t > 0) {
+      desvio.t -= dt;
+      q.corre(desvio.rumo, 3.2);
+      return true;
+    }
+    if (this.parado > 3.5 * (desvio.n + 1) && desvio.n < 2) {
+      desvio.rumo = Math.atan2(p.x - q.x, p.z - q.z) + (desvio.n ? -1 : 1) * (1.2 + Math.random() * 1.2);
+      desvio.t = 1.3;
+      desvio.n++;
+    }
+    if (this.parado < 10) return false;
+    const vista = insiste && this.parado > 14;
+    if (!vista && !c.m.transito.escondido(q.x, q.z)) return false;
+    const l = pontoLivre(c, p, de, ate, vista);
+    // (sem lugar nenhum: olha de novo daqui a pouco)
+    if (!l) return ((this.parado -= 1), false);
+    q.a.poe(l.x, l.z, Math.atan2(p.x - l.x, p.z - l.z));
+    q.y = c.m.city.data.pisoEm(l.x, l.z);
+    this.recomeca();
+    return false;
   }
 
   // ------------------------------------------------------------ no carro
@@ -127,6 +170,10 @@ export class Membro {
     this.casa = { x: q.x, z: q.z, rumo: v.heading };
     this.c.ctx.audio.oneShot('door', v.position);
   }
+  /** Este veículo vai deixar de existir: quem está nele desce. */
+  semCarro(v: Vehicle): void {
+    if (this.no === v) this.desce(0);
+  }
   get noCarro(): boolean {
     return this.como === 'carro';
   }
@@ -135,36 +182,89 @@ export class Membro {
     this.q.raiz.visible = sim;
     if (em) {
       this.q.a.poe(em.x, em.z, em.rumo);
+      this.q.y = this.c.m.city.data.pisoEm(em.x, em.z);
       this.casa = em;
     }
     this.como = sim ? 'posto' : 'some';
   }
 
-  /** Dentro de uma loja: parado num lugar, com a arma apontada para `rumo`. */
-  ficaDentro(p: THREE.Vector3, rumo: number): void {
+  // ------------------------------------------------------------ dentro de uma loja
+
+  private dentro: { chao: ChaoDaLoja; rota: THREE.Vector3[]; olha: { x: number; z: number }; mira: boolean; mexe: boolean; v: number; preso: number; aperta: boolean; fim?: () => void } | null = null;
+  /** Entra na loja pela porta e fica por lá. */
+  entraNaLoja(chao: ChaoDaLoja, p: { x: number; z: number }): void {
     const { q } = this;
+    const l = chao.perto(p);
     this.como = 'posto';
-    this.dentro = true;
+    this.destino = null;
+    this.dentro = { chao, rota: [], olha: chao.p.em(0, 0, 0), mira: false, mexe: false, v: 1.7, preso: 0, aperta: false };
     q.raiz.visible = true;
     q.raiz.userData.dentro = true;
+    q.a.poe(l.x, l.z, Math.PI);
+    q.y = chao.p.origem.y;
     this.pega('pistola');
-    q.cena = (dt) => {
-      q.para();
-      q.a.t += dt;
-      [q.a.u, q.a.w, q.y] = [p.x, p.z, p.y];
-      q.a.base = 'parado';
-      q.raiz.position.copy(p);
-      q.corpo.rotation.set(0, rumo, 0);
-      q.a.posa(q.modelo, dt);
-    };
+    q.cena = (dt) => this.naLoja(dt);
+    q.update(0);
   }
-  private dentro = false;
-  saiDeDentro(): void {
-    if (!this.dentro) return;
-    this.dentro = false;
+  /** Lá dentro: anda até `p` desviando dos móveis e fica virado para `olha`, com a arma apontada ou mexendo na prateleira. */
+  naLojaVai(p: { x: number; z: number }, olha: { x: number; z: number }, o: { mira?: boolean; mexe?: boolean; v?: number; fim?: () => void } = {}): void {
+    const d = this.dentro;
+    if (!d) return;
+    Object.assign(d, { rota: d.chao.caminho({ x: this.q.x, z: this.q.z }, p), olha: { x: olha.x, z: olha.z }, mira: !!o.mira, mexe: !!o.mexe, v: o.v ?? 1.7, preso: 0, aperta: false, fim: o.fim });
+  }
+  private naLoja(dt: number): void {
+    const { q } = this;
+    const { a } = q;
+    const d = this.dentro!;
+    const eu = this.c.ctx.player.feet();
+    a.base = 'parado';
+    // (quem joga está no caminho: dá a volta; se não tem por onde, espera um pouco e passa apertado)
+    const tapa = () => !d.aperta && q.longe(eu) < 1 && d.rota.slice(0, 3).some((k) => Math.hypot(k.x - eu.x, k.z - eu.z) < COLADO);
+    if (tapa()) {
+      const volta = d.chao.caminho(q, d.rota.at(-1)!, eu);
+      if (volta.length > 1) d.rota = volta.slice(1);
+    }
+    const p = d.rota[0];
+    if (p) {
+      const longe = q.longe(p);
+      d.preso += dt;
+      if (d.preso > 1.6) d.aperta = true;
+      if (tapa()) q.para();
+      else a.vai(p.x, p.z, d.v, 0.05);
+      a.olha = null;
+      if (longe < (d.rota.length > 1 ? 0.28 : 0.12) || d.preso > 3.5) {
+        if (d.preso > 3.5) a.poe(p.x, p.z, a.yaw);
+        d.rota.shift();
+        d.preso = 0;
+        if (!d.rota.length) {
+          const f = d.fim;
+          d.fim = undefined;
+          f?.();
+        }
+      }
+    } else {
+      q.para();
+      q.olhaPara(d.olha);
+      if (d.mexe) a.base = 'mexe';
+    }
+    if (this.arma) {
+      this.arma.a.raiz.visible = !d.mexe || !!p;
+      this.arma.mira = d.mira && !p;
+    }
+    a.passo(dt);
+    q.raiz.position.set(q.x, q.y, q.z);
+    q.corpo.rotation.set(0, a.yaw, 0);
+    a.posa(q.modelo, dt);
+  }
+  /** Devolve se estava lá dentro. */
+  saiDeDentro(): boolean {
+    if (!this.dentro) return false;
+    this.dentro = null;
     this.q.cena = null;
     this.q.raiz.userData.dentro = false;
+    if (this.arma) this.arma.a.raiz.visible = true;
     this.mostra(false);
+    return true;
   }
 
   // ------------------------------------------------------------ levar tiro
@@ -200,6 +300,11 @@ export class Membro {
     if (this.caiu || this.como === 'some') return;
     const { q, c } = this;
     if (this.como === 'carro') return q.update(dt);
+    if (this.dentro) {
+      q.update(dt);
+      if (!this.dentro.mexe || this.dentro.rota.length) this.arma?.update(dt, 0);
+      return;
+    }
     this.tonto = Math.max(0, this.tonto - dt);
     const eu = c.ctx.player.feet();
     let alto = 0;
@@ -207,7 +312,8 @@ export class Membro {
     else if (this.como === 'vai' && this.destino) {
       const d = this.destino;
       q.a.base = 'parado';
-      if (q.vai(d, d.v, d.chega) < d.chega + 0.15) {
+      if (this.destrava(dt, d, 0.4, 5.2, true)) void 0;
+      else if (q.vai(d, d.v, d.chega) < d.chega + 0.15) {
         this.destino = null;
         this.como = 'posto';
         this.casa = { x: q.x, z: q.z, rumo: q.a.yaw };
@@ -219,7 +325,7 @@ export class Membro {
       q.corre(Math.atan2(q.x - p.x, q.z - p.z), 5);
     } else {
       // no ponto: olha para quem chega
-      if (this.arma) this.arma.mira = this.dentro;
+      if (this.arma) this.arma.mira = false;
       q.vai(this.casa, 1.5, 0.4);
       const d = q.longe(eu);
       if (Math.hypot(q.a.vu, q.a.vw) < 0.3) d < 6 && d > 0.3 && !c.m.interiores.dentro ? q.olhaPara(eu) : (q.a.olha = this.casa.rumo);
@@ -256,6 +362,9 @@ export class Membro {
       this.olhaEm = 0.25;
       this.ve = longe < 32 && policia.livre(q.x, q.y + 1.4, q.z, r.x, r.y + r.alto * 0.7, r.z) && !c.arsenal.tapa(q, r);
     }
+    // (preso atrás de um muro, longe da briga: ninguém consegue achar nem vencer quem não aparece)
+    if (this.ve || longe < 10) this.recomeca();
+    else if (this.tonto <= 0 && this.destrava(dt, r, 9, 17, false)) return 0;
     if (this.tonto > 0) q.para();
     else if (!this.ve || longe > 17) q.vai(r, 4.3, 9);
     else if (longe < 4) q.corre(Math.atan2(q.x - r.x, q.z - r.z), 2.2);

@@ -312,7 +312,7 @@ void main() {
         this.avisou = true;
         ctx.hud.toast(`${p.s.dono}: "Daqui a pouco eu fecho, viu?"`);
       }
-    } else if (!ocupado()) {
+    } else if (!ocupado() && !ctx.crime?.loja.tranca) {
       if (!this.sairT) ctx.hud.toast(`${p.s.dono}: "Bora, que eu tô fechando!"`);
       this.sairT += dt;
       if (this.sairT > 8) this.sai('Fechou!');
