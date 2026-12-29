@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { meu } from '../visual/pecas';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Builder } from '../world/Builder';
 import type { Interactions, Action } from './Interaction';
@@ -1037,7 +1038,7 @@ export function clayFilter(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void 
  * trocar de roupa. Frente voltada para `yaw`. `tem` diz quais já são do jogador (as da loja, só depois
  * de compradas).
  */
-export function wardrobe(ctx: PropCtx, pos: THREE.Vector3, yaw: number, outfits: Outfit[], tem: (o: Outfit) => boolean = () => true): void {
+export function wardrobe(ctx: PropCtx, pos: THREE.Vector3, yaw: number, outfits: Outfit[], tem: (o: Outfit) => boolean = () => true, monta?: () => void): void {
   const f = { x: pos.x, z: pos.z, rotY: yaw };
   const W = 1.4;
   const H = 2.0;
@@ -1067,7 +1068,7 @@ export function wardrobe(ctx: PropCtx, pos: THREE.Vector3, yaw: number, outfits:
   let open = false;
   let angle = 0;
   /** A roupa do corpo (com o uniforme do trabalho, -1: a próxima é a primeira). */
-  const vestida = () => outfits.indexOf(ctx.player.look.outfit);
+  const vestida = () => outfits.indexOf(meu.prova?.roupa ?? ctx.player.look.outfit);
   ctx.salvo.parte('roupa', {
     guarda: () => ({ vestida: vestida() }),
     volta: (d) => {
@@ -1103,6 +1104,7 @@ export function wardrobe(ctx: PropCtx, pos: THREE.Vector3, yaw: number, outfits:
             ctx.hud.toast(`Você vestiu: ${next.name}.`);
           },
         });
+        if (monta) list.splice(1, 0, { label: 'Escolher as peças', run: monta });
       }
       return list;
     },

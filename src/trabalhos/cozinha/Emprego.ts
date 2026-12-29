@@ -5,7 +5,7 @@ import type { Job } from '../../economy/Jobs';
 import { isOpen } from '../../economy/Schedule';
 import { brl } from '../../economy/Wallet';
 import type { Action, Interactable } from '../../interaction/Interaction';
-import { OUTFITS, ROUPAS_DA_LOJA, UNIFORME_PADARIA, type Outfit } from '../../player/CharacterModel';
+import { ROUPAS, UNIFORME_PADARIA, type Outfit } from '../../player/CharacterModel';
 import { TelaDaCozinha, Comandas } from '../../ui/Cozinha';
 import type { Opcao } from '../../ui/Escolha';
 import { CartaoDaLicao, PainelDoTurno, Placar } from '../../ui/Trabalho';
@@ -156,7 +156,7 @@ export class EmpregoCozinha {
       const q = comoObjeto(d[c]);
       Object.assign(this.carreiras[c], { contratado: q.contratado === true, xp: inteiro(q.xp, 0, 0, 99999), ultimo: inteiro(q.ultimo, -1, -1), turnos: inteiro(q.turnos, 0, 0), aula: q.aula === true, melhor: inteiro(q.melhor, 0, 0, 3) });
     }
-    const r = [...OUTFITS, ...ROUPAS_DA_LOJA].find((q) => q.name === d.roupa);
+    const r = ROUPAS.find((q) => q.name === d.roupa);
     if (r) this.ctx.player.look.setOutfit(r);
   }
 

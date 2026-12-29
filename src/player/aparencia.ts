@@ -1,5 +1,5 @@
 import type { Look } from './CharacterModel';
-import type { Forma } from './corpo';
+import { VOLUME, type Forma } from './corpo';
 import type { Pintura } from './roupa';
 
 /** O corpo que combina com a pessoa e a roupa dela. */
@@ -13,7 +13,12 @@ export function formaDe(look: Look): Forma {
     calca: !!o.calca && !o.saia,
     tenis: !!o.tenis,
     manga: !o.shirtless && o.estampa !== 'regata',
-    cabeca: o.cap && (o.touca || !look.semBone) ? (o.touca ? 'touca' : 'bone') : mulher ? (look.solto ? 'solto' : 'coque') : 'curto',
+    gola: !!o.gola,
+    aberto: !!o.pecas && !!o.calca && !o.tenis,
+    meia: !!o.sola,
+    barba: look.barba === 'cheia' || look.barba === 'cavanhaque' ? look.barba : undefined,
+    corte: (!o.cap || (look.semBone && !o.touca)) && !mulher && look.corte && VOLUME.has(look.corte) ? look.corte : undefined,
+    cabeca: o.cap && (o.touca || !look.semBone) ? (o.touca ? 'touca' : (o.chapeu ?? 'bone')) : mulher ? (look.solto ? 'solto' : 'coque') : 'curto',
   };
 }
 
@@ -24,8 +29,13 @@ export function pinturaDe(look: Look): Pintura {
     pele: look.skin,
     cabelo: look.hair,
     corte: look.corte,
+    mechas: look.mechas || look.corte === 'luzes',
+    barba: look.barba,
+    fio: look.fio,
     mulher: !!look.mulher,
-    bigode: !!look.mustache,
+    bigode: !!look.mustache || look.barba === 'cheia' || look.barba === 'cavanhaque',
+    pano: o.pano,
+    sola: o.sola,
     idosa: !!look.idosa,
     camisa: o.shirt,
     detalhe: o.stripe,
@@ -36,6 +46,6 @@ export function pinturaDe(look: Look): Pintura {
     saia: !!o.saia,
     calca: !!o.calca && !o.saia,
     bone: o.cap,
-    chinelo: o.touca ? (o.sandal ?? '#1d1d1d') : (look.calcado ?? o.sandal ?? '#f2d21b'),
+    chinelo: o.touca ? (o.sandal ?? '#1d1d1d') : ((o.pecas ? undefined : look.calcado) ?? o.sandal ?? '#f2d21b'),
   };
 }

@@ -1,42 +1,16 @@
-import { greeting } from '../Bodega';
+import type * as THREE from 'three';
+import { guardaCabelo, meu, voltaCabelo } from '../../visual/pecas';
 import { CeilingFan, Storefront, fanSwitch } from '../Storefront';
 import { QUADRO, TELA, cadeiraPlastica, estante, planta, quadro } from '../dentro/moveis';
 import { cadeiraDeSalao, lavaCabelo, mesaDeUnha, penteadeira, revistas, secadorDePe, suporteDeTv, tvLigada } from '../dentro/comercio';
 import { mesinha, sofa } from '../dentro/casa';
 import { SORTIMENTO, enche } from '../dentro/produtos';
 import { seat } from '../../interaction/props';
-import { inteiro } from '../../core/Salvo';
 import { Pessoa, freguesLook } from './gente';
 import { conversa, monta, passaTempo, v, type LojaCtx } from './util';
 import lojas from '../../data/lojas.json';
 
 const D = lojas.salao;
-/** Cor do cabelo que cada tintura deixa. */
-const TINTA: Record<string, string> = { preto: '#0d0a09', castanho: '#4a2a17', ruivo: '#6e2414', loiro: '#cfa352' };
-const NATURAL = '#1f140c';
-const CORES = [NATURAL, ...Object.values(TINTA)];
-
-/** O serviço do salão escolhido no painel: o tempo passa e o jeito novo aparece. */
-export function fazCabelo(ctx: LojaCtx, dono: string, id: string, nome: string): void {
-  const { look } = ctx.player;
-  const antes = look.aparencia;
-  const [texto, minutos]: [string, number] = id === 'lavar' ? ['Lavando o cabelo...', 15] : id === 'bigode' || id === 'barba' ? ['Navalha na régua...', 15] : TINTA[id] || id === 'luzes' ? ['Pintando o cabelo...', 80] : ['Cortando o cabelo...', 30];
-  passaTempo(ctx, texto, minutos, id === 'lavar' ? 3 : 10, () => {
-    if (id === 'lavar') {
-      ctx.needs?.add('higiene', 25);
-      return `${dono}: "Cheiroso e fresquinho!"`;
-    }
-    if (id === 'bigode') look.mudaAparencia({ mustache: true });
-    else if (id === 'barba') look.mudaAparencia({ mustache: false });
-    else if (id === 'raspado') look.mudaAparencia({ corte: 'raspado', semBone: true });
-    else if (id === 'social') look.mudaAparencia({ corte: undefined, semBone: true });
-    else if (id === 'luzes') look.mudaAparencia({ corte: 'luzes', semBone: true });
-    else look.mudaAparencia({ hair: TINTA[id] ?? antes.hair, corte: antes.corte === 'luzes' ? undefined : antes.corte, semBone: true });
-    ctx.needs?.add('higiene', 6);
-    return `${dono}: "Prontinho! ${nome}: ficou um arraso, viu?"`;
-  });
-}
-
 /** Salão da Netinha: corte, tintura, bigode e barba. O jeito novo fica salvo. */
 export function buildSalao(ctx: LojaCtx, cx: number): Storefront {
   const s = new Storefront(ctx, {
@@ -61,22 +35,15 @@ export function buildSalao(ctx: LojaCtx, cx: number): Storefront {
   const { x0, x1, zb, F } = s;
   const { m, poe, solido, coluna } = monta(ctx, s);
 
+  // (o que está sendo provado e não foi pago não vai para o jogo salvo)
   ctx.salvo.parte('cabelo', {
-    guarda: () => {
-      const a = ctx.player.look.aparencia;
-      return { cor: Math.max(0, CORES.indexOf(a.hair)), corte: a.corte ?? null, bigode: !!a.mustache, semBone: !!a.semBone };
-    },
-    volta: (d) =>
-      ctx.player.look.mudaAparencia({
-        hair: CORES[inteiro(d.cor, 0, 0, CORES.length - 1)],
-        corte: d.corte === 'raspado' || d.corte === 'luzes' ? d.corte : undefined,
-        mustache: d.bigode === true,
-        semBone: d.semBone === true,
-      }),
+    guarda: () => guardaCabelo(meu.prova?.aparencia ?? ctx.player.look.aparencia),
+    volta: (d) => ctx.player.look.mudaAparencia(voltaCabelo(d)),
   }, { importante: true });
 
   // ---------- espelhos e cadeiras ----------
   const vagas: [x: number, z: number][] = [];
+  const lugares: THREE.Vector3[] = [];
   for (let i = 0; i < 3; i++) {
     const z = -11.5 - i * 1.7;
     poe(x0 + 0.2, 0, z, Math.PI / 2, () => penteadeira(m, 1.36, '#f3ede4'));
@@ -85,7 +52,9 @@ export function buildSalao(ctx: LojaCtx, cx: number): Storefront {
     poe(x, 0, z, -Math.PI / 2 + 0.12 * (i - 1), () => cadeiraDeSalao(m, '#1f1f24'));
     coluna(0.28, 0.5, x, z);
     vagas.push([x, z]);
-    seat(ctx, 'Cadeira do salão', v(x, F + 0.52, z), -Math.PI / 2, () => (netinha.aqui ? [{ label: 'Pedir um serviço', run: () => abre() }] : []), 'Sentar', -0.75);
+    const assento = v(x, F + 0.52, z);
+    lugares.push(assento);
+    seat(ctx, 'Cadeira do salão', assento, -Math.PI / 2, () => (netinha.aqui ? [{ label: 'Pedir um serviço', run: () => abre() }] : []), 'Sentar', -0.75);
   }
 
   // ---------- lavatórios, secador, unha e espera ----------
@@ -192,21 +161,9 @@ export function buildSalao(ctx: LojaCtx, cx: number): Storefront {
     yaw: 0.9,
     jeito: 'atende',
   });
-  const faz = (id: string, nome: string) => fazCabelo(ctx, D.dono, id, nome);
+  /** Na cadeira onde já está sentado, ou na do meio. */
   const abre = () =>
-    ctx.panel.open({
-      title: 'SALÃO DA NETINHA',
-      seller: D.dono,
-      greeting: `${greeting(ctx.clock.hour)}, meu bem! Senta aqui. Vai ser o quê hoje?`,
-      placeId: 'salao',
-      products: D.produtos,
-      wallet: ctx.wallet,
-      fiadoLimit: 0,
-      names: {},
-      servico: 'corte',
-      rodape: 'O corte novo aparece sem o boné. Trocar de roupa em casa põe o boné de volta.',
-      onBuy: (p) => faz(p.id, p.nome),
-    });
+    ctx.visual.salao({ titulo: 'SALÃO DA NETINHA', dono: D.dono, raiz: ctx.b.scene, chao: F, yaw: -Math.PI / 2, pos: lugares.find((q) => q === ctx.player.anchor?.pos) ?? lugares[1] }, netinha);
   const papo = conversa(ctx, D.dono, D.falas);
   ctx.ix.add({
     name: D.dono,

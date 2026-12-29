@@ -1,19 +1,27 @@
 import * as THREE from 'three';
-import { FAIXA, IMAGEM, REGIAO } from './corpo';
+import { FAIXA, IMAGEM, REGIAO, type Barba, type Corte } from './corpo';
 
 /**
  * Pinta a imagem de uma pessoa: rosto, cabelo, camisa, bermuda ou saia, boné e chinelo. Uma imagem
  * pequena por pessoa, repintada quando ela troca de roupa.
  */
 
-export type Estampa = 'faixa' | 'time' | 'listras' | 'surfe' | 'botoes' | 'flores' | 'avental' | 'regata' | 'pele';
+export type Estampa = 'faixa' | 'time' | 'listras' | 'surfe' | 'botoes' | 'flores' | 'avental' | 'regata' | 'pele' | 'lisa' | 'polo' | 'xadrez' | 'banda';
 
 export interface Pintura {
   pele: string;
   cabelo: string;
   mulher: boolean;
   bigode: boolean;
-  corte?: 'raspado' | 'luzes';
+  corte?: Corte;
+  /** Mechas claras. */
+  mechas?: boolean;
+  barba?: Barba;
+  /** Cor da barba e da sobrancelha (sem isso, a do cabelo). */
+  fio?: string;
+  /** O pano de baixo e o solado, na roupa montada peça por peça. */
+  pano?: 'liso' | 'jeans' | 'tactel' | 'cargo' | 'florido';
+  sola?: string;
   idosa: boolean;
   /** Cor da camisa, do detalhe e da bermuda (ou saia). */
   camisa: string;
@@ -108,6 +116,7 @@ const dosDoisLados = (f: (s: 1 | -1) => void) => {
 // ------------------------------------------------------------------ cabeça
 
 function rosto(c: C2, p: Pintura): void {
+  const fio = p.fio ?? p.cabelo;
   regiao(c, 'cabeca', (w, h) => {
     const alt = (y: number) => ((FAIXA.cabeca[1] - y) / (FAIXA.cabeca[1] - FAIXA.cabeca[0])) * h;
     const M = w / 2;
@@ -151,7 +160,7 @@ function rosto(c: C2, p: Pintura): void {
       c.quadraticCurveTo(x, y + 4.4, x + s * 5.4, y + 1);
       c.stroke();
       // sobrancelha
-      c.strokeStyle = mistura(p.cabelo, '#241810', p.cabelo > '#a' ? 0.15 : 0.4);
+      c.strokeStyle = mistura(fio, '#241810', fio > '#a' ? 0.15 : 0.4);
       c.lineWidth = p.mulher ? 1.4 : 2.4;
       c.lineCap = 'round';
       c.beginPath();
@@ -206,7 +215,48 @@ function rosto(c: C2, p: Pintura): void {
       sopro(c, p.cabelo, M, alt(1.592), 12, 5, 0.16);
     }
     if (p.bigode) {
-      forma(c, p.cabelo, [[M, alt(1.6)], [M + 7, alt(1.597)], [M + 13, alt(1.581)], [M + 8, alt(1.584)], [M, alt(1.587)], [M - 8, alt(1.584)], [M - 13, alt(1.581)], [M - 7, alt(1.597)]]);
+      forma(c, fio, [[M, alt(1.6)], [M + 7, alt(1.597)], [M + 13, alt(1.581)], [M + 8, alt(1.584)], [M, alt(1.587)], [M - 8, alt(1.584)], [M - 13, alt(1.581)], [M - 7, alt(1.597)]]);
+    }
+    if (p.barba) {
+      // [distância do meio, altura]: metade do rosto, espelhada
+      const DESENHO: Record<Barba, [number, number][]> = {
+        cheia: [[53, 1.668], [62, 1.64], [62, 1.585], [54, 1.53], [32, 1.49], [0, 1.485], [0, 1.562], [7, 1.562], [12, 1.572], [13.5, 1.598], [19, 1.59], [33, 1.588], [46, 1.615]],
+        cavanhaque: [[0, 1.564], [6, 1.563], [11.5, 1.574], [11, 1.597], [15, 1.592], [18, 1.572], [17, 1.535], [11, 1.505], [0, 1.498]],
+        desenhada: [[54, 1.665], [61, 1.64], [61, 1.58], [51, 1.532], [30, 1.508], [0, 1.502], [0, 1.519], [28, 1.524], [46, 1.548], [55, 1.59], [55, 1.64]],
+        costeleta: [[50, 1.668], [63, 1.65], [62, 1.592], [48, 1.572], [42, 1.578], [47, 1.61]],
+      };
+      dosDoisLados((s) => {
+        const q = DESENHO[p.barba!].map(([x, y]) => [M + s * x, alt(y)] as [number, number]);
+        c.save();
+        c.lineJoin = 'round';
+        c.strokeStyle = fio;
+        c.globalAlpha = 0.28;
+        c.lineWidth = 3;
+        c.beginPath();
+        q.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+        c.closePath();
+        c.stroke();
+        c.restore();
+        forma(c, fio, q, 0.9);
+        // fios
+        c.save();
+        c.beginPath();
+        q.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+        c.clip();
+        const r = sorte(19);
+        for (let i = 0; i < 90; i++) {
+          c.strokeStyle = tom(fio, r() < 0.5 ? 1.25 : 0.6);
+          c.globalAlpha = 0.35;
+          c.lineWidth = 0.8;
+          const [x, y] = [M + s * r() * 64, alt(1.48 + r() * 0.19)];
+          c.beginPath();
+          c.moveTo(x, y);
+          c.lineTo(x - s * r() * 2, y + 3);
+          c.stroke();
+        }
+        c.restore();
+      });
+      c.globalAlpha = 1;
     }
     // cabelo
     const k = p.mulher ? 1 : 0;
@@ -227,17 +277,55 @@ function rosto(c: C2, p: Pintura): void {
     ];
     dosDoisLados((s) => {
       // beirada rala antes do cabelo cheio
-      forma(c, p.cabelo, meia.map(([x, y]) => [M + s * x * 0.985, y > 0 ? y + 2.6 : y]), 0.35);
-      forma(c, p.cabelo, meia.map(([x, y]) => [M + s * x, y]), p.corte === 'raspado' ? 0.42 : 1);
+      const ralo = { raspado: 0.42, moicano: 0.34, trancas: 0.5, degrade: 0.3, espetado: 0.62 }[p.corte as string] ?? 1;
+      forma(c, p.cabelo, meia.map(([x, y]) => [M + s * x * 0.985, y > 0 ? y + 2.6 : y]), 0.35 * Math.min(1, ralo * 1.5));
+      forma(c, p.cabelo, meia.map(([x, y]) => [M + s * x, y]), ralo);
+      if (p.corte !== 'degrade' && p.corte !== 'espetado') return;
+      // a máquina vai baixando do alto para a nuca
+      const g = c.createLinearGradient(0, alt(1.72), 0, alt(1.61));
+      g.addColorStop(0, p.cabelo);
+      g.addColorStop(1, `${p.cabelo}00`);
+      c.save();
+      c.beginPath();
+      meia.forEach(([x, y], i) => (i ? c.lineTo(M + s * x, y) : c.moveTo(M + s * x, y)));
+      c.clip();
+      c.fillStyle = g;
+      c.fillRect(0, 0, w, h);
+      c.restore();
     });
+    if (p.corte === 'trancas') {
+      // tranças coladas, da testa até a nuca
+      for (let q = -4; q <= 4; q++) {
+        const x = q * 0.0165;
+        for (const frente of [1, -1]) {
+          const pts: [number, number][] = [];
+          for (let y = 1.774; y > (frente > 0 ? 1.7 : 1.575); y -= 0.006) {
+            const k = Math.sqrt(Math.max(0.02, 1 - Math.max(0, (y - 1.68) / 0.1) ** 2));
+            const lado = x / (0.081 * k);
+            if (Math.abs(lado) > 0.97) continue;
+            const a = Math.atan2(lado, frente * Math.sqrt(1 - lado * lado));
+            pts.push([M + (a / Math.PI) * M, alt(y)]);
+          }
+          for (const [cor, larg, traco] of [[tom(p.pele, 0.55), 5.4, []], [p.cabelo, 4, []], [tom(p.cabelo, 1.5), 1.6, [1.6, 1.8]]] as [string, number, number[]][]) {
+            c.strokeStyle = cor;
+            c.lineWidth = larg;
+            c.setLineDash(traco);
+            c.beginPath();
+            pts.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py)));
+            c.stroke();
+          }
+          c.setLineDash([]);
+        }
+      }
+    }
     const r = sorte(7);
-    for (let i = 0; i < 170; i++) {
+    for (let i = 0; i < (p.corte === 'trancas' ? 0 : 170); i++) {
       const x = r() * w;
       const y = r() * alt(1.6);
       c.strokeStyle = r() < 0.5 ? tom(p.cabelo, 1.22) : tom(p.cabelo, 0.6);
       c.globalAlpha = 0.28;
       c.lineWidth = 1;
-      if (p.corte === 'luzes' && i % 2) {
+      if (p.mechas && i % 2) {
         c.strokeStyle = '#e2bd72';
         c.globalAlpha = 0.75;
         c.lineWidth = 1.7;
@@ -264,6 +352,32 @@ function rosto(c: C2, p: Pintura): void {
       c.moveTo(x, 0);
       c.quadraticCurveTo(x + 5, h / 2, x + (r() - 0.5) * 8, h);
       c.stroke();
+    }
+    if (p.mechas) {
+      c.strokeStyle = '#e2bd72';
+      c.globalAlpha = 0.85;
+      c.lineWidth = 2;
+      for (let x = 2; x < w; x += 5) {
+        c.beginPath();
+        c.moveTo(x, 0);
+        c.lineTo(x + 2, h);
+        c.stroke();
+      }
+    }
+    if (p.barba) {
+      // (a metade direita é da barba)
+      c.globalAlpha = 1;
+      c.fillStyle = fio;
+      c.fillRect(w * 0.52, 0, w, h);
+      for (let i = 0; i < 24; i++) {
+        c.strokeStyle = tom(fio, i % 2 ? 1.3 : 0.6);
+        c.globalAlpha = 0.45;
+        c.lineWidth = 0.8;
+        c.beginPath();
+        c.moveTo(w * (0.55 + r() * 0.43), 0);
+        c.lineTo(w * (0.55 + r() * 0.43), h);
+        c.stroke();
+      }
     }
     c.globalAlpha = 1;
   });
@@ -345,6 +459,75 @@ function camisa(c: C2, p: Pintura): void {
       alca(M);
       alca(0);
       alca(w);
+    }
+    if (p.estampa === 'regata' && p.numero) {
+      // basquete: beirada e número
+      dosDoisLados((s) => forma(c, p.detalhe, [[M + s * 36, h], [M + s * 34, altT(1.18)], [M + s * 41, altT(1.24)], [M + s * 41, h]]));
+      c.fillStyle = p.detalhe;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.font = 'bold 9px Arial, sans-serif';
+      c.fillText('BAIRRO', M, altT(1.27));
+      for (const [x, t] of [[M, 24], [0, 32], [w, 32]]) {
+        c.font = `bold ${t}px Arial, sans-serif`;
+        c.fillText(p.numero, x, altT(1.15));
+      }
+    }
+    if (p.estampa === 'xadrez') {
+      for (let x = 2; x < w; x += 16) {
+        c.fillStyle = p.detalhe;
+        c.globalAlpha = 0.5;
+        c.fillRect(x, 0, 7, h);
+        c.globalAlpha = 0.8;
+        c.fillStyle = '#f4efe2';
+        c.fillRect(x + 11, 0, 1, h);
+      }
+      for (let y = 2; y < h; y += 16) {
+        c.fillStyle = p.detalhe;
+        c.globalAlpha = 0.5;
+        c.fillRect(0, y, w, 7);
+        c.globalAlpha = 0.8;
+        c.fillStyle = '#f4efe2';
+        c.fillRect(0, y + 11, w, 1);
+      }
+      c.globalAlpha = 1;
+    }
+    if (p.estampa === 'polo' || p.estampa === 'xadrez') {
+      // carcela com os botões
+      c.fillStyle = tom(p.camisa, 0.86);
+      c.fillRect(M - 3, 0, 6, p.estampa === 'polo' ? altT(1.29) : h);
+      for (let y = 1.385; y > (p.estampa === 'polo' ? 1.3 : 0.9); y -= p.estampa === 'polo' ? 0.034 : 0.075) bola(c, '#f4efe2', M, altT(y), 1.1);
+      if (p.estampa === 'polo') {
+        c.fillStyle = p.detalhe;
+        c.fillRect(M + 15, altT(1.3), 5, 4);
+        c.fillRect(0, altT(1.215), w, 8);
+        c.fillStyle = '#f4efe2';
+        c.fillRect(0, altT(1.215) - 2, w, 1.6);
+        c.fillRect(0, altT(1.215) + 8.4, w, 1.6);
+      }
+    }
+    if (p.estampa === 'lisa') {
+      c.fillStyle = p.detalhe;
+      c.font = 'bold 8px Arial, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('praia', M, altT(1.25));
+      c.fillRect(M - 11, altT(1.225), 22, 1.4);
+    }
+    if (p.estampa === 'banda') {
+      // banda de garagem do bairro
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      for (const x of [M, 0, w]) {
+        forma(c, p.detalhe, [[x + 4, altT(1.3)], [x - 12, altT(1.18)], [x - 2, altT(1.18)], [x - 7, altT(1.07)], [x + 12, altT(1.21)], [x + 2, altT(1.21)], [x + 9, altT(1.3)]]);
+        c.font = 'bold 10px Arial Black, Arial, sans-serif';
+        c.lineWidth = 3;
+        c.lineJoin = 'round';
+        c.strokeStyle = p.camisa;
+        c.strokeText('TROVÃO', x, altT(1.185));
+        c.fillStyle = '#f4f1ea';
+        c.fillText('TROVÃO', x, altT(1.185));
+      }
     }
     if (p.estampa === 'faixa') {
       c.fillStyle = p.detalhe;
@@ -446,7 +629,7 @@ function camisa(c: C2, p: Pintura): void {
       const largo = p.mulher ? 17 : 13;
       forma(c, p.pele, [[M - largo, 0], [M, altT(fundo)], [M + largo, 0]]);
       sopro(c, sombra, M, altT(1.44), 12, 6, 0.35);
-      c.strokeStyle = p.estampa === 'botoes' ? tom(p.camisa, 0.8) : p.estampa === 'avental' ? tom(p.camisa, 0.85) : p.estampa === 'flores' ? tom(p.detalhe, 1.4) : p.detalhe;
+      c.strokeStyle = p.estampa === 'botoes' ? tom(p.camisa, 0.8) : p.estampa === 'avental' ? tom(p.camisa, 0.85) : p.estampa === 'flores' ? tom(p.detalhe, 1.4) : p.estampa === 'xadrez' || p.estampa === 'lisa' || p.estampa === 'banda' ? tom(p.camisa, 0.8) : p.detalhe;
       c.lineWidth = p.estampa === 'botoes' ? 4.5 : 3;
       c.beginPath();
       c.moveTo(M - largo - 1, -1);
@@ -472,12 +655,19 @@ function camisa(c: C2, p: Pintura): void {
       c.fillStyle = p.detalhe;
       for (let x = 0; x < w; x += 12) c.fillRect(x + 3, 0, 6, h);
     }
+    if (p.estampa === 'xadrez') {
+      c.fillStyle = p.detalhe;
+      c.globalAlpha = 0.5;
+      for (let x = 1; x < w; x += 12) c.fillRect(x, 0, 5, h);
+      for (let y = 1; y < h; y += 12) c.fillRect(0, y, w, 5);
+      c.globalAlpha = 1;
+    }
     if (p.estampa === 'flores') florido(c, w, h, p, 17);
     if (p.estampa === 'surfe') flor(c, w * 0.25, h * 0.45, 7, '#ffffff', p.detalhe, 1);
     dobras(c, w, h, 9, 0.12);
     // (a ponta da manga fica no alto da imagem)
     if (p.estampa !== 'surfe') {
-      c.fillStyle = p.estampa === 'botoes' || p.estampa === 'avental' ? tom(p.camisa, 0.82) : p.detalhe;
+      c.fillStyle = p.estampa === 'botoes' || p.estampa === 'avental' || p.estampa === 'xadrez' || p.estampa === 'lisa' || p.estampa === 'banda' ? tom(p.camisa, 0.82) : p.detalhe;
       c.fillRect(0, 0, w, p.estampa === 'botoes' ? 1.5 : 4);
     }
   });
@@ -503,7 +693,7 @@ function bermuda(c: C2, p: Pintura): void {
       c.fillStyle = p.estampa === 'flores' ? tom(p.detalhe, 1.2) : 'rgba(0,0,0,0.25)';
       c.fillRect(0, alt(0.432), w, 2);
     } else {
-      const esporte = p.estampa === 'time' || p.estampa === 'listras' || p.estampa === 'surfe';
+      const esporte = p.pano ? p.pano === 'tactel' : p.estampa === 'time' || p.estampa === 'listras' || p.estampa === 'surfe';
       if (esporte) {
         c.fillStyle = p.baixo.toLowerCase() === '#f2f2ee' ? p.camisa : '#f2f2ee';
         for (const x of [w * 0.25, w * 0.75]) c.fillRect(x - 2.5, 0, 2, h);
@@ -517,6 +707,19 @@ function bermuda(c: C2, p: Pintura): void {
           c.moveTo(x, 0);
           c.lineTo(x, h);
           c.stroke();
+        }
+        if (p.pano === 'jeans') {
+          for (const [x, a] of [[w * 0.38, 0.22], [w * 0.62, 0.22], [w * 0.1, 0.14], [w * 0.9, 0.14]]) sopro(c, '#ffffff', x, alt(0.7), 8, 24, a);
+          c.fillStyle = '#d9a55a';
+          for (let y = 0; y < alt(0.88); y += 3) c.fillRect(M, y, 1, 1.6);
+        }
+        if (p.pano === 'florido') florido(c, w, h, { ...p, detalhe: '#ffd21f' }, 23);
+        if (p.pano === 'cargo') {
+          for (const x of [w * 0.25, w * 0.75]) {
+            c.strokeRect(x - 7, alt(0.72), 14, 13);
+            c.fillStyle = 'rgba(0,0,0,0.18)';
+            c.fillRect(x - 7, alt(0.72), 14, 4);
+          }
         }
         dosDoisLados((s) => {
           c.beginPath();
@@ -581,7 +784,7 @@ export function pinta(c: C2, p: Pintura): void {
     }
   });
   regiao(c, 'sola', (w, h) => {
-    c.fillStyle = tom(p.chinelo, 0.8);
+    c.fillStyle = p.sola ?? tom(p.chinelo, 0.8);
     c.fillRect(0, 0, w, h);
   });
   regiao(c, 'tira', (w, h) => {

@@ -2,12 +2,15 @@ import * as THREE from 'three';
 import type { ShopPanel } from '../../ui/ShopPanel';
 import type { PropCtx } from '../../interaction/props';
 import type { Storefront } from '../Storefront';
+import type { Visual } from '../../visual/Visual';
 import type { Comer } from '../../comer/Comer';
 
 export interface LojaCtx extends PropCtx {
   panel: ShopPanel;
   /** Comer na mesa e da sacola. */
   comer: Comer;
+  /** Escolher cabelo, barba e roupa. */
+  visual: Visual;
 }
 
 export const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);

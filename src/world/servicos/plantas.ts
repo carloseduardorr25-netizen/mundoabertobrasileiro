@@ -1,13 +1,12 @@
 import { PALETES } from '../../trabalhos/oficios/paletes';
 import type { Action } from '../../interaction/Interaction';
-import { armario } from '../../economy/Armario';
 import type { Household } from '../../economy/Household';
 import { brl } from '../../economy/Wallet';
-import { CALCADOS, ROUPAS_DA_LOJA, type Look } from '../../player/CharacterModel';
+import type { Parte } from '../../visual/pecas';
+import type { Look } from '../../player/CharacterModel';
 import { inteiro, type Dados } from '../../core/Salvo';
 import lojas from '../../data/lojas.json';
 import { greeting } from '../Bodega';
-import { fazCabelo } from '../comercio/Salao';
 import { ocupado, paga, passaTempo, sorteia } from '../comercio/util';
 import { abajur, botijao, cama, mesinha, sofa, tapete } from '../dentro/casa';
 import {
@@ -311,15 +310,10 @@ const salao: Tipo = {
       p.coluna(0.3, 0.55, x, -D + 1.45);
       if (i) p.fregues(x, -D + 1.45, PI, 'sentado', 0.56);
     }
-    const produtos = lojas.salao.produtos;
-    const abre = () =>
-      p.ctx.panel.open({
-        title: p.s.nome.toUpperCase(), seller: p.s.dono, greeting: `${greeting(p.ctx.clock.hour)}! Senta aqui. Vai ser o quê hoje?`, placeId: `servico${p.s.id}`, products: produtos, wallet: p.ctx.wallet, fiadoLimit: 0, names: {},
-        servico: 'corte', rodape: 'O corte novo aparece sem o boné. Trocar de roupa em casa põe o boné de volta.', onBuy: (q) => fazCabelo(p.ctx, p.s.dono, q.id, q.nome),
-      });
     const quem = dono(p, 0.15, -D + 1.7, barbearia ? JALECO : AVENTAL('#c2185b'));
+    const abre = () => p.ctx.visual.salao({ titulo: p.s.nome.toUpperCase(), dono: p.s.dono, raiz: p.raiz, chao: p.origem.y, pos: cadeira, yaw: p.e * PI }, quem);
+    const cadeira = p.assento('Cadeira de salão', -1.35, 0.57, -D + 1.45, PI, () => [{ label: 'Pedir um serviço', run: abre }], 'Sentar', -0.95);
     fala(p, 0.0, -D + 1.9, () => (quem.aqui ? [{ label: 'Pedir um serviço', run: abre }] : []), 2.0);
-    p.assento('Cadeira de salão', -1.35, 0.57, -D + 1.45, PI, () => [{ label: 'Pedir um serviço', run: abre }], 'Sentar', -0.95);
     if (barbearia) {
       p.poe(W / 2 - 0.25, -1.1, -PI / 2, () => { m.mat('liso', 0, { brilho: 0.5 }); for (let i = 0; i < 6; i++) m.cilindro(0.09, 0.09, 0.09, [0, 1.3 + i * 0.09, 0], ['#d6322a', '#ffffff', '#1f4fa8'][i % 3], { lados: 10, tapa: false }); });
     } else {
@@ -534,29 +528,16 @@ const hotel: Tipo = {
 
 // ------------------------------------------------------------------ lojas do Centro
 
-function compraRoupa(p: Planta): () => void {
-  const { ctx } = p;
-  return () =>
-    ctx.panel.open({
-      title: p.s.nome.toUpperCase(), seller: p.s.dono, greeting: 'Pode provar! Comprou, já sai vestido. A roupa fica no teu guarda-roupa.', placeId: `servico${p.s.id}`,
-      products: ROUPAS_DA_LOJA.filter((o) => !armario.tem(o.name)).map((o) => ({ id: o.name, nome: o.name, preco: o.preco })), wallet: ctx.wallet, fiadoLimit: 0, names: {}, servico: 'roupa', rodape: 'As roupas compradas ficam guardadas em casa.',
-      onBuy: (q) => {
-        const o = ROUPAS_DA_LOJA.find((e) => e.name === q.id);
-        if (!o) return;
-        armario.compra(o);
-        ctx.player.look.setOutfit(o);
-        ctx.needs?.add('diversao', 12);
-        ctx.hud.toast(`${p.s.dono}: "Ficou uma beleza!" Você saiu com: ${o.name}.`, 5);
-      },
-    });
-}
+/** Prova a roupa em pé no meio da loja: (x, z) é um canto livre, virado para a rua. */
+const provaRoupa = (p: Planta, x: number, z: number, partes?: Parte[]) => () =>
+  p.ctx.visual.loja({ titulo: p.s.nome.toUpperCase(), dono: p.s.dono, raiz: p.raiz, chao: p.origem.y, pos: p.em(x, 0, z), yaw: 0 }, partes);
 
 const roupas: Tipo = {
   medida: () => ({ W: 8.4, D: 9, H: 3.3, piso: ['granilite', '#ece6da'], paredes: [{ mat: 'tinta', cor: '#f8f0e8' }], teto: ['forro', '#ffffff'], rodape: '#8a5a3a', luzes: luzes(8.4, 9, 2, 2), lampada: '#fff6ea', forca: 4.6, fresco: true, som: ['radio', 0.12, 3, -8] }),
   monta: (p) => {
     const { m } = p;
     const { W, D } = p.o;
-    const abre = compraRoupa(p);
+    const abre = provaRoupa(p, -3.25, -6.75);
     caixa(p, 1.9, -7.0, 2.8, ['compensado', '#f1e9dc'], ['madeira', '#a8703c'], undefined, () => [{ label: 'Ver as roupas', run: abre }]);
     const cores: Cor[][] = [['#e0443a', '#f2c12e', '#2c63b8', '#ffffff', '#2f8f3a'], ['#1d1d1f', '#8a8f96', '#f4efe2', '#6a3fa0'], ['#f28ab0', '#ffffff', '#e98d2f', '#3aa6a0'], ['#2f4f86', '#1f2f55', '#5a4a3a', '#c9b28a']];
     for (const [i, [x, z]] of ([[-1.7, -3.0], [1.4, -3.0], [-1.7, -5.0], [1.4, -4.9]] as [number, number][]).entries()) {
@@ -572,7 +553,7 @@ const roupas: Tipo = {
     // provador
     p.movel(-2.9, -D + 0.75, 0, [0.08, 2.2, 1.5], () => { m.mat('compensado'); m.bloco([0.08, 2.2, 1.5], [0, 0, 0], '#c9b08a'); });
     p.poe(-3.5, -D + 1.5, 0, () => { m.mat('panos', PANO.cortina, { brilho: 0 }); m.curva(12, 3, (u, t) => [[(u - 0.5) * 1.15, 0.2 + t * 1.9, Math.sin(u * 28) * 0.05], [0, 0, 1]], 1, 1, '#ffffff'); });
-    p.ponto('Provador', -3.5, 1.1, -D + 1.7, 1.2, () => [{ label: 'Se olhar no espelho', run: () => p.ctx.hud.toast(sorteia(['Tá um pão!', 'Barriga pra dentro... agora sim.', 'Esse espelho emagrece, tenho certeza.'])) }]);
+    p.ponto('Provador', -3.5, 1.1, -D + 1.7, 1.2, () => [{ label: 'Provar uma roupa', run: abre }, { label: 'Se olhar no espelho', run: () => p.ctx.hud.toast(sorteia(['Tá um pão!', 'Barriga pra dentro... agora sim.', 'Esse espelho emagrece, tenho certeza.'])) }]);
     quadros(p, [[QUADRO.espelho, -1.6, 1.4, -D + 0.01, 0, 0.8, 1.6], [QUADRO.lancamento, 3.7, 1.8, -D + 0.01, 0, 0.7, 0.9]]);
     p.placa(['LIQUIDA TUDO', 'EM 3 VEZES NO CARNÊ'], 2.6, 0.7, 1.0, 2.4, -D + 0.02, 0, '#d6322a', '#ffffff');
     p.fregues(0.0, -4.0, -PI / 2, 'olha');
@@ -586,13 +567,7 @@ const calcados: Tipo = {
   monta: (p) => {
     const { m } = p;
     const { W, D } = p.o;
-    const { ctx } = p;
-    const abre = () =>
-      ctx.panel.open({
-        title: p.s.nome.toUpperCase(), seller: p.s.dono, greeting: 'Calça aí pra ver! Se apertar, laceia.', placeId: `servico${p.s.id}`, products: CALCADOS.map((c) => ({ id: c.nome, nome: c.nome, preco: c.preco })), wallet: ctx.wallet, fiadoLimit: 0, names: {}, servico: 'calçado',
-        rodape: 'O calçado novo vale com qualquer roupa.',
-        onBuy: (q) => { const c = CALCADOS.find((e) => e.nome === q.id); if (!c) return; ctx.player.look.mudaAparencia({ calcado: c.cor }); ctx.needs?.add('diversao', 6); ctx.hud.toast(`Você saiu calçando: ${c.nome}.`, 4); },
-      });
+    const abre = provaRoupa(p, -1.7, -5.0, ['pe']);
     caixa(p, 1.4, -6.2, 2.6, ['compensado', '#efe4d0'], ['madeira', '#a8703c'], undefined, () => [{ label: 'Ver os calçados', run: abre }]);
     for (const l of [-1, 1]) { p.movel(l * (W / 2 - 0.2), -3.4, -l * (PI / 2), [4.2, 2.1, 0.34], () => estanteDeSapatos(m, 4.2, 2.1, '#d9bf94', l + 3)); p.ponto('Estante de calçados', l * (W / 2 - 0.9), 1.1, -3.4, 1.5, () => [{ label: 'Experimentar', run: abre }]); }
     p.movel(-1.6, -D + 0.25, 0, [2.6, 2.2, 0.36], () => caixas(m, 7, 14, 0.34, 0.15, 0.3, ['#f2f2ee', '#c62828', '#e98d2f', '#2c63b8'], p.s.id));

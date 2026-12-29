@@ -2,6 +2,7 @@ import type { Vector3 } from 'three';
 import type { Job } from '../../economy/Jobs';
 import type { Household } from '../../economy/Household';
 import type { Dados, Salvo } from '../../core/Salvo';
+import { meu } from '../../visual/pecas';
 import { CALCADOS } from '../../player/CharacterModel';
 import type { CtxServico } from './Planta';
 import { Interiores, pontoDaPorta, type Cenario } from './Interiores';
@@ -51,7 +52,7 @@ export class Servicos {
     ctx.salvo.parte(
       'armario',
       {
-        guarda: () => ({ ...armario.guarda(), calcado: ctx.player.look.aparencia.calcado ?? null }),
+        guarda: () => ({ ...armario.guarda(), calcado: (meu.prova?.aparencia ?? ctx.player.look.aparencia).calcado ?? null }),
         volta: (d) => {
           armario.volta(d);
           ctx.player.look.mudaAparencia({ calcado: CALCADOS.find((q) => q.cor === d.calcado)?.cor });

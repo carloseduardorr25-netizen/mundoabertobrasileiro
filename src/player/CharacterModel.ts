@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { formaDe, pinturaDe } from './aparencia';
-import { IMAGEM, JUNTA as J, corpo } from './corpo';
+import { IMAGEM, JUNTA as J, corpo, type Corte, type Barba } from './corpo';
 import { pinta, type Estampa } from './roupa';
 
 /** Roupa de uma pessoa. */
@@ -25,6 +25,16 @@ export interface Outfit {
   calca?: boolean;
   /** Tênis fechado e meia no lugar do chinelo (nos esportes de quadra). */
   tenis?: boolean;
+  /** Gola dobrada (polo e camisa de botão). */
+  gola?: boolean;
+  /** Boné com a aba para trás ou chapéu de pano, no lugar do boné de frente. */
+  chapeu?: 'tras' | 'balde';
+  /** O pano de baixo (sem isso, sai da estampa da camisa). */
+  pano?: 'liso' | 'jeans' | 'tactel' | 'cargo' | 'florido';
+  /** Solado e meia do tênis. */
+  sola?: string;
+  /** Montada peça por peça: o calçado é o dela, e não o que vale com qualquer roupa. */
+  pecas?: boolean;
 }
 
 export interface Look {
@@ -40,8 +50,13 @@ export interface Look {
   idosa?: boolean;
   /** Cabelo comprido solto (mulher; sem isso fica preso num coque). */
   solto?: boolean;
-  /** Corte: máquina baixinha ou mechas claras (sem isso, o cabelo normal). */
-  corte?: 'raspado' | 'luzes';
+  /** Corte (sem isso, o cabelo normal). */
+  corte?: Corte;
+  /** Luzes: mechas claras em qualquer corte. */
+  mechas?: boolean;
+  barba?: Barba;
+  /** Cor da barba e da sobrancelha quando o cabelo está pintado (sem isso, a do cabelo). */
+  fio?: string;
   /** Tirou o boné (para mostrar o corte novo), mesmo com roupa de boné. */
   semBone?: boolean;
   /** Cor do calçado comprado na sapataria (vale com qualquer roupa). */
@@ -72,6 +87,14 @@ export const CALCADOS: { nome: string; cor: string; preco: number }[] = [
 
 /** Uniforme de quem trabalha na padaria (camisa branca, avental e touca). */
 export const UNIFORME_PADARIA: Outfit = { name: 'Uniforme da padaria', shirt: '#f7f7f2', stripe: '#c62828', shorts: '#2f2f2f', cap: '#ffffff', sandal: '#1d1d1d', estampa: 'avental', touca: true, calca: true };
+
+/** A roupa montada peça por peça nas lojas (ver visual/pecas.ts). Começa igual à primeira. */
+export const MEU_JEITO: Outfit = { ...OUTFITS[0], name: 'Do meu jeito', pecas: true };
+/** Tudo o que é roupa de quem joga (e não uniforme): os jogos salvos guardam o nome. */
+export const ROUPAS: Outfit[] = [...OUTFITS, ...ROUPAS_DA_LOJA, MEU_JEITO];
+
+/** O que o salão e a sapataria mexem. */
+export type Aparencia = Pick<Look, 'hair' | 'corte' | 'mechas' | 'barba' | 'fio' | 'mustache' | 'semBone' | 'calcado'>;
 
 type Ponto = [number, number, number];
 /**
@@ -215,12 +238,12 @@ export class CharacterModel {
     this.mesh.material.map!.needsUpdate = true;
   }
 
-  /** O que o salão mexe: cor do cabelo, corte, bigode e boné. */
-  get aparencia(): Pick<Look, 'hair' | 'corte' | 'mustache' | 'semBone' | 'calcado'> {
-    const { hair, corte, mustache, semBone, calcado } = this.look;
-    return { hair, corte, mustache, semBone, calcado };
+  /** O que o salão mexe: cor do cabelo, corte, barba e boné. */
+  get aparencia(): Aparencia {
+    const { hair, corte, mechas, barba, fio, mustache, semBone, calcado } = this.look;
+    return { hair, corte, mechas, barba, fio, mustache, semBone, calcado };
   }
-  mudaAparencia(p: Partial<Pick<Look, 'hair' | 'corte' | 'mustache' | 'semBone' | 'calcado'>>): void {
+  mudaAparencia(p: Partial<Aparencia>): void {
     Object.assign(this.look, p);
     this.setOutfit(this.outfit);
   }

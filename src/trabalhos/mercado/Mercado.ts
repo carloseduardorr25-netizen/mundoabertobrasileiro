@@ -4,7 +4,7 @@ import { inteiro, type Dados } from '../../core/Salvo';
 import { isOpen } from '../../economy/Schedule';
 import { brl } from '../../economy/Wallet';
 import { FOOT_OFFSET } from '../../player/Player';
-import { OUTFITS, ROUPAS_DA_LOJA, type Outfit } from '../../player/CharacterModel';
+import { ROUPAS, type Outfit } from '../../player/CharacterModel';
 import { TelaDaNota } from '../../ui/Mercado';
 import { CartaoDaLicao, PainelDoTurno, Placar } from '../../ui/Trabalho';
 import type { Icone } from '../../ui/icones';
@@ -120,7 +120,7 @@ export class EmpregoMercado {
     this.aula = d.aula === true;
     this.melhor = inteiro(d.melhor, 0, 0, 3);
     // (salvou no meio do turno, de uniforme: volta com a roupa dele)
-    const r = [...OUTFITS, ...ROUPAS_DA_LOJA].find((q) => q.name === d.roupa);
+    const r = ROUPAS.find((q) => q.name === d.roupa);
     if (r) this.ctx.player.look.setOutfit(r);
   }
 
