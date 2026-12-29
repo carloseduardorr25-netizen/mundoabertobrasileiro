@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
-import type { Physics } from '../core/Physics';
+import { Physics } from '../core/Physics';
 import type { Input } from '../core/Input';
 import type { CenaDoCorpo } from '../vehicles/embarque';
 import { CharacterModel, OUTFITS, SENTADO, type Apoio } from './CharacterModel';
@@ -203,7 +203,7 @@ export class Player {
       y: pisando ? 0 : this.vy * dt,
       z: moveDir.z * this.speed * dt,
     };
-    this.controller.computeColliderMovement(this.collider, desiredMove);
+    this.controller.computeColliderMovement(this.collider, desiredMove, undefined, undefined, this.vale);
     const m = this.controller.computedMovement();
     if (pisando) {
       const quer = Math.hypot(desiredMove.x, desiredMove.z);
@@ -239,6 +239,9 @@ export class Player {
     this.porCima?.(dt);
   }
 
+  /** O que segura quem anda (`Physics.deVerdade`), sem contar o próprio corpo. */
+  private vale = (c: RAPIER.Collider): boolean => c.handle !== this.collider.handle && Physics.deVerdade(c);
+
   /**
    * Quanto descer (ou subir um tiquinho) para o pé ficar na folga certa do chão depois de andar `m`:
    * acompanha degrau e ladeira. null = não tem chão perto, ou ele é íngreme demais para ficar em pé.
@@ -261,7 +264,7 @@ export class Player {
     const fina = new R.Capsule(HALF_HEIGHT + menos, RADIUS - menos);
     const doLado = new Set<number>();
     for (let k = 0; k < 5; k++) {
-      const hit = world.castShape({ x: de.x, y: de.y + FOLGA, z: de.z }, SEM_GIRO, PARA_BAIXO, fina, 0, FOLGA * 2 + DEGRAU, true, R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.collider, undefined, (c) => !doLado.has(c.handle));
+      const hit = world.castShape({ x: de.x, y: de.y + FOLGA, z: de.z }, SEM_GIRO, PARA_BAIXO, fina, 0, FOLGA * 2 + DEGRAU, true, R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.collider, undefined, (c) => !doLado.has(c.handle) && this.vale(c));
       if (!hit) return null;
       if (hit.normal1.y >= CHAO_DE_PE) return FOLGA * 2 - hit.time_of_impact;
       // (coluna, porta ou móvel encostado no corpo; no terreno e nas casas o chão pode ser a mesma peça)
@@ -283,15 +286,15 @@ export class Player {
     const alto = { x: p.x, y: p.y + SOBE + FOLGA, z: p.z };
     const corpo = new R.Capsule(HALF_HEIGHT, RADIUS - 0.005);
     const F = R.QueryFilterFlags.EXCLUDE_SENSORS;
-    if (world.castShape(alto, SEM_GIRO, rumo, corpo, 0, quer + 0.15, false, F, undefined, this.collider)) return null;
+    if (world.castShape(alto, SEM_GIRO, rumo, corpo, 0, quer + 0.15, false, F, undefined, this.collider, undefined, this.vale)) return null;
     // tem chão em que dá para ficar em pé logo depois da quina?
     const pe = p.y - FOOT_OFFSET;
     const longe = RADIUS + 0.12;
     const raio = new R.Ray({ x: p.x + rumo.x * longe, y: pe + SOBE + 0.1, z: p.z + rumo.z * longe }, PARA_BAIXO);
-    const chao = world.castRayAndGetNormal(raio, SOBE + 0.1 + DEGRAU, true, F, undefined, this.collider);
+    const chao = world.castRayAndGetNormal(raio, SOBE + 0.1 + DEGRAU, true, F, undefined, this.collider, undefined, this.vale);
     if (!chao || chao.normal.y < CHAO_DE_PE) return null;
     const fina = new R.Capsule(HALF_HEIGHT + 0.005, RADIUS - 0.005);
-    const cai = world.castShape({ x: alto.x + d.x, y: alto.y, z: alto.z + d.z }, SEM_GIRO, PARA_BAIXO, fina, 0, SOBE + DEGRAU, true, F, undefined, this.collider);
+    const cai = world.castShape({ x: alto.x + d.x, y: alto.y, z: alto.z + d.z }, SEM_GIRO, PARA_BAIXO, fina, 0, SOBE + DEGRAU, true, F, undefined, this.collider, undefined, this.vale);
     if (!cai || cai.time_of_impact === 0) return { x: d.x, y: 0, z: d.z };
     return { x: d.x, y: Math.max(0, SOBE + FOLGA * 2 - cai.time_of_impact), z: d.z };
   }
@@ -560,7 +563,7 @@ export class Player {
       { x: 0, y: 0, z: 0, w: 1 },
       shape,
       (c) => {
-        if (c.handle === this.collider.handle) return true;
+        if (!this.vale(c)) return true;
         hit = true;
         return false;
       },
@@ -578,7 +581,7 @@ export class Player {
     if (len < 1e-3) return true;
     d.divideScalar(len);
     const ray = new P.R.Ray(o, { x: d.x, y: 0, z: d.z });
-    const hit = P.world.castRay(ray, len + RADIUS, true, P.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.collider);
+    const hit = P.world.castRay(ray, len + RADIUS, true, P.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.collider, undefined, this.vale);
     return !hit;
   }
 

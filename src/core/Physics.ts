@@ -16,6 +16,9 @@ export const MEIO_FINO = 0.3;
 /** Até este raio (m), o cilindro conta como fino (poste, tronco). */
 export const RAIO_FINO = 0.45;
 
+/** A caixa fica no máximo a esta distância (m) da origem do corpo; mais longe, ela é do lugar antigo. */
+const SOLTA = 4;
+
 /** Mundo de física (Rapier). Passo fixo de 60 Hz. */
 export class Physics {
   static readonly STEP = 1 / 60;
@@ -63,6 +66,21 @@ export class Physics {
     const c = this.world.createCollider(desc);
     this.coleta?.push(c);
     return c;
+  }
+
+  /**
+   * Vale para bater? O que está desligado ainda aparece nas consultas do Rapier (e, com o corpo desligado, o
+   * colisor diz que está ligado), e um corpo mudado de lugar deixa a caixa no lugar antigo até o próximo
+   * passo: nesses casos não há nada desenhado ali, e seria uma parede invisível.
+   */
+  static deVerdade(c: RAPIER.Collider): boolean {
+    if (!c.isEnabled()) return false;
+    const corpo = c.parent();
+    if (!corpo) return true;
+    if (!corpo.isEnabled()) return false;
+    if (corpo.isFixed()) return true;
+    const [a, b] = [c.translation(), corpo.translation()];
+    return Math.abs(a.x - b.x) < SOLTA && Math.abs(a.z - b.z) < SOLTA;
   }
 
   step(): void {

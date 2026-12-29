@@ -453,7 +453,7 @@ export class DiaDeTaxi implements Dia {
       if (!parado && Math.hypot(p.x - g.position.x, p.z - g.position.z) > 14) this.fase = 'busca';
       else if (this.anda(this.porta(), dt)) this.entrou();
     } else if (this.fase === 'leva') {
-      this.pessoa.pose('senta', dt, () => this.pessoa!.senta());
+      this.pessoa.pose('senta', dt, () => this.pessoa!.sentaNoCarro());
       if (dt > 0) this.sacode(dt);
       this.papo -= dt;
       if (this.papo < 0) {

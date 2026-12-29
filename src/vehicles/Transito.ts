@@ -111,6 +111,9 @@ export interface Guia {
   entrou(c: Carro, p: Peca): void;
 }
 
+/** Altura (m) em que ficam as caixas de bater desligadas. */
+const GUARDADO = -200;
+
 /** Um corpo na rua, em bolas: quem precisa ser respeitado por quem vem atrás. */
 interface Corpo {
   x: number;
@@ -211,7 +214,7 @@ export class Carro {
     this.tras = spec.half[2] + zf;
     this.raio = this.ficha.raio;
     const ph = t.ctx.b.physics;
-    this.corpo = ph.world.createRigidBody(ph.R.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -200, 0));
+    this.corpo = ph.world.createRigidBody(ph.R.RigidBodyDesc.kinematicPositionBased().setTranslation(0, GUARDADO, 0));
     ph.world.createCollider(ph.R.ColliderDesc.cuboid(spec.half[0], spec.half[1], spec.half[2]).setTranslation(0, spec.half[1] + 0.06, 0).setCollisionGroups(GRUPO_FINO), this.corpo);
     this.corpo.setEnabled(false);
   }
@@ -333,10 +336,11 @@ export class Carro {
     if (perto !== this.ligado) {
       this.ligado = perto;
       this.corpo.setEnabled(perto);
-      if (perto) {
-        this.corpo.setTranslation(p, true);
-        this.corpo.setRotation(q, true);
-      }
+      // desligada, a caixa fica guardada embaixo do mapa: deixada na rua, ela continuava sólida no lugar em
+      // que o carro saiu de perto, sem nada desenhado (as paredes invisíveis de quem dirige)
+      this.corpo.setTranslation(perto ? p : { x: p.x, y: GUARDADO, z: p.z }, perto);
+      if (perto) this.corpo.setRotation(q, true);
+      this.t.ctx.b.physics.world.propagateModifiedBodyPositionsToColliders();
     }
     if (!perto) return;
     this.corpo.setNextKinematicTranslation(p);
@@ -867,6 +871,7 @@ export class Transito {
     let livre = Infinity;
     let vf = 0;
     let folga = 1.6;
+    let vermelho = false;
     c.motivo = '';
     const o = this.olha(c, vista);
     if (o.b) {
@@ -904,6 +909,7 @@ export class Transito {
       const recuo = b ? Math.abs((b.fim ? this.rede.trechos[b.trecho].s1 : this.rede.trechos[b.trecho].s0) - b.s) + 0.5 : 0.9;
       const linha = falta - recuo;
       const porque = linha < -recuo - 0.5 ? '' : this.segura(c, p, Math.max(0, linha));
+      vermelho ||= porque === 'vermelho';
       if (porque) {
         // (quem já passou da linha para na esquina)
         para(linha > -0.6 ? linha : falta - 0.4, porque);
@@ -916,6 +922,9 @@ export class Transito {
       } else break;
     }
     if (c.parada < Infinity) para(c.parada - c.d, 'ponto');
+    // o carro de quem joga parou na rua (fora do sinal fechado): sobra espaço para sair pelo lado sem encostar
+    const atravanca = !vermelho && c.motivo === 'jogador' && !!o.b && o.b.dono !== this.ctx.player && Math.abs(o.b.v) < 0.5;
+    if (atravanca) folga = 4.6;
 
     // acelera e freia como quem segue o carro da frente
     const v0 = Math.max(0.5, Math.min(quer, MODELOS[c.nome].spec.max));
@@ -938,6 +947,10 @@ export class Transito {
     c.naFila = c.v < 0.3 && (c.motivo === 'vermelho' || (c.motivo === 'da frente' && daFrente instanceof Carro && (daFrente.naFila || daFrente.noPonto)));
     c.espera = c.v >= 0.3 || c.motivo === 'ponto' || c.noPonto ? 0 : c.naFila ? c.espera : c.espera + dt;
     if (c.ignora && c.d > c.ignoraAte) c.ignora = null;
+    // quem joga andou no meio da ultrapassagem: volta a contar, para um não entrar no outro
+    if (c.ignora === this.garage.driving && this.garage.driving && Math.abs(this.garage.driving.speed) > 0.8) c.ignora = null;
+    // colado nele não dá para virar: antes de contornar, dá uma ré
+    if (atravanca && c.preso > 4 && o.gap < 4.2 && this.atrasLivre(c)) c.d -= 0.9 * dt;
     this.desviar(c, o);
     this.voltaParaAFaixa(c);
     c.atras = o.b?.dono instanceof Carro ? o.b.dono : null;
@@ -951,7 +964,7 @@ export class Transito {
 
     // buzina para quem atrapalha
     c.buzinou = Math.max(0, c.buzinou - dt);
-    if (o.b?.jogador && c.v < 0.5 && o.gap < 5) c.preso += dt;
+    if (o.b?.jogador && !vermelho && c.v < 0.5 && o.gap < 5.5) c.preso += dt;
     else c.preso = 0;
     if (c.preso > 2.5 && c.buzinou <= 0) {
       c.buzinou = 5;
@@ -991,10 +1004,12 @@ export class Transito {
       // no meio do cruzamento: contorna por onde houver rua e ninguém
       for (const alvo of [esq - c.meia - 0.4, dir + c.meia + 0.4]) {
         if (Math.abs(alvo) > 5 || !this.contorno(c, alvo, fim + c.tras, dono)) continue;
+        if (!this.passaRente(c, dono, () => {
+          c.desvia(c.d, c.d + 3.5, alvo);
+          c.desvia(fim + c.tras + 2, fim + c.tras + 10, 0);
+        })) continue;
         c.ignora = dono;
         c.ignoraAte = fim + c.tras + 4;
-        c.desvia(c.d, c.d + 3.5, alvo);
-        c.desvia(fim + c.tras + 2, fim + c.tras + 10, 0);
         c.espera = 0;
         return;
       }
@@ -1013,15 +1028,49 @@ export class Transito {
       if (contramao && o.gap > 12) continue;
       if (!this.podePassar(c, lugar, contramao ? 55 : 6)) continue;
       const ida = Math.min(Math.max(3.5, Math.abs(alvo - c.fora(c.d)) * 2.4, c.v * 1.7), Math.max(3.5, o.gap - 1));
-      if (empacado) {
+      const vira = () => {
+        c.desvia(c.d, c.d + ida, alvo);
+        c.desvia(Math.max(volta, c.d + ida + 0.5), volta + 9, 0);
+      };
+      if (empacado || o.b!.jogador) {
+        if (!this.passaRente(c, dono, vira)) continue;
         c.ignora = dono;
         c.ignoraAte = fim + c.tras + 4;
-      }
-      c.desvia(c.d, c.d + ida, alvo);
-      c.desvia(Math.max(volta, c.d + ida + 0.5), volta + 9, 0);
+      } else vira();
       c.espera = 0;
       return;
     }
+  }
+
+  /** Faz o desvio (`vira`) se a carroceria inteira passar ao lado de `dono` sem encostar; senão deixa como estava. */
+  private passaRente(c: Carro, dono: object, vira: () => void): boolean {
+    const antes = c.desvios.map((q) => ({ ...q }));
+    vira();
+    const deles = this.corpos.filter((b) => b.dono === dono);
+    const ate = c.desvios[c.desvios.length - 1].fim;
+    const n = Math.max(2, Math.ceil((c.frente + c.tras) / (c.meia * 1.2)));
+    for (let d = c.d; d < ate; d += 0.6) {
+      c.em(d, F);
+      c.em(d - c.eixo, R);
+      const l = Math.hypot(F.x - R.x, F.z - R.z) || 1;
+      const [hx, hz] = [(F.x - R.x) / l, (F.z - R.z) / l];
+      for (let i = 0; i <= n; i++) {
+        const k = c.frente - c.meia * 0.8 - ((c.frente + c.tras - c.meia * 1.6) * i) / n;
+        for (const b of deles) {
+          if ((F.x + hx * k - b.x) ** 2 + (F.z + hz * k - b.z) ** 2 > (c.meia + b.r + 0.3) ** 2) continue;
+          c.desvios = antes;
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  /** Tem lugar para uma ré curta? */
+  private atrasLivre(c: Carro): boolean {
+    if (c.d - c.tras < c.pecas[0].ini + 1.5) return false;
+    const [x, z] = [c.group.position.x - c.hx * (c.tras - c.zf + 0.8), c.group.position.z - c.hz * (c.tras - c.zf + 0.8)];
+    return !this.corpos.some((b) => b.dono !== c && (b.x - x) ** 2 + (b.z - z) ** 2 < (c.meia + b.r + 0.3) ** 2);
   }
 
   /** Antes de voltar para a faixa, espera quem está do lado passar (até uns 25 m). */

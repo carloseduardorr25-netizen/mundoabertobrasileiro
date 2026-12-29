@@ -441,6 +441,14 @@ export class CharacterModel {
     this.spine.rotation.x = -0.04;
   }
 
+  /** Sentado dentro de um carro: o banco é baixo, e as pernas vão esticadas para a frente (senão furam o assoalho). */
+  sentaNoCarro(): void {
+    this.senta();
+    this.legL.rotation.x = this.legR.rotation.x = -1.65;
+    this.kneeL.rotation.x = this.kneeR.rotation.x = 0.3;
+    this.footL.rotation.x = this.footR.rotation.x = -0.1;
+  }
+
   /** Deitado de barriga para cima. */
   deita(): void {
     this.solta();

@@ -333,7 +333,7 @@ export class Visitante implements Visita {
     const g = this.gente;
     if (this.dentro) {
       if (this.moto) g.pose('monta', dt, () => g.monta(this.feito.apoio(MODELOS[this.modelo].spec.seat)));
-      else g.pose('senta', dt, () => g.senta());
+      else g.pose('senta', dt, () => g.sentaNoCarro());
     } else g.pose('parado', dt, () => g.idle(this.t));
   }
 

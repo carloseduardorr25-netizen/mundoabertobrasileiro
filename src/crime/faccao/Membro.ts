@@ -172,7 +172,7 @@ export class Membro {
     q.raiz.rotation.set(0, 0, 0);
     q.corpo.rotation.set(0, 0, 0);
     q.cena = (dt) => {
-      q.modelo.pose('senta', dt, () => q.modelo.senta());
+      q.modelo.pose('senta', dt, () => q.modelo.sentaNoCarro());
       [q.a.u, q.a.w, q.y] = [v.position.x, v.position.z, v.position.y];
     };
   }

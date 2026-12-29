@@ -3,7 +3,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import type { PropCtx } from '../interaction/props';
 import type { Input } from '../core/Input';
 import { FESTA_BPM, type EngineSound, type LoopSound, type SomDeSirene } from '../core/Audio';
-import { GRUPO_FINO } from '../core/Physics';
+import { GRUPO_FINO, Physics } from '../core/Physics';
 import type { Action, Interactable } from '../interaction/Interaction';
 import type { Player, PoseAnchor } from '../player/Player';
 import type { Apoio } from '../player/CharacterModel';
@@ -31,6 +31,8 @@ import { lista, num, type Dados } from '../core/Salvo';
  */
 
 const GRAVITY = -18;
+/** Um veículo já entrou isto no outro (m): ele não segura mais, senão os dois ficavam presos para sempre. */
+const DENTRO = 0.35;
 export const RAY_DOWN = { x: 1e-3, y: -1, z: 7e-4 };
 export const RAY_DOWN_Y = 1 / Math.hypot(RAY_DOWN.x, RAY_DOWN.y, RAY_DOWN.z);
 export const KMH = 3.6;
@@ -470,8 +472,8 @@ export class Vehicle {
     r.poe(pino, jaChegou);
   }
 
-  /** Vale para bater? Ele mesmo, o reboque dele e o que está desligado não contam. */
-  protected estranho = (c: RAPIER.Collider): boolean => c.handle !== this.collider.handle && c.handle !== this.reboque?.collider.handle && c.isEnabled();
+  /** Vale para bater? Ele mesmo, o reboque dele, quem dirige e o que não está ali de verdade não contam. */
+  protected estranho = (c: RAPIER.Collider): boolean => c.handle !== this.collider.handle && c.handle !== this.reboque?.collider.handle && !(this.anchor && c.handle === this.ctx.player.collider.handle) && Physics.deVerdade(c);
 
   /**
    * Virado para `rumo` o veículo entra em alguma coisa? Nos compridos a traseira varre a calçada na curva:
@@ -1106,14 +1108,18 @@ export class Vehicle {
     const tipo = c.shape.type;
     if (tipo === ShapeType.HeightField || tipo === ShapeType.TriMesh) return Math.abs(normal.y) > 0.77 || this.daParaSubir(c, desejo);
     const corpo = c.parent();
-    if (!corpo || corpo.isFixed() || tipo !== ShapeType.Cuboid) return false;
+    if (!corpo || (tipo !== ShapeType.Cuboid && tipo !== ShapeType.RoundCuboid)) return false;
     const [o, p] = [corpo.translation(), this.body.translation()];
     const f = this.forward();
     const [dx, dz] = [o.x - p.x, o.z - p.z];
+    // um entrou no outro (o trânsito encosta, a frente vira): afastando, ou já bem dentro, dá para sair
+    const dentro = -(this.collider.contactCollider(c, 0)?.distance ?? 0);
+    if (dentro > DENTRO || (dentro > 0.01 && dx * desejo.x + dz * desejo.z <= 0)) return true;
+    if (corpo.isFixed()) return false;
     const frente = (dx * f.x + dz * f.z) * Math.sign(desejo.x * f.x + desejo.z * f.z);
     const { halfExtents: h } = c.shape as RAPIER.Cuboid;
     const [hx, , hz] = this.spec.half;
-    return frente < -0.3 * (hz + h.z) || (Math.abs(dx * f.z - dz * f.x) > hx + h.x - 0.25 && frente < 0.8 * (hz + h.z));
+    return frente < -0.3 * (hz + h.z) || (Math.abs(dx * f.z - dz * f.x) > hx + h.x - DENTRO && frente < 0.8 * (hz + h.z));
   }
 
   /** O chão logo à frente é rua ou rampa que se sobe (e não parede, barranco ou degrau mais alto que a roda)? */
