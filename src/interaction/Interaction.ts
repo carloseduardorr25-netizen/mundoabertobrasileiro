@@ -22,6 +22,8 @@ export interface Interactable {
   radius?: number;
   /** Quem só está de passagem: perde a vez (m) para o que estiver por perto. */
   passagem?: number;
+  /** Coisa grande e sólida: o ponto fica até isto (m) para dentro dela. */
+  corpo?: number;
   /** Ações disponíveis agora (podem mudar com o estado do objeto). */
   actions: () => Action[];
 }
@@ -103,7 +105,7 @@ export class Interactions {
       const score = dist - dot * 0.7 + (it.passagem ?? 0);
       if (score >= bestScore) continue;
       if (it.actions().length === 0) continue;
-      if (!this.visible(chest, it.pos)) continue;
+      if (!this.visible(chest, it.pos, it.corpo)) continue;
       best = it;
       bestScore = score;
     }
@@ -134,7 +136,7 @@ export class Interactions {
       const score = d / folga - (it === this.current ? 0.12 : 0);
       if (score >= bestScore) continue;
       if (it.actions().length === 0) continue;
-      if (!this.visible(chest, it.pos)) continue;
+      if (!this.visible(chest, it.pos, it.corpo)) continue;
       best = it;
       bestScore = score;
     }
@@ -142,7 +144,7 @@ export class Interactions {
   }
 
   /** Não deixa usar um interruptor do outro lado da parede. */
-  private visible(from: THREE.Vector3, to: THREE.Vector3): boolean {
+  private visible(from: THREE.Vector3, to: THREE.Vector3, corpo = 0.5): boolean {
     const dir = to.clone().sub(from);
     const dist = dir.length();
     if (dist < 0.05) return true;
@@ -150,7 +152,7 @@ export class Interactions {
     this.ray.origin = { x: from.x, y: from.y, z: from.z };
     this.ray.dir = { x: dir.x, y: dir.y, z: dir.z };
     const hit = this.physics.world.castRay(this.ray, dist, true, undefined, undefined, this.exclude());
-    return !hit || hit.timeOfImpact > dist - 0.5;
+    return !hit || hit.timeOfImpact > dist - corpo;
   }
 
   trigger(index: number): void {

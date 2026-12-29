@@ -37,6 +37,23 @@ const faz = (q) => !partes || partes.includes(q);
   await p.evaluate(() => { __game.escolha.close(); __game.dev.liga(true, true, true); });
   for (const [i, l] of lojas.entries()) {
     if (!faz(l.tipo)) continue;
+    // chegando pela rua, de frente para o veículo exposto, dá para comprar (com e sem a mira)
+    const chega = await p.evaluate(([l, i]) => {
+      const g = __game, foi = [];
+      for (const q of g.lojasDeVeiculos.todas[i].l.vendas) for (const mira of [false, true]) {
+        g.poeMira(mira);
+        const eu = na(l, q.onde[0] + { bicicletas: 1.5, motos: 1.6, carros: 0 }[l.tipo] + (l.tipo === 'carros' ? (q.modelo === 'ht100' ? 3.1 : 2.75) : 0), q.onde[1]);
+        const la = na(l, q.onde[0], q.onde[1]);
+        vai(...eu);
+        const r = Math.atan2(la[0] - eu[0], la[1] - eu[1]);
+        g.player.facing = r;
+        g.cam.yaw = r + Math.PI; g.cam.pitch = -0.2; F(6);
+        foi.push([q.modelo, mira, g.ix.current?.actions()[0]?.label ?? '-']);
+      }
+      g.poeMira(false);
+      return foi;
+    }, [l, i]);
+    ok(`${l.tipo}: compra chegando pela frente`, chega.every((q) => q[2].startsWith('Comprar')), chega.filter((q) => !q[2].startsWith('Comprar')));
     for (const [k, [modelo, preco]] of l.vendas.entries()) {
       const r = await p.evaluate(([l, i, k, modelo]) => {
         const g = __game;
