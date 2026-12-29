@@ -25,7 +25,7 @@
 | A16 | "Tá quase fechando" na fábrica | Era verdade (sábado fecha às 11h), mas não dizia a hora. Agora o chefe diz a que horas fecha | Pronto |
 | A17 | Sala escura de manhã, camisa do Cadim igual à do jogador, mão longe na porta de trás do táxi, controle de andar invisível | Corrigidos | Pronto |
 | A6 | Outros defeitos que aparecerem no teste do jogo | O dono do jogo está testando | Aberto |
-| A17 | Paredes invisíveis dirigindo | Duas causas. 1) O carro do trânsito que se afastava deixava a parte sólida dele parada na rua, sem desenho; agora ela é guardada embaixo do mapa. 2) Quem vinha atrás contornava o carro parado sem espaço e entrava nele, e os dois ficavam presos; agora para mais longe, dá ré se precisar, só contorna se couber, e quem ficou dentro de outro consegue sair. Teste próprio (`dirigindo.cjs`) que dirige de verdade no meio do trânsito | Pronto |
+| A18 | Paredes invisíveis dirigindo | Duas causas. 1) O carro do trânsito que se afastava deixava a parte sólida dele parada na rua, sem desenho; agora ela é guardada embaixo do mapa. 2) Quem vinha atrás contornava o carro parado sem espaço e entrava nele, e os dois ficavam presos; agora para mais longe, dá ré se precisar, só contorna se couber, e quem ficou dentro de outro consegue sair. Teste próprio (`dirigindo.cjs`) que dirige de verdade no meio do trânsito | Pronto |
 
 ## 2. O que vamos adicionar
 
