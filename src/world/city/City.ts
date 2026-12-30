@@ -1,4 +1,5 @@
 import { noiteEm } from './noite';
+import { RAMPA, type Rampa } from './calcadas';
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { GRUPO_FINO, MEIO_FINO, type Physics } from '../../core/Physics';
@@ -961,6 +962,7 @@ export class City {
         this.polygon(g, c.rings, c.height, SIDEWALK_LAYER[c.material] ?? 'calcada', rect, solid, c.height);
         if (++n % 3 === 0) yield;
       }
+      for (const q of bd.rampas) this.rampa(g, q, solid);
       mark('calçadas');
     }
     const inRect = (x: number, z: number) => x >= rect[0] && x < rect[2] && z >= rect[1] && z < rect[3];
@@ -1234,8 +1236,8 @@ export class City {
     if (cached) return cached;
     const d = this.data;
     const v = d.vias[vi];
-    const half = v.pista / 2;
-    const across = Math.max(1, Math.ceil(v.pista / RIBBON_COL));
+    const half = v.asfalto / 2;
+    const across = Math.max(1, Math.ceil(v.asfalto / RIBBON_COL));
     const W = across + 1;
     const n = v.x.length;
     const N = n * W;
@@ -1326,7 +1328,7 @@ export class City {
       const vi = segs[q];
       const v = d.vias[vi];
       const i = segs[q + 1];
-      const half = v.pista / 2;
+      const half = v.asfalto / 2;
       if (half < 0.3) continue;
       // (beco e trilha que chegam numa rua acabam na beira da pista: o mapa já traz o corte e a emenda)
       const parts = this.segParts(v, i);
@@ -1340,7 +1342,7 @@ export class City {
       const sRef = Math.floor(v.s[i] / T) * T;
       // sem calçada, a beira da pista desce até abaixo do chão (na ponte quem fecha é a ponte)
       const onBridge = v.bridges.some((b) => v.s[i + 1] > b.s0 && v.s[i] < b.s1);
-      const skirt = !v.calcada && !onBridge;
+      const skirt = (!v.calcada || !!v.nova) && !onBridge;
       for (const [t0, t1] of parts) {
         const base = g.count;
         for (const t of [t0, t1]) {
@@ -1388,6 +1390,20 @@ export class City {
     }
   }
 
+  /** Rampa na ponta de uma calçada: do alto do meio-fio até o asfalto. */
+  private rampa(g: Geo, q: Rampa, solid: Solid): void {
+    const d = this.data;
+    const P = (a: number, o: number, h: number): P3 => {
+      const [x, z] = [q.x + q.ux * a - q.uz * o, q.z + q.uz * a + q.ux * o];
+      return [x, d.heightAt(x, z) + h, z];
+    };
+    const m = q.meia;
+    const [a, b, c, e] = [P(0, -m, 0.15), P(0, m, 0.15), P(RAMPA, m, 0.02), P(RAMPA, -m, 0.02)];
+    const ms = new Mason(g, solid);
+    ms.up(a, b, c, e, 'cimento', PLAIN);
+    for (const [t, p, s] of [[b, c, 1], [a, e, -1]] as const) ms.face([t[0], t[1] - 0.3, t[2]], [p[0], p[1] - 0.17, p[2]], p, t, -q.uz * s, q.ux * s, 'meio_fio', PLAIN, false);
+  }
+
   private markings(g: Geo, key: string): void {
     const segs = this.segs.get(key);
     if (!segs) return;
@@ -1404,7 +1420,7 @@ export class City {
       const parts = this.segParts(v, i);
       if (!parts.length) continue;
       const vg = this.viaGrid(vi);
-      const half = v.pista / 2;
+      const half = v.asfalto / 2;
       const ax = v.x[i];
       const az = v.z[i];
       const bx = v.x[i + 1];
@@ -1469,7 +1485,7 @@ export class City {
     for (const p of this.pinturas.get(key) ?? []) {
       const v = d.vias[p.vi];
       const vg = this.viaGrid(p.vi);
-      const half = v.pista / 2;
+      const half = v.asfalto / 2;
       const col = p.cor === 'branco' ? WHITE : YELLOW;
       // quantos pedaços: a pista tem caimento e as faixas largas o acompanham
       const nl = Math.max(1, Math.ceil((p.o1 - p.o0) / 1.6));
@@ -1498,7 +1514,7 @@ export class City {
   alturaDaRua(vi: number, s: number, o: number): number {
     const v = this.data.vias[vi];
     const [i, t] = trechoEm(v, s);
-    const half = v.pista / 2;
+    const half = v.asfalto / 2;
     return this.gridY(this.viaGrid(vi), half, i, t, Math.max(-half, Math.min(half, o)));
   }
 

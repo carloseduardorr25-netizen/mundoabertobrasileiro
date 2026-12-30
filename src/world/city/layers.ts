@@ -376,7 +376,15 @@ export function layerMaterial(offset = 0): THREE.MeshLambertMaterial {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvUvL = uvL;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform highp sampler2DArray tLayers;\nflat varying float vLayer;\nvarying vec2 vUvL;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= texture(tLayers, vec3(vUvL, vLayer)).rgb;');
+      .replace('#include <color_fragment>', `#include <color_fragment>
+diffuseColor.rgb *= texture(tLayers, vec3(vUvL, vLayer)).rgb;
+// manchas grandes e tortas por cima do ladrilho: o chão de perto não repete o de longe
+if (vLayer < 3.5 || (vLayer > 6.5 && vLayer < 10.5)) {
+  vec2 gp = vWp.xz * mat2(0.8, 0.6, -0.6, 0.8);
+  float ga = texture(tLayers, vec3(gp / 31.0, 14.0)).g;
+  float gb = texture(tLayers, vec3(gp.yx / 11.3, 14.0)).g;
+  diffuseColor.rgb *= 0.62 + 0.58 * ga * gb;
+}`);
     comLuz(sh, 'chao');
   };
   m.customProgramCacheKey = () => 'cidade-camadas';

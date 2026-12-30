@@ -139,6 +139,20 @@ const CLASSE: Record<string, number> = {
   rua_calcamento: 2, rua_residencial: 2, rua_conjunto: 2, rua_popular: 1, estrada_terra: 1, estrada_serra: 1, ladeira: 0,
 };
 
+/** Ponto de ônibus na rua que ganhou calçada: o poste vem para perto do meio-fio novo, sem plataforma. */
+function naCalcadaNova(d: CityData, v: Via, s: number, p: { x: number; z: number; abrigo: number }): void {
+  d.viaPoint(v, s, P);
+  const [dx, dz] = [p.x - P.x, p.z - P.z];
+  const l = Math.hypot(dx, dz);
+  const o = v.pista / 2 + 0.6;
+  const [x, z] = [P.x + (dx / l) * o, P.z + (dz / l) * o];
+  if (!d.calcadaEm(x, z)) return;
+  p.x = x;
+  p.z = z;
+  // (no abrigo cabe quem tem calçada atrás do poste)
+  if (p.abrigo) p.abrigo = v.asfalto / 2 > o + 1.4 ? 1 : 0;
+}
+
 /** A quantos metros da rotatória a faixa começa a abrir por causa da gota. */
 const GOTA = 16;
 /** Espaço para virar de uma rua para o braço da rotatória em que ela encosta (m). */
@@ -282,7 +296,9 @@ export class Rede {
     }
     for (const [x, z, ang, abrigo, trecho, s, frente, nome, linhas] of D.pontos as [number, number, number, number, number, number, number, string, string[]][]) {
       const t = this.trechos[trecho];
-      this.pontos.push({ id: this.pontos.length, nome, x: x / 10 - ox, z: z / 10 - oz, ang: ang / 1000, abrigo, sentido: trecho * 2 + frente, s: s / 10, d: frente ? s / 10 - t.s0 : t.s1 - s / 10, linhas });
+      const lugar = { x: x / 10 - ox, z: z / 10 - oz, abrigo };
+      if (t.via.nova) naCalcadaNova(d, t.via, s / 10, lugar);
+      this.pontos.push({ id: this.pontos.length, nome, ...lugar, ang: ang / 1000, sentido: trecho * 2 + frente, s: s / 10, d: frente ? s / 10 - t.s0 : t.s1 - s / 10, linhas });
     }
     for (const l of D.linhas) {
       const pontos: Linha['pontos'] = [];
@@ -351,7 +367,8 @@ export class Rede {
     // (as duas pontas contam em toda a extensão: no trecho mais curto que a gota, a faixa abre aos poucos, sem pulo no meio)
     for (const [no, falta] of [[this.comeco(q), d], [this.fim(q), t.comp - d]]) {
       if (falta > GOTA || no < 0 || !this.nos[no].rot) continue;
-      const abre = this.gota(t, no);
+      // (na rua que ganhou calçada a boca continua com o asfalto todo: a faixa volta ao lugar antigo)
+      const abre = Math.max(this.gota(t, no), (base * t.via.asfalto) / t.via.pista);
       if (abre > base) l = Math.max(l, base + (abre - base) * suave(1 - Math.max(0, falta) / GOTA));
     }
     return l;
@@ -368,7 +385,7 @@ export class Rede {
       const a = Math.atan2(P.z - rot!.z, P.x - rot!.x);
       const dif = (b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
       const braco = rot!.arms.reduce((m, b) => (dif(b.ang) < dif(m.ang) ? b : m));
-      g = dif(braco.ang) < 0.4 ? Math.min(braco.splitter / 2 + 1.6, t.via.pista / 2 - 1.1) : 0;
+      g = dif(braco.ang) < 0.4 ? Math.min(braco.splitter / 2 + 1.6, t.via.asfalto / 2 - 1.1) : 0;
       this.gotas.set(ch, g);
     }
     return g;

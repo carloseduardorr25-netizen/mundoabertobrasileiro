@@ -109,7 +109,7 @@ export function plantaMata(data: CityData): MataPosta {
     if (bx < 0 || bz < 0 || bx >= data.nbx || bz >= data.nbz) return null;
     const k = `${bx},${bz}`;
     let b = data.blocks.get(k);
-    if (!b) data.blocks.set(k, (b = { sidewalks: [], plates: [], props: null }));
+    if (!b) data.blocks.set(k, (b = { sidewalks: [], plates: [], rampas: [], props: null }));
     b.props ??= {};
     b.props.arvores ??= [];
     b.props.pedras ??= [];

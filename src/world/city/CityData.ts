@@ -1,4 +1,5 @@
 import { gunzipSync } from 'three/examples/jsm/libs/fflate.module.js';
+import { abreCalcada, poeCalcadas, type Rampa } from './calcadas';
 import type { PropSource, PropTable } from './Buildings';
 import { plantaMata } from '../natureza/mata';
 import { aplicaMarcos } from '../marcos/dados';
@@ -28,6 +29,10 @@ export interface Via {
   pista: number;
   largura: number;
   calcada: boolean;
+  /** Largura do asfalto desenhado: maior que a pista onde a calçada nova vai por cima da beira. */
+  asfalto: number;
+  /** Rua que ganhou calçada no jogo (ver calcadas.ts). */
+  nova?: boolean;
   velocidade: number;
   /** Eixo reamostrado a cada ~2,5 m (coordenadas do jogo). */
   x: Float32Array;
@@ -115,6 +120,8 @@ export interface Plate {
 export interface BlockData {
   sidewalks: Sidewalk[];
   plates: Plate[];
+  /** Rampas nas pontas das calçadas novas. */
+  rampas: Rampa[];
   /** Casas, árvores, postes, fios e muros (listas de inteiros do gerador; ver Buildings.ts). */
   props: PropSource | null;
 }
@@ -404,6 +411,7 @@ export class CityData {
     }
     for (const [k, b] of Object.entries(raw.blocos)) {
       this.blocks.set(k, {
+        rampas: [],
         sidewalks: (b.calcadas ?? []).map((c) => ({ material: c.m, height: c.h, rings: this.rings(c.a) })),
         plates: (b.cruzamentos ?? []).map((c) => {
           const rings = this.rings(c.a);
@@ -424,6 +432,7 @@ export class CityData {
       });
     }
     for (const v of raw.vias) this.vias.push(this.resample(v));
+    for (const v of this.vias) abreCalcada(v);
     for (const p of raw.pontes ?? []) {
       const via = this.vias[p.v];
       const b: Bridge = {
@@ -453,6 +462,7 @@ export class CityData {
     }
     this.icols = Math.ceil(this.width / CELL) + 1;
     this.buildIndex();
+    poeCalcadas(this);
     plantaMata(this);
   }
 
@@ -538,6 +548,7 @@ export class CityData {
       piso: v.piso,
       regiao: v.regiao,
       pista: v.pista,
+      asfalto: v.pista,
       largura: v.largura,
       calcada: v.calcada,
       velocidade: v.velocidade,
@@ -738,20 +749,39 @@ export class CityData {
     return null;
   }
 
+  /** Bloco do ponto (chave de `blocks`) e o retângulo de um bloco, no jogo. */
+  blocoDe(x: number, z: number): string {
+    return `${Math.floor((x + this.ox) / this.blockSize)},${Math.floor((z + this.oz) / this.blockSize)}`;
+  }
+  blockRect(key: string): Rect {
+    const [x, z] = this.blockOrigin(...(key.split(',').map(Number) as [number, number]));
+    return [x, z, x + this.blockSize, z + this.blockSize];
+  }
+
+  /** O ponto está em cima de alguma calçada desenhada? */
+  calcadaEm(x: number, z: number): boolean {
+    return !!this.blocks.get(this.blocoDe(x, z))?.sidewalks.some((c) => pointInRings(c.rings, x, z));
+  }
+
   /** O ponto está na pista de alguma via de carro? */
   onCarriageway(x: number, z: number): boolean {
+    return this.pistaPerto(x, z);
+  }
+
+  /** O ponto está na pista de alguma via de carro, ou a menos de `folga` metros dela? (`menos`: esta não conta) */
+  pistaPerto(x: number, z: number, folga = 0, menos?: Via): boolean {
     const list = this.index.get(this.cellKey(Math.floor((x + this.ox) / CELL), Math.floor((z + this.oz) / CELL)));
     if (!list) return false;
     for (let n = 0; n < list.length; n += 2) {
       const v = this.vias[list[n]];
-      if (v.pedestre) continue;
+      if (v.pedestre || v === menos) continue;
       const i = list[n + 1];
       const ax = v.x[i];
       const az = v.z[i];
       const ex = v.x[i + 1] - ax;
       const ez = v.z[i + 1] - az;
       const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1)));
-      if (Math.hypot(x - (ax + ex * t), z - (az + ez * t)) < v.pista / 2) return true;
+      if (Math.hypot(x - (ax + ex * t), z - (az + ez * t)) < v.pista / 2 + folga) return true;
     }
     return false;
   }

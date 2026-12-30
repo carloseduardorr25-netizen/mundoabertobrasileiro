@@ -576,7 +576,7 @@ export class TubeTV {
       c.fillRect(0, 100, W, 20);
       c.fillStyle = '#fff';
       c.font = 'bold 10px Arial';
-      const msg = 'FORTALEZA: CHUVA ALAGA RUAS NA PERIFERIA • LAN HOUSE VIRA FEBRE NOS BAIRROS • ';
+      const msg = 'BAIRRO REAL: CHUVA ALAGA RUAS NA PERIFERIA • LAN HOUSE VIRA FEBRE NOS BAIRROS • ';
       c.fillText(msg + msg, -((t * 40) % 420), 114);
     } else {
       const img = c.createImageData(W, H);

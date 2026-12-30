@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { Sujeira } from './world/city/Sujeira';
+import { DetalhesDaRua } from './world/city/DetalhesDaRua';
 import { Physics } from './core/Physics';
 import { Input } from './core/Input';
 import { AudioManager } from './core/Audio';
@@ -205,6 +207,8 @@ async function start(): Promise<void> {
   city.iluminar(outrasLuzes);
   const luzinhas = new Luzinhas(scene, cityData, outrasLuzes, serra.vermelhas);
   const longe = new Longe(scene, cityData);
+  const sujeira = new Sujeira(scene, city, touch ? 62 : 95);
+  new DetalhesDaRua(scene, city, sujeira);
   const input = new Input(renderer.domElement);
   const hud = new Hud(touch);
   const audio = new AudioManager();
@@ -1399,6 +1403,7 @@ async function start(): Promise<void> {
       hud.toast('Você chegou no ponto marcado.', 3);
     }
     city.update(p.x, p.z, porta ? porta.y : p.y);
+    if (!interiores.dentro) sujeira.update(camera.position.x, camera.position.z);
     city.agua.update(real);
     lagoa.update(camera.position);
     heliponto.update(camera.position);

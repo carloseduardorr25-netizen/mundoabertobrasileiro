@@ -184,7 +184,7 @@ const placaDe = (letras: string, num: string, fundo = '#b9bcbd', tinta = '#17181
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.font = 'bold 12px Arial, sans-serif';
-  texto(g, 'CE - FORTALEZA', w / 2, 14, w - 20);
+  texto(g, 'BAIRRO REAL', w / 2, 14, w - 20);
   g.font = 'bold 44px "Arial Narrow", Arial, sans-serif';
   texto(g, `${letras} ${num}`, w / 2, 45, w - 22);
 };
@@ -211,8 +211,8 @@ const DESENHO: Record<NomeFigura, Desenho> = {
     g.fillStyle = '#fff';
     g.fillRect(-4, -4, w + 8, h + 8);
   },
-  placaCarro: (g, w, h) => placa(g, w, h, 'CE - FORTALEZA', 'HUX', '1978', false),
-  placaMoto: (g, w, h) => placa(g, w, h, 'CE - FORTALEZA', 'HWB', '5050', true),
+  placaCarro: (g, w, h) => placa(g, w, h, 'BAIRRO REAL', 'HUX', '1978', false),
+  placaMoto: (g, w, h) => placa(g, w, h, 'BAIRRO REAL', 'HWB', '5050', true),
   velocimetro: (g, w) => {
     const c = w / 2;
     g.fillStyle = '#0c0d0e';
@@ -549,7 +549,7 @@ const DESENHO: Record<NomeFigura, Desenho> = {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.font = 'bold 17px Arial, sans-serif';
-    texto(g, 'CE - FORTALEZA', w / 2, 21, w - 24);
+    texto(g, 'BAIRRO REAL', w / 2, 21, w - 24);
     g.font = 'bold 50px "Arial Narrow", Arial, sans-serif';
     texto(g, 'HVE', w / 2, 56, w - 40);
     texto(g, '2004', w / 2, 102, w - 20);
