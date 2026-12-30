@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { FAIXA, IMAGEM, REGIAO, type Barba, type Corte } from './corpo';
-import { remapa } from './cabeca';
-import { granula, metalFino, olhoFino, rostoFino } from './pintaFina';
+import { bonePintado, dobrasDaCalca, dobrasDaCamisa, dobrasDaManga, membros, orelhaPintada, rostoPintado, tenisPintado, torsoPintado } from './pintaRosto';
 
 /**
  * Pinta a imagem de uma pessoa: rosto, cabelo, camisa, bermuda ou saia, boné e chinelo. Uma imagem
@@ -37,13 +36,13 @@ export interface Pintura {
   calca?: boolean;
   bone: string | null;
   chinelo: string;
-  /** Corpo esculpido: rosto pintado de perto (pintaFina.ts). */
+  /** Quem joga: rosto e sombras pintados de perto (pintaRosto.ts). */
   fino?: boolean;
   /** Risquinho na sobrancelha. */
   risco?: boolean;
 }
 
-type C2 = CanvasRenderingContext2D;
+export type C2 = CanvasRenderingContext2D;
 
 /** Clareia (k > 1) ou escurece uma cor. */
 export function tom(cor: string, k: number): string {
@@ -113,6 +112,36 @@ export function sopro(c: C2, cor: string, x: number, y: number, rx: number, ry: 
   c.restore();
 }
 
+type Pt = [number, number];
+/** Traço ou forma de beirada macia: é a sombra do desenho que aparece, e ele mesmo fica fora da imagem. */
+function borrado(c: C2, cor: string, pts: Pt[], alfa: number, borra: number, faz: () => void): void {
+  const k = c.getTransform().a;
+  const longe = 4096;
+  c.save();
+  c.globalAlpha = Math.min(1, alfa);
+  c.shadowColor = cor;
+  c.shadowBlur = borra * k;
+  c.shadowOffsetX = longe;
+  c.beginPath();
+  pts.forEach(([x, y], i) => (i ? c.lineTo(x - longe / k, y) : c.moveTo(x - longe / k, y)));
+  faz();
+  c.restore();
+}
+export const macio = (c: C2, cor: string, pts: Pt[], alfa: number, borra: number): void =>
+  borrado(c, cor, pts, alfa, borra, () => {
+    c.fillStyle = '#000';
+    c.closePath();
+    c.fill();
+  });
+export function risco(c: C2, cor: string, pts: Pt[], larg: number, alfa: number, borra: number): void {
+  borrado(c, cor, pts, alfa, borra, () => {
+    c.strokeStyle = '#000';
+    c.lineWidth = larg;
+    c.lineCap = c.lineJoin = 'round';
+    c.stroke();
+  });
+}
+
 /** Repete o desenho espelhado em volta do meio (frente do corpo). */
 export const dosDoisLados = (f: (s: 1 | -1) => void) => {
   f(-1);
@@ -120,43 +149,6 @@ export const dosDoisLados = (f: (s: 1 | -1) => void) => {
 };
 
 // ------------------------------------------------------------------ cabeça
-
-/** Cabelo aparado que vai sumindo na costeleta e na nuca, fio por fio. */
-function disfarcado(c: C2, p: Pintura, w: number, meia: [number, number][], alt: (y: number) => number): void {
-  const M = w / 2;
-  const g = c.createLinearGradient(0, alt(1.705), 0, alt(1.6));
-  g.addColorStop(0, p.cabelo);
-  g.addColorStop(0.45, `${p.cabelo}d8`);
-  g.addColorStop(1, `${p.cabelo}30`);
-  dosDoisLados((s) => {
-    c.save();
-    c.beginPath();
-    meia.forEach(([x, y], i) => (i ? c.lineTo(M + s * x, y) : c.moveTo(M + s * x, y)));
-    c.clip();
-    c.fillStyle = g;
-    c.fillRect(0, 0, w, alt(1.5));
-    c.restore();
-  });
-  // a beirada não é um corte reto: fios curtos por cima dela
-  const r = sorte(31);
-  c.lineWidth = 0.22;
-  for (let i = 0; i + 3 < meia.length; i++) {
-    const [[x0, y0], [x1, y1]] = [meia[i], meia[i + 1]];
-    const n = Math.round(Math.hypot(x1 - x0, y1 - y0) * 5);
-    for (let q = 0; q < n; q++) {
-      const t = r();
-      const [x, y] = [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - 0.6 + r() * 1.4];
-      const s = r() < 0.5 ? 1 : -1;
-      c.strokeStyle = p.cabelo;
-      c.globalAlpha = y > alt(1.64) ? 0.28 : 0.6;
-      c.beginPath();
-      c.moveTo(M + s * x, y - 0.8);
-      c.lineTo(M + s * (x + (r() - 0.5) * 0.7), y + 0.5 + r() * 0.5);
-      c.stroke();
-    }
-  }
-  c.globalAlpha = 1;
-}
 
 /** Pele, olhos, nariz e boca do corpo simples. */
 function feicoes(c: C2, p: Pintura, w: number, h: number, alt: (y: number) => number, fio: string): void {
@@ -259,17 +251,12 @@ function feicoes(c: C2, p: Pintura, w: number, h: number, alt: (y: number) => nu
 
 function rosto(c: C2, p: Pintura): void {
   const fio = p.fio ?? p.cabelo;
-  if (p.fino) rostoFino(c, p);
-  regiao(c, 'cabeca', (w, h) => {
-    // (o corpo esculpido tem outras medidas de rosto)
-    const alt = (y: number) => ((FAIXA.cabeca[1] - (p.fino ? remapa(y) : y)) / (FAIXA.cabeca[1] - FAIXA.cabeca[0])) * h;
+  if (p.fino) rostoPintado(c, p);
+  else regiao(c, 'cabeca', (w, h) => {
+    const alt = (y: number) => ((FAIXA.cabeca[1] - y) / (FAIXA.cabeca[1] - FAIXA.cabeca[0])) * h;
     const M = w / 2;
-    if (!p.fino) feicoes(c, p, w, h, alt, fio);
-    // (a boca do corpo esculpido é um pouco mais larga)
-    const largo = p.fino ? 1.16 : 1;
-    if (p.bigode && p.fino) {
-      forma(c, fio, ([[0, 1.5985], [6, 1.5975], [12, 1.5885], [18, 1.572], [12.5, 1.5815], [6, 1.5875], [0, 1.588], [-6, 1.5875], [-12.5, 1.5815], [-18, 1.572], [-12, 1.5885], [-6, 1.5975]] as [number, number][]).map(([x, y]) => [M + x, alt(y)]), 0.94);
-    } else if (p.bigode) {
+    feicoes(c, p, w, h, alt, fio);
+    if (p.bigode) {
       forma(c, fio, [[M, alt(1.6)], [M + 7, alt(1.597)], [M + 13, alt(1.581)], [M + 8, alt(1.584)], [M, alt(1.587)], [M - 8, alt(1.584)], [M - 13, alt(1.581)], [M - 7, alt(1.597)]]);
     }
     if (p.barba) {
@@ -281,7 +268,7 @@ function rosto(c: C2, p: Pintura): void {
         costeleta: [[50, 1.668], [63, 1.65], [62, 1.592], [48, 1.572], [42, 1.578], [47, 1.61]],
       };
       dosDoisLados((s) => {
-        const q = DESENHO[p.barba!].map(([x, y]) => [M + s * x * (x < 25 ? largo : 1), alt(y)] as [number, number]);
+        const q = DESENHO[p.barba!].map(([x, y]) => [M + s * x, alt(y)] as [number, number]);
         c.save();
         c.lineJoin = 'round';
         c.strokeStyle = fio;
@@ -330,8 +317,7 @@ function rosto(c: C2, p: Pintura): void {
       [M, -2],
       [0, -2],
     ];
-    if (p.fino && !p.mulher && (!p.corte || p.corte === 'social')) disfarcado(c, p, w, meia, alt);
-    else dosDoisLados((s) => {
+    dosDoisLados((s) => {
       // beirada rala antes do cabelo cheio
       const ralo = { raspado: 0.42, moicano: 0.34, trancas: 0.5, degrade: 0.3, espetado: 0.62 }[p.corte as string] ?? 1;
       forma(c, p.cabelo, meia.map(([x, y]) => [M + s * x * 0.985, y > 0 ? y + 2.6 : y]), 0.35 * Math.min(1, ralo * 1.5));
@@ -362,7 +348,7 @@ function rosto(c: C2, p: Pintura): void {
             const a = Math.atan2(lado, frente * Math.sqrt(1 - lado * lado));
             pts.push([M + (a / Math.PI) * M, alt(y)]);
           }
-          for (const [cor, larg, traco] of [[tom(p.pele, 0.55), 5.4, []], [p.cabelo, 4, []], [tom(p.cabelo, p.fino ? 1.16 : 1.5), 1.6, [1.6, 1.8]]] as [string, number, number[]][]) {
+          for (const [cor, larg, traco] of [[tom(p.pele, 0.55), 5.4, []], [p.cabelo, 4, []], [tom(p.cabelo, 1.5), 1.6, [1.6, 1.8]]] as [string, number, number[]][]) {
             c.strokeStyle = cor;
             c.lineWidth = larg;
             c.setLineDash(traco);
@@ -375,7 +361,7 @@ function rosto(c: C2, p: Pintura): void {
       }
     }
     const r = sorte(7);
-    for (let i = 0; i < (p.corte === 'trancas' || p.fino ? 0 : 170); i++) {
+    for (let i = 0; i < (p.corte === 'trancas' ? 0 : 170); i++) {
       const x = r() * w;
       const y = r() * alt(1.6);
       c.strokeStyle = r() < 0.5 ? tom(p.cabelo, 1.22) : tom(p.cabelo, 0.6);
@@ -493,7 +479,8 @@ function camisa(c: C2, p: Pintura): void {
     c.fillStyle = nua || p.estampa === 'regata' ? p.pele : p.camisa;
     c.fillRect(0, 0, w, h);
     const sombra = tom(p.pele, 0.5);
-    if (nua || p.estampa === 'regata') {
+    if (p.fino && (nua || p.estampa === 'regata')) torsoPintado(c, w, h, p.pele);
+    else if (nua || p.estampa === 'regata') {
       // peito, umbigo, coluna
       dosDoisLados((s) => {
         sopro(c, sombra, M + s * 14, altT(1.215), 15, 4, 0.4);
@@ -694,7 +681,7 @@ function camisa(c: C2, p: Pintura): void {
       }
     }
     // gola: pele no decote e a beirada
-    if (!nua && p.estampa !== 'regata') {
+    if (!nua && p.estampa !== 'regata' && !p.fino) {
       const fundo = p.estampa === 'botoes' ? 1.345 : p.mulher ? 1.385 : 1.405;
       const largo = p.mulher ? 17 : 13;
       forma(c, p.pele, [[M - largo, 0], [M, altT(fundo)], [M + largo, 0]]);
@@ -714,7 +701,7 @@ function camisa(c: C2, p: Pintura): void {
       c.fillRect(0, altT(0.897), w, 1);
     }
     if (!p.fino) dobras(c, w, h, 5, nua ? 0.05 : 0.13);
-    else granula(c, nua ? 'pele' : 'malha', w, h, nua ? 0.07 : 0.1);
+    else if (!nua) dobrasDaCamisa(c, w, h);
     // sombra do braço
     dosDoisLados((s) => sopro(c, '#000000', M + s * 40, altT(1.27), 9, 26, 0.2));
   });
@@ -735,7 +722,7 @@ function camisa(c: C2, p: Pintura): void {
     }
     if (p.estampa === 'flores') florido(c, w, h, p, 17);
     if (p.estampa === 'surfe') flor(c, w * 0.25, h * 0.45, 7, '#ffffff', p.detalhe, 1);
-    if (p.fino) granula(c, p.estampa === 'pele' ? 'pele' : 'malha', w, h, p.estampa === 'pele' ? 0.03 : 0.1);
+    if (p.fino) dobrasDaManga(c, w, h);
     else dobras(c, w, h, 9, 0.12);
     // (a ponta da manga fica no alto da imagem)
     if (p.estampa !== 'surfe') {
@@ -801,11 +788,11 @@ function bermuda(c: C2, p: Pintura): void {
         });
       }
       c.fillStyle = 'rgba(0,0,0,0.22)';
-      if (!p.calca) {
+      if (!p.calca && !p.fino) {
         c.fillRect(0, alt(0.552), w, 1);
         c.fillRect(0, alt(0.532), w, 2);
       }
-      if (p.fino) granula(c, 'sarja', w, h, p.pano === 'jeans' ? 0.2 : 0.1);
+      if (p.fino) dobrasDaCalca(c, w, h, p.pano === 'jeans', !!p.calca);
       else dobras(c, w, h, 31, 0.16);
     }
     if (p.estampa === 'avental') {
@@ -828,12 +815,12 @@ export function pinta(c: C2, p: Pintura): void {
   rosto(c, p);
   camisa(c, p);
   bermuda(c, p);
-  regiao(c, 'pele', (w, h) => {
+  if (p.fino) membros(c, p);
+  else regiao(c, 'pele', (w, h) => {
     c.fillStyle = p.pele;
     c.fillRect(0, 0, w, h);
     const r = sorte(41);
     for (let i = 0; i < 26; i++) sopro(c, r() < 0.5 ? tom(p.pele, 0.6) : tom(p.pele, 1.25), r() * w, r() * h, 5 + r() * 6, 3 + r() * 5, 0.12);
-    if (p.fino) granula(c, 'pele', w, h, 0.025, 1.6);
   });
   regiao(c, 'bone', (w, h) => {
     c.fillStyle = p.bone ?? p.cabelo;
@@ -845,21 +832,7 @@ export function pinta(c: C2, p: Pintura): void {
       c.fillStyle = p.detalhe;
       c.fillRect(0, h - 9, w, 3);
     } else if (p.fino && p.bone) {
-      // costuras finas com pesponto e o ilhó de cada gomo
-      granula(c, 'sarja', w, h, 0.14);
-      for (let i = 0; i <= 6; i++) {
-        const x = (i / 6) * w + w / 12;
-        c.strokeStyle = 'rgba(0,0,0,0.34)';
-        c.lineWidth = 0.3;
-        c.setLineDash([]);
-        c.beginPath();
-        c.moveTo(x, 0);
-        c.lineTo(x, h);
-        c.stroke();
-        bola(c, tom(p.bone, 0.45), x - w / 12, h * 0.36, 0.45, 0.6);
-      }
-      c.fillStyle = 'rgba(0,0,0,0.2)';
-      c.fillRect(0, h - 2.2, w, 0.3);
+      bonePintado(c, w, h, p.bone);
     } else if (p.bone) {
       c.strokeStyle = 'rgba(0,0,0,0.25)';
       c.lineWidth = 1;
@@ -873,16 +846,14 @@ export function pinta(c: C2, p: Pintura): void {
       bola(c, tom(p.bone, 0.7), w / 2, h * 0.5, 1.3, 2.2);
     }
   });
-  if (p.fino) {
-    olhoFino(c);
-    metalFino(c);
-  }
   regiao(c, 'sola', (w, h) => {
     c.fillStyle = p.sola ?? tom(p.chinelo, 0.8);
     c.fillRect(0, 0, w, h);
+    if (p.fino) orelhaPintada(c, w, h, p.pele);
   });
   regiao(c, 'tira', (w, h) => {
     c.fillStyle = p.chinelo;
     c.fillRect(0, 0, w, h);
+    if (p.fino && p.sola) tenisPintado(c, w, h, p.chinelo);
   });
 }

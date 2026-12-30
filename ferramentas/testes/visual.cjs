@@ -108,8 +108,8 @@ const { FOTOS, CELULAR, ESCALA } = process.env;
     async salao() {
       await hora(14);
       await E(() => T.poe(-8.9, 0.2, -13.6));
-      let e = await visita('salao', ['Netinha', 'Pedir'], [['corte', 'moicano'], ['cor', 'platinado'], ['barba', 'cavanhaque']], 800 + 1800 + 400);
-      confere('salao: corte, cor e barba ficam', e.a.corte === 'moicano' && e.a.hair === '#e6dfca' && e.a.barba === 'cavanhaque' && e.a.semBone);
+      let e = await visita('salao', ['Netinha', 'Pedir'], [['corte', 'moicano'], ['cor', 'platinado'], ['barba', 'cheia']], 800 + 1800 + 500);
+      confere('salao: corte, cor e barba ficam', e.a.corte === 'moicano' && e.a.hair === '#e6dfca' && e.a.barba === 'cheia' && e.a.semBone);
       const m = await E(() => { __game.crime.nivel = 1; T.acao('Netinha', 'Pedir'); const r = T.est().filma; __game.crime.acalma(); return r; });
       confere('salao: com a polícia atrás não abre', !m);
       // levado dali no meio da prova: volta como estava

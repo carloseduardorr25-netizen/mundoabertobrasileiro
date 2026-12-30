@@ -3,8 +3,8 @@ import { formaDe, pinturaDe } from './aparencia';
 import { IMAGEM, JUNTA as J, PESCOCO_FINO, corpo, type Corte, type Barba } from './corpo';
 import { pinta, type Estampa } from './roupa';
 import { Esqueleto } from './esqueleto';
-import { daVida, type Vida } from './vida';
-import './fino';
+import { Vida } from './vida';
+import './classico';
 
 /** Roupa de uma pessoa. */
 export interface Outfit {
@@ -64,14 +64,14 @@ export interface Look {
   semBone?: boolean;
   /** Cor do calçado comprado na sapataria (vale com qualquer roupa). */
   calcado?: string;
-  /** Corpo esculpido e imagem mais nítida: 1 no computador, menos no celular (ver fino.ts). */
+  /** O corpo de quem joga, com dedos, rosto que mexe e sombra pintada (ver classico.ts). */
   fino?: number;
   /** Risquinho na sobrancelha. */
   risco?: boolean;
 }
 
 export const OUTFITS: Outfit[] = [
-  { name: 'Camisa do Verdão', shirt: '#1f8f3a', stripe: '#ffffff', shorts: '#2f4f86', cap: '#d63a2f', estampa: 'time', numero: '10' },
+  { name: 'Camisa do Verdão', shirt: '#1f8f3a', stripe: '#ffffff', shorts: '#4a6488', cap: '#b52a22', estampa: 'time', numero: '10', chapeu: 'tras', pano: 'jeans' },
   { name: 'Regata branca', shirt: '#f2f2ee', stripe: '#f2f2ee', shorts: '#3a3a3a', cap: null, estampa: 'regata' },
   { name: 'Camisa de surfe', shirt: '#2c9fd6', stripe: '#ffd21f', shorts: '#e98d2f', cap: '#1d1d1d', estampa: 'surfe' },
   { name: 'Camisa do Tubarão', shirt: '#1d3f8f', stripe: '#d62f2f', shorts: '#f2f2ee', cap: '#1d3f8f', estampa: 'listras', numero: '9' },
@@ -172,7 +172,6 @@ export class CharacterModel {
   private mistura = 1;
   /** Pálpebras e mãos (só no corpo esculpido). */
   private vida: Vida | null = null;
-  private corDaPele = { value: new THREE.Color() };
   /** Quanto cada mão está fechada (0 solta, 1 fechada): sem isso, sai da pose. */
   aperta: [esquerda: number, direita: number] | null = null;
 
@@ -233,7 +232,7 @@ export class CharacterModel {
     this.mesh.updateMatrixWorld(true);
     this.mesh.bind(new THREE.Skeleton(mais ? [...ossos, ...mais.ossos] : ossos));
     if (mais) {
-      this.vida = daVida(this.mesh.material, tex, mais, look.fino! > 0.8, this.corDaPele);
+      this.vida = new Vida(mais);
       // (as poses mexem nos 13 ossos de sempre; os outros se arrumam na hora de desenhar)
       const { mesh } = this;
       mesh.updateMatrixWorld = (f) => {
@@ -258,7 +257,6 @@ export class CharacterModel {
     this.outfit = o;
     const look = { ...this.look, outfit: o };
     this.mesh.geometry = corpo(formaDe(look));
-    this.corDaPele.value.set(look.skin);
     const c = this.tela.getContext('2d')!;
     c.setTransform(this.nitidez, 0, 0, this.nitidez, 0, 0);
     pinta(c, pinturaDe(look));

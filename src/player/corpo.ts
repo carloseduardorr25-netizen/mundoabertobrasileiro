@@ -61,7 +61,7 @@ export interface Forma {
   nu?: boolean;
   /** Corte só pintado, sem volume (raspado, tranças). */
   rente?: boolean;
-  /** O corpo esculpido, com olhos, dedos e pano caindo (ver fino.ts): 1 no computador, menos no celular. */
+  /** O corpo de quem joga, com dedos e rosto que mexe (ver classico.ts). */
   fino?: number;
 }
 
@@ -197,7 +197,7 @@ export class Malha {
 /** Quanto a cabeça desce para dentro dos ombros (m), depois de desenhada. */
 export const PESCOCO = 0.022;
 /** O mesmo no corpo esculpido. */
-export const PESCOCO_FINO = 0.033;
+export const PESCOCO_FINO = 0.051;
 
 /** Contorno da cabeça: altura, meia largura, meia profundidade e centro em z. */
 const CABECA: [number, number, number, number][] = [
@@ -334,7 +334,11 @@ export const VOLUME: ReadonlySet<Corte> = new Set(Object.keys(CORTES) as Corte[]
 
 const NORMAL: Volume = { N: 36, L: 9, linha: (a) => naLinha(LINHA, a), sobe: (a, t) => (0.005 + 0.002 * Math.max(0, Math.cos(a))) * beira(t, 5) };
 export function cabeleira(m: Malha, corte?: Corte): void {
-  const { N, L, linha, sobe } = corte ? CORTES[corte]! : NORMAL;
+  const v = corte ? CORTES[corte]! : NORMAL;
+  const { linha, sobe } = v;
+  const [N, L] = !corte && esculpida ? [24, 6] : [v.N, v.L];
+  // (o que cai abaixo da orelha não segue o pescoço)
+  const solto = esculpida && corte !== 'surfista' ? 1.54 : 1.6;
   const alto = 1.7775;
   const g: THREE.Vector3[][] = [];
   for (let i = 0; i <= L; i++) {
@@ -344,8 +348,7 @@ export function cabeleira(m: Malha, corte?: Corte): void {
       const a = ((j % N) / N) * Math.PI * 2 - Math.PI;
       const y0 = linha(a);
       const y = y0 + (alto - y0) * Math.cos((t * Math.PI) / 2);
-      // (o que cai abaixo da orelha não segue o pescoço)
-      const [p, n] = naCabeca(a, Math.max(y, 1.6));
+      const [p, n] = naCabeca(a, Math.max(y, solto));
       p.y = altura(y);
       const d = sobe(a, t, p, i, i === 0 ? 0 : j % N);
       l.push(p.addScaledVector(i ? n : new THREE.Vector3(0, 1, 0), d));
@@ -378,7 +381,7 @@ export function barbada(m: Malha, tipo: 'cheia' | 'cavanhaque'): void {
 }
 
 const cache = new Map<string, THREE.BufferGeometry>();
-/** Quem monta o corpo esculpido (fino.ts se apresenta aqui). */
+/** Quem monta o corpo de quem joga (classico.ts se apresenta aqui). */
 let montador: ((f: Forma) => THREE.BufferGeometry) | null = null;
 export const montaCom = (f: typeof montador): void => void (montador = f);
 

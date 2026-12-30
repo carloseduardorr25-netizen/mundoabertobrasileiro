@@ -121,7 +121,7 @@ export class Player {
   }
 
   private buildModel(): void {
-    this.look = new CharacterModel({ skin: '#b07a52', hair: '#1f140c', outfit: OUTFITS[0], risco: true, fino: isTouchDevice() ? 0.62 : 1 }, isTouchDevice() ? 3 : 5);
+    this.look = new CharacterModel({ skin: '#b07a52', hair: '#1f140c', outfit: OUTFITS[0], barba: 'cavanhaque', risco: true, fino: 1 }, isTouchDevice() ? 3 : 4);
     this.model.add(this.look.group);
   }
 

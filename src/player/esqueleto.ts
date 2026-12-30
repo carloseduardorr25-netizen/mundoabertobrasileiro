@@ -166,7 +166,7 @@ export class Esqueleto {
       const fechado = clamp(this.pisca + Math.max(0, cara.aperta) * (1 - this.pisca), 0, 1);
       const [ox, oy] = this.olhar;
       o(X.olhoL + lado).rotation.set(-oy, ox, 0);
-      o(X.cimaL + lado).rotation.x = lerp(-oy * 0.6 + Math.min(0, cara.aperta) * 0.18, 0.74, fechado);
+      o(X.cimaL + lado).rotation.x = lerp(-oy * 0.6 + Math.min(0, cara.aperta) * 0.18, 0.5, fechado);
       // (a pele no meio do caminho encolhe um pouco: a pálpebra vai para a frente para não encostar no olho)
       o(X.cimaL + lado).position.z = this.casa(X.cimaL + lado).z + 0.0017 * fechado;
       o(X.baixoL + lado).rotation.x = -0.1 * fechado - 0.05 * Math.max(0, cara.sorri) - oy * 0.15;

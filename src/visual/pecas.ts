@@ -45,7 +45,7 @@ export const PECAS: Record<Parte, Peca[]> = {
     baixo('bermuda_preta', 'Bermuda cinza', 0, '#3a3a3a', 'liso'),
     baixo('tactel_laranja', 'Bermuda de surfe', 0, '#e98d2f', 'tactel'),
     baixo('tactel_branca', 'Bermuda branca', 0, '#f2f2ee', 'tactel'),
-    baixo('bermuda_jeans', 'Bermuda jeans', 2290, '#4a6a96', 'jeans'),
+    baixo('bermuda_jeans', 'Bermuda jeans', 0, '#4a6488', 'jeans'),
     baixo('bermuda_florida', 'Bermuda florida', 1890, '#b3322a', 'florido'),
     baixo('bermuda_bege', 'Bermuda cáqui', 1990, '#a8946c', 'cargo'),
     baixo('jeans', 'Calça jeans', 3490, '#33496e', 'jeans', true),
@@ -65,7 +65,8 @@ export const PECAS: Record<Parte, Peca[]> = {
   ],
   cabeca: [
     cabeca('nada', 'Sem boné', 0, null),
-    cabeca('bone_vermelho', 'Boné vermelho', 0, '#d63a2f'),
+    cabeca('bone_vermelho', 'Boné vermelho', 0, '#b52a22'),
+    cabeca('tras_vermelho', 'Boné vermelho virado', 0, '#b52a22', 'tras'),
     cabeca('bone_preto', 'Boné preto', 0, '#1d1d1d'),
     cabeca('bone_azul', 'Boné azul', 0, '#1d3f8f'),
     cabeca('bone_branco', 'Boné branco', 990, '#efeee8'),
@@ -78,7 +79,7 @@ export const PECAS: Record<Parte, Peca[]> = {
 export const NOME_DA_PARTE: Record<Parte, string> = { topo: 'Camisa', baixo: 'Bermuda e calça', pe: 'Calçado', cabeca: 'Boné' };
 export const peca = (parte: Parte, id: string): Peca => PECAS[parte].find((q) => q.id === id) ?? PECAS[parte][0];
 
-const COMECO: Pecas = { topo: 'verdao', baixo: 'bermuda_azul', pe: 'chinelo', cabeca: 'bone_vermelho' };
+const COMECO: Pecas = { topo: 'verdao', baixo: 'bermuda_jeans', pe: 'chinelo', cabeca: 'tras_vermelho' };
 /** As roupas prontas, peça por peça (as de fábrica e as que as lojas vendiam inteiras). */
 const DESMONTA: Record<string, Pecas> = {
   [OUTFITS[0].name]: COMECO,
@@ -188,16 +189,18 @@ export const BARBAS: OpcaoDoSalao[] = (
 
 const CORTES_VALIDOS = new Set<string>([...CORTES_DO_SALAO.map((q) => q.id), 'luzes']);
 export function guardaCabelo(a: Aparencia): Dados {
-  return { cor: Math.max(0, CORES.indexOf(a.hair)), corte: a.corte ?? null, bigode: !!a.mustache, semBone: !!a.semBone, mechas: !!a.mechas, barba: a.barba ?? null, fio: !!a.fio };
+  return { cor: Math.max(0, CORES.indexOf(a.hair)), corte: a.corte ?? null, bigode: !!a.mustache, semBone: !!a.semBone, mechas: !!a.mechas, barba: a.barba ?? null, fio: !!a.fio, rosto: 2 };
 }
 export function voltaCabelo(d: Dados): Partial<Aparencia> {
+  // (jogo salvo de antes do cavanhaque de fábrica, e que nunca mexeu na barba)
+  const deFabrica = d.rosto !== 2 && !d.barba && d.bigode !== true;
   return {
     hair: CORES[inteiro(d.cor, 0, 0, CORES.length - 1)],
     corte: CORTES_VALIDOS.has(String(d.corte)) ? (d.corte as Corte) : undefined,
     mustache: d.bigode === true,
     semBone: d.semBone === true,
     mechas: d.mechas === true,
-    barba: ['cavanhaque', 'cheia', 'desenhada', 'costeleta'].includes(String(d.barba)) ? (d.barba as Barba) : undefined,
+    barba: ['cavanhaque', 'cheia', 'desenhada', 'costeleta'].includes(String(d.barba)) ? (d.barba as Barba) : deFabrica ? 'cavanhaque' : undefined,
     fio: d.fio === true ? NATURAL : undefined,
   };
 }
