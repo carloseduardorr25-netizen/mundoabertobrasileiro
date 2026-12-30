@@ -91,6 +91,8 @@ export function rostoFino(c: C2, p: Pintura): void {
     for (const [x, y] of [[0.041, 1.601], [-0.052, 1.628], [-0.03, 1.558]]) bola(c, tom(p.pele, 0.42), ...P(x, y), 0.42, 0.42, 0.75);
     granula(c, 'pele', w, h, 0.07, 1.6);
 
+    // sobrancelha: baixa perto do nariz, sobe reta e só cai no fim
+    const arco = (t: number) => 1.6672 + 0.0112 * Math.sin(Math.min(1, t * 1.15) * 1.6) - 0.0062 * Math.max(0, t - 0.68) * 2.2;
     dosDoisLados((s) => {
       // dobra da pálpebra e olheira
       risca([[s * 0.0195, 1.655], [s * 0.029, 1.6628], [s * 0.039, 1.6612], [s * 0.0455, 1.6545]], tom(p.pele, 0.42), 0.0011, 0.6);
@@ -101,18 +103,18 @@ export function rostoFino(c: C2, p: Pintura): void {
       for (const [a, b] of p.risco && s > 0 ? [[0.014, 0.0385], [0.0425, 0.049]] : [[0.014, 0.049]]) {
         for (let x = a; x < b; x += 0.0012) {
           const t = (x - 0.0125) / 0.0375;
-          mancha(pelo, s * x, 1.6705 + 0.0062 * Math.sin(Math.min(1, t * 1.25) * 1.7) - 0.0052 * Math.max(0, t - 0.55) * 2.2 + 0.0004, 0.0024, 0.0052 * Math.min(1, 0.65 + t * 2) * (1 - 0.7 * t ** 2), 0.34);
+          mancha(pelo, s * x, arco(t) + 0.0004, 0.0024, 0.0052 * Math.min(1, 0.65 + t * 2) * (1 - 0.7 * t ** 2), 0.34);
         }
       }
       for (let i = 0; i < 330; i++) {
         const t = q();
         const x = 0.0125 + t * 0.0375;
-        const meio = 1.6705 + 0.0062 * Math.sin(Math.min(1, t * 1.25) * 1.7) - 0.0052 * Math.max(0, t - 0.55) * 2.2;
+        const meio = arco(t);
         const grossa = 0.0036 * Math.min(1, 0.6 + t * 2) * (1 - 0.78 * t ** 2);
         const y = meio + (q() * 2 - 1) * grossa;
         // o risquinho
         if (p.risco && s > 0 && Math.abs(x - 0.0405 - (y - 1.672) * 0.5) < 0.0014) continue;
-        const sobe = 0.0042 * (1 - t) ** 1.5 - (y - meio) * 0.5;
+        const sobe = 0.0046 * (1 - t) ** 1.2 - (y - meio) * 0.5;
         const larga = 0.0036 + 0.0022 * t;
         const fim = x + larga;
         if (p.risco && s > 0 && x < 0.0405 && fim > 0.0398) continue;

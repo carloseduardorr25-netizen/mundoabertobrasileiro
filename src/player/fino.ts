@@ -144,7 +144,7 @@ export function noRosto(x: number, y: number): number {
 export const MEIA_BOCA = 0.0235;
 export const linhaDaBoca = (x: number): number => {
   const q = x / MEIA_BOCA;
-  return 1.5795 + 0.0016 * q * q + 0.001 * q - 0.0009 * G(q, 0.3);
+  return 1.5785 + 0.0036 * Math.abs(q) ** 2.4 + 0.0011 * q - 0.0008 * G(q, 0.3);
 };
 
 export const OLHO = { x: 0.0315, y: 1.6505, z: 0.0699, r: 0.0142 };
@@ -181,6 +181,7 @@ function rosteia(R: Rosto): (a: number, y: number) => THREE.Vector3 {
     z -= 0.0035 * Math.exp(-(((X - 0.052) / 0.014) ** 2) - ((y - 1.588) / 0.017) ** 2);
     const sulco = X - (0.0205 + (1.606 - y) * 0.38);
     z -= 0.0016 * G(sulco, 0.0032) * smoothstep(y, 1.574, 1.584) * (1 - smoothstep(y, 1.602, 1.61));
+    z += 0.0028 * Math.exp(-(((X - 0.036) / 0.011) ** 2) - ((y - 1.606) / 0.011) ** 2);
     // boca: o volume dos dentes, os dois lábios, a linha e a covinha
     const L = 0.0235 * (1 + 0.15 * boca);
     z += 0.0052 * Math.exp(-((x / 0.027) ** 2) - ((y - 1.58) / 0.021) ** 2);
@@ -189,7 +190,7 @@ function rosteia(R: Rosto): (a: number, y: number) => THREE.Vector3 {
     z += (0.0046 + 0.002 * labio) * Math.sqrt(canto) * G(y - (yb + 0.0052 - 0.0012 * G(x, 0.004)), 0.0042);
     z += (0.0062 + 0.002 * labio) * canto ** 0.7 * G(y - (yb - 0.0062), 0.0048);
     z -= 0.0052 * canto ** 0.35 * G(y - yb, 0.0017);
-    z -= 0.0022 * Math.exp(-(((X - L - 0.001) / 0.0035) ** 2) - ((y - linhaDaBoca(x)) / 0.005) ** 2);
+    z -= 0.003 * Math.exp(-(((X - L - 0.0015) / 0.0038) ** 2) - ((y - linhaDaBoca(x)) / 0.005) ** 2);
     z -= 0.0012 * Math.exp(-((x / 0.0032) ** 2) - ((y - 1.594) / 0.005) ** 2);
     z -= 0.0042 * Math.exp(-((x / 0.017) ** 2) - ((y - 1.5615) / 0.0052) ** 2);
     // queixo e têmpora
@@ -273,8 +274,8 @@ function olho(m: Escultura, det: number, s: number): void {
     return { p, u: 0.5 + (p.x - C.x) / (2 * r), v: 0.5 + (p.y - C.y) / (2 * r), o: O.cabeca, k: 1 - 0.45 * smoothstep(p.y - C.y, 0.0015, 0.0065) };
   }, 'olho', () => C);
   // pálpebras: a abertura é amendoada, com o canto de fora um pouco mais alto
-  const cima = (az: number) => 0.31 * Math.max(0, 1 - (az / 1.16) ** 2) ** 0.62 + 0.05 * s * az;
-  const baixo = (az: number) => -0.235 * Math.max(0, 1 - (az / 1.16) ** 2) ** 0.75 + 0.05 * s * az;
+  const cima = (az: number) => 0.31 * Math.max(0, 1 - (az / 1.16) ** 2) ** 0.62 + 0.075 * s * az;
+  const baixo = (az: number) => -0.235 * Math.max(0, 1 - (az / 1.16) ** 2) ** 0.75 + 0.075 * s * az;
   const N = Math.max(10, Math.round(18 * det));
   const L = Math.max(4, Math.round(6 * det));
   const uv = (p: THREE.Vector3) => ({ u: Math.atan2(p.x, p.z) / (2 * Math.PI) + 0.5, v: (p.y - FAIXA.cabeca[0]) / (FAIXA.cabeca[1] - FAIXA.cabeca[0]) });
