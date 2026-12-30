@@ -160,6 +160,7 @@ const { chromium } = require('playwright');
   await p.tap('[data-modo=carro]');
   await foto('ajeitar-carro');
   await p.tap('[data-faz=pronto]');
+  await p.tap('.ov-voltar');
   await p.tap('.ov-ir');
   await E(() => anda(5));
   await foto('ajeitado');
