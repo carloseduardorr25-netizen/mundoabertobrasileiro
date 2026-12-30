@@ -291,6 +291,8 @@ export class Bichos {
       if (que === 'estrada') return this.naEstrada(cheio);
       // praia: na areia, perto da água
       if (terrainAt(x, z).id !== 'areia' || !this.seco(x, z) || !this.livreEmCima(x, z)) continue;
+      // (areia aberta: não serve o beco entre as casas)
+      if ([[9, 0], [-9, 0], [0, 9], [0, -9], [6, 6], [-6, -6], [6, -6], [-6, 6]].some(([a, b]) => !this.livreEmCima(x + a, z + b))) continue;
       if (que === 'gaivotaNoCeu') {
         this.junta({ ...base, jeito: 'ceu', x, z, r: 24 }, [['gaivota', 3]]);
         return;
@@ -1065,7 +1067,7 @@ export class Bichos {
       const s = Math.sin(t * 6.5);
       return alto ? [-0.05 + 0.1 * s, Math.min(1.35, 1.3 * tam * (b.especie === 'jumento' || b.especie === 'jumentinho' ? 0.8 : 1)) + 0.05 * s, 0.5] : [-0.03 + 0.05 * s, Math.max(0.36, f * 1.32) + 0.02 * s, 0.42 + 0.06 * k * s];
     };
-    const longe = alto ? 0 : 0.5 + f * 0.62;
+    const longe = alto ? 0 : 0.58 + f * 0.7;
     const volta = b.g;
     player.takePose({
       kind: 'sit', pos: para.clone().setY(para.y + 0.45), yaw: olha, exit: para.clone(), locked: true,
