@@ -178,10 +178,11 @@ src/world        casa do jogador, bodega, padaria, lojas, céu, dia e noite, tex
 src/world/dentro    como os interiores são feitos: móveis, produtos, texturas e a luz calculada em cada cômodo
 src/world/comercio  as sete lojas da avenida e quem fica dentro delas
 src/world/servicos  os serviços da cidade: plantas, portas, horários, bicos, ilha, feira e quadras
+src/world/bichos    os bichos: formas e movimentos, onde cada um vive, carinho e cavalo de montar
 src/world/moradores quem anda pela rua, a rotina de cada região e o racha
 src/world/city   a cidade: lê o mapa, monta chão, ruas, casas, muros, árvores, água e luz por bloco
 src/world/natureza  o mar, a praia, as cachoeiras, a mata, a serra e a cidade vista de longe
-src/player       personagem (corpo, roupa e poses) e câmera; em real/, o personagem novo em teste
+src/player       personagem (corpo, roupa e poses) e câmera; em real/, o personagem do teste, guardado para depois
 src/interaction  sistema de interação e objetos usáveis da casa
 src/trabalhos    os empregos novos: aula passo a passo, seta, o supermercado (loja, fregueses, caixa, entrega) e os entregadores (rota, carga, trilha, turno), a cozinha e o balcão (dados, comandas, fogo, aulas) e os ofícios de rua (`oficios`: fregueses de carro, táxi, posto, oficina, pintura, fábrica, obra)
 src/escola       o Liceu por dentro (planta, prédio, móveis, placas), o horário, os alunos e funcionários com rotina, e as regras de presença, notas e auxílio (as lições e brincadeiras em aulas.ts, a tela em src/ui/Aula.ts, os esportes em esportes/, a história e o namoro em historia/, a encrenca, a fuga, as brigas e os grupos em Encrenca.ts e encrenca/, os clubes em clubes.ts, a tarde em Tarde.ts, o ônibus em OnibusEscolar.ts, falas em src/data/escola.json)

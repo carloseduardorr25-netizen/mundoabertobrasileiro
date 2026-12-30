@@ -125,7 +125,7 @@ void main() {
     const { player } = this.c;
     this.naoT -= dt;
     if (this.obra) this.obra.falta.shift()!();
-    if (player.anchor || player.flying || ocupado()) return;
+    if (player.anchor || player.montaria || player.flying || ocupado()) return;
     const pe = player.position;
     // (a volta por todas as portas só de vez em quando)
     if ((this.olhaT -= dt) <= 0) {

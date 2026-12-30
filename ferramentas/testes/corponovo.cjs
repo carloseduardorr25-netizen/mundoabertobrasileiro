@@ -1,4 +1,4 @@
-// O personagem novo (teste) nos Ajustes: liga, anda, corre, troca de roupa, volta ao de sempre e fica guardado.
+// O personagem do teste, guardado para depois: liga por aqui (não tem mais botão), anda, corre, troca de roupa e volta.
 // uso: node corponovo.cjs   (URL_JOGO, padrão http://localhost:4182/?sem-abertura)
 const { chromium } = require('playwright');
 const URL_ = process.env.URL_JOGO || 'http://localhost:4182/?sem-abertura';
@@ -9,11 +9,11 @@ const URL_ = process.env.URL_JOGO || 'http://localhost:4182/?sem-abertura';
   let mal = 0; const diz = (n, ok, x = '') => { console.log(ok ? 'ok  ' : 'ERRO', n, x); if (!ok) mal++; };
   const pronto = () => p.waitForFunction(() => window.__game && document.getElementById('hud-overlay'), null, { timeout: 60000 });
   await p.goto(URL_); await pronto();
-  diz('começa com o de sempre', await p.evaluate(() => !__game.player.look.real && __game.ajustes.agora.corpo === 'atual'));
-  await p.evaluate(() => document.querySelector('.ov-ajustes').click());
-  await p.click('.aj-linha[data-de=corpo] button[data-v=novo]');
+  diz('começa com o de sempre', await p.evaluate(() => !__game.player.look.real));
+  diz('sem opção nos Ajustes', await p.evaluate(() => !document.querySelector('.aj-linha[data-de=corpo]')));
+  await p.evaluate(() => __game.player.corpoNovo(true));
   await p.waitForFunction(() => __game.player.look.real?.mesh.visible, null, { timeout: 30000 });
-  diz('o botão dos Ajustes liga o novo', true);
+  diz('o novo ainda funciona', true);
   const r = await p.evaluate(async () => {
     const g = __game, L = g.player.look, V = L.mesh.position.clone(); const o = {};
     // pé mais baixo no chão, passo a passo, e troca macia de um jeito para o outro
@@ -30,12 +30,11 @@ const URL_ = process.env.URL_JOGO || 'http://localhost:4182/?sem-abertura';
   diz('parado com a sola no chão', Math.abs(r.parado) < 0.03, r.parado.toFixed(3));
   diz('leve no celular', r.tri < 12000 && r.foto === 1024, `${r.tri} triângulos, imagem de ${r.foto}`);
   diz('outra roupa usa o corpo de sempre, e a de começo volta', !r.outra[0] && r.outra[1] && r.volta[0] && !r.volta[1]);
-  const salvo = await p.evaluate(() => JSON.parse(JSON.stringify(__game.salvo.foto())));
-  diz('a escolha vai para o jogo salvo', JSON.stringify(salvo).includes('"corpo":"novo"'));
-  await p.evaluate(() => __game.ajustes.poe({ corpo: 'atual' }));
+  await p.evaluate(() => __game.player.corpoNovo(false));
   diz('volta para o de sempre', await p.evaluate(() => !__game.player.look.real && __game.player.look.mesh.material.visible));
-  await p.evaluate((j) => __game.salvo.aplica(j), salvo);
-  diz('o jogo salvo traz o novo de volta', await p.waitForFunction(() => __game.player.look.real?.mesh.visible, null, { timeout: 15000 }).then(() => true, () => false));
+  await p.evaluate(() => { const j = JSON.parse(JSON.stringify(__game.salvo.foto()).replace('"ajustes":{', '"ajustes":{"corpo":"novo",')); __game.salvo.aplica(j); });
+  await p.waitForTimeout(1500);
+  diz('jogo salvo com o novo abre com o de sempre', await p.evaluate(() => !__game.player.look.real));
   diz('sem erros na página', !erros.length, erros.slice(0, 3).join(' | '));
   console.log(mal ? `${mal} ERRO(S)` : 'tudo certo'); await b.close(); process.exit(mal ? 1 : 0);
 })().catch((e) => { console.log('FALHOU', e.message.slice(0, 600)); process.exit(1); });

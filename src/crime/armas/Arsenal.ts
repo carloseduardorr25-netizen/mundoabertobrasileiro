@@ -144,6 +144,7 @@ export class Arsenal {
     if (ocupado()) return ' ';
     if (m.ocupado()) return 'Trabalhando, a arma fica guardada.';
     if (player.anchor || player.flying) return ' ';
+    if (player.montaria) return 'Montado não dá pra sacar arma.';
     if (player.carregando) return 'Com as mãos ocupadas não dá.';
     if (m.interiores.dentro) return '';
     const s = this.sensivel();

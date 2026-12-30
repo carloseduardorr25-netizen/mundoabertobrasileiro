@@ -96,6 +96,7 @@ const FERROS: Record<string, [number, number, number, number][]> = {
   lata: [[2100, 0, 0.24, 0.12], [3150, 0.01, 0.2, 0.16], [1480, 0.12, 0.12, 0.1]],
   lataria: [[820, 0, 0.26, 0.09], [2400, 0, 0.14, 0.05]],
 };
+export type Voz = 'late' | 'gane' | 'mia' | 'muge' | 'berra' | 'berrinho' | 'relincha' | 'zurra' | 'canta' | 'cacareja' | 'pia' | 'arrulha' | 'bemtevi' | 'gaivota' | 'grasna' | 'cisne' | 'asas';
 export type BarulhoDeArma = 'saca' | 'guarda' | 'penteSai' | 'penteEntra' | 'ferrolho' | 'vazio' | 'pino' | 'quica' | 'lata' | 'lataria' | 'parede' | 'corpo' | 'zune' | 'explode' | 'fumaca' | 'soco' | 'vento';
 
 export class AudioManager {
@@ -321,6 +322,71 @@ export class AudioManager {
       this.chiado(t + em, dura, v * 0.8 * att, 'bandpass', tom * 1.3, tom, 2.2);
       this.batida(t + em, tom, tom * 0.93, dura * 0.8, v * 0.35 * att, 'triangle');
     }
+  }
+
+  /** Uma voz de bicho: uma nota que sobe e desce, passando por uma "boca" (filtro). */
+  private voz(t: number, notas: number[], dura: number, v: number, tipo: OscillatorType, boca: number, q = 1.5, treme = 0): void {
+    const ctx = this.ctx!;
+    const o = ctx.createOscillator();
+    o.type = tipo;
+    o.frequency.setValueCurveAtTime(new Float32Array(notas), t, dura);
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = boca;
+    f.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, v), t + dura * 0.18);
+    g.gain.setValueAtTime(Math.max(0.0002, v), t + dura * 0.6);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dura);
+    if (treme) {
+      const l = ctx.createOscillator();
+      const k = ctx.createGain();
+      l.frequency.value = treme;
+      k.gain.value = notas[0] * 0.07;
+      l.connect(k).connect(o.frequency);
+      l.start(t);
+      l.stop(t + dura);
+    }
+    o.connect(f).connect(g).connect(this.master);
+    o.start(t);
+    o.stop(t + dura + 0.02);
+  }
+
+  /** Vozes dos bichos. */
+  bicho(que: Voz, pos: THREE.Vector3, alcance = 32): void {
+    if (!this.ctx) return;
+    const a = this.attenuation(pos, alcance);
+    if (a <= 0) return;
+    const t = this.ctx.currentTime + 0.01;
+    const n = 0.93 + Math.random() * 0.14;
+    const s = (l: number[]) => l.map((q) => q * n);
+    if (que === 'late') {
+      for (let i = 0; i < 2; i++) {
+        this.voz(t + i * 0.26, s([420, 640, 330]), 0.13, 0.55 * a, 'sawtooth', 850, 1.1);
+        this.chiado(t + i * 0.26, 0.1, 0.22 * a, 'bandpass', 1300, 600, 1);
+      }
+    } else if (que === 'gane') this.voz(t, s([900, 1300, 800]), 0.12, 0.22 * a, 'triangle', 1300), this.voz(t + 0.2, s([950, 1350, 850]), 0.12, 0.2 * a, 'triangle', 1300);
+    else if (que === 'mia') this.voz(t, s([520, 780, 820, 700, 460]), 0.62, 0.24 * a, 'sawtooth', 1250, 2.6);
+    else if (que === 'muge') this.voz(t, s([105, 140, 148, 140, 98]), 1.6, 0.62 * a, 'sawtooth', 420, 1.6), this.voz(t, s([210, 280, 296, 280, 196]), 1.6, 0.1 * a, 'sawtooth', 900, 1.4);
+    else if (que === 'berra') this.voz(t, s([330, 380, 370, 320]), 0.85, 0.3 * a, 'sawtooth', 1050, 1.8, 11);
+    else if (que === 'berrinho') this.voz(t, s([560, 640, 610, 540]), 0.55, 0.2 * a, 'sawtooth', 1500, 1.8, 13);
+    else if (que === 'relincha') {
+      this.voz(t, s([950, 1250, 1100, 900, 700, 520, 400]), 1.15, 0.26 * a, 'sawtooth', 1500, 1.1, 14);
+      this.chiado(t + 1.1, 0.35, 0.14 * a, 'bandpass', 700, 260, 0.8);
+    } else if (que === 'zurra') for (let i = 0; i < 3; i++) this.voz(t + i * 0.72, s([620, 760, 700]), 0.32, 0.26 * a, 'sawtooth', 1300, 1.4), this.voz(t + i * 0.72 + 0.36, s([300, 230, 190]), 0.32, 0.36 * a, 'sawtooth', 620, 1.2);
+    else if (que === 'canta') {
+      // co-co-ri-cóóó
+      const l: [number, number, number[]][] = [[0, 0.16, [560, 700]], [0.2, 0.14, [680, 780]], [0.38, 0.28, [820, 1080, 1020]], [0.7, 0.85, [900, 960, 900, 760, 560]]];
+      for (const [q, d, f] of l) this.voz(t + q, s(f), d, 0.3 * a, 'sawtooth', 1500, 1.7);
+    } else if (que === 'cacareja') for (let i = 0; i < 4; i++) this.voz(t + i * 0.19, s(i === 3 ? [620, 980, 700] : [480, 560, 430]), i === 3 ? 0.28 : 0.09, 0.17 * a, 'sawtooth', 1250, 1.8);
+    else if (que === 'pia') for (let i = 0; i < 3; i++) this.voz(t + i * 0.16, s([3100, 4100, 3300]), 0.075, 0.1 * a, 'sine', 3600, 0.7);
+    else if (que === 'arrulha') for (let i = 0; i < 2; i++) this.voz(t + i * 0.55, s([260, 330, 300, 250]), 0.48, 0.2 * a, 'triangle', 420, 1.6, 19);
+    else if (que === 'bemtevi') this.voz(t, s([2100, 2700, 2500]), 0.16, 0.2 * a, 'triangle', 2600, 0.8), this.voz(t + 0.2, s([2300, 2500]), 0.1, 0.16 * a, 'triangle', 2600, 0.8), this.voz(t + 0.33, s([2500, 3400, 2300]), 0.34, 0.24 * a, 'triangle', 2900, 0.8);
+    else if (que === 'gaivota') for (let i = 0; i < 3; i++) this.voz(t + i * 0.34, s([1100, 1650, 1300, 950]), 0.27, 0.2 * a, 'sawtooth', 1900, 1.6);
+    else if (que === 'grasna') for (let i = 0; i < 3; i++) this.voz(t + i * 0.24, s([360, 320, 250]), 0.17, (0.32 - i * 0.07) * a, 'sawtooth', 1250, 2.6);
+    else if (que === 'cisne') this.voz(t, s([300, 420, 380]), 0.3, 0.24 * a, 'square', 760, 2), this.voz(t + 0.36, s([340, 460, 360]), 0.34, 0.2 * a, 'square', 760, 2);
+    else for (let i = 0; i < 9; i++) this.chiado(t + i * 0.085, 0.06, 0.24 * a * (1 - i * 0.08), 'bandpass', 900, 420, 0.8);
   }
 
   /** Som curto. */

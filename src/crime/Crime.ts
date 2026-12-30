@@ -11,6 +11,7 @@ import type { BigMap } from '../ui/BigMap';
 import type { Minimap } from '../ui/Minimap';
 import type { ThirdPersonCamera } from '../player/ThirdPersonCamera';
 import { FERRO_VELHO } from '../world/marcos/dados';
+import type { Bichos } from '../world/bichos/Bichos';
 import type { Moradores } from '../world/moradores/Moradores';
 import type { Servico } from '../world/servicos/dados';
 import type { Interiores } from '../world/servicos/Interiores';
@@ -38,6 +39,7 @@ const LONGE_DO_ROUBADO = 160;
 export interface MundoDoCrime extends MundoDaPrisao {
   garage: Garage;
   moradores: Moradores | null;
+  bichos?: Bichos;
   servicos: Servico[];
   /** As lojas da avenida, abertas para a rua. */
   lojas: Storefront[];
@@ -209,6 +211,7 @@ export class Crime {
   fez(que: Feito, onde: THREE.Vector3, barulho: number): void {
     const { hud } = this.ctx;
     this.m.moradores?.assusta(onde.x, onde.z, 5 + 17 * barulho);
+    this.m.bichos?.assusta(onde.x, onde.z, 4 + 40 * barulho);
     if (this.calmo) return;
     if (que !== 'atropelou') this.acidente = false;
     const eu = this.eu();

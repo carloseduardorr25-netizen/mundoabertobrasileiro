@@ -87,6 +87,7 @@ import { Mar } from './world/natureza/Mar';
 import { Praia } from './world/natureza/Praia';
 import { Crime } from './crime/Crime';
 import { BOCA } from './crime/armas/dados';
+import { Bichos } from './world/bichos/Bichos';
 import { Moradores } from './world/moradores/Moradores';
 import { AoAr } from './world/servicos/AoAr';
 import { noMapaGrande } from './world/servicos/noMapa';
@@ -505,17 +506,19 @@ async function start(): Promise<void> {
   const lojasDeVeiculos = new Lojas(ctx, { data: cityData, scene, garage, lista: servicos.lista }, meus);
   const marcos = new Marcos(ctx, { data: cityData, scene, ficha: servicos.ficha });
   bigMap.servicos = [...noMapaGrande(servicos.lista, clock), ...marcos.noMapa];
-  const moradores = new Moradores(ctx, {
+  const mundoDosMoradores = {
     campos: aoAr.campos,
     city, garage, transito: traffic, camera, celular: touch, servicos: servicos.lista,
-    marca: (x, z) => {
+    marca: (x: number, z: number) => {
       bigMap.mark = { x, z };
       bigMap.onMark?.(bigMap.mark);
     },
-  });
+  };
+  const moradores = new Moradores(ctx, mundoDosMoradores);
+  const bichos = new Bichos(ctx, { ...mundoDosMoradores, moradores });
 
   crime = new Crime(ctx, {
-    city, garage, transito: traffic, rotas: entregas.rotas, cinema: mundoDaRua.cinema, camera, celular: touch, moradores, servicos: servicos.lista, lojas: places.lojas, interiores, cam, input, minimap, bigMap, tela: renderer.domElement,
+    city, garage, transito: traffic, rotas: entregas.rotas, cinema: mundoDaRua.cinema, camera, celular: touch, moradores, bichos, servicos: servicos.lista, lojas: places.lojas, interiores, cam, input, minimap, bigMap, tela: renderer.domElement,
     marca: (x, z) => {
       bigMap.mark = { x, z };
       bigMap.onMark?.(bigMap.mark);
@@ -791,7 +794,6 @@ async function start(): Promise<void> {
     if (renderer.getPixelRatio() !== razao) (renderer.setPixelRatio(razao), renderer.setSize(window.innerWidth, window.innerHeight));
     tetoDosDetalhes = e.qualidade === 'leve' ? 0.7 : 1;
     if (!touch) detail.aperto = city.aperto = tetoDosDetalhes;
-    player.corpoNovo(e.corpo === 'novo');
   });
   salvo.parte('tela', { guarda: () => ajusta.guarda(), volta: (d) => ajusta.volta(d) });
   salvo.parte('dev', { guarda: () => dev!.guarda(), volta: (d) => dev!.liga(d.ligado === true, d.infinito === true, d.imortal === true) });
@@ -1254,7 +1256,7 @@ async function start(): Promise<void> {
     const bus = onibus.carona?.carro ?? (escolar.dentro ? escolar.carro : null);
     cam.follow = drv?.puxaCamera ? drv.heading + Math.PI : bus && !player.emCena ? bus.rumo + Math.PI : null;
     // (durante a cena de entrar ela fica perto, para dar para ver)
-    cam.minDistance = bus && !player.emCena ? 9.5 : drv && !player.emCena ? (drv.kind === 'car' ? (drv.modelo.camera ?? 6.8) : drv.modelo.camera ?? (drv.kind === 'moto' ? 5.0 : 4.6)) : player.flying ? 6 : 0;
+    cam.minDistance = bus && !player.emCena ? 9.5 : drv && !player.emCena ? (drv.kind === 'car' ? (drv.modelo.camera ?? 6.8) : drv.modelo.camera ?? (drv.kind === 'moto' ? 5.0 : 4.6)) : player.flying ? 6 : player.montaria ? 5 : 0;
     // voando: dá para afastar bem e olhar quase reto para baixo
     const noAr = player.flying || drv?.kind === 'heli';
     cam.maxDistance = noAr ? 30 : Math.max(9, cam.minDistance + (bus ? 6 : 3));
@@ -1357,6 +1359,7 @@ async function start(): Promise<void> {
     tenta('oficinas', () => oficinas.update(anyPanel() ? 0 : dt, input, dayNight.daylight));
     tenta('lojas', () => lojasDeVeiculos.update(anyPanel() ? 0 : dt));
     tenta('moradores', () => moradores.update(anyPanel() ? 0 : dt, !interiores.dentro));
+    tenta('bichos', () => bichos.update(anyPanel() ? 0 : dt, !interiores.dentro));
     tenta('crime', () => crime!.update(anyPanel() ? 0 : dt));
     olhaTeste();
     tenta('história', () => {
@@ -1499,7 +1502,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
+  (window as unknown as { __game: unknown }).__game = { ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, bichos, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
 }
 
 start().catch((err) => {

@@ -105,7 +105,8 @@ export interface MundoDosMoradores {
  */
 export class Moradores {
   private gente: Pessoa[] = [];
-  private multidao: Multidao;
+  /** Também desenha quem anda a cavalo e de carroça (`bichos/`). */
+  readonly multidao: Multidao;
   readonly racha: Racha;
   private cadeiras: THREE.InstancedMesh;
   private vagasDeCadeira: boolean[] = Array.from({ length: CADEIRAS }, () => false);
@@ -127,8 +128,8 @@ export class Moradores {
     this.max = m.celular ? 14 : 28;
     this.longe = m.celular ? 72 : 105;
     this.pracas = m.servicos.filter((s) => s.tipo === 'praca').map((s) => ({ x: s.x, z: s.z, r: s.id === 12 ? 32 : 14 }));
-    // (seis vagas a mais para o racha)
-    this.multidao = new Multidao(ctx.b.scene, VISUAIS, this.max + 6);
+    // (seis vagas a mais para o racha e três para quem anda a cavalo ou de carroça)
+    this.multidao = new Multidao(ctx.b.scene, VISUAIS, this.max + 9);
     this.racha = new Racha(ctx.b.scene, this.multidao, m.campos, (x, z) => m.city.data.heightAt(x, z) + PISO);
     this.racha.onGol = (c, [a, b]) => {
       if (Math.hypot(ctx.player.position.x - c.x, ctx.player.position.z - c.z) < 26) ctx.hud.toast(`Goool! ${a} a ${b} no ${c.nome}.`, 3);

@@ -13,7 +13,7 @@ import { CAMADA_SOMBRA } from '../city/sombras';
  */
 
 /** Movimentos gravados. */
-export const MOVIMENTO = { anda: 0, parado: 1, conversa: 2, sentado: 3, corre: 4, velho: 5, ginga: 6, rebola: 7 } as const;
+export const MOVIMENTO = { anda: 0, parado: 1, conversa: 2, sentado: 3, corre: 4, velho: 5, ginga: 6, rebola: 7, montado: 8 } as const;
 /** Jeitos de andar: normal, curvado e devagar, balançando os braços, com o quadril. */
 export type Passo = 'anda' | 'velho' | 'ginga' | 'rebola';
 export type Movimento = keyof typeof MOVIMENTO;
@@ -34,7 +34,7 @@ function grava(mulher: boolean, saida: Float32Array, linha0: number): void {
   const look: Look = { skin: '#a06a44', hair: '#1a1410', mulher, outfit: { name: 'x', shirt: '#ffffff', stripe: '#ffffff', shorts: '#333333', cap: null } };
   const m = new CharacterModel(look);
   const T = Math.PI * 2;
-  const faz: Record<Movimento, (f: number, i: number) => void> = {
+  const faz: Partial<Record<Movimento, (f: number, i: number) => void>> = {
     anda: (_f, i) => m.anda(i ? PASSADA.anda / QUADROS : 0, VEL_ANDA),
     corre: (_f, i) => m.anda(i ? PASSADA.corre / QUADROS : 0, VEL_CORRE),
     velho: (_f, i) => {
@@ -102,6 +102,12 @@ function grava(mulher: boolean, saida: Float32Array, linha0: number): void {
       m.elbowR.rotation.x = -0.75 - 0.5 * Math.max(0, Math.sin(f * T + 2));
     },
   };
+  faz.montado = (f) => {
+    // a cavalo: pés nos estribos, mãos na rédea
+    const s = Math.sin(f * T * 2);
+    m.monta({ pes: [[0.36, -0.6, 0.12], [-0.36, -0.6, 0.12]], maos: [[0.06, 0.18 + 0.01 * s, 0.34], [-0.06, 0.18 + 0.01 * s, 0.34]], tronco: 0.05 + 0.03 * s, pontas: [-0.1, -0.1] });
+    m.head.rotation.y = 0.25 * Math.sin(f * T);
+  };
   for (const [nome, k] of Object.entries(MOVIMENTO) as [Movimento, number][]) {
     if (nome in VEL) {
       const p = nome as keyof typeof PASSADA;
@@ -110,7 +116,7 @@ function grava(mulher: boolean, saida: Float32Array, linha0: number): void {
       m.anda(PASSADA[p] * (1 - m.faseDoPasso), v); // começa do zero
     }
     for (let i = 0; i <= QUADROS; i++) {
-      faz[nome](i / QUADROS, i);
+      faz[nome]!(i / QUADROS, i);
       m.medeOssos(saida, (linha0 + k * (QUADROS + 1) + i) * OSSOS * 12);
     }
   }

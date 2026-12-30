@@ -667,6 +667,8 @@ export class Transito {
 
   /** Gente atravessando a rua agora: os carros esperam. */
   pedestres: { x: number; z: number }[] = [];
+  /** Carroças e gente a cavalo: vão devagar pela beira, e quem vem atrás segue ou espera. */
+  lentos: { x: number; z: number; r: number; hx: number; hz: number; v: number; dono: object }[] = [];
 
   juntaCorpos(): void {
     const l = (this.corpos = [] as Corpo[]);
@@ -698,6 +700,7 @@ export class Transito {
       for (const k of [-1, 0, 1]) l.push({ x: x + sx * (hz - hx) * k, z: z + sz * (hz - hx) * k, r: hx, hx: sx, hz: sz, v: w.vel, dono: w, jogador: false, fixo: !w.vel });
     }
     for (const e of this.estacionados) l.push(...e.corpo);
+    for (const q of this.lentos) l.push({ ...q, jogador: false, fixo: false });
     for (const q of this.pedestres) l.push({ x: q.x, z: q.z, r: 0.35, hx: 0, hz: 1, v: 0, dono: q, jogador: false, fixo: false });
     const pl = this.ctx.player;
     // (voando lá em cima, dirigindo ou dentro do ônibus ninguém precisa parar)

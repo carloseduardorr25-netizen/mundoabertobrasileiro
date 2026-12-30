@@ -44,7 +44,7 @@ export class Soco {
   get pode(): boolean {
     const { c } = this.a;
     const { player } = c.ctx;
-    return !(c.preso || c.filmando || c.escolhendo || this.a.vida.caiu || c.m.ocupado() || c.m.interiores.dentro || player.anchor || player.flying || player.carregando || c.m.garage.driving);
+    return !(c.preso || c.filmando || c.escolhendo || this.a.vida.caiu || c.m.ocupado() || c.m.interiores.dentro || player.anchor || player.montaria || player.flying || player.carregando || c.m.garage.driving);
   }
 
   da(): void {

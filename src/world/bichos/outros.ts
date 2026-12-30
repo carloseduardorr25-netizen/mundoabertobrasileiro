@@ -80,7 +80,7 @@ export class BonecoDeCaranguejo implements Boneco {
 // ------------------------------------------------------------ carroça
 
 /** Do meio do jumento até o eixo das rodas, e a altura do assento de quem guia. */
-export const CARROCA = { eixo: -1.75, assento: 0.93, senta: -1.12, roda: 0.31 };
+export const CARROCA = { eixo: -1.75, assento: 0.93, senta: -1.34, roda: 0.31 };
 
 export function malhaDeCarroca(k: number, perto: boolean): Malha {
   const m = new Malha();

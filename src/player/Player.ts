@@ -55,6 +55,18 @@ export interface PoseAnchor {
   cena?: () => CenaDoCorpo | null;
 }
 
+/** Montado num cavalo: quem anda é ele. */
+export interface Montaria {
+  /** Velocidades a passo e a galope (m/s) e quanto vira por segundo (rad). */
+  anda: number;
+  corre: number;
+  vira: number;
+  /** Do meio até a ponta do focinho (m): para antes de encostar na parede. */
+  frente: number;
+  /** Põe o corpo na sela (`root` chega com os pés no chão). */
+  poe(root: THREE.Object3D, modelo: THREE.Object3D, look: CharacterModel, dt: number): void;
+}
+
 /**
  * Personagem do jogador: cápsula com controlador cinemático do Rapier
  * (sobe degraus de até 35 cm, gruda no chão ao descer, não escala paredes)
@@ -70,6 +82,7 @@ export class Player {
   private model = new THREE.Group();
   /** Sentado ou deitado em algum lugar (null = em pé). */
   anchor: PoseAnchor | null = null;
+  montaria: Montaria | null = null;
 
   private vy = 0;
   /** Onde o corpo estava antes do último passo (o desenho fica entre os dois). */
@@ -129,7 +142,7 @@ export class Player {
   /** Aparência (para trocar de roupa). */
   look!: CharacterModel;
   private querNovo = false;
-  /** Troca entre o corpo de sempre e o novo, em teste (os arquivos dele só chegam quando ele é escolhido). */
+  /** Troca entre o corpo de sempre e o do teste, guardado para depois (nenhum botão liga; os arquivos dele só chegam se alguém pedir). */
   corpoNovo(sim: boolean): void {
     if (sim === this.querNovo) return;
     this.querNovo = sim;
@@ -153,14 +166,16 @@ export class Player {
       if (!this.anchor.locked && (Math.hypot(mv.x, mv.y) > 0.3 || input.justPressed('Space'))) this.standUp();
       return;
     }
+    const { montaria } = this;
     const fwd = mv.y;
     const side = mv.x;
     const amount = Math.min(1, Math.hypot(fwd, side));
     this.running = mv.run && !this.carregando && !this.apontando && !this.batendo;
-    const target = (this.running ? RUN_SPEED : WALK_SPEED) * this.speedMul * (this.batendo ? 0.45 : 1) * (amount < 0.95 ? Math.max(0.35, amount) : 1);
+    const target = (this.running ? (montaria?.corre ?? RUN_SPEED) : (montaria?.anda ?? WALK_SPEED)) * this.speedMul * (this.batendo ? 0.45 : 1) * (amount < 0.95 ? Math.max(0.35, amount) : 1);
 
     // direção relativa à câmera
     const dir = new THREE.Vector3();
+    let freio = 1;
     if (amount > 0.05) {
       const sin = Math.sin(camYaw);
       const cos = Math.cos(camYaw);
@@ -171,7 +186,10 @@ export class Player {
       const want = Math.atan2(dir.x, dir.z);
       if (!this.apontando && !this.batendo) {
         const diff = Math.atan2(Math.sin(want - this.facing), Math.cos(want - this.facing));
-        this.facing += diff * Math.min(1, TURN_RATE * dt);
+        this.facing += montaria ? THREE.MathUtils.clamp(diff * 6 * dt, -montaria.vira * dt, montaria.vira * dt) : diff * Math.min(1, TURN_RATE * dt);
+        // (o cavalo só anda para onde está virado, e devagar na curva fechada)
+        if (montaria) dir.set(Math.sin(this.facing), 0, Math.cos(this.facing));
+        if (montaria) freio = Math.max(0.12, Math.cos(diff));
       }
       this.virando = false;
     }
@@ -192,14 +210,15 @@ export class Player {
     } else this.virando = false;
 
     // aceleração suave
-    const desired = dir.lengthSq() > 0 ? target : this.batendo ? this.avanca : 0;
-    const accel = this.grounded ? 14 : 4;
+    if (montaria && this.semPassagem(montaria.frente + this.speed * 0.12)) (freio = 0), (this.speed = Math.min(this.speed, 0.4));
+    const desired = dir.lengthSq() > 0 ? target * freio : this.batendo ? this.avanca : 0;
+    const accel = montaria ? 1.9 : this.grounded ? 14 : 4;
     this.speed += (desired - this.speed) * Math.min(1, accel * dt);
     if (this.speed < 0.01) this.speed = 0;
     const moveDir = dir.lengthSq() > 0 ? dir : new THREE.Vector3(Math.sin(this.facing), 0, Math.cos(this.facing));
 
     // pulo e gravidade
-    if (this.grounded && input.isDown('Space')) {
+    if (this.grounded && !montaria && input.isDown('Space')) {
       this.vy = JUMP_SPEED;
       this.grounded = false;
     }
@@ -232,6 +251,7 @@ export class Player {
 
     // pose: anda, corre, parado ou no ar
     this.t += dt;
+    if (montaria) return void (this.noAr = this.grounded ? 0 : this.noAr + dt);
     const horiz = Math.hypot(m.x, m.z) / dt;
     const deCostas = this.apontando && moveDir.x * Math.sin(this.facing) + moveDir.z * Math.cos(this.facing) < -0.3;
     this.noAr = this.grounded ? 0 : this.noAr + dt;
@@ -247,6 +267,14 @@ export class Player {
     if (this.carregando) this.look.carrega();
     this.look.olhaPara(this.cabeca.x, this.cabeca.y);
     this.porCima?.(dt);
+  }
+
+  /** A cavalo: tem parede (ou porta baixa) logo na frente? */
+  private semPassagem(ate: number): boolean {
+    const { R, world } = this.physics;
+    const p = this.body.translation();
+    const rumo = { x: Math.sin(this.facing), y: 0, z: Math.cos(this.facing) };
+    return [-0.05, 1.35].some((y) => !!world.castRay(new R.Ray({ x: p.x, y: p.y + y, z: p.z }, rumo), ate, true, R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.collider, undefined, this.vale));
   }
 
   /** O que segura quem anda (`Physics.deVerdade`), sem contar o próprio corpo. */
@@ -331,6 +359,7 @@ export class Player {
   /** Começa a voar (de pé, fora de veículo). */
   startFlying(): boolean {
     if (this.anchor) return false;
+    this.montaria = null;
     this.flying = true;
     this.landing = false;
     this.vy = 0;
@@ -499,12 +528,19 @@ export class Player {
       if (Math.abs(target.y - g) < 0.08) target.y = g + 0.003;
     }
     // suaviza a subida de degraus
-    if (alpha < 1 && Math.abs(this.root.position.y - target.y) < 0.5) {
+    if (alpha < 1 && !this.montaria && Math.abs(this.root.position.y - target.y) < 0.5) {
       target.y = THREE.MathUtils.lerp(this.root.position.y, target.y, alpha);
     }
     this.root.position.copy(target);
-    this.model.rotation.y = this.facing;
+    this.model.rotation.set(0, this.facing, 0);
+    if (this.montaria) {
+      this.pisa.copy(target);
+      this.montaria.poe(this.root, this.model, this.look, 1 / 60);
+    }
   }
+
+  /** A cavalo: o chão embaixo dele. */
+  private pisa = new THREE.Vector3();
 
   /** Onde o corpo aparece neste quadro: entre o passo anterior e o de agora. */
   private naTela(): THREE.Vector3 {
@@ -544,6 +580,7 @@ export class Player {
   takePose(a: PoseAnchor): void {
     if (this.flying) this.endFlight();
     if (this.anchor) this.standUp();
+    this.montaria = null;
     this.anchor = a;
     this.speed = 0;
     this.vy = 0;
@@ -651,6 +688,7 @@ export class Player {
   /** Pés do personagem (para o sistema de interação). */
   feet(): THREE.Vector3 {
     if (this.anchor) return this.anchor.pos.clone().setY(this.anchor.pos.y - 0.45);
+    if (this.montaria) return this.pisa.clone();
     return this.root.position.clone();
   }
 

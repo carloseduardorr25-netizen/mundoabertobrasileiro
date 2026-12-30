@@ -185,7 +185,7 @@ const malhado = (claro: Cor, manchas: Cor[], alto: number, semente: number, quan
   const base = liso({ base: claro, claro, escuro: mistura(claro, cor('#b9ab98'), 0.35), ...resto }, alto);
   return (parte, p, n) => {
     if (parte === 'focinho' || parte === 'pata' || parte === 'chifre' || parte === 'ubere') return base(parte, p, n);
-    const q = mancha([p[0], p[1] * 0.8, p[2]], 2.1 / alto, semente);
+    const q = mancha([p[0], p[1] * 0.8, p[2]], 3.4 / alto, semente);
     const outra = manchas[mancha(p, 1.3 / alto, semente + 9) > 0.5 && manchas[1] ? 1 : 0];
     const k = parte === 'orelha' || parte === 'tufo' ? 1 : 0.5 + (q - quanto) * 2.4 - (parte === 'perna' ? 0.6 * vai(alto * 0.7, alto * 0.35, p[1]) : 0);
     return { a: base(parte, p, n), b: outra, k };
@@ -216,6 +216,7 @@ const FRAJOLA = liso({ base: cor('#1f1c1d'), claro: cor('#1f1c1d'), escuro: cor(
 });
 
 const NELORE = liso({ base: cor('#d9d4c8'), claro: cor('#efece3'), escuro: cor('#a9a398'), nariz: cor('#2a2524'), pata: CASCO, crina: cor('#3a3431') }, 1.1, (parte, p, _n, c) => (parte === 'corpo' && p[2] > 0.3 ? mistura(c, cor('#8d877e'), 0.45 * vai(0.3, 0.6, p[2]) * vai(0.8, 1.3, p[1])) : c));
+const HOLANDESA_CLARA = malhado(cor('#ebe7de'), [cor('#1e1b1a')], 1.1, 47, 0.6, { nariz: cor('#b08078'), pata: CASCO });
 const HOLANDESA = malhado(cor('#ebe7de'), [cor('#1e1b1a')], 1.1, 11, 0.49, { nariz: cor('#b08078'), pata: CASCO });
 const PARDA = liso({ base: cor('#8a4f2c'), claro: cor('#a8714a'), escuro: cor('#5e331c'), nariz: cor('#c09a86'), pata: CASCO, crina: cor('#e0d3bd') }, 1.1, (parte, p, _n, c) => (parte === 'cabeca' ? { a: c, b: BRANCO, k: 0.5 + Math.min((0.05 - Math.abs(p[0])) * 8, (p[2] - 1.06) * 5) } : c));
 
@@ -257,13 +258,14 @@ export const DE_QUATRO = {
   filhote: { medidas: FILHOTE_DE_CAO, pelos: [CARAMELO, CACHORRO_PRETO, CACHORRO_MALHADO], tam: 0.52 },
   gato: { medidas: GATO, pelos: [TIGRADO, LARANJA, GATO_PRETO, FRAJOLA], tam: 1.1, riscado: [0, 1] },
   gatinho: { medidas: GATINHO, pelos: [TIGRADO, LARANJA, FRAJOLA], tam: 0.6, riscado: [0, 1] },
-  vaca: { medidas: VACA, pelos: [HOLANDESA, PARDA], tam: 1 },
+  vaca: { medidas: VACA, pelos: [HOLANDESA, HOLANDESA_CLARA, PARDA], tam: 1 },
   zebu: { medidas: ZEBU, pelos: [NELORE], tam: 1.05 },
   bezerro: { medidas: BEZERRO, pelos: [NELORE, HOLANDESA, PARDA], tam: 0.58 },
   cabra: { medidas: CABRA, pelos: [CABRA_PRETA, CABRA_BRANCA, CABRA_MALHADA], tam: 1 },
   cabrito: { medidas: CABRITO, pelos: [CABRA_PRETA, CABRA_BRANCA, CABRA_MALHADA], tam: 0.55 },
   cavalo: { medidas: CAVALO, pelos: [CASTANHO, ALAZAO, TORDILHO, PAMPA], tam: 0.98 },
-  selado: { medidas: { ...CAVALO, arreio: 'sela' }, pelos: [CASTANHO, ALAZAO, TORDILHO, PAMPA], tam: 0.98 },
+  // (a barriga fecha um pouco debaixo da sela: é onde vão as pernas de quem monta)
+  selado: { medidas: { ...CAVALO, corpo: CAVALO.corpo.map(([z, y, rx, ...r]) => [z, y, z > -0.3 && z < 0.4 ? rx * 0.84 : rx, ...r]) as Quatro['corpo'], arreio: 'sela' }, pelos: [CASTANHO, ALAZAO, TORDILHO, PAMPA], tam: 0.98 },
   potro: { medidas: POTRO, pelos: [CASTANHO, ALAZAO, PAMPA], tam: 0.62 },
   jumento: { medidas: JUMENTO, pelos: [CINZA, JUMENTO_PARDO], tam: 1.08 },
   puxador: { medidas: { ...JUMENTO, arreio: 'carroca' }, pelos: [CINZA, JUMENTO_PARDO], tam: 1.08 },

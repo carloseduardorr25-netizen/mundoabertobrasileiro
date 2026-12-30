@@ -190,9 +190,9 @@ function arreia(m: Malha, q: Quatro, corpo: Anel[], cabeca: Anel[], perto: boole
     m.pano(corpo, z + 0.12, z + 0.18, Math.PI, 0.02, escuro, 14, 1);
     for (const d of [1, -1]) {
       const x = (rx + 0.03) * d;
-      m.tubo([{ c: [x * 0.8, s - 0.02, z + 0.12], rx: 0.09, ry: 0.012, w }, { c: [x * 1.06, y - 0.02, z + 0.13], rx: 0.1, ry: 0.012, w }, { c: [x * 1.05, y - 0.16, z + 0.14], rx: 0.06, ry: 0.012, w }], K6(perto), couro, { lado: [0, 0, 1] });
-      m.tubo([{ c: [x * 1.08, y - 0.1, z + 0.15], rx: 0.016, ry: 0.006, w }, { c: [x * 1.08, y - 0.4, z + 0.16], rx: 0.016, ry: 0.006, w }], 4, escuro, { lado: [0, 0, 1] });
-      m.caixa([x * 1.08 - 0.05, y - 0.43, z + 0.1], [x * 1.08 + 0.05, y - 0.4, z + 0.22], w, escuro);
+      m.tubo([{ c: [x * 0.8, s - 0.02, z + 0.12], rx: 0.09, ry: 0.012, w }, { c: [x * 1.02, y - 0.02, z + 0.13], rx: 0.1, ry: 0.012, w }, { c: [x * 1.0, y - 0.16, z + 0.14], rx: 0.06, ry: 0.012, w }], K6(perto), couro, { lado: [0, 0, 1] });
+      m.tubo([{ c: [x * 1.08, y - 0.1, z + 0.15], rx: 0.016, ry: 0.006, w }, { c: [x * 1.08 + 0.09 * d, y - 0.4, z + 0.16], rx: 0.016, ry: 0.006, w }], 4, escuro, { lado: [0, 0, 1] });
+      m.caixa([x * 1.08 + 0.09 * d - 0.05, y - 0.43, z + 0.1], [x * 1.08 + 0.09 * d + 0.05, y - 0.4, z + 0.22], w, escuro);
     }
   } else {
     const p = q.corpo[q.corpo.length - 2];
@@ -422,13 +422,13 @@ export class BonecoDeQuatro {
         }
         p.rotation.y = 0.35;
         c.rotation.y = 0.3;
-        r.rotation.set(0.9, 0.7, 0);
+        r.rotation.set(q.pata.casco ? 1.1 : -1.05, 0.5, 0);
         r2.rotation.set(0.25, 0.6, 0);
       } else {
         c.rotation.y = 0.45 * s;
         p.rotation.x = -0.08;
         j.rotation.x = q.pata.casco ? 0.08 * Math.max(0, Math.sin(f * TAU * 6)) : 0.16 + 0.05 * Math.sin(f * TAU * 6);
-        r.rotation.x = 0.8;
+        r.rotation.x = q.pata.casco ? 1.1 : -0.95;
         balanca(0.25);
       }
     } else if (que === 'senta') {
