@@ -3,8 +3,9 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { Physics } from '../core/Physics';
 import type { Input } from '../core/Input';
 import type { CenaDoCorpo } from '../vehicles/embarque';
+import { isTouchDevice } from '../ui/TouchControls';
 import { CharacterModel, OUTFITS, SENTADO, type Apoio } from './CharacterModel';
-import { groundHeight } from '../world/Terrain';
+import { groundHeight, alturaVista } from '../world/Terrain';
 
 const WALK_SPEED = 2.4; // m/s
 const RUN_SPEED = 6.0;
@@ -120,7 +121,7 @@ export class Player {
   }
 
   private buildModel(): void {
-    this.look = new CharacterModel({ skin: '#b07a52', hair: '#1f140c', outfit: OUTFITS[0] }, 2);
+    this.look = new CharacterModel({ skin: '#b07a52', hair: '#1f140c', outfit: OUTFITS[0], risco: true, fino: isTouchDevice() ? 0.62 : 1 }, isTouchDevice() ? 3 : 5);
     this.model.add(this.look.group);
   }
 
@@ -483,6 +484,11 @@ export class Player {
       return;
     }
     const target = new THREE.Vector3(p.x, p.y - FOOT_OFFSET, p.z);
+    // o pé fica em cima do chão desenhado (o da física é um pouco mais baixo na pista)
+    if (this.noAr < 0.12) {
+      const g = alturaVista(p.x, p.z, target.y + 0.12);
+      if (Math.abs(target.y - g) < 0.08) target.y = g + 0.003;
+    }
     // suaviza a subida de degraus
     if (alpha < 1 && Math.abs(this.root.position.y - target.y) < 0.5) {
       target.y = THREE.MathUtils.lerp(this.root.position.y, target.y, alpha);

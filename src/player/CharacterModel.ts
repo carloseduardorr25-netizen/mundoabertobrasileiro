@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { formaDe, pinturaDe } from './aparencia';
 import { IMAGEM, JUNTA as J, corpo, type Corte, type Barba } from './corpo';
 import { pinta, type Estampa } from './roupa';
+import { daVida, type Vida } from './vida';
+import './fino';
 
 /** Roupa de uma pessoa. */
 export interface Outfit {
@@ -61,6 +63,10 @@ export interface Look {
   semBone?: boolean;
   /** Cor do calçado comprado na sapataria (vale com qualquer roupa). */
   calcado?: string;
+  /** Corpo esculpido e imagem mais nítida: 1 no computador, menos no celular (ver fino.ts). */
+  fino?: number;
+  /** Risquinho na sobrancelha. */
+  risco?: boolean;
 }
 
 export const OUTFITS: Outfit[] = [
@@ -163,6 +169,10 @@ export class CharacterModel {
   private retrato: THREE.Quaternion[];
   private retratoY = QUADRIL_Y;
   private mistura = 1;
+  /** Pálpebras e mãos (só no corpo esculpido). */
+  private vida: Vida | null = null;
+  /** Quanto cada mão está fechada (0 solta, 1 fechada): sem isso, sai da pose. */
+  aperta: [esquerda: number, direita: number] | null = null;
 
   /** `nitidez` 2 dobra a imagem do rosto e da roupa (para quem fica sempre perto da câmera). */
   constructor(
@@ -207,6 +217,7 @@ export class CharacterModel {
     const tex = new THREE.CanvasTexture(this.tela);
     tex.colorSpace = THREE.SRGBColorSpace;
     this.mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: tex, vertexColors: true }));
+    if (look.fino) this.vida = daVida(this.mesh.material, tex);
     this.mesh.name = 'pessoa';
     this.mesh.castShadow = true;
     // (tamanho fixo: não precisa recalcular a cada pose)
@@ -285,6 +296,7 @@ export class CharacterModel {
       this.estado = estado;
     }
     faz();
+    this.vida?.tick(dt, estado, this.elbowL.rotation.x, this.elbowR.rotation.x, this.aperta);
     if (this.mistura >= 1) return;
     this.mistura = Math.min(1, this.mistura + dt / 0.17);
     const k = suave(this.mistura);
@@ -313,6 +325,23 @@ export class CharacterModel {
     this.armR.rotation.x = 0.02 - r * 0.02;
     this.head.rotation.y = Math.sin(t * 0.37) * 0.16;
     this.head.rotation.x = Math.sin(t * 0.53) * 0.04;
+    if (!this.vida) return;
+    // o jeito dele parado: peso numa perna, pés abertos, peito para a frente e queixo erguido
+    this.legL.rotation.z = -0.075;
+    this.legR.rotation.set(-0.1, 0.16, 0.085);
+    this.kneeR.rotation.x = 0.16;
+    this.footL.rotation.set(0, -0.2, 0.075);
+    this.footR.rotation.set(-0.06, 0.26, -0.085);
+    this.hips.rotation.z = 0.03;
+    this.spine.rotation.z = -0.04;
+    this.spine.rotation.x -= 0.03;
+    this.head.rotation.x -= 0.015;
+    this.head.rotation.z = 0.025;
+    this.armL.rotation.z = -0.105;
+    this.armR.rotation.z = 0.13;
+    this.elbowL.rotation.x = -0.26;
+    this.elbowR.rotation.x = -0.34;
+    this.assenta();
   }
 
   /** Soma um giro na cabeça (e um pouco no tronco) por cima da pose: `x` para baixo, `y` para a esquerda. */

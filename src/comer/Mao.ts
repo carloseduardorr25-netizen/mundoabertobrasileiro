@@ -192,7 +192,8 @@ export class Mao {
       const dele = [0, 1, 2, 3].some((k) => o.getComponent(i, k) === osso && w.getComponent(i, k) > 0.9);
       if (dele && p.getY(i) < 0.86) some.push(i), (soma += p.getX(i)), n++;
     }
-    for (const i of some) p.setXYZ(i, soma / n, 0.866, 0.012);
+    const mexe = this.curta.attributes.mexe;
+    for (const i of some) p.setXYZ(i, soma / n, 0.866, 0.012), mexe?.setXYZ(i, 0, 0, 0);
     look.mesh.geometry = this.curta;
   }
 

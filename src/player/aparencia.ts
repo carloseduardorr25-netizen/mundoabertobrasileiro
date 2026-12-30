@@ -8,6 +8,9 @@ export function formaDe(look: Look): Forma {
   const mulher = !!look.mulher;
   return {
     mulher,
+    fino: look.fino,
+    nu: look.fino ? !!o.shirtless : undefined,
+    rente: look.fino ? look.corte === 'raspado' || look.corte === 'trancas' : undefined,
     barriga: !!look.belly,
     saia: !!o.saia,
     calca: !!o.calca && !o.saia,
@@ -27,6 +30,8 @@ export function pinturaDe(look: Look): Pintura {
   const o = look.outfit;
   return {
     pele: look.skin,
+    fino: !!look.fino,
+    risco: !!look.risco,
     cabelo: look.hair,
     corte: look.corte,
     mechas: look.mechas || look.corte === 'luzes',

@@ -23,8 +23,10 @@ export const REGIAO = {
   sola: [96, 224, 32, 32],
   tira: [128, 224, 32, 32],
   cabelo: [160, 224, 32, 32],
+  olho: [192, 224, 32, 32],
+  metal: [224, 224, 32, 32],
 } as const;
-type Regiao = keyof typeof REGIAO;
+export type Regiao = keyof typeof REGIAO;
 
 /** Faixas de altura que cada região desenhada cobre (y de baixo, y de cima). */
 export const FAIXA = { cabeca: [1.44, 1.78], tronco: [0.87, 1.47], baixo: [0.4, 0.98] } as const;
@@ -55,6 +57,12 @@ export interface Forma {
   aberto?: boolean;
   /** Meia da cor do solado. */
   meia?: boolean;
+  /** Sem camisa. */
+  nu?: boolean;
+  /** Corte só pintado, sem volume (raspado, tranças). */
+  rente?: boolean;
+  /** O corpo esculpido, com olhos, dedos e pano caindo (ver fino.ts): 1 no computador, menos no celular. */
+  fino?: number;
 }
 
 /** Um anel de um tubo: altura (ou posição ao longo do eixo), raios, centro e os ossos que o levam. */
@@ -77,7 +85,7 @@ interface Anel {
 /** Quanto simplificar o que está sendo montado. */
 let nivel: 0 | 1 | 2 = 0;
 
-class Malha {
+export class Malha {
   pos: number[] = [];
   nor: number[] = [];
   uv: number[] = [];
@@ -187,7 +195,7 @@ class Malha {
 }
 
 /** Quanto a cabeça desce para dentro dos ombros (m), depois de desenhada. */
-const PESCOCO = 0.022;
+export const PESCOCO = 0.022;
 
 /** Contorno da cabeça: altura, meia largura, meia profundidade e centro em z. */
 const CABECA: [number, number, number, number][] = [
@@ -262,8 +270,16 @@ const naLinha = (l: [number, number][], a: number): number => {
   const [p, q] = [l[i], l[i + 1]];
   return p[1] + ((q[1] - p[1]) * (g - p[0])) / (q[0] - p[0]);
 };
+/** A cabeça esculpida tem outra forma: enquanto ela é montada, o cabelo e a barba seguem esta. */
+let esculpida: ((a: number, y: number) => [p: THREE.Vector3, n: THREE.Vector3]) | null = null;
+export function sobreA(f: typeof esculpida, faz: () => void): void {
+  esculpida = f;
+  faz();
+  esculpida = null;
+}
 /** Um ponto da pele da cabeça, no ângulo (0 na frente) e na altura, e para onde é o lado de fora. */
 function naCabeca(a: number, y: number): [p: THREE.Vector3, n: THREE.Vector3] {
+  if (esculpida) return esculpida(a, y);
   let i = CABECA.length - 2;
   while (i > 0 && CABECA[i][0] > y) i--;
   const [c, d] = [CABECA[i], CABECA[i + 1]];
@@ -313,8 +329,9 @@ const CORTES: Partial<Record<Corte, Volume>> = {
 };
 export const VOLUME: ReadonlySet<Corte> = new Set(Object.keys(CORTES) as Corte[]);
 
-function cabeleira(m: Malha, corte: Corte): void {
-  const { N, L, linha, sobe } = CORTES[corte]!;
+const NORMAL: Volume = { N: 36, L: 9, linha: (a) => naLinha(LINHA, a), sobe: (a, t) => (0.005 + 0.002 * Math.max(0, Math.cos(a))) * beira(t, 5) };
+export function cabeleira(m: Malha, corte?: Corte): void {
+  const { N, L, linha, sobe } = corte ? CORTES[corte]! : NORMAL;
   const alto = 1.7775;
   const g: THREE.Vector3[][] = [];
   for (let i = 0; i <= L; i++) {
@@ -337,7 +354,7 @@ function cabeleira(m: Malha, corte: Corte): void {
 }
 
 /** Barba com volume: sai da pele do queixo, abaixo da boca. */
-function barbada(m: Malha, tipo: 'cheia' | 'cavanhaque'): void {
+export function barbada(m: Malha, tipo: 'cheia' | 'cavanhaque'): void {
   const [abre, N] = tipo === 'cheia' ? [1.22, 14] : [0.36, 6];
   const L = 5;
   const g: THREE.Vector3[][] = [];
@@ -358,6 +375,9 @@ function barbada(m: Malha, tipo: 'cheia' | 'cavanhaque'): void {
 }
 
 const cache = new Map<string, THREE.BufferGeometry>();
+/** Quem monta o corpo esculpido (fino.ts se apresenta aqui). */
+let montador: ((f: Forma) => THREE.BufferGeometry) | null = null;
+export const montaCom = (f: typeof montador): void => void (montador = f);
 
 /** `leve`: 1 tem metade dos triângulos e 2 um quarto (para a gente da rua, vista de longe). */
 export function corpo(f: Forma, leve: 0 | 1 | 2 = 0): THREE.BufferGeometry {
@@ -365,53 +385,16 @@ export function corpo(f: Forma, leve: 0 | 1 | 2 = 0): THREE.BufferGeometry {
   let g = cache.get(chave);
   if (!g) {
     nivel = leve;
-    g = monta(f);
+    g = f.fino && montador ? montador(f) : monta(f);
     nivel = 0;
     cache.set(chave, g);
   }
   return g;
 }
 
-function monta({ mulher, barriga, saia, calca, tenis, manga, cabeca, corte, barba, gola, aberto, meia }: Forma): THREE.BufferGeometry {
-  const m = new Malha();
-  const J = JUNTA;
+/** Boné, chapéu de pano, touca ou coque. */
+export function chapeu(m: Malha, cabeca: Forma['cabeca']): void {
   const O = OSSO;
-  const b = barriga ? 1 : 0;
-  const f = mulher ? 1 : 0;
-
-  // ---------- cabeça e pescoço ----------
-  m.tubo(
-    CABECA.map(([y, rx, rz, z], i) => ({ y, rx: rx * (1 - 0.05 * f), rz: rz * (1 - 0.03 * f), z, k: i < 3 ? 0.84 + i * 0.04 : 1, o: i < 2 ? O.tronco : O.cabeca, o2: O.cabeca, p2: i === 1 ? 0.5 : 0 })),
-    12, 'cabeca', { faixa: FAIXA.cabeca, e: 2.15 },
-  );
-  const uvRosto = (x: number, y: number, z: number): [number, number] => [(Math.atan2(x, z) + Math.PI) / (2 * Math.PI), (y - FAIXA.cabeca[0]) / (FAIXA.cabeca[1] - FAIXA.cabeca[0])];
-  const nariz: [number, number, number][] = [
-    [0, 1.66, 0.1005],
-    [-0.0175, 1.608, 0.0965],
-    [0, 1.613, 0.123 - 0.005 * f],
-    [0.0175, 1.608, 0.0965],
-    [0, 1.603, 0.101],
-  ];
-  const nz = (i: number[], n: [number, number, number], k = 1) => m.folha(i.map((q) => nariz[q]), n, 'cabeca', O.cabeca, k, i.map((q) => uvRosto(...nariz[q])));
-  nz([0, 1, 2], [-0.75, 0.2, 0.6]);
-  nz([0, 2, 3], [0.75, 0.2, 0.6]);
-  nz([1, 4, 2], [-0.3, -0.5, 0.8], 0.8);
-  nz([4, 3, 2], [0.3, -0.5, 0.8], 0.8);
-  for (const s of [-1, 1]) {
-    // orelha colada na cabeça, um pouco aberta atrás
-    const o: [number, number, number][] = [
-      [s * 0.0795, 1.668, -0.002],
-      [s * 0.0855, 1.674, -0.018],
-      [s * 0.0885, 1.655, -0.031],
-      [s * 0.084, 1.622, -0.02],
-      [s * 0.0775, 1.612, -0.003],
-    ];
-    m.folha(o, [s * 0.9, 0, 0.45], 'pele', O.cabeca, 0.92);
-    m.folha(o, [-s * 0.4, 0, -0.9], 'pele', O.cabeca, 0.78);
-  }
-  if (cabeca === 'coque' || cabeca === 'solto') cabelao(m, cabeca === 'solto');
-  if (corte && !nivel && cabeca === 'curto') cabeleira(m, corte);
-  if (barba && !nivel) barbada(m, barba);
   if (cabeca === 'balde') {
     m.tubo(
       [
@@ -458,6 +441,49 @@ function monta({ mulher, barriga, saia, calca, tenis, manga, cabeca, corte, barb
       7, 'cabelo', { tampas: true },
     );
   }
+}
+
+function monta({ mulher, barriga, saia, calca, tenis, manga, cabeca, corte, barba, gola, aberto, meia }: Forma): THREE.BufferGeometry {
+  const m = new Malha();
+  const J = JUNTA;
+  const O = OSSO;
+  const b = barriga ? 1 : 0;
+  const f = mulher ? 1 : 0;
+
+  // ---------- cabeça e pescoço ----------
+  m.tubo(
+    CABECA.map(([y, rx, rz, z], i) => ({ y, rx: rx * (1 - 0.05 * f), rz: rz * (1 - 0.03 * f), z, k: i < 3 ? 0.84 + i * 0.04 : 1, o: i < 2 ? O.tronco : O.cabeca, o2: O.cabeca, p2: i === 1 ? 0.5 : 0 })),
+    12, 'cabeca', { faixa: FAIXA.cabeca, e: 2.15 },
+  );
+  const uvRosto = (x: number, y: number, z: number): [number, number] => [(Math.atan2(x, z) + Math.PI) / (2 * Math.PI), (y - FAIXA.cabeca[0]) / (FAIXA.cabeca[1] - FAIXA.cabeca[0])];
+  const nariz: [number, number, number][] = [
+    [0, 1.66, 0.1005],
+    [-0.0175, 1.608, 0.0965],
+    [0, 1.613, 0.123 - 0.005 * f],
+    [0.0175, 1.608, 0.0965],
+    [0, 1.603, 0.101],
+  ];
+  const nz = (i: number[], n: [number, number, number], k = 1) => m.folha(i.map((q) => nariz[q]), n, 'cabeca', O.cabeca, k, i.map((q) => uvRosto(...nariz[q])));
+  nz([0, 1, 2], [-0.75, 0.2, 0.6]);
+  nz([0, 2, 3], [0.75, 0.2, 0.6]);
+  nz([1, 4, 2], [-0.3, -0.5, 0.8], 0.8);
+  nz([4, 3, 2], [0.3, -0.5, 0.8], 0.8);
+  for (const s of [-1, 1]) {
+    // orelha colada na cabeça, um pouco aberta atrás
+    const o: [number, number, number][] = [
+      [s * 0.0795, 1.668, -0.002],
+      [s * 0.0855, 1.674, -0.018],
+      [s * 0.0885, 1.655, -0.031],
+      [s * 0.084, 1.622, -0.02],
+      [s * 0.0775, 1.612, -0.003],
+    ];
+    m.folha(o, [s * 0.9, 0, 0.45], 'pele', O.cabeca, 0.92);
+    m.folha(o, [-s * 0.4, 0, -0.9], 'pele', O.cabeca, 0.78);
+  }
+  if (cabeca === 'coque' || cabeca === 'solto') cabelao(m, cabeca === 'solto');
+  if (corte && !nivel && cabeca === 'curto') cabeleira(m, corte);
+  if (barba && !nivel) barbada(m, barba);
+  chapeu(m, cabeca);
 
   // ---------- tronco (camisa ou blusa) ----------
   /** Barriga: quanto o corpo cresce nesta altura. */
