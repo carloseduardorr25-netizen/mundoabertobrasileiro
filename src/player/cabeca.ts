@@ -316,8 +316,9 @@ function dentro(m: Malha, fina: boolean): void {
   grade(5, N, (i, j) => {
     const a = ((j / N) * 2 - 1) * 1.75;
     const t = (i / 5) * 2 - 1;
-    const p = arco(a, 1.1 - 0.35 * t * t).setY(y0 + t * 0.021);
-    p.z -= 0.004;
+    const p = arco(a, 1.12 - 0.3 * t * t).setY(y0 + t * 0.021);
+    // (nos cantos encosta por dentro da bochecha)
+    p.x *= 1.12, (p.z -= 0.006);
     return { p, u: 0.5, v: 0.5, k: 0.035, w: [[O.cabeca, i / 5], [X.queixo, 1 - i / 5]] };
   }, 'metal', () => V(0, y0, -0.2)).entra(m);
   for (const cima of [true, false]) {

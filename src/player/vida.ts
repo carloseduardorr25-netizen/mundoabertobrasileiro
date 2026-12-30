@@ -97,16 +97,21 @@ function doRelevo(): THREE.DataTexture {
 }
 
 /** `perto`: com o relevo de poros e de trama (no computador). */
-export function daVida(m: THREE.MeshLambertMaterial, tex: THREE.Texture, e: Esqueleto, perto: boolean): Vida {
+export function daVida(m: THREE.MeshLambertMaterial, tex: THREE.Texture, e: Esqueleto, perto: boolean, cor: { value: THREE.Color }): Vida {
   const v = new Vida(e);
   tex.anisotropy = 8;
   m.onBeforeCompile = (s) => {
     if (perto) {
       s.uniforms.relevo = { value: doRelevo() };
+      s.uniforms.corDaPele = cor;
       s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           float pele = max(naParte(${onde('cabeca')}), naParte(${onde('pele')}));
           float pano = max(max(naParte(${onde('tronco')}), naParte(${onde('baixo')})), max(naParte(${onde('manga')}), naParte(${onde('bone')})));
+          // (peito e barriga à mostra são pele, mesmo no desenho da camisa)
+          float nu = pano * smoothstep(0.994, 0.998, dot(normalize(diffuseColor.rgb + 1e-4), normalize(corDaPele)));
+          pele += nu;
+          pano -= nu;
           vec2 m = pele * (texture2D(relevo, vMapUv * vec2(22.0, 30.0)).rg * 2.0 - 1.0) * 0.34 + pano * (texture2D(relevo, vMapUv * vec2(38.0, 38.0)).ba * 2.0 - 1.0) * 0.3;
           vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition);
           vec2 s0 = dFdx(vMapUv), s1 = dFdy(vMapUv);
@@ -118,7 +123,7 @@ export function daVida(m: THREE.MeshLambertMaterial, tex: THREE.Texture, e: Esqu
     }
     s.fragmentShader = s.fragmentShader
       .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
-        ${perto ? 'uniform sampler2D relevo;' : ''}
+        ${perto ? 'uniform sampler2D relevo;\nuniform vec3 corDaPele;' : ''}
         float naParte(vec4 q) { return step(q.x, vMapUv.x) * step(q.y, vMapUv.y) * step(vMapUv.x, q.z) * step(vMapUv.y, q.w); }`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         #if NUM_DIR_LIGHTS > 0

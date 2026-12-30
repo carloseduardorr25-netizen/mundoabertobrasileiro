@@ -735,7 +735,7 @@ function camisa(c: C2, p: Pintura): void {
     }
     if (p.estampa === 'flores') florido(c, w, h, p, 17);
     if (p.estampa === 'surfe') flor(c, w * 0.25, h * 0.45, 7, '#ffffff', p.detalhe, 1);
-    if (p.fino) granula(c, 'malha', w, h, 0.1);
+    if (p.fino) granula(c, p.estampa === 'pele' ? 'pele' : 'malha', w, h, p.estampa === 'pele' ? 0.03 : 0.1);
     else dobras(c, w, h, 9, 0.12);
     // (a ponta da manga fica no alto da imagem)
     if (p.estampa !== 'surfe') {

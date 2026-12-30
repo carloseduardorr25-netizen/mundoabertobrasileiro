@@ -217,6 +217,11 @@ function funde(p: THREE.Vector3, meu: Campo, outro: Campo, k: number, h = 1): { 
 }
 /** Quanto a pele em volta do ombro é do braço: a mesma conta para o tronco e para o braço. */
 const doBraco = (p: THREE.Vector3, T: Campo, B: Campo): number => smoothstep(T(p) - B(p), -0.055, 0.045);
+/** No ombro a passagem é larga em cima e bem curta na axila: assim a pele dos dois lados anda junta e não rasga. */
+const doOmbro = (p: THREE.Vector3, T: Campo, B: Campo): number => {
+  const w = lerp(0.012, 0.05, smoothstep(p.y, 1.24, 1.37));
+  return smoothstep(T(p) - B(p), -w, w);
+};
 
 /** A volta do pano para dentro, na barra, olha para baixo. */
 const barra = (i: number) => (i === 0 ? V(0, -1, 0) : null);
@@ -267,7 +272,7 @@ function tronco(m: Escultura, det: number, nu: boolean): void {
     const h = smoothstep(y, 1.25, 1.34);
     const { n, nk } = funde(p, meu, outro, 0.06, h);
     if (nk) fora.lerp(n, nk).normalize();
-    const pb = h * doBraco(p, meu, outro);
+    const pb = smoothstep(y, 1.255, 1.31) * doOmbro(p, meu, outro);
     p.addScaledVector(fora, d * (1 - 0.6 * nk));
     if (!nu && I === 0) p.y += 0.018;
     if (!nu && i === 0) p.y += 0.004 * Math.sin(2 * a + 1);
@@ -301,7 +306,7 @@ function manga(m: Escultura, det: number, s: number): void {
     const p = V(ox + s * cx + (rx + d) * Math.sin(a), y + (I === 0 ? 0.02 : 0) + 0.006 * solto * Math.cos(a + 0.4), cz + (rz + d) * Math.cos(a));
     const h = smoothstep(y, 1.24, 1.33);
     const f = funde(p, B, T, 0.06, h);
-    return { p, u: j / N, v: 1 - i / L, k: I === 0 ? 0.35 : 1, o: O.tronco, o2: br, p2: lerp(pb, doBraco(p, T, B), h), ...f };
+    return { p, u: j / N, v: 1 - i / L, k: I === 0 ? 0.35 : 1, o: O.tronco, o2: br, p2: lerp(pb, doOmbro(p, T, B), smoothstep(y, 1.255, 1.31)), ...f };
   }, 'manga', (p) => V(ox + s * curva(M, p.y)[2], Math.min(p.y, 1.395), 0), { fecha: true, dobra: true, forro: Math.round(L * 0.45), rumo: barra });
 }
 
@@ -326,7 +331,7 @@ function braco(m: Escultura, det: number, s: number, comManga: boolean): void {
     const h = comManga ? 0 : smoothstep(y, 1.24, 1.33);
     if (h) {
       Object.assign(q, funde(p, C, T, 0.06, h));
-      const pb = lerp(1, doBraco(p, T, C), h);
+      const pb = lerp(1, doOmbro(p, T, C), smoothstep(y, 1.255, 1.31));
       q.pesos = [[br, pb, 0, 0], [O.tronco, 1 - pb, 0, 0]];
     }
     return q;

@@ -172,6 +172,7 @@ export class CharacterModel {
   private mistura = 1;
   /** Pálpebras e mãos (só no corpo esculpido). */
   private vida: Vida | null = null;
+  private corDaPele = { value: new THREE.Color() };
   /** Quanto cada mão está fechada (0 solta, 1 fechada): sem isso, sai da pose. */
   aperta: [esquerda: number, direita: number] | null = null;
 
@@ -232,7 +233,7 @@ export class CharacterModel {
     this.mesh.updateMatrixWorld(true);
     this.mesh.bind(new THREE.Skeleton(mais ? [...ossos, ...mais.ossos] : ossos));
     if (mais) {
-      this.vida = daVida(this.mesh.material, tex, mais, look.fino! > 0.8);
+      this.vida = daVida(this.mesh.material, tex, mais, look.fino! > 0.8, this.corDaPele);
       // (as poses mexem nos 13 ossos de sempre; os outros se arrumam na hora de desenhar)
       const { mesh } = this;
       mesh.updateMatrixWorld = (f) => {
@@ -257,6 +258,7 @@ export class CharacterModel {
     this.outfit = o;
     const look = { ...this.look, outfit: o };
     this.mesh.geometry = corpo(formaDe(look));
+    this.corDaPele.value.set(look.skin);
     const c = this.tela.getContext('2d')!;
     c.setTransform(this.nitidez, 0, 0, this.nitidez, 0, 0);
     pinta(c, pinturaDe(look));
