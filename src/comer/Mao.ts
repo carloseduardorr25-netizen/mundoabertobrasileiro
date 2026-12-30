@@ -185,15 +185,17 @@ export class Mao {
     this.curta = this.cheia.clone();
     this.curta.name = 'corpo sem mão';
     const [p, o, w] = [this.curta.attributes.position, this.curta.attributes.skinIndex, this.curta.attributes.skinWeight];
-    const osso = look.mesh.skeleton.bones.indexOf(look.elbowL);
+    // (no corpo com dedos, tudo o que está preso no antebraço e depois dele)
+    const { bones } = look.mesh.skeleton;
+    const daMao = new Set<number>();
+    look.elbowL.traverse((b) => daMao.add(bones.indexOf(b as THREE.Bone)));
     let [soma, n] = [0, 0];
     const some: number[] = [];
     for (let i = 0; i < p.count; i++) {
-      const dele = [0, 1, 2, 3].some((k) => o.getComponent(i, k) === osso && w.getComponent(i, k) > 0.9);
+      const dele = [0, 1, 2, 3].reduce((q, k) => q + (daMao.has(o.getComponent(i, k)) ? w.getComponent(i, k) : 0), 0) > 0.9;
       if (dele && p.getY(i) < 0.86) some.push(i), (soma += p.getX(i)), n++;
     }
-    const mexe = this.curta.attributes.mexe;
-    for (const i of some) p.setXYZ(i, soma / n, 0.866, 0.012), mexe?.setXYZ(i, 0, 0, 0);
+    for (const i of some) p.setXYZ(i, soma / n, 0.866, 0.012);
     look.mesh.geometry = this.curta;
   }
 

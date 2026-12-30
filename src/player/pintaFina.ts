@@ -1,5 +1,5 @@
 import { FAIXA } from './corpo';
-import { linhaDaBoca, MEIA_BOCA, noRosto, OLHO } from './fino';
+import { labioBaixo, labioCima, linhaDaBoca, MEIA_BOCA, noRosto, OLHO, remapa } from './cabeca';
 import { bola, dosDoisLados, forma, mistura, regiao, sopro, sorte, tom, type Pintura } from './roupa';
 
 /** A pintura de perto do corpo esculpido (fino.ts): pele com poros e tons, olhos, boca, pano e metal. */
@@ -43,9 +43,12 @@ export function granula(c: C2, tipo: 'pele' | 'malha' | 'sarja', w: number, h: n
 export function rostoFino(c: C2, p: Pintura): void {
   const fio = p.fio ?? p.cabelo;
   regiao(c, 'cabeca', (w, h) => {
-    const Y = (y: number) => ((FAIXA.cabeca[1] - y) / (FAIXA.cabeca[1] - FAIXA.cabeca[0])) * h;
+    const reto = (y: number) => ((FAIXA.cabeca[1] - y) / (FAIXA.cabeca[1] - FAIXA.cabeca[0])) * h;
+    const Y = (y: number) => reto(remapa(y));
     // (em metros, no rosto visto de frente)
-    const P = (x: number, y: number): [number, number] => [noRosto(x, y) * w, Y(y)];
+    const P = (x: number, y: number): [number, number] => [noRosto(x, remapa(y)) * w, Y(y)];
+    /** O mesmo, com as medidas da cabeça esculpida. */
+    const E = (x: number, y: number): [number, number] => [noRosto(x, y) * w, reto(y)];
     const px = w / 0.5;
     const mancha = (cor: string, x: number, y: number, rx: number, ry: number, a: number) => sopro(c, cor, ...P(x, y), rx * px, (ry / 0.34) * h, a);
     const risca = (pts: [number, number][], cor: string, larg: number, a = 1) => {
@@ -71,11 +74,11 @@ export function rostoFino(c: C2, p: Pintura): void {
     mancha(clara, 0, 1.537, 0.013, 0.01, 0.2);
     mancha(rubor, 0, 1.612, 0.02, 0.014, 0.3);
     dosDoisLados((s) => {
-      mancha(rubor, s * 0.046, 1.618, 0.026, 0.02, 0.32);
+      mancha(rubor, s * 0.046, 1.618, 0.03, 0.022, 0.2);
       mancha(clara, s * 0.044, 1.634, 0.018, 0.008, 0.3);
       mancha(escura, s * 0.056, 1.588, 0.022, 0.024, 0.09);
-      mancha(escura, s * 0.031, 1.639, 0.017, 0.006, 0.3);
-      mancha(escura, s * 0.024, 1.66, 0.014, 0.007, 0.3);
+      mancha(escura, s * 0.031, 1.639, 0.017, 0.006, 0.16);
+      mancha(escura, s * 0.024, 1.66, 0.014, 0.007, 0.16);
       mancha(escura, s * 0.0135, 1.632, 0.006, 0.018, 0.16);
     });
     const g = c.createLinearGradient(0, Y(1.535), 0, h);
@@ -103,7 +106,7 @@ export function rostoFino(c: C2, p: Pintura): void {
       for (const [a, b] of p.risco && s > 0 ? [[0.014, 0.0385], [0.0425, 0.049]] : [[0.014, 0.049]]) {
         for (let x = a; x < b; x += 0.0012) {
           const t = (x - 0.0125) / 0.0375;
-          mancha(pelo, s * x, arco(t) + 0.0004, 0.0024, 0.0052 * Math.min(1, 0.65 + t * 2) * (1 - 0.7 * t ** 2), 0.34);
+          mancha(pelo, s * x, arco(t) + 0.0004, 0.0024, 0.0052 * Math.min(1, 0.65 + t * 2) * (1 - 0.7 * t ** 2), 0.17);
         }
       }
       for (let i = 0; i < 330; i++) {
@@ -118,7 +121,7 @@ export function rostoFino(c: C2, p: Pintura): void {
         const larga = 0.0036 + 0.0022 * t;
         const fim = x + larga;
         if (p.risco && s > 0 && x < 0.0405 && fim > 0.0398) continue;
-        risca([[s * x, y], [s * (x + larga * 0.5), y + sobe * 0.6], [s * fim, y + sobe]], tom(fio, 0.55 + q() * 0.52), 0.00075, 0.85);
+        risca([[s * x, y], [s * (x + larga * 0.5), y + sobe * 0.6], [s * fim, y + sobe]], tom(fio, 0.6 + q() * 0.6), 0.0006, 0.8);
       }
       // narina e a dobra da asa do nariz
       bola(c, tom(p.pele, 0.2), ...P(s * 0.0066, 1.6012), 1.9, 0.8, 0.85);
@@ -131,14 +134,13 @@ export function rostoFino(c: C2, p: Pintura): void {
     // boca
     const labio = mistura(tom(p.pele, 0.8), '#a8443c', p.mulher ? 0.5 : 0.36);
     const L = MEIA_BOCA;
-    const lado = (f: (x: number) => number) => Array.from({ length: 13 }, (_, i) => -L + (2 * L * i) / 12).map((x) => P(x, f(x)));
+    const lado = (f: (x: number) => number) => Array.from({ length: 13 }, (_, i) => -L + (2 * L * i) / 12).map((x) => E(x, f(x)));
     const linha = linhaDaBoca;
-    const cima = (x: number) => linha(x) + 0.0076 * Math.max(0, 1 - (x / L) ** 2) ** 0.75 - 0.0016 * Math.exp(-((x / 0.004) ** 2));
-    const baixo = (x: number) => linha(x) - 0.0105 * Math.max(0, 1 - (x / L) ** 2) ** 0.7;
+    const cima = (x: number) => linha(x) + labioCima(x);
+    const baixo = (x: number) => linha(x) - labioBaixo(x);
     forma(c, tom(labio, 0.86), [...lado(cima), ...lado(linha).reverse()], 0.85);
     forma(c, labio, [...lado(linha), ...lado(baixo).reverse()], 0.85);
     mancha(tom(labio, 1.35), 0, 1.5745, 0.011, 0.0032, 0.45);
-    risca([-1.03, -0.7, -0.35, 0, 0.35, 0.7, 1.03].map((q): [number, number] => [q * L, linha(q * L)]), tom(p.pele, 0.2), 0.0012, 0.9);
     mancha(escura, 0, 1.5615, 0.015, 0.004, 0.35);
 
     // barba por fazer: sombra e pontinhos
@@ -160,7 +162,7 @@ export function rostoFino(c: C2, p: Pintura): void {
         const [x, y] = [(q() * 2 - 1) * 0.064, 1.51 + q() * 0.095];
         if (q() > naBarba(x, y)) continue;
         const [a, b] = P(x, y);
-        c.globalAlpha = 0.28 + q() * 0.25;
+        c.globalAlpha = 0.14 + q() * 0.16;
         c.fillRect(a, b, 0.24, 0.3);
       }
       c.globalAlpha = 1;
@@ -200,6 +202,9 @@ export function olhoFino(c: C2): void {
     bola(c, '#050303', x, y, R * 0.42);
     bola(c, '#ffffff', x - R * 0.32, y - R * 0.38, R * 0.17, R * 0.15, 0.95);
     bola(c, '#dfeaf5', x + R * 0.34, y + R * 0.4, R * 0.1, R * 0.08, 0.4);
+    // (no cantinho, a gengiva e a língua)
+    c.fillStyle = '#b4524c';
+    c.fillRect(0, 0, w * 0.07, h);
   });
 }
 

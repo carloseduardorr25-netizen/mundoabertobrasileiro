@@ -196,6 +196,8 @@ export class Malha {
 
 /** Quanto a cabeça desce para dentro dos ombros (m), depois de desenhada. */
 export const PESCOCO = 0.022;
+/** O mesmo no corpo esculpido. */
+export const PESCOCO_FINO = 0.033;
 
 /** Contorno da cabeça: altura, meia largura, meia profundidade e centro em z. */
 const CABECA: [number, number, number, number][] = [
@@ -272,10 +274,11 @@ const naLinha = (l: [number, number][], a: number): number => {
 };
 /** A cabeça esculpida tem outra forma: enquanto ela é montada, o cabelo e a barba seguem esta. */
 let esculpida: ((a: number, y: number) => [p: THREE.Vector3, n: THREE.Vector3]) | null = null;
-export function sobreA(f: typeof esculpida, faz: () => void): void {
-  esculpida = f;
+let altura = (y: number) => y;
+export function sobreA(f: typeof esculpida, muda: (y: number) => number, faz: () => void): void {
+  [esculpida, altura] = [(a, y) => f!(a, muda(y)), muda];
   faz();
-  esculpida = null;
+  [esculpida, altura] = [null, (y) => y];
 }
 /** Um ponto da pele da cabeça, no ângulo (0 na frente) e na altura, e para onde é o lado de fora. */
 function naCabeca(a: number, y: number): [p: THREE.Vector3, n: THREE.Vector3] {
@@ -343,7 +346,7 @@ export function cabeleira(m: Malha, corte?: Corte): void {
       const y = y0 + (alto - y0) * Math.cos((t * Math.PI) / 2);
       // (o que cai abaixo da orelha não segue o pescoço)
       const [p, n] = naCabeca(a, Math.max(y, 1.6));
-      p.y = y;
+      p.y = altura(y);
       const d = sobe(a, t, p, i, i === 0 ? 0 : j % N);
       l.push(p.addScaledVector(i ? n : new THREE.Vector3(0, 1, 0), d));
     }
@@ -367,7 +370,7 @@ export function barbada(m: Malha, tipo: 'cheia' | 'cavanhaque'): void {
       const alto = 1.562 + (tipo === 'cheia' ? 0.055 * Math.max(0, Math.abs(q) - 0.35) ** 1.2 : 0);
       const y = alto + (1.507 + 0.018 * q * q - alto) * t;
       const [p, n] = naCabeca(a, Math.max(y, 1.532));
-      p.y = y;
+      p.y = altura(y);
       return p.addScaledVector(n.setY(-0.25 * t).normalize(), (tipo === 'cheia' ? 0.012 : 0.013) * Math.sin(Math.PI * (0.06 + 0.86 * t)) * (1 - Math.abs(q) ** 6) - 0.0015);
     }));
   }

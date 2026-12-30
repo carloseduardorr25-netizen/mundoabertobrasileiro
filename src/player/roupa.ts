@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FAIXA, IMAGEM, REGIAO, type Barba, type Corte } from './corpo';
+import { remapa } from './cabeca';
 import { granula, metalFino, olhoFino, rostoFino } from './pintaFina';
 
 /**
@@ -260,7 +261,8 @@ function rosto(c: C2, p: Pintura): void {
   const fio = p.fio ?? p.cabelo;
   if (p.fino) rostoFino(c, p);
   regiao(c, 'cabeca', (w, h) => {
-    const alt = (y: number) => ((FAIXA.cabeca[1] - y) / (FAIXA.cabeca[1] - FAIXA.cabeca[0])) * h;
+    // (o corpo esculpido tem outras medidas de rosto)
+    const alt = (y: number) => ((FAIXA.cabeca[1] - (p.fino ? remapa(y) : y)) / (FAIXA.cabeca[1] - FAIXA.cabeca[0])) * h;
     const M = w / 2;
     if (!p.fino) feicoes(c, p, w, h, alt, fio);
     // (a boca do corpo esculpido é um pouco mais larga)
@@ -831,7 +833,7 @@ export function pinta(c: C2, p: Pintura): void {
     c.fillRect(0, 0, w, h);
     const r = sorte(41);
     for (let i = 0; i < 26; i++) sopro(c, r() < 0.5 ? tom(p.pele, 0.6) : tom(p.pele, 1.25), r() * w, r() * h, 5 + r() * 6, 3 + r() * 5, 0.12);
-    if (p.fino) granula(c, 'pele', w, h, 0.07, 1.6);
+    if (p.fino) granula(c, 'pele', w, h, 0.025, 1.6);
   });
   regiao(c, 'bone', (w, h) => {
     c.fillStyle = p.bone ?? p.cabelo;

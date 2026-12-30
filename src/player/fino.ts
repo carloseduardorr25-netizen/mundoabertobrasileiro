@@ -1,34 +1,14 @@
 import * as THREE from 'three';
-import { FAIXA, JUNTA as J, Malha, OSSO as O, PESCOCO, barbada, cabeleira, chapeu, montaCom, sobreA, type Forma, type Regiao } from './corpo';
+import { FAIXA, JUNTA as J, Malha, OSSO as O, PESCOCO_FINO, barbada, cabeleira, chapeu, montaCom, sobreA, type Forma, type Regiao } from './corpo';
+import { montaCabeca, peleVirada, remapa } from './cabeca';
+import { MAO_Z, FALANGE, X, dedos, eixos, junta, ossoDoDedo } from './esqueleto';
+import { G, V, clamp, curva, grade, lerp, smin, smoothstep, sup, type Pesos } from './peca';
 
 /**
  * O corpo esculpido, para quem fica perto da câmera: rosto com olhos e pálpebras, orelhas, mãos com
  * dedos, pés e roupa larga que cai. Usa os mesmos ossos, as mesmas regiões da imagem e os mesmos
  * cortes de cabelo do corpo simples (corpo.ts). Tudo em metros, frente para +z.
  */
-
-const { clamp, lerp, smoothstep } = THREE.MathUtils;
-type P3 = [number, number, number];
-const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-const G = (d: number, s: number) => Math.exp(-((d / s) ** 2));
-const sup = (q: number, e: number) => Math.sign(q) * Math.abs(q) ** (2 / e);
-
-/** Valores entre as linhas de uma tabela (primeira coluna em ordem crescente), em curva macia. */
-function curva(l: number[][], y: number): number[] {
-  if (y <= l[0][0]) return l[0].slice(1);
-  let i = 0;
-  while (i < l.length - 2 && l[i + 1][0] < y) i++;
-  const [a, b] = [l[i], l[i + 1]];
-  const t = clamp((y - a[0]) / (b[0] - a[0]), 0, 1);
-  const [z, c] = [l[Math.max(0, i - 1)], l[Math.min(l.length - 1, i + 2)]];
-  return a.slice(1).map((q, k) => {
-    const h = b[0] - a[0];
-    const m0 = ((b[k + 1] - z[k + 1]) / Math.max(1e-6, b[0] - z[0])) * h;
-    const m1 = ((c[k + 1] - a[k + 1]) / Math.max(1e-6, c[0] - a[0])) * h;
-    const [t2, t3] = [t * t, t * t * t];
-    return (2 * t3 - 3 * t2 + 1) * q + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * b[k + 1] + (t3 - t2) * m1;
-  });
-}
 
 interface Ponto {
   p: THREE.Vector3;
@@ -42,16 +22,14 @@ interface Ponto {
   pesos?: [number, number, number, number][];
   /** O u do outro lado da emenda (sem isso, u + 1). */
   uf?: number;
-  /** Para onde vai quando mexe: a pálpebra fecha, a mão fecha. */
-  vai?: THREE.Vector3;
+  /** Onde duas partes se fundem, o lado de fora é o das duas juntas; `nk` é quanto. */
+  n?: THREE.Vector3;
+  nk?: number;
 }
 
-/** Malha com partes que mexem sem osso: `mexe` = quanto anda (xyz) e quem manda (1 pálpebra, 2 mão). */
 class Escultura extends Malha {
-  mx: number[] = [];
-
   /** Uma grade de pontos vira pano, com a normal tirada dos vizinhos. `centro`: o lado de dentro. */
-  grade(L: number, N: number, f: (i: number, j: number) => Ponto, r: Regiao, centro: (p: THREE.Vector3) => THREE.Vector3, op: { fecha?: boolean; manda?: 1 | 2; solto?: boolean; dobra?: boolean; rumo?: (i: number, p: THREE.Vector3) => THREE.Vector3 | null } = {}): void {
+  grade(L: number, N: number, f: (i: number, j: number) => Ponto, r: Regiao, centro: (p: THREE.Vector3) => THREE.Vector3, op: { fecha?: boolean; solto?: boolean; dobra?: boolean; forro?: number; rumo?: (i: number, p: THREE.Vector3) => THREE.Vector3 | null } = {}): void {
     const g = Array.from({ length: L + 1 }, (_, i) => Array.from({ length: N + 1 }, (_, j) => f(i, op.fecha && j === N ? 0 : j)));
     const base = this.pos.length / 3;
     g.forEach((l, i) => l.forEach((q, j) => {
@@ -62,22 +40,41 @@ class Escultura extends Malha {
       if (n.lengthSq() < 1e-14) n.copy(fora);
       if (n.dot(fora) < 0) n.negate();
       n.normalize();
+      if (q.n && q.nk) n.lerp(q.n, q.nk).normalize();
       // (na costura o desenho vai até a outra beirada)
       // (na pele ele vai e volta, para não aparecer emenda)
       const u = !op.fecha || op.solto ? q.u : r === 'pele' ? 1 - Math.abs((2 * j) / N - 1) : j === N ? (q.uf ?? q.u + 1) : q.u;
       const v = this.vert(q.p, n, r, u, q.v, q.k ?? 1, q.o, q.o2, q.p2);
       if (q.pesos) q.pesos.forEach(([a, b], w) => ((this.si[v * 4 + w] = a), (this.sw[v * 4 + w] = b)));
-      if (q.vai) this.anda(v, q.vai.clone().sub(q.p), op.manda ?? 1);
     }));
-    for (let i = 0; i < L; i++) for (let j = 0; j < N; j++) {
+    // (a volta da barra, fileira 0, olha para dentro)
+    for (let i = op.forro ? 1 : 0; i < L; i++) for (let j = 0; j < N; j++) {
       const q = base + i * (N + 1) + j;
       this.tri(q, q + 1, q + N + 1);
       this.tri(q + 1, q + N + 2, q + N + 1);
     }
-  }
-  private anda(v: number, d: THREE.Vector3, quem: number): void {
-    while (this.mx.length < v * 4) this.mx.push(0);
-    this.mx.push(d.x, d.y, d.z, quem);
+    if (!op.forro) return;
+    // forro: o avesso do pano, para não ver através da manga e da bermuda
+    const f0 = this.pos.length / 3;
+    const [p, n] = [V(0, 0, 0), V(0, 0, 0)];
+    for (let i = 1; i <= op.forro + 1; i++) for (let j = 0; j <= N; j++) {
+      const v = base + i * (N + 1) + j;
+      p.fromArray(this.pos, v * 3);
+      const dentro = centro(p).setY(p.y).sub(p).normalize();
+      if (i > 1) p.addScaledVector(dentro, 0.004);
+      n.copy(dentro);
+      this.pos.push(p.x, p.y, p.z);
+      this.nor.push(n.x, n.y, n.z);
+      this.uv.push(this.uv[v * 2], this.uv[v * 2 + 1]);
+      const k = i === 1 ? 0.6 : 0.34;
+      this.cor.push(k, k, k);
+      for (let q = 0; q < 4; q++) this.si.push(this.si[v * 4 + q]), this.sw.push(this.sw[v * 4 + q]);
+    }
+    for (let i = 0; i < op.forro; i++) for (let j = 0; j < N; j++) {
+      const q = f0 + i * (N + 1) + j;
+      this.tri(q, q + 1, q + N + 1);
+      this.tri(q + 1, q + N + 2, q + N + 1);
+    }
   }
 
   /** Um cordão que passa pelos pontos. */
@@ -94,13 +91,6 @@ class Escultura extends Malha {
       return { p: m.clone().addScaledVector(b, Math.cos(a) * rx).addScaledVector(n, Math.sin(a) * ry), ...(r === 'metal' ? { u: 0.04, v: 0.96, k: i % 2 ? 0.6 : 1 } : { u: j / lados, v: i / L }), o, o2, p2 };
     }, r, (p) => c.getPoint(maisPerto(c, p)), { fecha: true, solto: r === 'metal' });
   }
-
-  override geometria(): THREE.BufferGeometry {
-    const g = super.geometria();
-    while (this.mx.length < (this.pos.length / 3) * 4) this.mx.push(0);
-    g.setAttribute('mexe', new THREE.Float32BufferAttribute(this.mx, 4));
-    return g;
-  }
 }
 const maisPerto = (c: THREE.CatmullRomCurve3, p: THREE.Vector3): number => {
   let [m, q] = [9, 0];
@@ -111,221 +101,14 @@ const maisPerto = (c: THREE.CatmullRomCurve3, p: THREE.Vector3): number => {
   return q;
 };
 
-// ------------------------------------------------------------------ cabeça
-
-/** Medidas de um rosto: 0 é o do protagonista; os outros somam ou tiram disso. */
-export interface Rosto {
-  /** Queixo mais largo, maçã do rosto, nariz (largo e comprido), boca (larga e grossa), testa. */
-  queixo?: number;
-  maca?: number;
-  narizLargo?: number;
-  nariz?: number;
-  boca?: number;
-  labio?: number;
-}
-
-/** Altura, meia largura, frente e fundo. */
-const CAVEIRA = [
-  [1.515, 0.0545, 0.087, 0.066], [1.545, 0.0615, 0.0905, 0.075], [1.575, 0.0675, 0.0915, 0.082], [1.605, 0.0728, 0.0925, 0.092],
-  [1.635, 0.077, 0.0935, 0.102], [1.665, 0.0797, 0.095, 0.106], [1.7, 0.0815, 0.097, 0.109],
-];
-/** A beira do queixo sobe da frente até a orelha: [ângulo, altura]. */
-const QUEIXO = [[0, 1.5195], [0.3, 1.5205], [0.7, 1.529], [1.15, 1.546], [1.6, 1.562], [2.1, 1.588], [Math.PI, 1.6]];
-/** O osso do nariz: altura, quanto sai e a largura. */
-const NARIZ = [[1.592, 0, 0.012], [1.5985, 0.001, 0.0125], [1.6035, 0.0125, 0.0115], [1.609, 0.0195, 0.0098], [1.6145, 0.0205, 0.009], [1.622, 0.0172, 0.0078], [1.64, 0.0112, 0.0072], [1.656, 0.0068, 0.0078], [1.67, 0.002, 0.011], [1.682, 0, 0.012]];
-
-/** Onde o ponto do rosto (x, altura) fica na imagem, de 0 a 1. */
-export function noRosto(x: number, y: number): number {
-  const rx = curva(CAVEIRA, y)[0];
-  return 0.5 + (Math.sign(x) * Math.asin(Math.min(1, (Math.abs(x) / rx) ** 1.1))) / (2 * Math.PI);
-}
-
-/** Altura da linha da boca: um meio sorriso, mais alto de um lado. */
-export const MEIA_BOCA = 0.0235;
-export const linhaDaBoca = (x: number): number => {
-  const q = x / MEIA_BOCA;
-  return 1.5785 + 0.0036 * Math.abs(q) ** 2.4 + 0.0011 * q - 0.0008 * G(q, 0.3);
-};
-
-export const OLHO = { x: 0.0315, y: 1.6505, z: 0.0699, r: 0.0142 };
-
-function rosteia(R: Rosto): (a: number, y: number) => THREE.Vector3 {
-  const { queixo = 0, maca = 0, narizLargo = 0, nariz = 0, boca = 0, labio = 0 } = R;
-  return (a, y) => {
-    let rx: number;
-    let zf: number;
-    let zb: number;
-    if (y > 1.7) {
-      const k = Math.sqrt(Math.max(0, 1 - ((y - 1.7) / 0.078) ** 2));
-      [rx, zf, zb] = [0.0815 * k, -0.012 + 0.109 * k, 0.012 + 0.097 * k];
-    } else [rx, zf, zb] = curva(CAVEIRA, y);
-    rx += queixo * 0.006 * G(y - 1.54, 0.04);
-    const [sn, cs] = [Math.sin(a), Math.cos(a)];
-    const p = V(rx * sup(sn, 2.2), y, (zf - zb) / 2 + ((zf + zb) / 2) * sup(cs, 2.2));
-    if (cs < -0.1) return p;
-    const f = smoothstep(cs, -0.1, 0.35);
-    const x = p.x;
-    const X = Math.abs(x);
-    let z = 0;
-    // olhos fundos, sobrancelha saltada
-    z -= 0.0125 * Math.exp(-(((X - 0.0315) / 0.0175) ** 2) - ((y - 1.6515) / 0.0115) ** 2);
-    z += 0.0048 * Math.exp(-(((X - 0.027) / 0.021) ** 2) - ((y - 1.6715) / 0.0065) ** 2);
-    z += 0.0015 * Math.exp(-((x / 0.011) ** 2) - ((y - 1.671) / 0.01) ** 2);
-    // nariz: osso, ponta e asas
-    const [h, w] = curva(NARIZ, y);
-    z += h * (1 + 0.25 * nariz) * Math.exp(-(Math.abs(x / (w * (1 + 0.2 * narizLargo))) ** 2.2));
-    z += 0.0105 * Math.exp(-(((X - 0.0132 - 0.003 * narizLargo) / 0.0062) ** 2) - ((y - 1.6085) / 0.0062) ** 2);
-    z -= 0.0022 * Math.exp(-(((X - 0.0215) / 0.004) ** 2) - ((y - 1.608) / 0.009) ** 2);
-    // maçã do rosto, bochecha e o sulco da boca
-    z += (0.0042 + 0.003 * maca) * Math.exp(-(((X - 0.047) / 0.016) ** 2) - ((y - 1.629) / 0.013) ** 2);
-    z -= 0.0035 * Math.exp(-(((X - 0.052) / 0.014) ** 2) - ((y - 1.588) / 0.017) ** 2);
-    const sulco = X - (0.0205 + (1.606 - y) * 0.38);
-    z -= 0.0016 * G(sulco, 0.0032) * smoothstep(y, 1.574, 1.584) * (1 - smoothstep(y, 1.602, 1.61));
-    z += 0.0028 * Math.exp(-(((X - 0.036) / 0.011) ** 2) - ((y - 1.606) / 0.011) ** 2);
-    // boca: o volume dos dentes, os dois lábios, a linha e a covinha
-    const L = 0.0235 * (1 + 0.15 * boca);
-    z += 0.0052 * Math.exp(-((x / 0.027) ** 2) - ((y - 1.58) / 0.021) ** 2);
-    const canto = Math.max(0, 1 - (X / L) ** 2);
-    const yb = linhaDaBoca(x);
-    z += (0.0046 + 0.002 * labio) * Math.sqrt(canto) * G(y - (yb + 0.0052 - 0.0012 * G(x, 0.004)), 0.0042);
-    z += (0.0062 + 0.002 * labio) * canto ** 0.7 * G(y - (yb - 0.0062), 0.0048);
-    z -= 0.0052 * canto ** 0.35 * G(y - yb, 0.0017);
-    z -= 0.003 * Math.exp(-(((X - L - 0.0015) / 0.0038) ** 2) - ((y - linhaDaBoca(x)) / 0.005) ** 2);
-    z -= 0.0012 * Math.exp(-((x / 0.0032) ** 2) - ((y - 1.594) / 0.005) ** 2);
-    z -= 0.0042 * Math.exp(-((x / 0.017) ** 2) - ((y - 1.5615) / 0.0052) ** 2);
-    // queixo e têmpora
-    z += (0.0066 + 0.003 * queixo) * Math.exp(-((x / 0.0185) ** 2) - ((y - 1.537) / 0.0125) ** 2);
-    p.z += z * f;
-    p.x -= Math.sign(x) * 0.0025 * Math.exp(-(((Math.abs(a) - 1.15) / 0.3) ** 2) - ((y - 1.678) / 0.02) ** 2);
-    return p;
-  };
-}
-
-function cabeca(m: Escultura, det: number, S: (a: number, y: number) => THREE.Vector3): void {
-  const N = Math.round(64 * det / 2) * 2;
-  const ang = (j: number) => {
-    const u = (j / N) * 2 - 1;
-    return Math.PI * (0.36 * u + 0.64 * u ** 3);
-  };
-  const passo = (de: number, ate: number, q: number) => Array.from({ length: Math.max(1, Math.round(((ate - de) / q) * det)) }, (_, i, l = Math.max(1, Math.round(((ate - de) / q) * det))) => de + ((ate - de) * i) / l);
-  // (mais fileiras na boca e no nariz)
-  const Y = [...passo(0, 0.04, 0.007), ...passo(0.04, 0.095, 0.0026), ...passo(0.095, 0.17, 0.0045), ...passo(0.17, 0.2, 0.01)];
-  const topo = Math.max(5, Math.round(9 * det));
-  const yj = (a: number) => curva(QUEIXO, Math.abs(a))[0];
-  const pesc = (a: number, y: number): THREE.Vector3 => {
-    const musculo = 0.0035 * G(Math.abs(a) - 0.25 - (y - 1.42) * 9, 0.22);
-    const pomo = 0.0032 * G(a, 0.16) * G(y - 1.482, 0.011);
-    const k = 1 + 0.16 * smoothstep(1.47 - y, 0, 0.06);
-    const nuca = 0.0125 * smoothstep(y, 1.45, 1.57) * Math.max(0, -Math.cos(a));
-    return V((0.0555 * k + musculo) * Math.sin(a), y, -0.015 + (0.0585 * k + musculo + pomo + nuca) * Math.cos(a));
-  };
-  /** Quanto a curva do queixo para o pescoço é comprida: curta na frente, longa na nuca. */
-  const desce = (a: number) => lerp(0.013, 0.045, smoothstep(Math.abs(a), 1.7, 2.8));
-  const nPesc = Math.max(3, Math.round(6 * det));
-  const nCurva = Math.max(3, Math.round(5 * det));
-  const linhas: ((a: number) => [THREE.Vector3, number, number])[] = [];
-  for (let i = 0; i < nPesc; i++) linhas.push((a) => {
-    const y = lerp(1.415, yj(a) - desce(a), i / nPesc);
-    return [pesc(a, y), 0.86, smoothstep(y, 1.425, 1.485)];
-  });
-  for (let i = 0; i < nCurva; i++) linhas.push((a) => {
-    const t = ((i + 0.0) / nCurva) * (Math.PI / 2);
-    const y0 = yj(a) - desce(a);
-    const n = pesc(a, y0);
-    const h = S(a, yj(a) + 0.007);
-    // (na nuca não tem quina: é uma descida só)
-    const reta = smoothstep(Math.abs(a), 1.5, 2.5);
-    const u = i / nCurva;
-    const s = lerp(Math.sin(t), smoothstep(u, -0.3, 1.2), reta);
-    const c = lerp(1 - Math.cos(t), u, reta);
-    return [V(lerp(n.x, h.x, s), lerp(y0, h.y, c), lerp(n.z, h.z, s)), lerp(0.8 + 0.2 * c, 0.9 + 0.1 * c, reta), 1];
-  });
-  // da beira do queixo até 1,72, cada coluna começa na sua altura
-  for (const d of Y) linhas.push((a) => {
-    const y0 = yj(a) + 0.007;
-    return [S(a, y0 + ((1.72 - y0) * d) / 0.2), 1, 1];
-  });
-  for (let i = 0; i <= topo; i++) linhas.push((a) => [S(a, 1.7 + 0.078 * Math.sin(lerp(Math.asin(0.02 / 0.078), Math.PI / 2, i / topo))), 1, 1]);
-  m.grade(linhas.length - 1, N, (i, j) => {
-    const a = ang(j);
-    const [p, k, c] = linhas[i](a);
-    return { p, u: a / (2 * Math.PI) + 0.5, v: (p.y - FAIXA.cabeca[0]) / (FAIXA.cabeca[1] - FAIXA.cabeca[0]), k: k * sombra(p), o: O.tronco, o2: O.cabeca, p2: c };
-  }, 'cabeca', (p) => V(0, Math.min(p.y, 1.68), -0.012));
-
-  for (const s of [-1, 1]) {
-    olho(m, det, s);
-    orelha(m, det, s);
-  }
-}
-/** Sombra nos cantinhos: olho fundo, debaixo do nariz e do lábio. */
-function sombra(p: THREE.Vector3): number {
-  if (p.z < 0.05) return 1;
-  const X = Math.abs(p.x);
-  return 1 - 0.3 * Math.exp(-(((X - 0.026) / 0.016) ** 2) - ((p.y - 1.657) / 0.008) ** 2) - 0.42 * Math.exp(-(((X - 0.0072) / 0.0045) ** 2) - ((p.y - 1.6005) / 0.0035) ** 2) - 0.14 * Math.exp(-((X / 0.014) ** 2) - ((p.y - 1.562) / 0.005) ** 2);
-}
-
-function olho(m: Escultura, det: number, s: number): void {
-  const { r } = OLHO;
-  const C = V(s * OLHO.x, OLHO.y, OLHO.z);
-  const em = (az: number, el: number, q: number) => V(C.x + q * Math.sin(az) * Math.cos(el), C.y + q * Math.sin(el), C.z + q * Math.cos(az) * Math.cos(el));
-  const n = Math.max(8, Math.round(14 * det));
-  m.grade(n, n, (i, j) => {
-    const p = em(((j / n) * 2 - 1) * 1.4, ((i / n) * 2 - 1) * 0.75, r);
-    return { p, u: 0.5 + (p.x - C.x) / (2 * r), v: 0.5 + (p.y - C.y) / (2 * r), o: O.cabeca, k: 1 - 0.45 * smoothstep(p.y - C.y, 0.0015, 0.0065) };
-  }, 'olho', () => C);
-  // pálpebras: a abertura é amendoada, com o canto de fora um pouco mais alto
-  const cima = (az: number) => 0.31 * Math.max(0, 1 - (az / 1.16) ** 2) ** 0.62 + 0.075 * s * az;
-  const baixo = (az: number) => -0.235 * Math.max(0, 1 - (az / 1.16) ** 2) ** 0.75 + 0.075 * s * az;
-  const N = Math.max(10, Math.round(18 * det));
-  const L = Math.max(4, Math.round(6 * det));
-  const uv = (p: THREE.Vector3) => ({ u: Math.atan2(p.x, p.z) / (2 * Math.PI) + 0.5, v: (p.y - FAIXA.cabeca[0]) / (FAIXA.cabeca[1] - FAIXA.cabeca[0]) });
-  for (const alto of [1, -1]) {
-    m.grade(L + 1, N, (i, j) => {
-      const az = ((j / N) * 2 - 1) * 1.4;
-      const e0 = alto > 0 ? cima(az) : baixo(az);
-      const t = Math.max(0, i - 1) / L;
-      const q = r + (i === 0 ? 0.0002 : 0.0013 - (alto > 0 ? 0.0004 : 0.0024) * t);
-      const el = lerp(e0, alto * 1.25, t);
-      const p = em(az, el, q);
-      const vai = alto > 0 ? em(az, lerp(baixo(az) - 0.035, 1.25, t), q + 0.0006) : undefined;
-      const cilio = alto > 0 ? (i === 0 ? 0.22 : i === 1 ? 0.34 : 0.9) : i === 0 ? 0.55 : i === 1 ? 0.8 : 0.96;
-      return { p, ...uv(em(az, alto * lerp(0.55, 1, t), q)), o: O.cabeca, k: cilio, vai };
-    }, 'cabeca', () => C, { manda: 1 });
-  }
-}
-
-function orelha(m: Escultura, det: number, s: number): void {
-  const N = Math.max(12, Math.round(22 * det));
-  const L = Math.max(5, Math.round(9 * det));
-  const C = V(s * 0.0795, 1.6395, -0.013);
-  const cima = V(s * 0.06, 0.98, -0.16).normalize();
-  const tras = V(s * 0.42, 0, -0.9).normalize();
-  const fora = V(s, 0, 0.42).normalize();
-  const contorno = (t: number): [number, number] => {
-    // t = 0 atrás, sobe; o lóbulo é estreito embaixo
-    const [c, w] = [Math.cos(t), Math.sin(t)];
-    return [0.0185 * c * (1 + 0.24 * w) + 0.002 * w, 0.0315 * w - 0.0015];
-  };
-  const perfil = (q: number, t: number) => {
-    const aberto = smoothstep(Math.cos(t), -0.95, -0.35);
-    const lobo = 1 - smoothstep(-Math.sin(t), 0.55, 0.95);
-    return 0.0035 + (0.0062 * G(q - 0.86, 0.13) * (0.35 + 0.65 * aberto) + 0.0045 * G(q - 0.47, 0.14) * aberto - 0.0055 * G(q, 0.33)) * lerp(0.4, 1, lobo) + 0.004 * q * Math.max(0, Math.cos(t));
-  };
-  for (const costas of [0, 1]) m.grade(costas ? 2 : L, N, (i, j) => {
-    const t = (j / N) * Math.PI * 2;
-    const q = costas ? [1, 0.93, 0.5][i] : i / L;
-    const [a, b] = contorno(t);
-    const h = costas ? [perfil(1, t), -0.001, -0.007][i] : perfil(q, t);
-    return { p: C.clone().addScaledVector(tras, a * q).addScaledVector(cima, b * q).addScaledVector(fora, h), u: 0.5 + a * 12, v: 0.5 + b * 10, o: O.cabeca, k: costas ? 0.75 : 0.72 + 0.28 * smoothstep(h, -0.001, 0.006) };
-  }, 'pele', () => C.clone().addScaledVector(fora, costas ? 0.02 : -0.05), { fecha: true, solto: true });
-}
+// ------------------------------------------------------------------ boné
 
 /** Boné com a copa armada, aba curva e grossa, usado um pouco de lado. */
 function bone(m: Escultura, det: number, tras: boolean): void {
   const N = Math.round(36 * det);
   const L = Math.max(6, Math.round(12 * det));
   const giro = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(tras ? 0.1 : -0.075, (tras ? Math.PI : 0) + 0.2, 0.06, 'YXZ'));
-  const C = V(0, 1.7, -0.006);
+  const C = V(0, 1.7085, -0.0065);
   const poe = (p: THREE.Vector3) => p.applyMatrix4(giro).add(C);
   const copa = (a: number, t: number): THREE.Vector3 => {
     const f = Math.max(0, Math.cos(a));
@@ -333,7 +116,7 @@ function bone(m: Escultura, det: number, tras: boolean): void {
     // a frente é armada: sobe reta e só depois deita
     const r = Math.cos(e) ** lerp(0.86, 0.62, f);
     const y = -0.014 + 0.004 * f + (0.106 + 0.004 * f) * Math.sin(e);
-    return V((0.0875 + 0.0015 * Math.sin(Math.PI * t)) * r * sup(Math.sin(a), 2.15), y, (0.1115 + 0.004 * f * Math.sin(Math.PI * t)) * r * sup(Math.cos(a), 2.15) - 0.004 * t);
+    return V((0.0832 + 0.0015 * Math.sin(Math.PI * t)) * r * sup(Math.sin(a), 2.15), y, (0.107 + 0.004 * f * Math.sin(Math.PI * t)) * r * sup(Math.cos(a), 2.15) - 0.004 * t);
   };
   m.grade(L + 1, N, (i, j) => {
     const a = (j / N) * Math.PI * 2 - Math.PI;
@@ -389,11 +172,66 @@ function bone(m: Escultura, det: number, tras: boolean): void {
 // ------------------------------------------------------------------ corpo
 
 /** Camisa larga e tronco nu: altura, meia largura, frente e fundo. */
-const CAMISA = [[0.812, 0.196, 0.139, 0.135], [0.86, 0.191, 0.135, 0.132], [0.96, 0.176, 0.122, 0.118], [1.06, 0.172, 0.119, 0.112], [1.16, 0.175, 0.122, 0.112], [1.25, 0.184, 0.127, 0.114], [1.32, 0.186, 0.118, 0.112], [1.365, 0.18, 0.1, 0.103], [1.4, 0.156, 0.081, 0.094], [1.428, 0.118, 0.067, 0.088], [1.45, 0.088, 0.058, 0.083], [1.469, 0.0715, 0.053, 0.079]];
-const NU = [[0.88, 0.16, 0.108, 0.115], [0.96, 0.15, 0.1, 0.103], [1.06, 0.143, 0.098, 0.093], [1.16, 0.155, 0.103, 0.099], [1.25, 0.173, 0.113, 0.107], [1.32, 0.18, 0.107, 0.108], [1.365, 0.174, 0.09, 0.1], [1.4, 0.15, 0.073, 0.091], [1.428, 0.108, 0.06, 0.084], [1.45, 0.078, 0.052, 0.079], [1.47, 0.062, 0.047, 0.075]];
+const CAMISA = [[0.812, 0.196, 0.139, 0.135], [0.86, 0.191, 0.135, 0.132], [0.96, 0.176, 0.122, 0.118], [1.06, 0.172, 0.119, 0.112], [1.16, 0.175, 0.122, 0.112], [1.25, 0.184, 0.127, 0.114], [1.32, 0.186, 0.118, 0.112], [1.365, 0.18, 0.1, 0.103], [1.4, 0.156, 0.081, 0.094], [1.434, 0.12, 0.067, 0.09], [1.46, 0.09, 0.056, 0.085], [1.481, 0.0705, 0.05, 0.079]];
+const NU = [[0.88, 0.16, 0.108, 0.115], [0.96, 0.15, 0.1, 0.103], [1.06, 0.143, 0.098, 0.093], [1.16, 0.149, 0.103, 0.099], [1.25, 0.161, 0.113, 0.107], [1.32, 0.168, 0.107, 0.108], [1.365, 0.168, 0.09, 0.1], [1.4, 0.15, 0.073, 0.091], [1.434, 0.112, 0.059, 0.087], [1.46, 0.08, 0.048, 0.08], [1.481, 0.058, 0.042, 0.072]];
+
+/** Distância (mais ou menos) até a superfície de uma parte do corpo; negativa por dentro. */
+type Campo = (p: THREE.Vector3) => number;
+/** Uma parte feita de fatias: para cada altura, meia largura, frente, fundo e onde fica o meio. */
+const fatias = (y0: number, y1: number, e: number, f: (y: number) => [rx: number, zf: number, zb: number, cx: number, cz: number]): Campo => (p) => {
+  const y = clamp(p.y, y0, y1);
+  const [rx, zf, zb, cx, cz] = f(y);
+  const rz = (zf + zb) / 2;
+  const q = (Math.abs((p.x - cx) / rx) ** e + Math.abs((p.z - cz - (zf - zb) / 2) / rz) ** e) ** (1 / e);
+  const d = (q - 1) * Math.min(rx, rz);
+  const dy = Math.abs(p.y - y);
+  return dy ? Math.hypot(Math.max(0, d), dy) + Math.min(0, d) : d;
+};
+const doTronco = (nu: boolean): Campo => {
+  const T = nu ? NU : CAMISA;
+  return fatias(T[0][0], T[T.length - 1][0], 2.45, (y) => [...(curva(T, y) as [number, number, number]), 0, 0]);
+};
+const rumoDe = (F: Campo, p: THREE.Vector3): THREE.Vector3 => {
+  const e = 0.0015;
+  const d = (x: number, y: number, z: number) => F(V(p.x + x, p.y + y, p.z + z)) - F(V(p.x - x, p.y - y, p.z - z));
+  const n = V(d(e, 0, 0), d(0, e, 0), d(0, 0, e));
+  return n.lengthSq() > 1e-12 ? n.normalize() : V(0, 1, 0);
+};
+/**
+ * Funde duas partes numa pele só: o ponto anda até a superfície das duas juntas, com a passagem macia
+ * de `k` metros; o pedaço que fica por dentro da outra se esconde. `h` é quanto vale (0 não funde).
+ */
+function funde(p: THREE.Vector3, meu: Campo, outro: Campo, k: number, h = 1): { n: THREE.Vector3; nk: number } {
+  if (h <= 0 || outro(p) > k * 1.6) return { n: V(0, 1, 0), nk: 0 };
+  const F: Campo = (q) => smin(meu(q), outro(q), k);
+  const q = p.clone();
+  let n = V(0, 1, 0);
+  for (let i = 0; i < 6; i++) {
+    n = rumoDe(F, q);
+    q.addScaledVector(n, -clamp(F(q), -0.03, 0.03) * 0.9);
+  }
+  const s = meu(q) - outro(q);
+  if (s > 0) q.addScaledVector(n, -Math.min(0.026, s * 0.9));
+  p.lerp(q, h);
+  return { n, nk: h * (1 - smoothstep(Math.abs(s), k * 0.6, k * 1.4)) };
+}
+/** Quanto a pele em volta do ombro é do braço: a mesma conta para o tronco e para o braço. */
+const doBraco = (p: THREE.Vector3, T: Campo, B: Campo): number => smoothstep(T(p) - B(p), -0.055, 0.045);
 
 /** A volta do pano para dentro, na barra, olha para baixo. */
 const barra = (i: number) => (i === 0 ? V(0, -1, 0) : null);
+
+/** Manga: altura, raio x, raio z, centro x (para fora), centro z, quanto é do braço. */
+const MANGA = [[1.172, 0.058, 0.069, 0.008, 0.002, 1], [1.2, 0.059, 0.069, 0.007, 0.001, 1], [1.28, 0.0575, 0.066, 0.002, 0, 1], [1.33, 0.056, 0.063, -0.006, -0.003, 0.95], [1.372, 0.051, 0.058, -0.018, -0.007, 0.75], [1.4, 0.042, 0.05, -0.036, -0.011, 0.45], [1.418, 0.028, 0.038, -0.058, -0.014, 0.15], [1.426, 0.004, 0.006, -0.072, -0.015, 0.1]];
+/** Braço, do punho ao ombro: altura, raio x, raio z, centro x (para fora), centro z. */
+const BRACO = [
+  [0.868, 0.0212, 0.0285, 0.006, 0.011], [0.9, 0.0225, 0.0285, 0.006, 0.01], [0.95, 0.0285, 0.0325, 0.007, 0.007], [1.01, 0.0365, 0.04, 0.0085, 0.004], [1.055, 0.0405, 0.0435, 0.008, 0.002], [1.1, 0.0375, 0.0405, 0.006, -0.001], [1.13, 0.038, 0.0425, 0.005, 0.001], [1.18, 0.041, 0.049, 0.008, 0.004], [1.235, 0.043, 0.0525, 0.008, 0.004],
+  [1.28, 0.0455, 0.0545, 0.006, 0.001], [1.325, 0.051, 0.058, -0.002, -0.003], [1.365, 0.0485, 0.056, -0.013, -0.006], [1.395, 0.0395, 0.049, -0.031, -0.01], [1.414, 0.026, 0.038, -0.056, -0.013],
+];
+const campoDoBraco = (T: number[][], s: number): Campo => fatias(T[0][0], T[T.length - 1][0], 2, (y) => {
+  const [rx, rz, cx, cz] = curva(T, y);
+  return [rx, rz, rz, s * (J.ombroX + cx), cz];
+});
 
 function tronco(m: Escultura, det: number, nu: boolean): void {
   const T = nu ? NU : CAMISA;
@@ -401,6 +239,8 @@ function tronco(m: Escultura, det: number, nu: boolean): void {
   const L = Math.round(30 * det);
   const [y0, y1] = [T[0][0], T[T.length - 1][0]];
   const F = FAIXA.tronco;
+  const meu = doTronco(nu);
+  const bracos = [-1, 1].map((s) => campoDoBraco(nu ? BRACO : MANGA, s));
   m.grade(L + (nu ? 0 : 1), N, (I, j) => {
     const i = nu ? I : Math.max(0, I - 1);
     const y = lerp(y0, y1, i / L);
@@ -412,7 +252,7 @@ function tronco(m: Escultura, det: number, nu: boolean): void {
     let d = 0;
     if (nu) {
       const X = Math.abs(p.x);
-      if (cs > 0) d += 0.009 * Math.exp(-(((X - 0.07) / 0.055) ** 2) - ((y - 1.268) / 0.045) ** 2) - 0.003 * G(X, 0.012) * smoothstep(y, 0.98, 1.05) - 0.003 * Math.exp(-(((X - 0.055) / 0.05) ** 2) - ((y - 1.205) / 0.012) ** 2) + 0.0022 * G(X - 0.034, 0.026) * Math.cos((y - 1.0) * 95) * smoothstep(y, 0.98, 1.0) * (1 - smoothstep(y, 1.14, 1.19));
+      if (cs > 0) d += 0.0032 * G(y - (1.417 + 0.1 * X), 0.008) * smoothstep(X, 0.012, 0.03) * (1 - smoothstep(X, 0.12, 0.16)) - 0.0026 * G(y - (1.434 + 0.1 * X), 0.01) * smoothstep(X, 0.03, 0.05) + 0.009 * Math.exp(-(((X - 0.07) / 0.055) ** 2) - ((y - 1.268) / 0.045) ** 2) - 0.003 * G(X, 0.012) * smoothstep(y, 0.98, 1.05) - 0.003 * Math.exp(-(((X - 0.055) / 0.05) ** 2) - ((y - 1.205) / 0.012) ** 2) + 0.0022 * G(X - 0.034, 0.026) * Math.cos((y - 1.0) * 95) * smoothstep(y, 0.98, 1.0) * (1 - smoothstep(y, 1.14, 1.19));
       else d += 0.006 * Math.exp(-(((X - 0.085) / 0.045) ** 2) - ((y - 1.28) / 0.07) ** 2) - 0.004 * G(X, 0.014) * smoothstep(1.36 - y, 0, 0.05);
     } else {
       // o pano cai do ombro, junta na cintura e abre em pregas na barra
@@ -422,26 +262,33 @@ function tronco(m: Escultura, det: number, nu: boolean): void {
       d += 0.0024 * G(y - 1.27, 0.08) * Math.sin(30 * (p.x * 0.8 + (y - 1.27)) * Math.sign(p.x || 1) + 1) * Math.abs(sn);
       if (I === 0) d -= 0.012;
     }
-    p.addScaledVector(fora, d);
+    // o ombro sai do tronco sem emenda
+    const outro = bracos[p.x < 0 ? 0 : 1];
+    const h = smoothstep(y, 1.25, 1.34);
+    const { n, nk } = funde(p, meu, outro, 0.06, h);
+    if (nk) fora.lerp(n, nk).normalize();
+    const pb = h * doBraco(p, meu, outro);
+    p.addScaledVector(fora, d * (1 - 0.6 * nk));
     if (!nu && I === 0) p.y += 0.018;
     if (!nu && i === 0) p.y += 0.004 * Math.sin(2 * a + 1);
     // (a parte mais comprida da camisa cabe na mesma imagem)
     const Y = y < 1 && !nu ? lerp(0.875, 1, (y - y0) / (1 - y0)) : y;
-    const q: Ponto = { p, u: j / N, v: (Y - F[0]) / (F[1] - F[0]), k: (nu ? 1 : I === 0 ? 0.35 : 1) * (y > 1.45 ? 0.85 : 1), o: O.quadril, o2: O.tronco, p2: smoothstep(y, 0.92, 1.02) };
+    const q: Ponto = { p, u: j / N, v: (Y - F[0]) / (F[1] - F[0]), k: (nu ? 1 : I === 0 ? 0.35 : 1) * (y > 1.45 ? 0.85 : 1), o: O.quadril, o2: O.tronco, p2: smoothstep(y, 0.92, 1.02), n, nk };
+    if (pb > 0.01) q.pesos = [[O.tronco, 1 - pb, 0, 0], [p.x < 0 ? O.bracoL : O.bracoR, pb, 0, 0]];
     if (y < 0.93 && !nu) {
       const c = 0.88 * smoothstep(0.93 - y, 0, 0.1);
       const e = smoothstep(p.x, -0.07, 0.07);
       q.pesos = [[O.quadril, 1 - c, 0, 0], [O.coxaL, c * (1 - e), 0, 0], [O.coxaR, c * e, 0, 0]];
     }
     return q;
-  }, 'tronco', (p) => V(0, p.y, 0), { fecha: true, dobra: !nu, rumo: nu ? undefined : barra });
+  }, 'tronco', (p) => V(0, p.y, 0), { fecha: true, dobra: !nu, forro: nu ? 0 : Math.round(L * 0.22), rumo: nu ? undefined : barra });
 }
 
 function manga(m: Escultura, det: number, s: number): void {
   const br = s < 0 ? O.bracoL : O.bracoR;
   const ox = s * J.ombroX;
-  // altura, raio x, raio z, centro x (para fora), centro z, quanto é do braço
-  const M = [[1.172, 0.058, 0.069, 0.008, 0.002, 1], [1.2, 0.059, 0.069, 0.007, 0.001, 1], [1.28, 0.0575, 0.066, 0.003, 0, 1], [1.34, 0.0555, 0.0635, -0.003, -0.002, 0.95], [1.382, 0.05, 0.059, -0.015, -0.006, 0.75], [1.408, 0.037, 0.05, -0.038, -0.01, 0.45], [1.42, 0.022, 0.038, -0.063, -0.012, 0.15], [1.426, 0.001, 0.002, -0.072, -0.013, 0.1]];
+  const M = MANGA;
+  const [T, B] = [doTronco(false), campoDoBraco(MANGA, s)];
   const N = Math.round(22 * det);
   const L = Math.round(16 * det);
   m.grade(L + 1, N, (I, j) => {
@@ -451,18 +298,19 @@ function manga(m: Escultura, det: number, s: number): void {
     const a = (j / N) * Math.PI * 2 - Math.PI;
     const solto = 1 - smoothstep(y, 1.17, 1.36);
     const d = 0.0042 * solto * Math.sin(4 * a + 1.1 * s) + 0.0026 * Math.sin(y * 105 + 2 * Math.sin(a * 2 + s)) * G(y - 1.29, 0.07) - (I === 0 ? 0.009 : 0);
-    return { p: V(ox + s * cx + (rx + d) * Math.sin(a), y + (I === 0 ? 0.02 : 0) + 0.006 * solto * Math.cos(a + 0.4), cz + (rz + d) * Math.cos(a)), u: j / N, v: 1 - i / L, k: I === 0 ? 0.35 : 1, o: O.tronco, o2: br, p2: pb };
-  }, 'manga', (p) => V(ox + s * curva(M, p.y)[2], Math.min(p.y, 1.395), 0), { fecha: true, dobra: true, rumo: barra });
+    const p = V(ox + s * cx + (rx + d) * Math.sin(a), y + (I === 0 ? 0.02 : 0) + 0.006 * solto * Math.cos(a + 0.4), cz + (rz + d) * Math.cos(a));
+    const h = smoothstep(y, 1.24, 1.33);
+    const f = funde(p, B, T, 0.06, h);
+    return { p, u: j / N, v: 1 - i / L, k: I === 0 ? 0.35 : 1, o: O.tronco, o2: br, p2: lerp(pb, doBraco(p, T, B), h), ...f };
+  }, 'manga', (p) => V(ox + s * curva(M, p.y)[2], Math.min(p.y, 1.395), 0), { fecha: true, dobra: true, forro: Math.round(L * 0.45), rumo: barra });
 }
 
 function braco(m: Escultura, det: number, s: number, comManga: boolean): void {
   const br = s < 0 ? O.bracoL : O.bracoR;
   const an = s < 0 ? O.antebracoL : O.antebracoR;
   const ox = s * J.ombroX;
-  const B = [
-    [0.868, 0.0212, 0.0285, 0.006, 0.011], [0.9, 0.0225, 0.0285, 0.006, 0.01], [0.95, 0.029, 0.0335, 0.007, 0.007], [1.01, 0.0365, 0.0405, 0.0085, 0.004], [1.06, 0.04, 0.0435, 0.008, 0.002], [1.1, 0.0375, 0.041, 0.006, -0.001], [1.13, 0.0385, 0.043, 0.005, 0.001], [1.18, 0.043, 0.0495, 0.005, 0.004],
-    ...(comManga ? [[1.24, 0.0445, 0.051, 0.005, 0.004]] : [[1.24, 0.046, 0.053, 0.005, 0.004], [1.29, 0.0495, 0.0565, 0.004, 0], [1.335, 0.0535, 0.06, -0.001, -0.003], [1.378, 0.0475, 0.056, -0.013, -0.006], [1.404, 0.035, 0.048, -0.035, -0.009], [1.418, 0.02, 0.038, -0.064, -0.011]]),
-  ];
+  const B = comManga ? BRACO.slice(0, 9) : BRACO;
+  const [T, C] = [doTronco(true), campoDoBraco(BRACO, s)];
   const [y0, y1] = [B[0][0], B[B.length - 1][0]];
   const N = Math.round(18 * det);
   const L = Math.round((comManga ? 16 : 24) * det);
@@ -471,81 +319,188 @@ function braco(m: Escultura, det: number, s: number, comManga: boolean): void {
     const [rx, rz, cx, cz] = curva(B, y);
     const a = (j / N) * Math.PI * 2 - Math.PI;
     // tendão do punho, osso do cotovelo atrás
-    const d = 0.003 * G(y - 1.105, 0.018) * Math.max(0, -Math.cos(a)) + 0.0016 * G(y - 0.885, 0.012) * Math.max(0, -Math.cos(a - s * 0.7));
-    return { p: V(ox + s * cx + (rx + d) * Math.sin(a), y, cz + (rz + d) * Math.cos(a)), u: j / N, v: i / L, k: comManga ? 1 - 0.45 * smoothstep(y, 1.17, 1.23) : 1, o: br, o2: an, p2: (1 - smoothstep(y, 1.055, 1.15)) * smoothstep(y, -1, 0), ...(y > 1.38 ? { pesos: [[br, 1 - smoothstep(y, 1.38, 1.43) * 0.7, 0, 0], [O.tronco, smoothstep(y, 1.38, 1.43) * 0.7, 0, 0]] as [number, number, number, number][] } : {}) };
+    const [frente, atras, lado] = [Math.max(0, Math.cos(a)), Math.max(0, -Math.cos(a)), Math.sin(a) * s];
+    const d = 0.0045 * G(y - 1.2, 0.042) * frente ** 2 + 0.0038 * G(y - 1.235, 0.05) * atras ** 2 - 0.0022 * G(y - 1.29, 0.02) * Math.max(0, lado) + 0.0025 * G(y - 1.045, 0.035) * Math.max(0, lado) + 0.003 * G(y - 1.105, 0.018) * atras + 0.0016 * G(y - 0.885, 0.012) * Math.max(0, -Math.cos(a - s * 0.7));
+    const p = V(ox + s * cx + (rx + d) * Math.sin(a), y, cz + (rz + d) * Math.cos(a));
+    const q: Ponto = { p, u: j / N, v: i / L, k: comManga ? 1 - 0.45 * smoothstep(y, 1.17, 1.23) : 1, o: br, o2: an, p2: 1 - smoothstep(y, 1.045, 1.16) };
+    const h = comManga ? 0 : smoothstep(y, 1.24, 1.33);
+    if (h) {
+      Object.assign(q, funde(p, C, T, 0.06, h));
+      const pb = lerp(1, doBraco(p, T, C), h);
+      q.pesos = [[br, pb, 0, 0], [O.tronco, 1 - pb, 0, 0]];
+    }
+    return q;
   }, 'pele', (p) => V(ox + s * curva(B, p.y)[2], p.y, 0), { fecha: true });
-  mao(m, det, s, an);
 }
 
-/** Mão: palma e cinco dedos, com a posição solta e a fechada. */
-function mao(m: Escultura, det: number, s: number, an: number): void {
+/** Mão: palma com as almofadas do polegar e do mindinho, tendões, e cinco dedos com três juntas cada. */
+function mao(m: Malha, det: number, s: number): void {
   const x0 = s * (J.ombroX + 0.006);
-  const Z = 0.012;
-  const N = Math.round(16 * det);
+  const L = s < 0 ? 0 : 1;
+  const mo = X.maoL + L;
+  const an = X.torceL + L;
+  const fina = det > 0.8;
+  const D = dedos(s);
   // [altura, grossura, largura, centro z]
-  const P = [[0.782, 0.0055, 0.034, 0.001], [0.786, 0.0098, 0.0385, 0.001], [0.796, 0.0122, 0.041, 0.001], [0.815, 0.0138, 0.0412, 0.001], [0.84, 0.0158, 0.0365, 0.002], [0.858, 0.0185, 0.031, 0], [0.873, 0.0212, 0.0285, -0.001]];
-  const L = Math.max(6, Math.round(12 * det));
-  m.grade(L + 1, N, (I, j) => {
-    const i = Math.max(0, I - 1);
-    const y = lerp(0.782, 0.873, i / L);
+  const P = [[0.7875, 0.0075, 0.0365, 0.0005], [0.793, 0.0112, 0.0392, 0.0005], [0.803, 0.0128, 0.0402, 0.001], [0.818, 0.0138, 0.0395, 0.0015], [0.835, 0.0152, 0.037, 0.002], [0.85, 0.0168, 0.0325, 0.001], [0.862, 0.0185, 0.0295, 0], [0.876, 0.0205, 0.0283, -0.001]];
+  const [y0, y1] = [0.7875, 0.876];
+  const [l, N] = fina ? [14, 28] : [7, 16];
+  grade(l + 2, N, (I, j) => {
+    const i = Math.max(0, I - 2);
+    const y = lerp(y0, y1, i / l);
     const [rx, rz, cz] = curva(P, y);
     const a = (j / N) * Math.PI * 2 - Math.PI;
-    const q = I === 0 ? 0 : 1;
-    const noz = 0.0022 * G(y - 0.792, 0.008) * Math.max(0, Math.sin(a) * s) * (0.5 + 0.5 * Math.cos((Math.cos(a) * rz) / 0.0095 * Math.PI));
-    return { p: V(x0 + (rx + noz) * sup(Math.sin(a), 2.6) * q, y - (I ? 0 : 0.002), Z + cz + rz * sup(Math.cos(a), 2.6) * q), u: j / N, v: 1 - i / L, o: an };
-  }, 'pele', (p) => V(x0, clamp(p.y, 0.79, 0.86), Z), { fecha: true });
-  // dedos: de onde sai (z), comprimento, grossura, quanto abre
-  const D = [[0.0296, 0.076, 0.0101, 0.05], [0.0098, 0.085, 0.0104, 0.012], [-0.0098, 0.079, 0.0099, -0.025], [-0.0285, 0.062, 0.0088, -0.075]];
-  D.forEach(([z, comp, r, abre], n) => dedo(m, det, V(x0, 0.793, Z + z), V(0, -1, abre), V(-s, 0, 0), comp, r, an, [0.2 + n * 0.05, 0.3 + n * 0.05, 0.22], [1.35, 1.75, 1.05]));
-  dedo(m, det, V(x0 - s * 0.004, 0.846, Z + 0.024), V(-s * 0.22, -0.72, 0.66), V(-s * 0.75, -0.2, -0.5), 0.066, 0.0112, an, [0.05, 0.16, 0.2], [0.55, 0.75, 0.7]);
-}
-function dedo(m: Escultura, det: number, base: THREE.Vector3, dir: THREE.Vector3, para: THREE.Vector3, comp: number, r: number, osso: number, solta: P3, fechada: P3): void {
-  const N = Math.max(5, Math.round(8 * det));
-  const D = dir.clone().normalize();
-  const eixo = D.clone().cross(para).normalize();
-  const F = eixo.clone().cross(D).normalize();
-  const parte = [0.44, 0.31, 0.25];
-  // fileiras: [quanto do comprimento, raio]
-  const R = [[-0.12, 1.02], [0.1, 1], [0.3, 0.95], [0.42, 1.03], [0.5, 1], [0.64, 0.9], [0.74, 0.95], [0.85, 0.88], [0.94, 0.68], [0.99, 0.3], [1, 0]].filter((_, i) => det > 0.8 || i % 2 === 0 || i > 8);
-  const pose = (g: P3) => (t: number, a: number, q: number): THREE.Vector3 => {
-    const p = base.clone();
-    let ang = 0;
-    let falta = t;
-    for (let k = 0; k < 3; k++) {
-      // (dobra macia em volta da junta)
-      const d = Math.min(falta, parte[k]);
-      ang += g[k] * (k === 2 || falta > 0 ? smoothstep(falta, -0.07, 0.07) : 0);
-      if (k === 0 && t < 0) {
-        p.addScaledVector(D, t * comp);
-        break;
+    const q = [0, 0.72][I] ?? 1;
+    const [sn, cs] = [Math.sin(a) * s, Math.cos(a)];
+    const z = cz + rz * sup(cs, 2.5) * q;
+    // costas: nós e tendões até o punho; palma: as duas almofadas e a cova do meio
+    let d = 0;
+    if (sn > 0) {
+      for (const f of D.slice(0, 4)) {
+        const zf = lerp(f.base[2] - MAO_Z, (f.base[2] - MAO_Z) * 0.45, smoothstep(y, 0.8, 0.866));
+        d += sn * (0.0024 * G(z - zf, 0.0058) * G(y - f.base[1] - 0.001, 0.0085) + 0.0009 * G(z - zf, 0.0032) * smoothstep(y, 0.798, 0.812) * (1 - smoothstep(y, 0.848, 0.868)));
       }
-      p.addScaledVector(D, Math.cos(ang) * d * comp).addScaledVector(F, Math.sin(ang) * d * comp);
-      falta -= parte[k];
-      if (falta <= 0) break;
     }
-    const n = F.clone().multiplyScalar(Math.cos(ang)).addScaledVector(D, -Math.sin(ang));
-    return p.addScaledVector(eixo, Math.sin(a) * q * r).addScaledVector(n, Math.cos(a) * q * r * 0.94);
-  };
-  const [A, B] = [pose(solta), pose(fechada)];
-  m.grade(R.length - 1, N, (i, j) => {
-    const a = (j / N) * Math.PI * 2;
-    const [t, q] = R[i];
-    // unha: do lado de fora da ponta, um pouco mais clara
-    const unha = t > 0.76 && t < 0.98 && Math.cos(a) < -0.6;
-    return { p: A(t, a, q), vai: B(t, a, q), u: 0.5 + 0.4 * Math.sin(a), v: t, k: unha ? 1.16 : i < 1 ? 0.8 : 1, o: osso };
-  }, 'pele', (p) => {
-    let [m2, c] = [9, base];
-    for (const [t] of R) if (t < 0.9) {
-      const q = A(t, 0, 0);
-      if (q.distanceTo(p) < m2) [m2, c] = [q.distanceTo(p), q];
+    const palma = Math.max(0, -sn);
+    d += palma * (0.0062 * G(z - 0.021, 0.0135) * G(y - 0.834, 0.019) + 0.0036 * G(z + 0.0215, 0.012) * G(y - 0.838, 0.021) + 0.0022 * G(y - 0.799, 0.007) - 0.0028 * G(z + 0.001, 0.011) * G(y - 0.824, 0.013));
+    const w = smoothstep(y, 0.858, 0.878);
+    const pesos: Pesos = [[mo, 1 - w * 0.5], [an, w * 0.5]];
+    // a dobra entre os dedos e a palma acompanha um pouco a primeira junta
+    if (y < 0.803 && sn > -0.6) {
+      const e = 0.35 * (1 - smoothstep(y, 0.79, 0.803)) * Math.max(0, sn);
+      const f = D.slice(0, 4).map((x, n) => [n, Math.abs(x.base[2] - MAO_Z - z)]).sort((x, k) => x[1] - k[1])[0][0];
+      pesos[0][1] -= e;
+      pesos.push([ossoDoDedo(L as 0 | 1, f, 0), e]);
     }
-    return c;
-  }, { fecha: true, manda: 2, solto: true });
+    return { p: V(x0 + s * sup(sn, 2.5) * (rx + d) * q, y + (I < 2 ? -0.0025 + 0.0007 * I : 0), MAO_Z + z), u: j / N, v: 1 - i / l, w: pesos, k: 1 - 0.1 * palma * G(y - 0.822, 0.012) };
+  }, 'pele', (p) => V(x0, clamp(p.y, 0.797, 0.86), MAO_Z), { fecha: true }).entra(m);
+
+  D.forEach((d, n) => {
+    const { D: dir, eixo, F } = eixos(d);
+    const pol = n === 4;
+    const n1 = fina ? 14 : 8;
+    // [quanto do comprimento, raio]: os nós são mais grossos, a ponta é redonda
+    const R = (fina
+      ? [[-0.2, 0.98], [-0.08, 1.04], [0.05, 1.05], [0.17, 0.99], [0.3, 0.95], [0.39, 1], [0.45, 1.04], [0.51, 1], [0.6, 0.91], [0.68, 0.93], [0.75, 0.97], [0.81, 0.92], [0.87, 0.9], [0.92, 0.82], [0.96, 0.65], [0.985, 0.42], [1, 0]]
+      : [[-0.16, 1], [0.08, 1.03], [0.28, 0.95], [0.45, 1.03], [0.6, 0.91], [0.75, 0.96], [0.88, 0.89], [0.96, 0.62], [1, 0]]).map(([t, q]) => [t, t < 0.1 && pol ? q * 1.18 : q]);
+    // (o polegar nasce de dentro da palma)
+    if (pol) R.unshift([-0.62, 0.2], [-0.44, 0.7]);
+    const J3 = [0, 1, 2].map((k) => junta(d, k));
+    const cortes = [0, FALANGE[0], FALANGE[0] + FALANGE[1]];
+    /** O meio do dedo em `t` e o giro dele, com a dobra macia em volta de cada junta. */
+    const meio = (t: number): [THREE.Vector3, number] => {
+      const k = t < cortes[1] ? 0 : t < cortes[2] ? 1 : 2;
+      const [p, a0] = J3[k];
+      const a = a0 + d.solta[k];
+      const c = p.clone().addScaledVector(dir, Math.cos(k || t > 0 ? a : 0) * (t - cortes[k]) * d.comp).addScaledVector(F, Math.sin(k || t > 0 ? a : 0) * (t - cortes[k]) * d.comp);
+      let g = 0;
+      for (let e = 0; e < 3; e++) g += d.solta[e] * smoothstep(t, cortes[e] - 0.09, cortes[e] + 0.09);
+      return [c, g];
+    };
+    const ponto = (t: number, a: number, q: number): THREE.Vector3 => {
+      const [c, g] = meio(t);
+      const nn = F.clone().multiplyScalar(Math.cos(g)).addScaledVector(dir, -Math.sin(g));
+      const cs = Math.cos(a);
+      // polpa cheia do lado de dentro da ponta, nós do lado de fora
+      const polpa = cs > 0 ? 1 + 0.12 * G(t - 0.86, 0.09) + 0.06 * G(t - 0.6, 0.07) + 0.06 * G(t - 0.24, 0.1) - 0.09 * (G(t - 0.45, 0.025) + G(t - 0.75, 0.025)) : 0.95 + 0.05 * (G(t - 0.45, 0.05) + G(t - 0.75, 0.04)) - 0.1 * G(t - 0.92, 0.07);
+      return c.addScaledVector(eixo, Math.sin(a) * q * d.r).addScaledVector(nn, cs * q * d.r * 0.96 * polpa);
+    };
+    const pesos = (t: number): Pesos => {
+      const b = cortes.map((c, k) => smoothstep(t, c - (k ? 0.07 : 0.2), c + (k ? 0.07 : 0.12)));
+      return [[mo, 1 - b[0]], [ossoDoDedo(L as 0 | 1, n, 0), b[0] - b[1]], [ossoDoDedo(L as 0 | 1, n, 1), b[1] - b[2]], [ossoDoDedo(L as 0 | 1, n, 2), b[2]]];
+    };
+    grade(R.length - 1, n1, (i, j) => {
+      const a = (j / n1) * Math.PI * 2;
+      const [t, q] = R[i];
+      // dobrinhas nas juntas, mais escuras
+      const vinco = 0.16 * Math.max(0, Math.cos(a)) * (G(t - 0.45, 0.03) + G(t - 0.75, 0.03) + G(t - 0.02, 0.04));
+      return { p: ponto(t, a, q), u: 0.5 + 0.4 * Math.sin(a), v: 0.1 + 0.8 * t, k: (i < 1 ? 0.8 : 1) - vinco, w: pesos(t) };
+    }, 'pele', (p) => {
+      let [m2, c] = [9, meio(0)[0]];
+      for (const [t] of R) if (t < 0.9) {
+        const q = meio(t)[0];
+        if (q.distanceTo(p) < m2) [m2, c] = [q.distanceTo(p), q];
+      }
+      return c;
+    }, { fecha: true, solto: true }).entra(m);
+    // unha: uma chapinha curva por cima da ponta, com a beirada clara
+    const [nl, nc] = fina ? [5, 6] : [2, 4];
+    const larg = 0.92;
+    grade(nl, nc, (i, j) => {
+      const t = lerp(0.815, 1.0, i / nl);
+      const q = (j / nc) * 2 - 1;
+      const redondo = i === 0 || i === nl ? 0.8 : 1;
+      const p = ponto(Math.min(t, 0.955), Math.PI + q * larg * redondo, (t > 0.9 ? lerp(0.9, 0.8, (t - 0.9) / 0.1) : 0.92) + (Math.abs(q) === 1 || i === 0 ? -0.03 : 0.055));
+      if (t > 0.955) p.addScaledVector(meio(0.955)[0].sub(meio(0.9)[0]).normalize(), (t - 0.955) * d.comp);
+      return { p, u: 0.62, v: 0.5, k: i === nl ? 1.32 : 1.14, w: pesos(t) };
+    }, 'pele', () => meio(0.86)[0]).entra(m);
+  });
 }
 
-function bermuda(m: Escultura, det: number, calca: boolean): void {
+/**
+ * Os ossos de ajuda entram onde dois ossos dividiam a pele: na dobra manda o do meio (metade do giro),
+ * e o cotovelo, o ombro, o joelho e a virilha não murcham. Também leva o antebraço para a torção, a
+ * pele do ombro para a clavícula e a frente do pé para a ponta.
+ */
+function ajuda(m: Malha, de: number): void {
+  const pares: [number, number, number][] = [
+    [O.bracoL, O.antebracoL, X.cotoveloL], [O.bracoR, O.antebracoR, X.cotoveloR], [O.tronco, O.bracoL, X.ombroL], [O.tronco, O.bracoR, X.ombroR],
+    [O.coxaL, O.canelaL, X.joelhoL], [O.coxaR, O.canelaR, X.joelhoR], [O.quadril, O.coxaL, X.virilhaL], [O.quadril, O.coxaR, X.virilhaR],
+  ];
+  for (let v = de; v < m.pos.length / 3; v++) {
+    const [x, y, z] = [m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2]];
+    const w = new Map<number, number>();
+    for (let k = 0; k < 4; k++) if (m.sw[v * 4 + k] > 0) w.set(m.si[v * 4 + k], (w.get(m.si[v * 4 + k]) ?? 0) + m.sw[v * 4 + k]);
+    const soma = (b: number, q: number) => q > 0 && w.set(b, (w.get(b) ?? 0) + q);
+    if (w.size === 2) for (const [a, b, h] of pares) {
+      const [wa, wb] = [w.get(a) ?? 0, w.get(b) ?? 0];
+      if (wa < 0.01 || wb < 0.01) continue;
+      const t = wb / (wa + wb);
+      const s = wa + wb;
+      w.delete(a), w.delete(b);
+      soma(a, s * Math.max(0, 1 - 2 * t));
+      soma(b, s * Math.max(0, 2 * t - 1));
+      soma(h, s * (1 - Math.abs(1 - 2 * t)));
+      break;
+    }
+    const lado = x < 0 ? 0 : 1;
+    const an = lado ? O.antebracoR : O.antebracoL;
+    const wa = w.get(an) ?? 0;
+    if (wa && y < 1.05) {
+      const t = clamp((1.05 - y) / (1.05 - 0.875), 0, 1);
+      w.delete(an);
+      soma(an, wa * Math.max(0, 1 - 2 * t));
+      soma(X.torceL + lado, wa * (1 - Math.abs(1 - 2 * t)));
+      soma(X.maoL + lado, wa * Math.max(0, 2 * t - 1));
+    }
+    const wt = w.get(O.tronco) ?? 0;
+    const c = 0.75 * smoothstep(Math.abs(x), 0.055, 0.15) * smoothstep(y, 1.27, 1.39);
+    if (wt && c) w.set(O.tronco, wt * (1 - c)), soma(X.claviculaL + lado, wt * c);
+    const pe = lado ? O.peR : O.peL;
+    const wp = w.get(pe) ?? 0;
+    if (wp && z > 0.095) {
+      const t = smoothstep(z, 0.1, 0.13);
+      w.set(pe, wp * (1 - t)), soma(X.pontaL + lado, wp * t);
+    }
+    const l = [...w].filter((q) => q[1] > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    const t = l.reduce((s, q) => s + q[1], 0);
+    for (let k = 0; k < 4; k++) (m.si[v * 4 + k] = l[k]?.[0] ?? 0), (m.sw[v * 4 + k] = (l[k]?.[1] ?? 0) / t);
+  }
+}
+
+/** Perna da calça e da bermuda: altura, raio x, raio z, centro x (para fora), centro z. */
+const CALCA = [[0.052, 0.071, 0.088, 0.004, 0.004], [0.075, 0.075, 0.09, 0.004, 0.002], [0.13, 0.073, 0.082, 0.003, -0.004], [0.25, 0.07, 0.078, 0.002, -0.006], [0.36, 0.0705, 0.079, 0.002, -0.004], [0.46, 0.0725, 0.082, 0.002, 0.003], [0.56, 0.079, 0.091, 0.002, 0.003], [0.68, 0.087, 0.104, 0.001, 0], [0.78, 0.0885, 0.112, 0, 0], [0.85, 0.082, 0.112, -0.002, 0], [0.905, 0.066, 0.094, -0.008, 0]];
+const SHORT = [[0.492, 0.0975, 0.108, 0.008, 0.002], [0.53, 0.0965, 0.1065, 0.007, 0.002], [0.62, 0.094, 0.106, 0.004, 0.001], [0.7, 0.0925, 0.109, 0.002, 0], [0.78, 0.0905, 0.114, 0, 0], [0.85, 0.083, 0.113, -0.002, 0], [0.905, 0.066, 0.094, -0.008, 0]];
+function bermuda(m: Escultura, det: number, calca: boolean, nu: boolean): void {
+  /** Debaixo da camisa o cós aperta, para não furar o pano de cima. */
+  const aperta = (p: THREE.Vector3) => {
+    if (nu) return;
+    const c = 0.022 * smoothstep(p.y, 0.785, 0.835);
+    const r = Math.hypot(p.x, p.z) || 1;
+    p.x -= (p.x / r) * c, (p.z -= (p.z / r) * c);
+  };
   const N = Math.round(30 * det);
-  const Q = [[0.76, 0.05, 0.045], [0.785, 0.128, 0.088], [0.825, 0.167, 0.112], [0.87, 0.172, 0.119], [0.915, 0.162, 0.113], [0.98, 0.148, 0.1]];
+  const Q = [[0.76, 0.05, 0.045], [0.785, 0.128, 0.088], [0.825, 0.167, 0.112], [0.87, 0.172, 0.119], [0.915, 0.1665, 0.1175], [0.955, 0.159, 0.1105], [0.985, 0.1555, 0.108]];
   const F = FAIXA.baixo;
   const v = (y: number) => (y - F[0]) / (F[1] - F[0]);
   /** A listra é só do lado de fora: por dentro da perna o desenho pula o pedaço dela. */
@@ -553,19 +508,30 @@ function bermuda(m: Escultura, det: number, calca: boolean): void {
     if (a * s >= 0) return u;
     return 0.5 - (s * 0.2 * Math.abs(a)) / Math.PI;
   };
+  const bacia = fatias(0.76, 0.985, 2.4, (y) => {
+    const [rx, rz] = curva(Q, y);
+    return [rx, rz, rz, 0, 0];
+  });
+  const P = calca ? CALCA : SHORT;
+  const pernas = [-1, 1].map((s) => fatias(P[0][0], 0.905, 2, (y) => {
+    const [rx, rz, dx, cz] = curva(P, y);
+    return [rx, rz, rz, s * (J.pernaX + dx), cz];
+  }));
   const L = Math.round(10 * det);
   m.grade(L, N, (i, j) => {
-    const y = lerp(0.76, 0.98, i / L);
+    const y = lerp(0.76, 0.985, i / L);
     const [rx, rz] = curva(Q, y);
     const a = (j / N) * Math.PI * 2 - Math.PI;
-    return { p: V(rx * sup(Math.sin(a), 2.4), y, rz * sup(Math.cos(a), 2.4)), u: j / N, v: v(y), k: y < 0.8 ? 0.75 : 1, o: O.quadril };
+    const p = V(rx * sup(Math.sin(a), 2.4), y, rz * sup(Math.cos(a), 2.4));
+    const h = 1 - smoothstep(y, 0.9, 0.95);
+    const outro = pernas[p.x < 0 ? 0 : 1];
+    const f = funde(p, bacia, outro, 0.05, h);
+    const pc = h * 0.5 * doBraco(p, bacia, outro);
+    aperta(p);
+    return { p, ...f, pesos: [[O.quadril, 1 - pc, 0, 0], [p.x < 0 ? O.coxaL : O.coxaR, pc, 0, 0]], u: j / N, v: v(y), k: y < 0.8 ? 0.75 : 1, o: O.quadril };
   }, 'baixo', (p) => V(0, Math.max(p.y, 0.8), 0), { fecha: true });
   for (const s of [-1, 1]) {
     const [cx, ca] = s < 0 ? [O.coxaL, O.canelaL] : [O.coxaR, O.canelaR];
-    // altura, raio x, raio z, centro x (para fora), centro z
-    const P = calca
-      ? [[0.052, 0.071, 0.088, 0.004, 0.004], [0.075, 0.075, 0.09, 0.004, 0.002], [0.13, 0.073, 0.082, 0.003, -0.004], [0.25, 0.07, 0.078, 0.002, -0.006], [0.36, 0.0705, 0.079, 0.002, -0.004], [0.46, 0.0725, 0.082, 0.002, 0.003], [0.56, 0.079, 0.091, 0.002, 0.003], [0.68, 0.087, 0.104, 0.001, 0], [0.78, 0.0885, 0.112, 0, 0], [0.85, 0.082, 0.112, -0.002, 0], [0.905, 0.066, 0.094, -0.008, 0]]
-      : [[0.492, 0.0975, 0.108, 0.008, 0.002], [0.53, 0.0965, 0.1065, 0.007, 0.002], [0.62, 0.094, 0.106, 0.004, 0.001], [0.7, 0.0925, 0.109, 0.002, 0], [0.78, 0.0905, 0.114, 0, 0], [0.85, 0.083, 0.113, -0.002, 0], [0.905, 0.066, 0.094, -0.008, 0]];
     const [y0, y1] = [P[0][0], 0.905];
     const n = Math.round(24 * det);
     const l = Math.round((calca ? 34 : 20) * det);
@@ -578,21 +544,44 @@ function bermuda(m: Escultura, det: number, calca: boolean): void {
       if (calca) d += 0.0045 * Math.sin(y * 118 + 2.4 * Math.sin(a + s) + s) * (G(y - 0.1, 0.075) + 0.75 * G(y - 0.47, 0.07) * (0.6 - 0.4 * Math.cos(a))) + 0.0018 * Math.sin(3 * a + y * 14);
       else d += 0.0052 * (1 - smoothstep(y, 0.5, 0.72)) * Math.sin(4 * a + 0.8 * s + 1.5 * Math.sin(a * 2)) + 0.0032 * Math.sin(y * 70 + 2 * Math.sin(a * 2 + s)) * G(y - 0.74, 0.08);
       const x = s * (J.pernaX + dx) + (rx + d) * Math.sin(a);
+      const p = V(x, y + (I === 0 ? 0.02 : 0), cz + (rz + d) * Math.cos(a));
+      const h = smoothstep(y, 0.755, 0.8);
+      const f = funde(p, pernas[s < 0 ? 0 : 1], bacia, 0.05, h);
+      // (uma perna não passa para o lado da outra)
+      if (p.x * s < 0.0015) p.x = s * 0.0015;
+      aperta(p);
       // (o desenho da calça repete: a imagem só vai até o joelho)
       return {
-        p: V(x, y + (I === 0 ? 0.02 : 0), cz + (rz + d) * Math.cos(a)), u: perna(a, s, j / n), uf: s > 0 ? 1 : 0.7, v: calca ? v(clamp(y, 0, 1) * 0.42 + 0.44) : v(y), k: I === 0 ? 0.32 : 1,
+        p, ...f, u: perna(a, s, j / n), uf: s > 0 ? 1 : 0.7, v: calca ? v(clamp(y, 0, 1) * 0.42 + 0.44) : v(y), k: I === 0 ? 0.32 : 1,
         o: cx, o2: y > 0.7 ? O.quadril : ca, p2: y > 0.7 ? 0.45 * smoothstep(y, 0.8, 0.905) : calca ? 1 - smoothstep(y, 0.42, 0.53) : 0.12 * (1 - smoothstep(y, 0.49, 0.56)),
       };
-    }, 'baixo', (p) => V(s * J.pernaX, p.y, 0), { fecha: true, dobra: true, rumo: barra });
+    }, 'baixo', (p) => V(s * J.pernaX, p.y, 0), { fecha: true, dobra: true, forro: Math.round(l * (calca ? 0.2 : 0.5)), rumo: barra });
   }
 }
 
+/** Pé: comprimento (z), meia largura, altura de cima, desvio para fora. */
+const PE = [[-0.068, 0.012, 0.042, 0], [-0.06, 0.024, 0.06, 0], [-0.04, 0.0305, 0.078, 0], [-0.01, 0.032, 0.083, 0], [0.03, 0.0335, 0.074, 0.001], [0.07, 0.038, 0.054, 0.003], [0.11, 0.0435, 0.039, 0.005], [0.135, 0.0435, 0.0315, 0.006], [0.15, 0.037, 0.0265, 0.006]];
+/** Perna: altura, raio x, raio z, centro z. */
+const CANELA = [[0.05, 0.029, 0.037, -0.008], [0.075, 0.0285, 0.036, -0.01], [0.11, 0.0275, 0.0335, -0.011], [0.17, 0.0315, 0.0365, -0.011], [0.24, 0.0405, 0.0455, -0.013], [0.31, 0.0505, 0.0565, -0.016], [0.36, 0.0515, 0.0575, -0.013], [0.41, 0.047, 0.0515, -0.004], [0.455, 0.0485, 0.0535, 0.005], [0.49, 0.051, 0.0565, 0.009], [0.54, 0.0555, 0.0615, 0.007], [0.63, 0.064, 0.07, 0.004]];
+const campoDoPe = (px: number, s: number): Campo => (p) => {
+  const z = clamp(p.z, -0.066, 0.15);
+  const [rx, alto, dx] = curva(PE, z);
+  const h = (alto - 0.018) / 2;
+  const q = (Math.abs((p.x - px - s * dx) / rx) ** 2.3 + Math.abs((p.y - 0.018 - h) / h) ** 2.3) ** (1 / 2.3);
+  const d = (q - 1) * Math.min(rx, h);
+  return z === p.z ? d : Math.hypot(Math.max(0, d), p.z - z) + Math.min(0, d);
+};
+const campoDaCanela = (px: number): Campo => fatias(0.05, 0.63, 2, (y) => {
+  const [rx, rz, cz] = curva(CANELA, y);
+  return [rx, rz, rz, px, cz];
+});
 function perna(m: Escultura, det: number, s: number, f: Forma): void {
   const [cx, ca, pe] = s < 0 ? [O.coxaL, O.canelaL, O.peL] : [O.coxaR, O.canelaR, O.peR];
   const px = s * (J.pernaX - 0.002);
   const calca = !!f.calca;
   const fechado = (calca && !f.aberto) || !!f.tenis;
-  const P = [[0.05, 0.029, 0.037, -0.008], [0.075, 0.0285, 0.036, -0.01], [0.11, 0.0275, 0.0335, -0.011], [0.17, 0.0315, 0.0365, -0.011], [0.24, 0.0405, 0.0455, -0.013], [0.31, 0.0505, 0.0565, -0.016], [0.36, 0.0515, 0.0575, -0.013], [0.41, 0.047, 0.0515, -0.004], [0.455, 0.0485, 0.0535, 0.005], [0.49, 0.051, 0.0565, 0.009], [0.54, 0.0555, 0.0615, 0.007], [0.63, 0.064, 0.07, 0.004]];
+  const P = CANELA;
+  const [meu, pes] = [campoDaCanela(px), campoDoPe(px, s)];
   const topo = calca ? 0.16 : 0.63;
   const N = Math.round(18 * det);
   const L = Math.round((calca ? 5 : 26) * det);
@@ -603,7 +592,9 @@ function perna(m: Escultura, det: number, s: number, f: Forma): void {
     // patela, canela reta na frente, batata para dentro e tornozelo
     const d = 0.0035 * G(y - 0.485, 0.022) * G(a, 0.6) + 0.004 * G(y - 0.33, 0.06) * Math.max(0, -Math.cos(a + s * 0.7)) + 0.0045 * G(y - 0.078, 0.012) * Math.abs(Math.sin(a)) ** 6;
     const c = y < 0.1 ? 1 : 1 - smoothstep(y, 0.42, 0.53);
-    return { p: V(px + (rx + d) * Math.sin(a), y, cz + (rz + d) * Math.cos(a)), u: j / N, v: i / L, k: calca ? 0.8 : 1 - 0.42 * smoothstep(y, 0.5, 0.58), o: y < 0.1 ? pe : cx, o2: ca, p2: y < 0.1 ? smoothstep(y, 0.045, 0.1) : c };
+    const p = V(px + (rx + d) * Math.sin(a), y, cz + (rz + d) * Math.cos(a));
+    const f = fechado ? {} : funde(p, meu, pes, 0.034, 1 - smoothstep(y, 0.105, 0.15));
+    return { p, ...f, u: j / N, v: i / L, k: calca ? 0.8 : 1 - 0.42 * smoothstep(y, 0.5, 0.58), o: y < 0.1 ? pe : cx, o2: ca, p2: y < 0.1 ? smoothstep(y, 0.045, 0.1) : c };
   }, fechado && calca ? 'sola' : 'pele', (p) => V(px, p.y, -0.006), { fecha: true });
   if (f.tenis && !calca) m.tubo([[0.05, 0.036, 0.042], [0.09, 0.033, 0.04], [0.15, 0.036, 0.0425], [0.2, 0.0415, 0.0475], [0.235, 0.0455, 0.0515], [0.236, 0.04, 0.045]].map(([y, rx, rz]) => ({ y, rx, rz, x: px, z: -0.011, k: 1, o: y < 0.08 ? pe : ca })), N, f.meia ? 'sola' : 'tira');
   if (fechado) sapato(m, det, s, px, pe);
@@ -613,7 +604,8 @@ function perna(m: Escultura, det: number, s: number, f: Forma): void {
 /** Pé com cinco dedos, na sandália de dedo. */
 function descalco(m: Escultura, det: number, s: number, px: number, pe: number): void {
   // comprimento (z): meia largura, altura de cima, desvio para fora
-  const P = [[-0.068, 0.012, 0.042, 0], [-0.06, 0.024, 0.06, 0], [-0.04, 0.0305, 0.078, 0], [-0.01, 0.032, 0.083, 0], [0.03, 0.0335, 0.074, 0.001], [0.07, 0.038, 0.054, 0.003], [0.11, 0.0435, 0.039, 0.005], [0.135, 0.0435, 0.0315, 0.006], [0.15, 0.037, 0.0265, 0.006]];
+  const P = PE;
+  const [meu, canela] = [campoDoPe(px, s), campoDaCanela(px)];
   const N = Math.round(18 * det);
   const L = Math.round(16 * det);
   const y0 = 0.018;
@@ -627,7 +619,9 @@ function descalco(m: Escultura, det: number, s: number, px: number, pe: number):
     const h = (alto - y0) / 2;
     // o arco: mais fundo do lado de dentro
     const arco = 0.006 * G(z - 0.03, 0.04) * Math.max(0, -sn * s) * Math.max(0, -cs);
-    return { p: V(px + s * dx + rx * sn, y0 + h + h * cs * (cs > 0 ? 1 - 0.18 * sn * sn : 1) + arco, z), u: j / N, v: i / L, k: 0.98, o: pe };
+    const p = V(px + s * dx + rx * sn, y0 + h + h * cs * (cs > 0 ? 1 - 0.18 * sn * sn : 1) + arco, z);
+    const f = funde(p, meu, canela, 0.034, q * Math.max(0, cs) ** 0.5 * (1 - smoothstep(z, 0.03, 0.07)));
+    return { p, ...f, u: j / N, v: i / L, k: 0.98, o: pe };
   }, 'pele', (p) => V(px, 0.035, clamp(p.z, -0.05, 0.13)), { fecha: true });
   const D = [[-0.021, 0.139, 0.038, 0.0128], [0.0015, 0.142, 0.033, 0.0088], [0.0165, 0.138, 0.029, 0.0083], [0.03, 0.131, 0.025, 0.0079], [0.0425, 0.121, 0.021, 0.0076]];
   const n = Math.max(6, Math.round(9 * det));
@@ -708,8 +702,8 @@ function enfeites(m: Escultura, det: number, nu: boolean): void {
     return p.addScaledVector(n, 0.0035);
   };
   const g = nu ? -0.012 : 0;
-  const lado = (s: number) => [pouso(s * 0.013, 1.3), pouso(s * 0.03, 1.338), pouso(s * 0.046, 1.376), pouso(s * 0.059, 1.41), pouso(s * 0.069, 1.436), V(s * (0.0805 + g), 1.457, 0.008), V(s * (0.077 + g), 1.4715, -0.03), V(s * (0.053 + g), 1.474, -0.071)];
-  const volta = [pouso(0, 1.289), ...lado(1), V(0, 1.4735, -0.085 - g), ...lado(-1).reverse()];
+  const lado = (s: number) => [pouso(s * 0.013, 1.3), pouso(s * 0.03, 1.338), pouso(s * 0.046, 1.376), pouso(s * 0.059, 1.41), pouso(s * 0.069, 1.441), V(s * (0.081 + g), 1.467, 0.006), V(s * (0.0765 + g), 1.483, -0.03), V(s * (0.053 + g), 1.486, -0.071)];
+  const volta = [pouso(0, 1.289), ...lado(1), V(0, 1.4855, -0.086 - g), ...lado(-1).reverse()];
   m.cordao(volta, 0.0021, 0.0021, Math.max(4, Math.round(6 * det)), 'metal', () => [O.tronco], (p) => V(p.x, 0.2, p.z + 0.02).normalize(), true);
   const c = peito(0, 1.274).add(V(0, 0, 0.0025));
   const n = Math.round(16 * det);
@@ -730,40 +724,43 @@ function enfeites(m: Escultura, det: number, nu: boolean): void {
   for (const d of [-1, 1]) m.folha([[x + 0.0235, 0.89, 0.018], [x + 0.0238, 0.89, 0.025], [x + 0.027, 0.852, 0.024 + d * 0.01], [x + 0.026, 0.852, 0.017 + d * 0.01]], [1, 0.1, d * 0.2], 'metal', an, 1, [[0.86, 0.1], [0.86, 0.1], [0.86, 0.1], [0.86, 0.1]], true);
 }
 
+const DA_CABECA = new Set<number>([O.cabeca, X.queixo, X.olhoL, X.olhoR, X.cimaL, X.cimaR, X.baixoL, X.baixoR, X.sobrancelhaL, X.sobrancelhaR, X.cantoL, X.cantoR]);
+
 function monta(f: Forma): THREE.BufferGeometry {
   const m = new Escultura();
   const det = f.fino ?? 1;
-  const S = rosteia({});
-  const naPele = (a: number, y: number): [THREE.Vector3, THREE.Vector3] => {
-    const p = S(a, y);
-    const e = 0.004;
-    const n = S(a + 0.05, y).sub(S(a - 0.05, y)).cross(S(a, Math.min(1.7779, y + e)).sub(S(a, y - e)));
-    if (n.lengthSq() < 1e-13) n.set(0, 1, 0);
-    if (n.dot(V(p.x, p.y - 1.66, p.z + 0.012)) < 0) n.negate();
-    return [p, n.normalize()];
-  };
-  cabeca(m, det, S);
+  montaCabeca(m, det);
   if (f.cabeca === 'bone' || f.cabeca === 'tras') bone(m, det, f.cabeca === 'tras');
-  else chapeu(m, f.cabeca);
-  sobreA(naPele, () => {
+  else {
+    const de = m.pos.length;
+    chapeu(m, f.cabeca);
+    // (estes foram feitos para a cabeça antiga, um pouco maior)
+    for (let i = de; i < m.pos.length; i += 3) (m.pos[i] *= 0.95), (m.pos[i + 1] = remapa(m.pos[i + 1]) + 0.004), (m.pos[i + 2] = (m.pos[i + 2] + 0.006) * 0.96 - 0.0065);
+  }
+  sobreA(peleVirada, remapa, () => {
     if (f.cabeca === 'curto' && !f.rente) cabeleira(m, f.corte);
     if (f.barba) barbada(m, f.barba);
   });
+  for (const s of [-1, 1]) mao(m, det, s);
+  const de = m.pos.length / 3;
   tronco(m, det, !!f.nu);
   if (f.gola) {
-    m.tubo([[1.476, 0.069, 0.064, 0.7, 0.65], [1.48, 0.073, 0.068, 1, 0.6], [1.463, 0.089, 0.078, 1, 0.55], [1.436, 0.117, 0.088, 1, 0.5], [1.429, 0.114, 0.083, 0.6, 0.45]].map(([y, rx, rz, k, v]) => ({ y, rx, rz, z: -0.012, o: O.tronco, k, v })), Math.round(26 * det), 'manga', { e: 2.3 });
+    m.tubo([[1.486, 0.066, 0.061, 0.7, 0.65], [1.491, 0.07, 0.065, 1, 0.6], [1.473, 0.089, 0.077, 1, 0.55], [1.446, 0.119, 0.089, 1, 0.5], [1.439, 0.116, 0.084, 0.6, 0.45]].map(([y, rx, rz, k, v]) => ({ y, rx, rz, z: -0.012, o: O.tronco, k, v })), Math.round(26 * det), 'manga', { e: 2.3 });
   }
   for (const s of [-1, 1]) {
     if (f.manga) manga(m, det, s);
     braco(m, det, s, f.manga);
     perna(m, det, s, f);
   }
-  bermuda(m, det, !!f.calca);
+  bermuda(m, det, !!f.calca, !!f.nu);
   enfeites(m, det, !!f.nu);
+  ajuda(m, de);
+  // a cabeça desce um pouco para dentro dos ombros
   for (let v = 0; v < m.pos.length / 3; v++) {
     let c = 0;
-    for (let k = 0; k < 4; k++) if (m.si[v * 4 + k] === O.cabeca) c += m.sw[v * 4 + k];
-    m.pos[v * 3 + 1] -= PESCOCO * c;
+    for (let k = 0; k < 4; k++) if (DA_CABECA.has(m.si[v * 4 + k])) c += m.sw[v * 4 + k];
+    else if (m.si[v * 4 + k] === X.pescoco) c += m.sw[v * 4 + k] * 0.5;
+    m.pos[v * 3 + 1] -= PESCOCO_FINO * c;
   }
   return m.geometria();
 }

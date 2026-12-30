@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { formaDe, pinturaDe } from './aparencia';
-import { IMAGEM, JUNTA as J, corpo, type Corte, type Barba } from './corpo';
+import { IMAGEM, JUNTA as J, PESCOCO_FINO, corpo, type Corte, type Barba } from './corpo';
 import { pinta, type Estampa } from './roupa';
+import { Esqueleto } from './esqueleto';
 import { daVida, type Vida } from './vida';
 import './fino';
 
@@ -181,11 +182,13 @@ export class CharacterModel {
   ) {
     const ombro = J.ombroX - (look.mulher ? 0.02 : 0);
     const { ossos } = this;
+    const lugares: THREE.Vector3[] = [];
     const osso = (pai: THREE.Bone | null, base: [number, number, number], x: number, y: number, z: number): THREE.Bone => {
       const b = new THREE.Bone();
       b.position.set(x - base[0], y - base[1], z - base[2]);
       pai?.add(b);
       ossos.push(b);
+      lugares.push(new THREE.Vector3(x, y, z));
       return b;
     };
     const B: [number, number, number] = [0, QUADRIL_Y, 0];
@@ -217,7 +220,6 @@ export class CharacterModel {
     const tex = new THREE.CanvasTexture(this.tela);
     tex.colorSpace = THREE.SRGBColorSpace;
     this.mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: tex, vertexColors: true }));
-    if (look.fino) this.vida = daVida(this.mesh.material, tex);
     this.mesh.name = 'pessoa';
     this.mesh.castShadow = true;
     // (tamanho fixo: não precisa recalcular a cada pose)
@@ -225,7 +227,19 @@ export class CharacterModel {
     this.mesh.boundingBox = new THREE.Box3(new THREE.Vector3(-0.45, 0, -0.3), new THREE.Vector3(0.45, 1.8, 0.35));
     this.mesh.add(this.hips);
     this.mesh.updateMatrixWorld(true);
-    this.mesh.bind(new THREE.Skeleton(ossos));
+    // quem fica perto da câmera tem o esqueleto completo: juntas de ajuda, dedos e rosto
+    const mais = look.fino ? new Esqueleto(ossos, (i) => lugares[i], PESCOCO_FINO) : null;
+    this.mesh.updateMatrixWorld(true);
+    this.mesh.bind(new THREE.Skeleton(mais ? [...ossos, ...mais.ossos] : ossos));
+    if (mais) {
+      this.vida = daVida(this.mesh.material, tex, mais, look.fino! > 0.8);
+      // (as poses mexem nos 13 ossos de sempre; os outros se arrumam na hora de desenhar)
+      const { mesh } = this;
+      mesh.updateMatrixWorld = (f) => {
+        mais.ajusta();
+        THREE.SkinnedMesh.prototype.updateMatrixWorld.call(mesh, f);
+      };
+    }
     this.group.add(this.mesh);
     this.solta();
     this.setOutfit(look.outfit);
