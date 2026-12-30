@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Apoio } from '../../player/CharacterModel';
 import { CAMADA_SOMBRA } from '../../world/city/sombras';
+import { amassaveis, quebradas, trinca, type Batida } from './amassado';
 import { AMBULANCIA } from './ambulancia';
 import { MAGRELA18, MAGRELA_MOTOR } from './bicicletas';
 import { BARQUINHO } from './barquinho';
@@ -9,7 +10,7 @@ import { CARRETA } from './carreta';
 import { CIRCULAR } from './circular';
 import { CINQUENTINHA } from './cinquentinha';
 import { ESCOLAR } from './escolar';
-import { type Estado, FECHADO, type Ficha } from './ficha';
+import { type Estado, FECHADO, type Ficha, type Luz } from './ficha';
 import type { Nivel } from './forja';
 import { FUSCA } from './fusca';
 import { GOLACO } from './golaco';
@@ -23,7 +24,7 @@ import { MAGRELA } from './magrela';
 import { MOTO_AGUA, MOTO_GAS, POPINHA, TITANIA125, TITANIA150, TROVAO } from './motos';
 import { OPALINO } from './opalino';
 import { PEDALINHO } from './pedalinho';
-import { Pintura } from './pintura';
+import { PECAS, Pintura } from './pintura';
 import { SANTINO } from './santino';
 import { TANQUES, poeTampa } from './tanque';
 import { UNICO } from './unico';
@@ -129,6 +130,14 @@ export function malha(nome: NomeFeito, nivel: Nivel): Malha {
   return m;
 }
 
+const quais = new Map<NomeFeito, number>();
+/** As peças de um veículo que podem amassar (um bit para cada). */
+export function amassaveisDe(nome: NomeFeito): number {
+  let m = quais.get(nome);
+  if (m === undefined) quais.set(nome, (m = amassaveis(FICHAS[nome], PECAS)));
+  return m;
+}
+
 let leve = false;
 /** Fabrica todas as peças antes de o jogo começar, sem travar a tela de carregar. */
 export async function fabrica(celular: boolean, anda?: (f: number) => void): Promise<void> {
@@ -195,7 +204,9 @@ export class Feito {
     cor: string,
   ) {
     this.ficha = FICHAS[nome];
+    this.luzes = this.ficha;
     const pintura = (this.pintura = new Pintura(cor));
+    pintura.batidas.uAmassa.value = amassaveisDe(nome);
     this.pecas = pintura.pecas.value;
     this.acesos = pintura.acesos.value;
     const longe = malha(nome, 3);
@@ -250,6 +261,27 @@ export class Feito {
   mexe(e: Estado): void {
     this.ficha.mexe(this.pecas, e);
     if (this.aberto) this.aberto.visible = e.portaE + e.portaD + e.capo + e.tampa + e.atrasE + e.atrasD > 0;
+  }
+
+  private vistas: Batida[] | null = null;
+  /** Faróis e lanternas inteiros (os que a batida quebrou não acendem). */
+  luzes: { farois: Luz[]; lanternas: Luz[] };
+
+  /** Mostra as batidas (com `k`, só essa parte da fundura: o mecânico está desamassando). */
+  amassa(l: Batida[], k = 1): void {
+    const u = this.pintura.batidas;
+    if (this.vistas !== l) {
+      this.vistas = l;
+      const { farois, lanternas } = this.ficha;
+      const ruins = quebradas([...farois, ...lanternas], l);
+      this.luzes = { farois: farois.filter((q) => !ruins.includes(q)), lanternas: lanternas.filter((q) => !ruins.includes(q)) };
+      u.uQuebra.value.forEach((v, i) => (ruins[i] ? v.set(...ruins[i].p, Math.max(...ruins[i].r) * 1.12) : v.set(0, 0, 0, 0)));
+      const vidro = l.length ? malha(this.nome, 1).vidro : null;
+      const t = l.map((b) => trinca(vidro, b)).filter((q) => q !== null);
+      u.uTrinca.value.forEach((v, i) => (t[i] ? v.set(...t[i]) : v.set(0, 0, 0, 0)));
+      l.forEach((b, i) => u.uBatB.value[i].set(b.ax, b.az, b.r, 0));
+    }
+    u.uBatA.value.forEach((v, i) => (l[i] ? v.set(l[i].x, l[i].y, l[i].z, l[i].d * k) : v.set(0, 0, 0, 0)));
   }
 
   apoio(assento: THREE.Vector3): Apoio {

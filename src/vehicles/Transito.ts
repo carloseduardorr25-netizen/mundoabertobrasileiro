@@ -1,4 +1,5 @@
 import { visitas } from './visitas';
+import { BATIVEIS, fundura, marcaEm } from './oficina/amassado';
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { EngineSound } from '../core/Audio';
@@ -113,6 +114,21 @@ export interface Guia {
 
 /** Altura (m) em que ficam as caixas de bater desligadas. */
 const GUARDADO = -200;
+
+/** Deixa quem joga amassar a lataria da vaga da frota (e trocar a marca só por uma mais funda). */
+function amassavel(frota: Frota, vaga: number, nome: NomeFeito, corpo: RAPIER.RigidBody): void {
+  const { half, centro = 0 } = MODELOS[nome].spec;
+  let pior = 0;
+  BATIVEIS.set(corpo.handle, {
+    bateu: (x, z, nx, nz, forca, larga) => {
+      const d = fundura(forca, half[0]);
+      if (d <= pior) return;
+      pior = d;
+      const [p, q] = [corpo.translation(), corpo.rotation()];
+      frota.amassa(vaga, marcaEm(p.x, p.z, 2 * Math.atan2(q.y, q.w), half, centro, x, z, nx, nz, d, larga));
+    },
+  });
+}
 
 /** Um corpo na rua, em bolas: quem precisa ser respeitado por quem vem atrás. */
 interface Corpo {
@@ -431,6 +447,7 @@ export class Transito {
     for (const c of corpo) c.dono = corpo;
     const p: Parado = { vaga, nome, cor, onde: new THREE.Vector3(x, y, z), rumo, m, corpo, solido, pisca: false };
     this.estacionados.push(p);
+    amassavel(this.frota, vaga, nome, solido);
     return p;
   }
   tiraParado(p: Parado): void {
@@ -438,6 +455,7 @@ export class Transito {
     if (i < 0) return;
     this.estacionados.splice(i, 1);
     this.frota.solta(p.vaga);
+    BATIVEIS.delete(p.solido.handle);
     this.ctx.b.physics.world.removeRigidBody(p.solido);
   }
 
@@ -546,6 +564,7 @@ export class Transito {
     c.v = Math.min(this.rede.trechos[q >> 1].max * 0.7, 8);
     c.assenta(0);
     this.cars.push(c);
+    amassavel(this.frota, vaga, nome, c.corpo);
     this.poeNaTela(c);
     return c;
   }
@@ -555,6 +574,7 @@ export class Transito {
     if (i < 0) return;
     this.cars.splice(i, 1);
     this.frota.solta(c.vaga);
+    BATIVEIS.delete(c.corpo.handle);
     this.ctx.b.physics.world.removeRigidBody(c.corpo);
     for (const s of this.reservas.values()) s.delete(c);
   }

@@ -177,7 +177,7 @@ export class Oficinas {
   }
 
   private temOQueFazer(o: Uma, v: Vehicle): boolean {
-    return o.l.id === PINTURA.id ? pintavel(v) : !!v.tanque && (v.dano > 0.03 || v.risco > 0.03);
+    return o.l.id === PINTURA.id ? pintavel(v) : naRua(v) && (v.dano > 0.03 || v.risco > 0.03 || v.batidas.length > 0);
   }
 
   private parados(o: Uma): Vehicle[] {
@@ -208,12 +208,14 @@ export class Oficinas {
   private oferece(o: Uma, v: Vehicle): void {
     const { ctx } = this;
     const tudo = precoDoConserto(v);
-    const motor = v.quebrado ? 'O motor parou de vez' : v.dano > FUMACA ? 'O motor está fumaçando' : v.dano > 0.4 ? 'O motor está fraco' : v.dano > 0.1 ? 'O motor está gasto' : 'O motor está bom';
-    const lata = v.risco > 0.6 ? 'a lataria está toda amassada' : v.risco > 0.2 ? 'a lataria está arranhada' : v.risco > 0.03 ? 'tem uns riscos' : 'a lataria está boa';
+    const motor = !v.tanque ? 'A corrente está boa' : v.quebrado ? 'O motor parou de vez' : v.dano > FUMACA ? 'O motor está fumaçando' : v.dano > 0.4 ? 'O motor está fraco' : v.dano > 0.1 ? 'O motor está gasto' : 'O motor está bom';
+    const funda = Math.max(0, ...v.batidas.map((b) => b.d));
+    const luz = v.feito.luzes.farois.length < v.feito.ficha.farois.length ? ', com farol quebrado' : '';
+    const lata = funda > 0.1 ? `a lataria está ${funda > 0.22 ? 'toda' : 'bem'} amassada${luz}` : funda > 0.04 ? `tem amassado na lataria${luz}` : v.risco > 0.6 ? 'a lataria está toda amassada' : v.risco > 0.2 ? 'a lataria está arranhada' : v.risco > 0.03 ? 'tem uns riscos' : 'a lataria está boa';
     const minutos = 20 + Math.round((v.dano + v.risco) * 4) * 5;
     const meio = precoDoMotor(v);
     ctx.escolha.open(o.s.nome, `${o.f.nome}: "Dei uma olhada: ${motor.toLowerCase()} e ${lata}." Você tem ${brl(ctx.wallet.cents)}.`, [
-      { nome: `Consertar tudo: ${brl(tudo)}`, detalhe: `Motor e lataria novinhos, em ${minutos} minutos`, botao: 'Fazer', faz: () => this.conserta(o, v, tudo, minutos, 0, 0) },
+      { nome: `Consertar tudo: ${brl(tudo)}`, detalhe: `${v.tanque ? 'Motor e lataria novinhos' : 'Tudo alinhado e sem riscos'}, em ${minutos} minutos`, botao: 'Fazer', faz: () => this.conserta(o, v, tudo, minutos, 0, 0) },
       ...(v.dano > MEIO + 0.12 && meio < tudo * 0.8 ? [{ nome: `Só o motor: ${brl(meio)}`, detalhe: 'Volta a puxar bem, mas continua gasto e arranhado', botao: 'Fazer', faz: () => this.conserta(o, v, meio, 20, MEIO, v.risco) }] : []),
     ]);
   }
@@ -234,9 +236,10 @@ export class Oficinas {
       return;
     }
     // já fica acertado: a cena só mostra
-    const antes = { dano: v.dano, risco: v.risco };
+    const antes = { dano: v.dano, risco: v.risco, batidas: v.batidas };
     v.dano = dano;
     v.risco = risco;
+    if (!risco) v.batidas = [];
     this.prepara(o, v);
     this.cena = new Conserto(ctx, { v, centavos, minutos, antes }, o.f, { cinema: m.cinema, camera: m.camera, fumaca: this.fumaca });
   }

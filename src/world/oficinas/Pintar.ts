@@ -85,8 +85,10 @@ export class Pintar {
     // já vale: a cor nova, sem nenhum arranhão. A cena só mostra a tinta chegando.
     this.nova = cor;
     this.nome = nome;
-    const antes = { dano: v.dano, risco: v.risco };
+    // (a funilaria desamassa antes de pintar)
+    const antes = { dano: v.dano, risco: v.risco, batidas: v.batidas, funda: 1 };
     v.risco = 0;
+    v.batidas = [];
     v.pinta(cor);
     v.visto = antes;
     v.feito.pintura.tinta.value.set(this.antiga);
@@ -142,7 +144,8 @@ export class Pintar {
       f.arrasta(p.x, p.z);
       f.olha(Math.atan2(-this.lado * v.left().x, -this.lado * v.left().z));
       nova.value.w = z1 + 0.3 - (z1 - z0 + 0.6) * k;
-      v.visto = { dano: v.dano, risco: (v.visto?.risco ?? 0) * (k > 0.05 ? Math.max(0, 1 - dt * 1.2) : 1) };
+      const some = k > 0.05 ? Math.max(0, 1 - dt * 1.2) : 1;
+      v.visto = { dano: v.dano, risco: (v.visto?.risco ?? 0) * some, batidas: v.visto?.batidas, funda: (v.visto?.funda ?? 1) * some };
       if (this.corte < 1 && k > 0.34) this.filma(++this.corte);
       else if (this.corte === 1 && k > 0.67) this.filma(++this.corte);
       m.ar.gain = 1;

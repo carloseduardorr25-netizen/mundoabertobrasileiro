@@ -60,7 +60,7 @@ export function tabela(v: Vehicle): { conserto: number; pintura: number } {
 }
 const redondo = (c: number, minimo: number) => Math.max(minimo, Math.round(c / 100) * 100);
 /** O conserto pelo tamanho do estrago (o motor pesa mais que a lataria). */
-export const precoDoConserto = (v: Vehicle): number => redondo(tabela(v).conserto * (v.dano * 0.75 + v.risco * 0.25), 300);
+export const precoDoConserto = (v: Vehicle): number => redondo(tabela(v).conserto * (v.dano * 0.75 + Math.max(v.risco, Math.min(1, v.batidas.reduce((s, b) => s + b.d, 0))) * 0.25), 300);
 /** Só o bastante para o motor voltar a puxar. */
 export const MEIO = 0.36;
 export const precoDoMotor = (v: Vehicle): number => redondo(tabela(v).conserto * (v.dano - MEIO) * 0.6, 300);

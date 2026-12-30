@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { comLuz } from '../../world/city/luz';
+import { AMASSA, MARCAS } from './amassado';
 import { LETREIROS, folhaDeFiguras } from './figuras';
 
 /** Quantas peças que se mexem um veículo pode ter (roda, guidão, volante, pedal...). */
@@ -39,11 +40,20 @@ vec3 refletido(vec3 d, float r) {
   return mix(c, ceu, smoothstep(alto - b * 0.45, alto + b * 0.45, d.y));
 }`;
 
-/** Quem é o veículo que está sendo desenhado: um só (as peças em `uPecas`) ou um dos muitos da frota (uma linha da tabela). */
-type Dono = { pecas: { value: THREE.Matrix4[] }; tinta: { value: THREE.Color }; acesos: { value: THREE.Vector4 }; gasto: { value: number }; nova: { value: THREE.Vector4 } } | { tabela: { value: THREE.DataTexture } };
+/** As marcas de batida: lugar e fundura, direção e raio, o vidro trincado e as luzes quebradas (lugar e tamanho). */
+interface Batidas {
+  uBatA: { value: THREE.Vector4[] };
+  uBatB: { value: THREE.Vector4[] };
+  uTrinca: { value: THREE.Vector4[] };
+  uQuebra: { value: THREE.Vector4[] };
+  uAmassa: { value: number };
+}
 
-/** Colunas da tabela da frota: 4 por peça, a tinta e as luzes próprias. */
-export const COLUNAS = PECAS * 4 + 2;
+/** Quem é o veículo que está sendo desenhado: um só (as peças em `uPecas`) ou um dos muitos da frota (uma linha da tabela). */
+type Dono = { pecas: { value: THREE.Matrix4[] }; tinta: { value: THREE.Color }; acesos: { value: THREE.Vector4 }; gasto: { value: number }; nova: { value: THREE.Vector4 }; batidas: Batidas } | { tabela: { value: THREE.DataTexture } };
+
+/** Colunas da tabela da frota: 4 por peça, a tinta, as luzes próprias e a batida (duas). */
+export const COLUNAS = PECAS * 4 + 4;
 const DA_TABELA = `uniform sampler2D uFrota;
 const vec2 LETREIRO[${LETREIROS.length}] = vec2[${LETREIROS.length}](${LETREIROS.map((q) => `vec2(${q.map((v) => v.toFixed(7)).join(', ')})`).join(', ')});
 mat4 daFrota(int linha, int qual) {
@@ -67,6 +77,47 @@ float mancha(vec3 p) {
 }
 `;
 
+/** Quanto um ponto está perto do meio de alguma batida (0 a 1), e as uniformes delas no desenho. */
+const MARCADO = `
+uniform highp mat4 modelMatrix;
+uniform vec4 uBatA[${MARCAS}];
+uniform vec4 uBatB[${MARCAS}];
+uniform vec4 uTrinca[2];
+uniform vec4 uQuebra[4];
+float marcado(vec3 p) {
+  float m = 0.0;
+  vec3 g;
+  for (int i = 0; i < ${MARCAS}; i++) {
+    if (uBatA[i].w <= 0.0) break;
+    m += afunda(p, uBatA[i], uBatB[i], g) / 0.25;
+  }
+  return min(m, 1.0);
+}
+`;
+/** Vidro trincado: riscos que saem do ponto da pancada e umas voltas em roda dele, como teia. */
+const RACHADO = `
+for (int i = 0; i < 2; i++) {
+  if (uTrinca[i].w <= 0.0) break;
+  vec3 d = vLugar - uTrinca[i].xyz;
+  float r = length(d);
+  float raio = 0.22 + 0.62 * uTrinca[i].w;
+  if (r > raio) continue;
+  vec3 nl = normalize(cross(dFdx(vLugar), dFdy(vLugar)));
+  vec3 tl = normalize(cross(vec3(0.02, 1.0, 0.03), nl));
+  float a = atan(dot(d, cross(nl, tl)), dot(d, tl)) * sign(nl.z + nl.x * 0.3) / 6.2832 + 0.5;
+  float n = 13.0;
+  float setor = a * n + (mancha(vec3(r * 9.0, a * 5.0, 3.0)) - 0.5) * 0.55;
+  float grossa = 0.0022 + 0.003 * (1.0 - r / raio);
+  float vai = raio * (0.45 + 0.55 * acaso(vec3(floor(setor + 0.5), 7.0, float(i))));
+  float risca = (1.0 - smoothstep(grossa, grossa * 2.2, abs(fract(setor + 0.5) - 0.5) / n * 6.2832 * r)) * step(r, vai);
+  float volta = r * (1.0 + 0.16 * (acaso(vec3(floor(setor), 3.0, float(i))) - 0.5)) / (0.085 + 0.05 * uTrinca[i].w);
+  risca = max(risca, (1.0 - smoothstep(0.03, 0.075, abs(fract(volta) - 0.5))) * step(r, raio * 0.62) * step(0.35, acaso(vec3(floor(setor), floor(volta), 5.0))));
+  float miolo = 1.0 - smoothstep(0.02, 0.09 + 0.06 * uTrinca[i].w, r);
+  float k = max(risca * 0.85, miolo * 0.8);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.88, 0.88), k);
+  diffuseColor.a = max(diffuseColor.a, k * 0.9);
+}`;
+
 function prepara(sh: THREE.WebGLProgramParametersWithUniforms, dono: Dono, vidro: boolean): void {
   comLuz(sh, 'objeto');
   const frota = 'tabela' in dono;
@@ -77,10 +128,11 @@ function prepara(sh: THREE.WebGLProgramParametersWithUniforms, dono: Dono, vidro
     sh.uniforms.uAcesos = dono.acesos;
     sh.uniforms.uGasto = dono.gasto;
     sh.uniforms.uNova = dono.nova;
+    Object.assign(sh.uniforms, dono.batidas);
   }
   Object.assign(sh.uniforms, REFLEXO);
   sh.vertexShader = sh.vertexShader
-    .replace('#include <common>', `#include <common>\nattribute vec4 acab;\nvarying vec4 vAcab;\nvarying vec3 vLugar;\nvarying float vAceso;\n${frota ? 'varying vec3 vTinta;' : `uniform vec4 uAcesos;\nuniform mat4 uPecas[${PECAS}];`}`)
+    .replace('#include <common>', `#include <common>\nattribute vec4 acab;\nvarying vec4 vAcab;\nvarying vec3 vLugar;\nvarying float vAceso;\n${frota ? 'varying vec3 vTinta;\nvarying float vBat;' : `uniform vec4 uAcesos;\nuniform mat4 uPecas[${PECAS}];\nuniform vec4 uBatA[${MARCAS}];\nuniform vec4 uBatB[${MARCAS}];\nuniform int uAmassa;`}\n${AMASSA}`)
     .replace('#include <batching_pars_vertex>', `#include <batching_pars_vertex>\n${frota ? DA_TABELA : ''}`)
     .replace(
       '#include <beginnormal_vertex>',
@@ -89,17 +141,35 @@ ${
   frota
     ? `${LINHA}
 mat4 peca = daFrota(linha, qual & 15);
-vAceso = texelFetch(uFrota, ivec2(${COLUNAS - 1}, linha), 0)[qual >> 4];
-vec4 daTinta = texelFetch(uFrota, ivec2(${COLUNAS - 2}, linha), 0);
+vAceso = texelFetch(uFrota, ivec2(${PECAS * 4 + 1}, linha), 0)[qual >> 4];
+vec4 daTinta = texelFetch(uFrota, ivec2(${PECAS * 4}, linha), 0);
 vTinta = daTinta.rgb;
 if ((qual >> 4) == 1 && daTinta.w > 0.5) vMapUv += LETREIRO[int(daTinta.w + 0.5) - 1];`
     : 'mat4 peca = uPecas[qual & 15];\nvAceso = uAcesos[qual >> 4];'
 }
-vec3 objectNormal = mat3(peca) * normal;`,
+vec3 torta = normal;
+vec3 torto = position;
+${
+  frota
+    ? `vec4 bA = texelFetch(uFrota, ivec2(${PECAS * 4 + 2}, linha), 0);
+vec4 bB = texelFetch(uFrota, ivec2(${PECAS * 4 + 3}, linha), 0);
+vBat = 0.0;
+if (bA.w > 0.0 && ((int(bB.w) >> (qual & 15)) & 1) == 1) {
+  vec3 lad;
+  vBat = afunda(position, bA, bB, lad) / 0.2;
+  torta = normalize(normal - lad * dot(normal, vec3(bB.x, 0.0, bB.y)));
+  torto += empurra(position, bA, bB) * (0.88 + 0.12 * acab.z);
+}`
+    : `if (((uAmassa >> (qual & 15)) & 1) == 1) for (int i = 0; i < ${MARCAS}; i++) {
+  if (uBatA[i].w <= 0.0) break;
+  torto += empurra(position, uBatA[i], uBatB[i]) * (0.88 + 0.12 * acab.z); // (a chapa recua um pouco mais que a lente presa nela)
+}`
+}
+vec3 objectNormal = mat3(peca) * torta;`,
     )
-    .replace('#include <begin_vertex>', 'vec3 transformed = (peca * vec4(position, 1.0)).xyz;\nvAcab = acab;\nvLugar = position;');
+    .replace('#include <begin_vertex>', 'vec3 transformed = (peca * vec4(torto, 1.0)).xyz;\nvAcab = acab;\nvLugar = position;');
   let f = sh.fragmentShader
-    .replace('#include <common>', `#include <common>\nvarying vec4 vAcab;\nvarying vec3 vLugar;\nvarying float vAceso;\n${frota ? 'varying vec3 vTinta;\n#define uTinta vTinta' : `uniform vec3 uTinta;${GASTO}`}\n${CEU}`)
+    .replace('#include <common>', `#include <common>\nvarying vec4 vAcab;\nvarying vec3 vLugar;\nvarying float vAceso;\n${frota ? 'varying vec3 vTinta;\nvarying float vBat;\n#define uTinta vTinta' : `uniform vec3 uTinta;${GASTO}${AMASSA}${MARCADO}`}\n${CEU}`)
     // a cor do ponto guarda no quarto valor a claridade do canto (ou, no vidro, a transparência)
     .replace(
       '#include <color_fragment>',
@@ -107,34 +177,51 @@ vec3 objectNormal = mat3(peca) * normal;`,
 float canto = ${vidro ? '1.0' : 'vColor.a'};
 ${
   vidro
-    ? 'diffuseColor.a *= vColor.a;'
+    ? `diffuseColor.a *= vColor.a;${frota ? '' : RACHADO}`
     : `// poeira da rua, que junta embaixo
 float po = smoothstep(0.62, 0.08, vLugar.y) * (0.6 + 0.4 * sin(vLugar.x * 23.0 + vLugar.y * 31.0) * sin(vLugar.z * 17.0 + vLugar.y * 9.0));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.25, 0.18) * (0.35 + 0.65 * canto), po * 0.22 * (1.0 - 0.6 * vAcab.x));
 ${
   frota
-    ? ''
+    ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.13, 0.11), clamp(vBat, 0.0, 1.0) * 0.55 * vAcab.z);'
     : `// batidas: tinta ralada até o fundo e sujeira
 float ralado = 0.0;
-if (uGasto > 0.01) {
+// (o arranhado do carro todo, e bem mais em cima de cada batida)
+float aqui = marcado(vLugar);
+float gasto = clamp(uGasto * 0.45 + aqui * 0.72, 0.0, 1.0);
+if (gasto > 0.01) {
   vec3 q = vLugar + 20.0;
   float onde = mancha(q * 2.1);
   float fino = mancha(q * 23.0);
   // poucos lugares com a tinta arrancada: fundo cinza na beira, ferrugem no meio
   float buraco = onde * 0.78 + fino * 0.22 + (1.0 - smoothstep(0.25, 0.75, vLugar.y)) * 0.05;
-  float corte = 0.92 - uGasto * 0.27;
+  float corte = 0.92 - gasto * 0.27;
   float lasca = smoothstep(corte, corte + 0.02, buraco) * vAcab.z;
   // riscos compridos, de encostar em muro
   float r1 = mancha(vec3(q.x * 2.0, q.y * 46.0 + q.z * 3.0, q.z * 1.7));
-  float perto = smoothstep(0.62 - uGasto * 0.3, 0.8 - uGasto * 0.3, mancha(q * 1.4 + 9.0));
-  float risco = smoothstep(0.8 - uGasto * 0.1, 0.86 - uGasto * 0.1, r1) * perto * vAcab.z;
-  vec3 fundo = mix(vec3(0.33, 0.32, 0.3), vec3(0.17, 0.075, 0.03) * (0.7 + 0.6 * fino), smoothstep(corte + 0.035, corte + 0.075, buraco));
+  float perto = smoothstep(0.62 - gasto * 0.3, 0.8 - gasto * 0.3, mancha(q * 1.4 + 9.0));
+  float risco = smoothstep(0.8 - gasto * 0.1, 0.86 - gasto * 0.1, r1) * perto * vAcab.z;
+  vec3 fundo = mix(vec3(0.33, 0.32, 0.3), mix(vec3(0.17, 0.075, 0.03) * (0.7 + 0.6 * fino), vec3(0.27, 0.27, 0.27), smoothstep(0.02, 0.12, aqui)), smoothstep(corte + 0.035, corte + 0.075, buraco));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.49, 0.47), risco * 0.6);
   diffuseColor.rgb = mix(diffuseColor.rgb, fundo, lasca * 0.94);
   ralado = max(lasca, risco * 0.7);
+  // na batida nova a tinta estala em lascas finas e fica marcada de encostar
+  float estalo = smoothstep(0.7, 0.74, mancha(q * vec3(31.0, 12.0, 31.0))) * smoothstep(0.12, 0.5, aqui) * vAcab.z;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.28, 0.28, 0.28), estalo * 0.85);
+  ralado = max(ralado, estalo);
+  diffuseColor.rgb *= 1.0 - 0.25 * smoothstep(0.1, 0.9, aqui) * mancha(q * 5.0);
   // sujeira, mais embaixo
-  float sujo = uGasto * (0.1 + 0.5 * (1.0 - smoothstep(0.2, 0.95, vLugar.y)) * (0.4 + 0.6 * mancha(q * 3.1)));
+  float sujo = gasto * (0.1 + 0.5 * (1.0 - smoothstep(0.2, 0.95, vLugar.y)) * (0.4 + 0.6 * mancha(q * 3.1)));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.15, 0.1) * canto, sujo);
+}
+// farol ou lanterna quebrada: o buraco escuro com uns cacos
+for (int i = 0; i < 4; i++) {
+  if (uQuebra[i].w <= 0.0) break;
+  float dentro = 1.0 - smoothstep(0.85, 1.0, length(vLugar - uQuebra[i].xyz) / uQuebra[i].w);
+  if (dentro <= 0.0) continue;
+  float caco = step(0.63, mancha(vLugar * 34.0 + 3.0));
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.018), vec3(0.45, 0.47, 0.48), caco), dentro);
+  ralado = max(ralado, dentro * (1.0 - caco));
 }`
 }
 diffuseColor.a = 1.0;`
@@ -142,7 +229,7 @@ diffuseColor.a = 1.0;`
     )
     // letreiro e sirene acesos
     .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vAceso;')
-    .replace('#include <roughnessmap_fragment>', frota || vidro ? 'float roughnessFactor = vAcab.y;' : 'float roughnessFactor = mix(vAcab.y, 0.85, max(ralado, uGasto * 0.3 * vAcab.z));')
+    .replace('#include <roughnessmap_fragment>', frota || vidro ? 'float roughnessFactor = vAcab.y;' : 'float roughnessFactor = mix(vAcab.y, 0.85, max(ralado, gasto * 0.3 * vAcab.z));')
     .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vAcab.x;')
     .replace(
       '#include <lights_fragment_end>',
@@ -175,11 +262,26 @@ ${frota || vidro ? '' : '  nm = normalize(nm + amasso);'}
       '#include <normal_fragment_maps>',
       `#include <normal_fragment_maps>
 vec3 amasso = vec3(0.0);
-if (uGasto > 0.01) {
+if (uGasto > 0.01 || uBatA[0].w > 0.0) {
   // (uma dobra a cada meio metro, só onde bateu)
   vec3 q = vLugar * 3.3 + 40.0;
   float onde = smoothstep(0.72 - uGasto * 0.32, 0.92 - uGasto * 0.32, mancha(vLugar * 1.9 + 27.0)) * vAcab.z;
-  amasso = (vec3(mancha(q), mancha(q.yzx + 5.0), mancha(q.zxy + 11.0)) - 0.5) * onde * (0.3 + 0.75 * uGasto);
+  // e em cima das batidas, a chapa toda dobrada
+  onde = min(1.0, onde * 0.6 + marcado(vLugar) * 2.2 * vAcab.z);
+  amasso = (vec3(mancha(q), mancha(q.yzx + 5.0), mancha(q.zxy + 11.0)) - 0.5) * onde * (0.35 + 0.75 * max(uGasto, 0.4));
+  // quinas das dobras: a chapa muda de lado de repente
+  {
+    float m = marcado(vLugar) * vAcab.z;
+    vec3 v = vLugar * 5.5 + (vec3(mancha(vLugar * 4.0), mancha(vLugar.yzx * 4.0), 0.0) - 0.5) * 2.2;
+    amasso += (vec3(step(0.5, fract(v.x + v.y * 0.6)), step(0.5, fract(v.y * 0.9 - v.z)), step(0.5, fract(v.z + v.x * 0.5))) - 0.5) * m * 0.34;
+  }
+  mat3 giro = mat3(modelMatrix);
+  for (int i = 0; i < ${MARCAS}; i++) {
+    if (uBatA[i].w <= 0.0) break;
+    vec3 lad;
+    afunda(vLugar, uBatA[i], uBatB[i], lad);
+    amasso -= giro * lad * dot(vWn, giro * vec3(uBatB[i].x, 0.0, uBatB[i].y)) * 1.3;
+  }
   normal = normalize(normal + (viewMatrix * vec4(amasso, 0.0)).xyz);
 }`,
     );
@@ -235,6 +337,14 @@ export class Pintura {
   readonly gasto = { value: 0 };
   /** Tinta nova sendo passada: a cor e até onde (z) ela já chegou, da frente para trás. */
   readonly nova = { value: new THREE.Vector4(1, 1, 1, 1e4) };
+  /** Onde ela está amassada (ver amassado.ts). */
+  readonly batidas: Batidas = {
+    uBatA: { value: Array.from({ length: MARCAS }, () => new THREE.Vector4()) },
+    uBatB: { value: Array.from({ length: MARCAS }, () => new THREE.Vector4(0, 1, 1, 0)) },
+    uTrinca: { value: [new THREE.Vector4(), new THREE.Vector4()] },
+    uQuebra: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
+    uAmassa: { value: 0 },
+  };
   readonly chapa: THREE.MeshStandardMaterial;
   readonly vidro: THREE.MeshStandardMaterial;
   /** Só para a sombra no chão: mexe as peças do mesmo jeito. */
@@ -242,7 +352,7 @@ export class Pintura {
 
   constructor(cor: string) {
     this.tinta.value.set(cor);
-    const dono = { pecas: this.pecas, tinta: this.tinta, acesos: this.acesos, gasto: this.gasto, nova: this.nova };
+    const dono = { pecas: this.pecas, tinta: this.tinta, acesos: this.acesos, gasto: this.gasto, nova: this.nova, batidas: this.batidas };
     this.chapa = material(false, dono);
     this.vidro = material(true, dono);
     this.sombra.onBeforeCompile = (sh) => {

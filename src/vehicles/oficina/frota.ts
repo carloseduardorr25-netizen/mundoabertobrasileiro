@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CAMADA_SOMBRA } from '../../world/city/sombras';
-import { FICHAS, malha, type NomeFeito } from './index';
+import type { Batida } from './amassado';
+import { amassaveisDe, FICHAS, malha, type NomeFeito } from './index';
 import type { Estado, Ficha } from './ficha';
 import type { Nivel } from './forja';
 import { COLUNAS, PECAS, pinturaDaFrota } from './pintura';
@@ -163,6 +164,7 @@ export class Frota {
     this.vidro.setVisibleAt(i, false);
     this.pinta(i, cor);
     this.itinerario(i, 0);
+    this.amassa(i, null);
     return i;
   }
 
@@ -185,17 +187,22 @@ export class Frota {
   }
 
   private pinta(linha: number, cor: string): void {
-    COR.set(cor).toArray(this.dados, (linha * COLUNAS + COLUNAS - 2) * 4);
+    COR.set(cor).toArray(this.dados, (linha * COLUNAS + PECAS * 4) * 4);
+  }
+
+  /** Amassa a lataria da vaga `i` onde bateu (null = inteira). */
+  amassa(i: number, b: Batida | null): void {
+    this.dados.set(b ? [b.x, b.y, b.z, b.d, b.ax, b.az, b.r, amassaveisDe(this.qual[i]!)] : [0, 0, 0, 0, 0, 1, 1, 0], (i * COLUNAS + PECAS * 4 + 2) * 4);
   }
 
   /** Letreiro de ônibus: mostra a linha `n` (1 = 101, 2 = 202, 3 = 303, 4 = 400). */
   itinerario(i: number, n: number): void {
-    this.dados[(i * COLUNAS + COLUNAS - 2) * 4 + 3] = n;
+    this.dados[(i * COLUNAS + PECAS * 4) * 4 + 3] = n;
   }
 
   /** Brilho do letreiro e das sirenes. */
   acende(i: number, letreiro: number, azul = 0, vermelho = 0): void {
-    this.dados.set([0, letreiro, azul, vermelho], (i * COLUNAS + COLUNAS - 1) * 4);
+    this.dados.set([0, letreiro, azul, vermelho], (i * COLUNAS + PECAS * 4 + 1) * 4);
   }
 
   poe(i: number, m: THREE.Matrix4): void {

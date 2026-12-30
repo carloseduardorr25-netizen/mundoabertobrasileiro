@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Batida } from '../../vehicles/oficina/amassado';
 import { brl } from '../../economy/Wallet';
 import type { Cinema } from '../../ui/Cinema';
 import type { Fumaca } from '../../vehicles/Fumaca';
@@ -48,7 +49,7 @@ export interface Servico {
   centavos: number;
   minutos: number;
   /** Como estava antes de consertar (o que vale já mudou). */
-  antes: { dano: number; risco: number };
+  antes: { dano: number; risco: number; batidas: Batida[] };
 }
 
 /** O mecânico conserta: abre a tampa, mexe no motor, testa e recebe. O dinheiro e o conserto já valem desde o começo. */
@@ -188,7 +189,7 @@ export class Conserto {
     const { s, lugar } = this;
     const { v } = s;
     const q = suave((k - 0.25) / 0.6);
-    v.visto = { dano: THREE.MathUtils.lerp(s.antes.dano, v.dano, q), risco: THREE.MathUtils.lerp(s.antes.risco, v.risco, q) };
+    v.visto = { dano: THREE.MathUtils.lerp(s.antes.dano, v.dano, q), risco: THREE.MathUtils.lerp(s.antes.risco, v.risco, q), batidas: s.antes.batidas, funda: v.batidas === s.antes.batidas ? 1 : 1 - q };
     this.batida -= dt;
     if (this.batida <= 0) {
       this.batida = 0.32 + Math.random() * 0.4;

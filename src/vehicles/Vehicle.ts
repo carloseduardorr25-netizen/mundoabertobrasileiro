@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BATIVEIS, fundura, junta, MARCAS, marcaEm, type Batida } from './oficina/amassado';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { PropCtx } from '../interaction/props';
 import type { Input } from '../core/Input';
@@ -151,7 +152,11 @@ export class Vehicle {
   dano = 0;
   risco = 0;
   /** Durante o conserto: o que se vê, no lugar do que já vale. */
-  visto: { dano: number; risco: number } | null = null;
+  visto: { dano: number; risco: number; batidas?: Batida[]; funda?: number } | null = null;
+  /** Onde a lataria afundou (a lista troca a cada batida). */
+  batidas: Batida[] = [];
+  /** O que segurou o último passo: o colisor e para onde ele empurra. */
+  private tocado: { c: RAPIER.Collider; x: number; z: number } | null = null;
   /** Mecânico testando o motor. */
   testando = false;
   /** Tanque de gasolina (quem não gasta não tem) e quantos litros há nele. */
@@ -185,6 +190,7 @@ export class Vehicle {
     this.body = physics.world.createRigidBody(
       R.RigidBodyDesc.kinematicPositionBased().setTranslation(o.pos.x, o.pos.y, o.pos.z).setRotation(this.quat()),
     );
+    BATIVEIS.set(this.body.handle, this);
     // a origem do corpo fica no chão; o colisor flutua um palmo acima (folga):
     // a altura vem dos raios até o chão e o controlador só cuida do
     // movimento na horizontal (paredes, postes, outros carros). Degrau menor
@@ -265,6 +271,7 @@ export class Vehicle {
 
   /** Deixa de existir (foi vendido, apreendido): sai da rua, do som e da lista do que se usa. */
   fim(): void {
+    BATIVEIS.delete(this.body.handle);
     const { ix, b, audio } = this.ctx;
     for (const it of [this.item, ...this.itensDasTampas.map((q) => q.it)]) ix.tira(it);
     this.group.removeFromParent();
@@ -349,16 +356,57 @@ export class Vehicle {
 
   /** Estraga o motor e a lataria, e avisa quando ele fica fraco, solta fumaça ou para. */
   estraga(motor: number, lataria = 0): void {
+    this.risco = Math.min(1, this.risco + lataria);
     if (!this.tanque) return;
     const antes = this.dano;
     this.dano = Math.min(1, antes + motor);
-    this.risco = Math.min(1, this.risco + lataria);
     if (!this.driven) return;
     const passou = (q: number) => antes < q && this.dano >= q;
     const { hud } = this.ctx;
     if (passou(1)) hud.toast('O motor parou de vez! Encoste e veja o que fazer.', 7);
     else if (passou(FUMACA)) hud.toast('Está saindo fumaça do motor. Leve numa oficina antes que ele pare!', 7);
     else if (passou(FRACO)) hud.toast('O motor está ficando fraco. Uma oficina resolve (no mapa, em SERVIÇOS).', 6);
+  }
+
+  /** Bateu: acha em que parte da lataria foi e afunda ali (e no outro, se for um veículo). */
+  private amassa(forca: number): void {
+    const { tocado: t, spec } = this;
+    if (!t) return;
+    const l = Math.hypot(t.x, t.z);
+    if (l < 0.3) return;
+    const [nx, nz] = [t.x / l, t.z / l];
+    const [hx, , hz] = spec.half;
+    const centro = spec.centro ?? 0;
+    const p = this.body.translation();
+    const [f, e] = [this.forward(), this.left()];
+    // o lado que bateu: pontos na beirada dele, do que está mais perto da outra coisa
+    const [df, de] = [nx * f.x + nz * f.z, nx * e.x + nz * e.z];
+    const ponta = Math.abs(df) > Math.abs(de) * 0.8;
+    const [meio, outro] = ponta ? [hx, hz] : [hz, hx];
+    const pts: { q: number; x: number; z: number; d: number }[] = [];
+    for (let k = -5; k <= 5; k++) {
+      const q = (k / 5) * meio * 0.96;
+      const u = ponta ? centro - Math.sign(df) * outro : centro + q;
+      const v = ponta ? q : -Math.sign(de) * outro;
+      const [x, z] = [p.x + f.x * u + e.x * v, p.z + f.z * u + e.z * v];
+      const perto = t.c.projectPoint({ x, y: p.y + 0.55, z }, true);
+      if (perto) pts.push({ q, x, z, d: Math.hypot(perto.point.x - x, perto.point.z - z) });
+    }
+    if (!pts.length) return;
+    const min = Math.min(...pts.map((q) => q.d));
+    const bate = pts.filter((q) => q.d < min + 0.14);
+    const larga = bate[bate.length - 1].q - bate[0].q;
+    const [x, z] = [bate.reduce((s, q) => s + q.x, 0) / bate.length, bate.reduce((s, q) => s + q.z, 0) / bate.length];
+    this.batidas = junta(this.batidas, marcaEm(p.x, p.z, this.heading, spec.half, centro, x, z, nx, nz, fundura(forca, hx), hx < 0.6 ? 0 : larga, spec.eixos ? 0.8 : 0.55));
+    const b = t.c.parent();
+    if (b) BATIVEIS.get(b.handle)?.bateu(x, z, -nx, -nz, forca, larga);
+  }
+
+  /** Quem bateu neste foi outro veículo do jogador. */
+  bateu(x: number, z: number, nx: number, nz: number, forca: number, larga: number): void {
+    const p = this.body.translation();
+    this.batidas = junta(this.batidas, marcaEm(p.x, p.z, this.heading, this.spec.half, this.spec.centro ?? 0, x, z, nx, nz, fundura(forca, this.spec.half[0]), larga));
+    this.risco = Math.min(1, this.risco + 0.05);
   }
 
   /** Gasta o que andou, e avisa quando entra na reserva e quando acaba. */
@@ -1022,6 +1070,7 @@ export class Vehicle {
           this.shakeT = 0.4;
           this.bumpCool = 0.6;
           // (os grandes aguentam mais; a moto, menos)
+          if (this.driven && this.kind !== 'barco' && this.kind !== 'heli') this.amassa(impact);
           if (this.driven) this.estraga(Math.min(0.22, Math.max(0, impact - 4) * (sp.eixos ? 0.009 : 0.015)), Math.min(0.4, (impact - 3) * 0.028));
           if (this.driven && impact > 7) this.ctx.hud.toast(this.kind === 'car' ? this.modelo.fala ? 'Pancada! Esse é grande, vá devagar.' : 'Pancada! Cuidado com o carro.' : this.kind === 'moto' ? 'Eita! Quase cai da moto.' : 'Eita! Quase caiu da bicicleta.', 2);
         }
@@ -1091,7 +1140,10 @@ export class Vehicle {
         const c = q?.collider;
         if (!c) continue;
         if (this.naoSegura(c, q.normal1, desejo)) fora.add(c.handle);
-        else segura.add(c.handle);
+        else {
+          segura.add(c.handle);
+          this.tocado = { c, x: q.normal1.x, z: q.normal1.z };
+        }
       }
       // (o mesmo chão pode ter também um degrau alto de pé: esse segura)
       for (const h of segura) fora.delete(h);
@@ -1220,11 +1272,12 @@ export class Vehicle {
 
   /** Acende o farol deste veículo (de noite, se ele tiver). */
   farol(): void {
-    const on = this.feito.ficha.farois.length > 0 && this.noite();
+    const { farois } = this.feito.luzes;
+    const on = farois.length > 0 && this.noite();
     const p = this.position;
     const f = this.forward();
     const frente = this.spec.half[2] + (this.spec.centro ?? 0);
-    LUZ.farolP.value.set(p.x + f.x * frente, p.y + 0.8 + Math.sin(this.pitch) * frente, p.z + f.z * frente, on ? 1.5 : 0);
+    LUZ.farolP.value.set(p.x + f.x * frente, p.y + 0.8 + Math.sin(this.pitch) * frente, p.z + f.z * frente, on ? 0.9 + (0.6 * farois.length) / this.feito.ficha.farois.length : 0);
     LUZ.farolD.value.set(f.x, Math.sin(this.pitch) - 0.13, f.z).normalize();
   }
 
@@ -1233,7 +1286,7 @@ export class Vehicle {
     if (!this.driven) return;
     const on = this.noite();
     this.group.updateMatrixWorld();
-    l.acende(this.group.matrixWorld, this.feito.ficha, on ? '#fff1c4' : null, this.braking ? '#ff3a24' : on ? '#8a1408' : null, this.feito.pecas);
+    l.acende(this.group.matrixWorld, this.feito.luzes, on ? '#fff1c4' : null, this.braking ? '#ff3a24' : on ? '#8a1408' : null, this.feito.pecas);
   }
 
   /** Atualiza o desenho e o som (a cada quadro). */
@@ -1289,12 +1342,13 @@ export class Vehicle {
     const porta = cena && !this.daCena ? cena.porta : this.portaAberta;
     const dobra = this.reboque?.dobra(this.heading) ?? 0;
     this.roda = (this.roda + (this.speed * dt) / this.feito.ficha.raio) % (Math.PI * 2);
-    this.feito.mexe({ ...FECHADO, ...this.estado(), vira: this.steer, roda: this.roda, pedal: this.pedal, parado: parked, tomba: twoWheels(this.kind) ? this.group.rotation.z : 0, portaE: this.ladoDaPorta === 'portaE' ? porta : 0, portaD: this.ladoDaPorta === 'portaD' ? porta : 0, capo: tampas.capo.abre, tampa: tampas.tampa.abre, atrasE: tampas.atrasE.abre, atrasD: tampas.atrasD.abre, ...(this.reboque && { dobra, empina: this.reboque.pitch - this.pitch * Math.cos(dobra) }) });
+    this.feito.mexe({ ...FECHADO, ...this.estado(), vira: this.steer + this.torto, roda: this.roda, pedal: this.pedal, parado: parked, tomba: twoWheels(this.kind) ? this.group.rotation.z : 0, portaE: this.ladoDaPorta === 'portaE' ? porta : 0, portaD: this.ladoDaPorta === 'portaD' ? porta : 0, capo: tampas.capo.abre, tampa: tampas.tampa.abre, atrasE: tampas.atrasE.abre, atrasD: tampas.atrasD.abre, ...(this.reboque && { dobra, empina: this.reboque.pitch - this.pitch * Math.cos(dobra) }) });
     if (this.rodado && this.grau === 0 && this.deitado < 0.01) {
       this.group.updateMatrixWorld();
       molejo(this.rodado, this.group.matrixWorld, this.feito.pecas, (x, z, teto) => this.chaoEm(x, teto, z));
     }
     this.feito.pintura.gasto.value = this.visto?.risco ?? this.risco;
+    this.feito.amassa(this.visto?.batidas ?? this.batidas, this.visto?.funda ?? 1);
     // letreiro do táxi de noite; a sirene pisca dois lampejos de cada lado
     const { ficha, acesos } = this.feito;
     if (ficha.letreiro) acesos.y = (this.driven || this.festa) && this.noite() ? 1.5 : 0;
@@ -1321,6 +1375,12 @@ export class Vehicle {
     }
     this.updateSeat();
     this.poeItens(p);
+  }
+
+  /** Guidão torto das batidas (só em duas rodas). */
+  private get torto(): number {
+    if (!twoWheels(this.kind)) return 0;
+    return THREE.MathUtils.clamp(this.batidas.reduce((s, b) => s + b.d * (b.x < 0 ? -1 : 1) * 1.6, 0), -0.26, 0.26) * (this.visto?.funda ?? 1);
   }
 
   /** Peças que só barcos e helicóptero mexem. */
@@ -1440,12 +1500,16 @@ export class Garage {
 
   /** Motor e lataria de cada um. */
   readonly desgaste = {
-    guarda: (): Dados => Object.fromEntries(this.salvos.filter((v) => v.dano || v.risco).map((v) => [v.id, [v.dano, v.risco].map((q) => Math.round(q * 1e4) / 1e4)])),
+    guarda: (): Dados => Object.fromEntries(this.salvos.filter((v) => v.dano || v.risco || v.batidas.length).map((v) => [v.id, [...[v.dano, v.risco].map((q) => Math.round(q * 1e4) / 1e4), ...(v.batidas.length ? [v.batidas.map((b) => [b.x, b.y, b.z, b.d, b.ax, b.az, b.r].map((q) => Math.round(q * 1e3) / 1e3))] : [])]])),
     volta: (d: Dados): void => {
       for (const v of this.list) {
-        const [a, b] = lista(d[v.id]);
+        const [a, b, marcas] = lista(d[v.id]);
         v.dano = num(a, 0, 0, 1);
         v.risco = num(b, 0, 0, 1);
+        v.batidas = lista(marcas).slice(0, MARCAS).map((m) => {
+          const [x, y, z, f, ax, az, r] = lista(m);
+          return { x: num(x, 0, -3, 3), y: num(y, 0.5, 0, 3), z: num(z, 0, -12, 12), d: num(f, 0, 0, 0.5), ax: num(ax, 0, -1, 1), az: num(az, 1, -1, 1), r: num(r, 0.6, 0.2, 1.2) };
+        });
         v.visto = null;
       }
     },
