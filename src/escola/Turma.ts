@@ -315,7 +315,7 @@ export class Figura {
     const m = (this.modelo = new CharacterModel(lookDe(this.g)));
     if (this.g.oculos) {
       const o = oculos();
-      o.position.set(0, 0.162, 0.094);
+      o.position.set(0, 0.162, 0.0995);
       m.head.add(o);
     }
     this.turma.p.raiz.add(m.group);

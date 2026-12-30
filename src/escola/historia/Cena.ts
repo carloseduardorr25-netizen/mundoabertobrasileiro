@@ -163,7 +163,7 @@ export class Cena<H> {
       m = new CharacterModel(look);
       if (g!.oculos) {
         const o = oculos();
-        o.position.set(0, 0.162, 0.094);
+        o.position.set(0, 0.162, 0.0995);
         m.head.add(o);
       }
       this.chao.raiz.add(m.group);
