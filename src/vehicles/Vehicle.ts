@@ -409,6 +409,22 @@ export class Vehicle {
     this.risco = Math.min(1, this.risco + 0.05);
   }
 
+  /** Pegou alguém: perde velocidade e fica uma marca rasa em `onde`. */
+  tranco(sobra: number, fundo: number, onde: THREE.Vector3): void {
+    this.speed *= sobra;
+    this.vel.multiplyScalar(sobra);
+    this.shakeT = Math.max(this.shakeT, 0.25);
+    if (!fundo || this.kind !== 'car') return;
+    const p = this.body.translation();
+    const f = this.forward().multiplyScalar(-Math.sign(this.speed) || -1);
+    this.batidas = junta(this.batidas, marcaEm(p.x, p.z, this.heading, this.spec.half, this.spec.centro ?? 0, onde.x, onde.z, f.x, f.z, fundo, 0, this.spec.eixos ? 1 : 0.7));
+    this.risco = Math.min(1, this.risco + fundo * 0.4);
+  }
+  /** Quem está em duas rodas cai com a pancada. */
+  derruba(): void {
+    if (this.driven && !this.cena) this.caiDoGrau();
+  }
+
   /** Gasta o que andou, e avisa quando entra na reserva e quando acaba. */
   private gasta(dt: number, acelera: number): void {
     const { tanque: t } = this;

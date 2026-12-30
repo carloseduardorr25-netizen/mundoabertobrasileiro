@@ -41,7 +41,7 @@ const RUMO = ['Bora, bora, pro Pronto Atendimento!', 'Avisa lá que tamo chegand
 const ACORDA = ['Olha só quem acordou! Nasceu de novo, viu?', 'Bom dia, flor do dia. Você deu um susto na gente.', 'Voltou, foi? Já tava pegando o telefone da família.'];
 const ALTA = ['Tá de alta. E vê se não volta por aqui desse jeito!', 'Pode ir. Repouso, água e juízo!', 'Alta assinada. Da próxima eu cobro a dormida.'];
 
-const farda = (nome: string, jeito: string): Look => {
+export const fardaDoSocorro = (nome: string, jeito: string): Look => {
   const l = freguesLook({ nome, jeito });
   l.outfit = { name: 'socorrista', shirt: '#1c3f73', stripe: '#e8641b', shorts: '#1c3f73', cap: null, estampa: 'faixa', sandal: '#15161a', calca: true } as Look['outfit'];
   return l;
@@ -49,7 +49,7 @@ const farda = (nome: string, jeito: string): Look => {
 
 /** A maca solta, que os socorristas empurram. */
 let forma: THREE.BufferGeometry | null = null;
-class Maca {
+export class Maca {
   readonly raiz = new THREE.Group();
   private pintura = new Pintura('#ffffff');
   constructor() {
@@ -199,7 +199,7 @@ export class CenaDoHospital extends CenaDeRua implements Visita, CenaDoCorpo {
     this.macaEm = { p: mc.setY(this.chao(mc.x, mc.z)), rumo: r };
     for (const [nome, jeito, l, f] of [['Naldo', 'moço', -1.25, -HZ - 3.0], ['Marlene', 'moça', -1.3, -HZ - 3.75]] as const) {
       const q = this.em(l, f);
-      const g = new Alguem(ctx, m.city.data, nome, farda(nome, jeito), q.x, q.z, r - Math.PI / 2, this.chao(q.x, q.z));
+      const g = new Alguem(ctx, m.city.data, nome, fardaDoSocorro(nome, jeito), q.x, q.z, r - Math.PI / 2, this.chao(q.x, q.z));
       g.a.base = 'agachado';
       g.a.olha = Math.atan2(pe.x + Math.sin(r) * 0.9 - q.x, pe.z + Math.cos(r) * 0.9 - q.z);
       g.a.yaw = g.a.olha;

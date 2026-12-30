@@ -21,6 +21,7 @@ import type { Action, Interactable } from '../interaction/Interaction';
 import { ocupa, ocupado } from '../world/comercio/util';
 import { ADVOGADA, DESMANCHE_POR_DIA, FIANCA, PENA, PRECO_DA_CHAVE, REPUTACAO, SOME_EM, fama } from './dados';
 import { Arsenal } from './armas/Arsenal';
+import { Atropelamento } from './Atropela';
 import { AssaltoLoja } from './AssaltoLoja';
 import { Bonde } from './faccao/Bonde';
 import { PM } from './armas/dados';
@@ -54,7 +55,7 @@ export interface MundoDoCrime extends MundoDaPrisao {
   /** O relógio pulou: as necessidades não contam essas horas. */
   pulou: () => void;
 }
-export type Feito = 'roubo' | 'furto' | 'viatura' | 'agressao' | 'tiro' | 'assalto' | 'baleou';
+export type Feito = 'roubo' | 'furto' | 'viatura' | 'agressao' | 'tiro' | 'assalto' | 'baleou' | 'atropelou';
 interface Denuncia {
   onde: THREE.Vector3;
   /** Com quantas estrelas a polícia vem. */
@@ -84,6 +85,7 @@ export class Crime {
   readonly arsenal: Arsenal;
   readonly loja: AssaltoLoja;
   readonly bonde: Bonde;
+  readonly atropela: Atropelamento;
   /** Guerra entre facções: por enquanto ninguém chama a polícia. */
   calmo = false;
   /** Operação: as estrelas não saem deste número (0 = normal). */
@@ -119,6 +121,7 @@ export class Crime {
     this.policia.tapa = (a, b) => this.arsenal.tapa(a, b);
     this.loja = new AssaltoLoja(this);
     this.bonde = new Bonde(this);
+    this.atropela = new Atropelamento(this);
     this.policia.dispara = (o) => this.bonde.desvia(o, PM.dano * 2) || this.arsenal.atiraEm(o.arma!, PM.dano, PM.mira[0], !!m.garage.driving);
     if (m.moradores) m.moradores.aoLado = (p) => (this.arsenal.podeAssaltar(p) && this.livre() ? [{ label: 'Assaltar', run: () => this.arsenal.assalta(p) }] : []);
     this.dia = ctx.clock.day;
@@ -207,6 +210,7 @@ export class Crime {
     const { hud } = this.ctx;
     this.m.moradores?.assusta(onde.x, onde.z, 5 + 17 * barulho);
     if (this.calmo) return;
+    if (que !== 'atropelou') this.acidente = false;
     const eu = this.eu();
     if (que === 'tiro') {
       // tiro ao ar: com muitas estrelas não muda nada
@@ -247,6 +251,30 @@ export class Crime {
       this.fama(REPUTACAO.crime);
       this.denuncia(onde, 10, true);
     } else hud.toast('Ninguém viu. Por enquanto.', 3.5);
+  }
+
+  /** Começou só com um atropelamento: quem para e ajuda não é perseguido. */
+  private acidente = false;
+  atropelou(onde: THREE.Vector3, forte: boolean): void {
+    const limpo = !this.nivel && !this.denuncias.length;
+    this.fez('atropelou', onde, 0.7);
+    if (forte) for (const d of this.denuncias) if (d.onde.distanceTo(onde) < 30) d.nivel = Math.max(d.nivel, 2);
+    if (limpo) this.acidente = true;
+  }
+  /** Parou e ajudou quem machucou. */
+  ajudou(): void {
+    const { hud, audio, player } = this.ctx;
+    this.fama(2);
+    audio.oneShot('estrela', player.position);
+    const devia = this.nivel > 0 || this.denuncias.length > 0;
+    if (this.acidente && this.nivel <= 2) {
+      this.acalma();
+      hud.toast(devia ? 'Você parou e ajudou. A polícia anotou como acidente e não vai atrás de você. A ambulância já está vindo.' : 'Você ajudou. A ambulância já está vindo.', 6);
+    } else {
+      if (this.nivel > 1 && !this.fixo) this.nivel--;
+      hud.toast(devia ? 'Você ajudou, e isso conta: uma estrela a menos. A ambulância já está vindo.' : 'Você ajudou. A ambulância já está vindo.', 6);
+    }
+    this.acidente = false;
   }
 
   private testemunhas(p: THREE.Vector3, raio: number): number {
@@ -413,6 +441,7 @@ export class Crime {
     this.preso = nivel;
     const tomou = this.arsenal.apreende();
     this.arsenal.limpa();
+    this.atropela.limpa();
     this.lente = { fov: m.camera.fov, near: m.camera.near };
     this.cena = new CenaDaPrisao(ctx, m, farda, onde, () => {
       ctx.clock.advance(40);
@@ -434,8 +463,7 @@ export class Crime {
     if (ctx.player.anchor) ctx.player.standUp();
     this.roubo.larga();
     this.arsenal.limpa();
-    const caiu = m.garage.driving;
-    void caiu;
+    this.atropela.limpa();
     this.lente = { fov: m.camera.fov, near: m.camera.near };
     this.solta();
     this.cena = new CenaDoHospital(ctx, m, de, () => (this.cena = null), () => this.arsenal.vida.enche());
@@ -588,6 +616,7 @@ export class Crime {
     this.roubo.update(dt);
     this.bonde.update(dt);
     this.loja.update(dt);
+    if (!m.interiores.dentro) this.atropela.update(dt);
     if (!this.bonde.missao) this.bonde.painel.mostra(this.loja.tela);
     const { clock } = ctx;
     // o tempo pulou (dormiu, viajou): a polícia cansou de procurar
@@ -730,6 +759,7 @@ export class Crime {
   }
   volta(d: Dados): void {
     this.solta();
+    this.atropela.limpa();
     this.cena?.larga();
     this.cena = null;
     this.reputacao = num(d.fama, REPUTACAO.comeco, 0, 100);

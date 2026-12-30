@@ -22,8 +22,7 @@ import { PM } from './armas/dados';
 import { NaMao } from './armas/Gente';
 import { VIATURAS_POR_NIVEL, VISTA } from './dados';
 
-const { half: [HX, , HZ], wheelBase } = MODELOS.viatura.spec;
-const RAIO = (FICHAS.viatura as Ficha).raio;
+const { half: [HX, , HZ] } = MODELOS.viatura.spec;
 const gira = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const entre = THREE.MathUtils.clamp;
 /** Lugares de lado que a viatura experimenta para passar o trânsito (m, para a direita da faixa). */
@@ -102,7 +101,11 @@ export class Viatura implements Visita {
   encostou = 0;
   /** Há quanto tempo não sai do lugar. */
   parada = 0;
-  private estado = { ...FECHADO, parado: 0 };
+  protected estado = { ...FECHADO, parado: 0 };
+  private readonly hx: number;
+  private readonly hz: number;
+  private readonly entreEixos: number;
+  private readonly raio: number;
   private cam: Caminho | null = null;
   private i = 0;
   private refaz = 0;
@@ -117,22 +120,24 @@ export class Viatura implements Visita {
   private pitch = 0;
   private alvoDoCam = { x: 1e9, z: 0 };
   readonly sirene: SomDeSirene;
-  private luz = 0;
+  protected luz = 0;
   /** Estragos de tiro e granada (1 = não anda mais). */
   dano = 0;
   private soltaFumaca = 0;
 
   constructor(
-    private p: Policia,
+    protected p: Policia,
     readonly vaga: number,
     public x: number,
     public z: number,
     public rumo: number,
+    readonly nome: 'viatura' | 'ambulancia' = 'viatura',
   ) {
     const { physics } = p.ctx.b;
     this.y = p.chao(x, z, null);
     this.corpo = physics.world.createRigidBody(physics.R.RigidBodyDesc.kinematicPositionBased().setTranslation(x, this.y, z));
-    const [hx, hy, hz] = MODELOS.viatura.spec.half;
+    const { half: [hx, hy, hz], wheelBase } = MODELOS[nome].spec;
+    [this.hx, this.hz, this.entreEixos, this.raio] = [hx, hz, wheelBase, (FICHAS[nome] as Ficha).raio];
     physics.world.createCollider(physics.R.ColliderDesc.cuboid(hx, hy, hz).setTranslation(0, hy + 0.06, 0).setCollisionGroups(GRUPO_FINO), this.corpo);
     this.sirene = p.ctx.audio.sirene();
     visitas.add(this);
@@ -141,7 +146,7 @@ export class Viatura implements Visita {
   }
 
   caixa(): { x: number; z: number; rumo: number; hx: number; hz: number } {
-    return { x: this.x, z: this.z, rumo: this.rumo, hx: HX, hz: HZ };
+    return { x: this.x, z: this.z, rumo: this.rumo, hx: this.hx, hz: this.hz };
   }
   get vel(): number {
     return this.v > 0.3 ? this.v : 0;
@@ -170,7 +175,7 @@ export class Viatura implements Visita {
     else if (direto) {
       mira = alvo;
       // chega perto e encosta, sem passar por cima
-      const para = vAlvo > 2 ? HZ + 3.2 : HZ + 3.6;
+      const para = vAlvo > 2 ? this.hz + 3.2 : this.hz + 3.6;
       quer = Math.min(quer, Math.max(0, vAlvo) + Math.sqrt(2 * 5 * Math.max(0, longe - para)));
       this.cam = null;
       this.refaz = 0;
@@ -243,7 +248,7 @@ export class Viatura implements Visita {
     const a = quer > this.v ? 6 : -11;
     this.v = a > 0 ? Math.min(quer, this.v + a * dt) : Math.max(quer, this.v + a * dt);
     if (Math.abs(this.v) > 0.05 && this.bate(this.v * dt)) this.v = 0;
-    this.rumo += (this.v / wheelBase) * Math.tan(vira) * dt;
+    this.rumo += (this.v / this.entreEixos) * Math.tan(vira) * dt;
     this.x += Math.sin(this.rumo) * this.v * dt;
     this.z += Math.cos(this.rumo) * this.v * dt;
     this.estado.vira += (-vira - this.estado.vira) * Math.min(1, dt * 9);
@@ -255,26 +260,26 @@ export class Viatura implements Visita {
 
   private semReto = 0;
   private reto(alvo: Alvo, longe: number): boolean {
-    const [lx, lz] = [((alvo.z - this.z) / longe) * HX, (-(alvo.x - this.x) / longe) * HX];
+    const [lx, lz] = [((alvo.z - this.z) / longe) * this.hx, (-(alvo.x - this.x) / longe) * this.hx];
     return [-1, 1].every((l) => this.p.livre(this.x + lx * l, this.y + 0.7, this.z + lz * l, alvo.x + lx * l * 0.5, alvo.y + 0.8, alvo.z + lz * l * 0.5));
   }
   /** Nenhum outro carro no meio do caminho reto até o alvo? */
   private semCarro(alvo: Alvo, longe: number): boolean {
     const [ux, uz] = [(alvo.x - this.x) / longe, (alvo.z - this.z) / longe];
-    for (let d = HZ + 1; d < longe - HZ - 1.5; d += 1.6) if (this.p.tem(this.x + ux * d, this.z + uz * d, HX, this)) return false;
+    for (let d = this.hz + 1; d < longe - this.hz - 1.5; d += 1.6) if (this.p.tem(this.x + ux * d, this.z + uz * d, this.hx, this)) return false;
     return true;
   }
 
   /** Quantos metros livres há à frente, andando `lado` metros fora do meio da faixa. */
   private livreNoLado(c: Caminho, lado: number): number {
-    const de = c.l[this.i] + HZ;
+    const de = c.l[this.i] + this.hz;
     const ate = de + 8 + this.v * 1.3;
     for (let k = this.i; k < c.pts.length - 1 && c.l[k] < ate; k++) {
       if (c.l[k] < de - 1) continue;
       const [a, b] = [c.pts[k], c.pts[k + 1]];
       const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
       const [x, z] = [a.x - ((b.z - a.z) / l) * lado, a.z + ((b.x - a.x) / l) * lado];
-      if (this.p.tem(x, z, HX + 0.15, this)) return Math.max(0, c.l[k] - de);
+      if (this.p.tem(x, z, this.hx + 0.15, this)) return Math.max(0, c.l[k] - de);
       if (lado && !this.p.m.city.data.onCarriageway(x, z)) return Math.max(0, c.l[k] - de) * 0.5;
     }
     return ate - de;
@@ -284,12 +289,12 @@ export class Viatura implements Visita {
   private bate(passo: number): boolean {
     const s = Math.sign(passo);
     const [fx, fz] = [Math.sin(this.rumo) * s, Math.cos(this.rumo) * s];
-    if (this.p.tem(this.x + fx * (HZ + 0.1), this.z + fz * (HZ + 0.1), 0.5, this)) return true;
+    if (this.p.tem(this.x + fx * (this.hz + 0.1), this.z + fz * (this.hz + 0.1), 0.5, this)) return true;
     if (this.dist > 55) return false;
     const { physics } = this.p.ctx.b;
-    for (const l of [-HX * 0.8, HX * 0.8]) {
+    for (const l of [-this.hx * 0.8, this.hx * 0.8]) {
       const ray = new physics.R.Ray({ x: this.x + fz * l, y: this.y + 0.75, z: this.z - fx * l }, { x: fx, y: s * Math.sin(this.pitch), z: fz });
-      const hit = physics.world.castRayAndGetNormal(ray, HZ + 0.25 + Math.abs(passo), true, physics.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, undefined, (c) => c.isEnabled() && (!c.parent() || c.parent()!.isFixed()));
+      const hit = physics.world.castRayAndGetNormal(ray, this.hz + 0.25 + Math.abs(passo), true, physics.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, undefined, (c) => c.isEnabled() && (!c.parent() || c.parent()!.isFixed()));
       if (hit && Math.abs(hit.normal.y) < 0.5) return true;
     }
     return false;
@@ -297,23 +302,23 @@ export class Viatura implements Visita {
 
   private assenta(dt: number): void {
     const [s, c] = [Math.sin(this.rumo), Math.cos(this.rumo)];
-    const e = wheelBase / 2;
+    const e = this.entreEixos / 2;
     const f = this.p.chao(this.x + s * e, this.z + c * e, this.y);
     const t = this.p.chao(this.x - s * e, this.z - c * e, this.y);
     const k = dt ? Math.min(1, dt * 14) : 1;
     this.y += ((f + t) / 2 - this.y) * k;
-    this.pitch += (Math.atan2(f - t, wheelBase) - this.pitch) * k;
+    this.pitch += (Math.atan2(f - t, this.entreEixos) - this.pitch) * k;
     this.m.makeRotationFromEuler(new THREE.Euler(-this.pitch, this.rumo, 0, 'YXZ')).setPosition(this.x, this.y, this.z);
     this.corpo.setNextKinematicTranslation({ x: this.x, y: this.y, z: this.z });
     this.corpo.setNextKinematicRotation(new THREE.Quaternion().setFromRotationMatrix(this.m));
-    this.estado.roda += (this.v * dt) / RAIO;
+    this.estado.roda += (this.v * dt) / this.raio;
     this.estado.portaE = this.estado.portaD = Math.max(0, this.porta);
     this.luz += dt;
     this.sirene.on = !this.embora && dt > 0;
     this.sirene.pos.set(this.x, this.y + 1, this.z);
     if (this.dano >= 0.6 && (this.soltaFumaca -= dt) <= 0 && dt) {
       this.soltaFumaca = 0.14;
-      this.p.fumaca?.(this.em(0, HZ - 0.5).setY(this.y + 0.95));
+      this.p.fumaca?.(this.em(0, this.hz - 0.5).setY(this.y + 0.95));
     }
   }
 
@@ -338,7 +343,7 @@ export class Viatura implements Visita {
     visitas.delete(this);
     const { outros, frota } = this.p.m.transito;
     outros.splice(outros.indexOf(this), 1);
-    frota.solta(this.vaga);
+    if (this.vaga >= 0) frota.solta(this.vaga);
     this.p.ctx.b.physics.world.removeRigidBody(this.corpo);
     this.p.ctx.audio.cala(this.sirene);
   }
@@ -354,6 +359,8 @@ export interface Olhar {
 /** A polícia da cidade em serviço: viaturas que atendem o chamado, policiais que correm atrás e quem está vendo. */
 export class Policia {
   readonly viaturas: Viatura[] = [];
+  /** Ambulância atendendo na rua (quem cuida é o atropelamento). */
+  readonly socorro: Viatura[] = [];
   readonly oficiais: Oficial[] = [];
   private chamaEm = 0;
   private quadro = 0;
@@ -426,7 +433,7 @@ export class Policia {
       if (caixa(p.onde.x, p.onde.z, p.rumo, h[0], h[2])) return true;
     }
     for (const v of garage.list) for (const q of v.caixas()) if (caixa(q.x, q.z, q.rumo, q.hx, q.hz)) return true;
-    for (const v of this.viaturas) if (v !== menos && caixa(v.x, v.z, v.rumo, HX, HZ)) return true;
+    for (const v of [...this.viaturas, ...this.socorro]) if (v !== menos && caixa(v.x, v.z, v.rumo, HX, HZ)) return true;
     return false;
   }
 
@@ -452,6 +459,11 @@ export class Policia {
 
   /** Sai do batalhão: aparece numa rua fora da vista, virada para o lugar do chamado. */
   private manda(alvo: Alvo, perto: number): boolean {
+    const q = this.saida(alvo, perto);
+    return !!q && !!this.nova(q.x, q.z, q.rumo);
+  }
+  /** Uma rua fora da vista, com caminho até `alvo`, de onde alguém de sirene pode sair. */
+  saida(alvo: Alvo, perto: number): { x: number; z: number; rumo: number } | null {
     const { rotas, transito, city } = this.m;
     for (let n = 0; n < 14; n++) {
       const a = Math.random() * Math.PI * 2;
@@ -464,9 +476,9 @@ export class Policia {
       const c = rotas.entre(q, rotas.perto(alvo.x, alvo.z), null);
       if (!c || c.pts.length < 3 || c.comp > r * 4) continue;
       const [p0, p1] = c.pts;
-      return !!this.nova(p0.x, p0.z, Math.atan2(p1.x - p0.x, p1.z - p0.z));
+      return { x: p0.x, z: p0.z, rumo: Math.atan2(p1.x - p0.x, p1.z - p0.z) };
     }
-    return false;
+    return null;
   }
 
   /** O próximo reforço chega já. */

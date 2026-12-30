@@ -55,6 +55,8 @@ export interface Pessoa {
   medo: number;
   cadeira: number | null;
   longe: number;
+  /** Vem um carro em cima: quanto falta para reagir (s). Quem demora não escapa. */
+  reage?: number;
 }
 
 const D = new THREE.Vector3();
@@ -156,6 +158,10 @@ export class Moradores {
 
   /** O que mais dá para fazer com quem está do lado (assaltar, com uma arma na mão). */
   aoLado: ((p: Pessoa) => Action[]) | null = null;
+  /** Aluno, ou gente perto da escola: nunca é atropelada. */
+  protegida(p: Pessoa): boolean {
+    return VISUAIS[p.visual].quem === 'escola' || this.m.servicos.some((s) => s.tipo === 'escola' && Math.hypot(s.x - p.x, s.z - p.z) < 120);
+  }
   /** Esta pessoa sai daqui: outra parte do jogo cuida dela agora. */
   leva(p: Pessoa): void {
     if (this.gente.includes(p)) this.tira(p);
@@ -595,15 +601,20 @@ export class Moradores {
     if (v) {
       const [dx, dz] = [p.x - v.position.x, p.z - v.position.z];
       const d = Math.hypot(dx, dz);
-      if (d > 26) return;
+      if (d > 34) return;
       const f = v.forward();
       const frente = dx * f.x + dz * f.z;
       const lado = dx * f.z - dz * f.x;
       const [hx, , hz] = v.spec.half;
-      const vai = v.speed * 1.1 + Math.sign(v.speed || 1) * hz;
+      const vai = v.speed * 1.5 + Math.sign(v.speed || 1) * hz;
       const dentro = Math.abs(lado) < hx + 0.55 && (v.speed >= 0 ? frente > -hz - 0.4 && frente < Math.max(hz + 0.5, vai) : frente < hz + 0.4 && frente > Math.min(-hz - 0.5, vai));
-      if (!dentro) return;
-      const q = (lado >= 0 ? 1 : -1) * dt * (Math.abs(v.speed) > 1.5 ? 4.2 : 1.6);
+      if (!dentro) return void (p.reage = undefined);
+      const rapido = Math.abs(v.speed) > 2.5;
+      if (rapido) {
+        p.reage ??= this.protegida(p) ? 0 : 0.4 + Math.random() * 1.5 + (VISUAIS[p.visual].quem === 'idoso' ? 0.2 : 0);
+        if ((p.reage -= dt) > 0) return;
+      }
+      const q = (lado >= 0 ? 1 : -1) * dt * (rapido ? 4.8 : 1.6);
       p.x += f.z * q;
       p.z -= f.x * q;
       this.solta(p);
@@ -739,7 +750,7 @@ export class Moradores {
         mov = p.modo === 'sentado' ? 'sentado' : Math.floor(p.fase * 0.5 + p.vaga * 0.5) % 2 ? 'conversa' : 'parado';
         p.fase += dt / (p.modo === 'sentado' ? 7 : 4);
       }
-      if (p.modo !== 'sentado' && d < 30) this.desvia(p, dt);
+      if (p.modo !== 'sentado' && d < 36) this.desvia(p, dt);
       if (p.naPista && p.modo === 'anda') atravessando.push(p);
       p.chaoEm -= dt;
       if (p.chaoEm <= 0) {

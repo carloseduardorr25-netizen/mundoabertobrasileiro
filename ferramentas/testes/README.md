@@ -66,6 +66,8 @@ SAIDA=/tmp/fotos node vistas.cjs teste -150,100,60,0.6,-0.55,70
 | `grau.cjs` | O grau na Magrela e na Titânia 150: sobe, fica no equilíbrio com a roda de trás no chão, desce ao soltar e ao frear, cai se passar do ponto e levanta. Com `celular`, confere o botão | `node grau.cjs - celular` | tudo `ok` |
 | `dirigir.cjs` | O Fusca percorre sozinho todas as ruas de carro com mais de 120 m, de ponta a ponta, com a física do jogo e as casas no lugar. O motorista freia antes das curvas e larga depois da rotatória quando a rua nasce numa | `node dirigir.cjs todas 1/3`, `2/3` e `3/3` ao mesmo tempo (uns 90 s cada), `node dirigir.cjs` (todas de uma vez) ou `node dirigir.cjs av_quinze` (uma via ou um tipo) | `104 vias, 104 completas; problemas: 0` |
 | `batida.cjs` | Dirige uma via e mostra a primeira batida e o que estava perto (caixas de casas, cilindros de árvores e postes) | `node batida.cjs ladeira_cruzeiro` | — |
+| `amassar.cjs` | Lataria que afunda onde bateu (leve, média, forte), farol, vidro, outro carro e jogo salvo | `node amassar.cjs` | — |
+| `atropelar.cjs` | Atropelamento devagar, médio e rápido, reflexo de quem está na rua, aluno sempre escapa, polícia, ajudar e ambulância | `node atropelar.cjs [bate\|escola\|socorro]` | — |
 | `colisao.cjs` | O boneco anda contra 5 fachadas; não pode atravessar | `node colisao.cjs` | 5 × `OK` |
 | `furos.cjs` | Procura o chão furando o asfalto ou os cruzamentos | `node furos.cjs` | `furos: 0` |
 | `caixas.cjs` | Toda caixa d'água da cidade tem de estar apoiada num telhado | `node caixas.cjs` | `tudo certo` (1.299 caixas) |

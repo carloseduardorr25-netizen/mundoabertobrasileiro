@@ -1238,7 +1238,7 @@ export class Transito {
     // (nos compridos conta a ponta mais perto)
     const perto = fila.map((c) => [c.vaga, c === this.mirado ? 0 : Math.max(0, c.dist - (c.porte === 'grande' ? 3 : 0))] as [number, number]);
     for (const e of this.estacionados) perto.push([e.vaga, e.onde.distanceTo(pc)]);
-    for (const o of this.outros) perto.push([o.vaga, o.dist]);
+    for (const o of this.outros) if (o.vaga >= 0) perto.push([o.vaga, o.dist]);
     this.frota.nivela(perto.sort((a, b) => a[1] - b[1]));
     for (const o of this.outros) o.desenha(noite, this.luzes);
     for (const e of this.estacionados) if (e.pisca && Math.sin(performance.now() / 80) > 0) this.luzes.acende(e.m, FICHAS[e.nome] as Ficha, '#ffb21a', '#ffb21a');

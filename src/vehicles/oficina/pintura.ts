@@ -338,11 +338,12 @@ export class Pintura {
   /** Tinta nova sendo passada: a cor e até onde (z) ela já chegou, da frente para trás. */
   readonly nova = { value: new THREE.Vector4(1, 1, 1, 1e4) };
   /** Onde ela está amassada (ver amassado.ts). */
+  // (sem marca: tudo zero, e o Vector4 vazio não é)
   readonly batidas: Batidas = {
-    uBatA: { value: Array.from({ length: MARCAS }, () => new THREE.Vector4()) },
+    uBatA: { value: Array.from({ length: MARCAS }, () => new THREE.Vector4(0, 0, 0, 0)) },
     uBatB: { value: Array.from({ length: MARCAS }, () => new THREE.Vector4(0, 1, 1, 0)) },
-    uTrinca: { value: [new THREE.Vector4(), new THREE.Vector4()] },
-    uQuebra: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
+    uTrinca: { value: [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)] },
+    uQuebra: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 0)) },
     uAmassa: { value: 0 },
   };
   readonly chapa: THREE.MeshStandardMaterial;
