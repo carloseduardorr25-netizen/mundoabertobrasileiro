@@ -17,9 +17,9 @@ import type { Palco } from './Palco';
 import type { Anotacao } from '../ui/Caderno';
 
 DE_FORA.push(
-  { id: 'genival', nome: 'Seu Genival', jeito: 'senhor', turma: 0, look: { skin: '#b98258', mustache: true, belly: true }, roupa: { shirt: '#e9dfc4', stripe: '#7b2d26', estampa: 'botoes', shorts: '#3b3a36', calca: true, cap: null, sandal: '#2a1c14' } },
-  { id: 'marreta', nome: 'Marreta', jeito: 'rapaz', turma: 0, look: { skin: '#7c5136', mustache: true }, roupa: { shirt: '#232323', stripe: '#8a8a8a', estampa: 'regata', shorts: '#4b4f3a', calca: true, cap: null, sandal: '#1d1d1d' } },
-  { id: 'bigorna', nome: 'Bigorna', jeito: 'rapaz', turma: 0, look: { skin: '#a8744c', belly: true }, roupa: { shirt: '#6d1f2a', stripe: '#1d1d1d', estampa: 'regata', shorts: '#2b3140', calca: true, cap: '#1d1d1d', sandal: '#1d1d1d' } },
+  { id: 'genival', nome: 'Seu Genival', jeito: 'senhor', turma: 0, look: { skin: '#b98258', rosto: 5, corte: 'careca', mustache: true, belly: true }, roupa: { shirt: '#e9dfc4', stripe: '#7b2d26', estampa: 'botoes', shorts: '#3b3a36', calca: true, cap: null, sandal: '#2a1c14' } },
+  { id: 'marreta', nome: 'Marreta', jeito: 'rapaz', turma: 0, look: { skin: '#7c5136', corpo: 'forte', rosto: 2, corte: 'raspado', mustache: true }, roupa: { shirt: '#232323', stripe: '#8a8a8a', estampa: 'regata', shorts: '#4b4f3a', calca: true, cap: null, sandal: '#1d1d1d' } },
+  { id: 'bigorna', nome: 'Bigorna', jeito: 'rapaz', turma: 0, look: { skin: '#a8744c', corpo: 'gordo', rosto: 1, barba: 'cheia', belly: true }, roupa: { shirt: '#6d1f2a', stripe: '#1d1d1d', estampa: 'regata', shorts: '#2b3140', calca: true, cap: '#1d1d1d', sandal: '#1d1d1d' } },
 );
 
 /** Veículo dado de presente: quem dá, quando, a cor e onde fica esperando (na rua de casa). */

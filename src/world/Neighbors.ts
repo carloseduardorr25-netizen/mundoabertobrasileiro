@@ -43,6 +43,8 @@ export function buildSocorro(ctx: PropCtx, home: Household, casa: CasaComPorta |
     belly: true,
     mulher: true,
     idosa: true,
+    cabelo: 'coque',
+    rosto: 1,
     outfit: { name: 'Dona Socorro', shirt: '#7a3fa0', stripe: '#f28ab0', shorts: '#7a3fa0', cap: null, sandal: '#e8d9a6', estampa: 'flores', saia: true },
   });
   b.scene.add(npc.group);

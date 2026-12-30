@@ -1,3 +1,4 @@
+import { Vida } from '../player/vida';
 import { desenho, precoDaAcao, type Icone } from './icones';
 
 /** Quanto tempo (s) ficam na tela as coisas que só aparecem quando mudam. */
@@ -152,6 +153,7 @@ export class Hud {
   private tapados: { text: string; seconds: number }[] = [];
 
   toast(text: string, seconds = 3.2): void {
+    if (/: "/.test(text)) Vida.disse(Math.min(seconds, 0.6 + text.length * 0.03));
     const t = performance.now();
     const falta = (this.avisoAte - t) / 1000;
     const antes = this.el.toast.textContent ?? '';

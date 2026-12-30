@@ -87,7 +87,7 @@ export class Modelo {
   }
 
   /** Põe tudo na malha do corpo: primeiro os quadrados (de dois em dois triângulos), depois os triângulos soltos. */
-  entra(m: Malha): void {
+  entra(m: Malha, depois?: (v: number, ponto: number) => void): void {
     const { p, f } = this;
     const luz = new Map<string, THREE.Vector3>();
     for (const q of f) {
@@ -110,6 +110,7 @@ export class Modelo {
         const w = this.w[i].filter((x) => x[1] > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 4);
         const t = w.reduce((s, x) => s + x[1], 0) || 1;
         for (let e = 0; e < 4; e++) (m.si[v * 4 + e] = w[e]?.[0] ?? 0), (m.sw[v * 4 + e] = (w[e]?.[1] ?? 0) / t);
+        depois?.(v, i);
         feito.set(chave, v);
       }
       return v;

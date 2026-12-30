@@ -294,8 +294,8 @@ export class Moradores {
     this.vira(p, Math.atan2(dx, dz), dt * 4);
     p.x += Math.sin(p.rumo) * p.v * dt;
     p.z += Math.cos(p.rumo) * p.v * dt;
-    p.fase += (p.v * dt) / (PASSADA.anda * VISUAIS[p.visual].tamanho);
-    return 'anda';
+    p.fase += (p.v * dt) / (PASSADA[VISUAIS[p.visual].passo] * VISUAIS[p.visual].tamanho);
+    return VISUAIS[p.visual].passo;
   }
 
   /** A rotatória que está até `folga` metros da borda deste ponto. */
@@ -352,8 +352,8 @@ export class Moradores {
       }
     }
     const corre = visual.quem === 'corrida' && vel > 2;
-    p.fase += (vel * dt) / (PASSADA[corre ? 'corre' : 'anda'] * visual.tamanho);
-    return corre ? 'corre' : 'anda';
+    p.fase += (vel * dt) / (PASSADA[corre ? 'corre' : visual.passo] * visual.tamanho);
+    return corre ? 'corre' : visual.passo;
   }
 
   /** Chegando numa rotatória: pega a calçada em volta dela; sem calçada, dá meia-volta. */
@@ -585,8 +585,8 @@ export class Moradores {
     this.vira(p, Math.atan2(Q.dx * p.dir, Q.dz * p.dir), dt * 6);
     this.chegaNaRoda(p);
     const corre = (visual.quem === 'corrida' || p.medo > 0) && vel > 2;
-    p.fase += (vel * dt) / (PASSADA[corre ? 'corre' : 'anda'] * visual.tamanho);
-    return corre ? 'corre' : 'anda';
+    p.fase += (vel * dt) / (PASSADA[corre ? 'corre' : visual.passo] * visual.tamanho);
+    return corre ? 'corre' : visual.passo;
   }
 
   private vira(p: Pessoa, rumo: number, k: number): void {
@@ -744,7 +744,10 @@ export class Moradores {
         mov = p.modo === 'anda' ? this.anda(p, dt) : this.passeia(p, dt);
         if (mov === 'parado') p.fase += dt / 5;
         // quem está falando olha para quem joga
-        if (p.espera > 0 && de < 3) this.vira(p, Math.atan2(eu.x - p.x, eu.z - p.z), dt * 5);
+        if (p.espera > 0 && de < 3) {
+          this.vira(p, Math.atan2(eu.x - p.x, eu.z - p.z), dt * 5);
+          if (mov === 'parado') (mov = 'conversa'), (p.fase += dt / 20);
+        }
       } else {
         p.espera = Math.max(0, p.espera - dt);
         mov = p.modo === 'sentado' ? 'sentado' : Math.floor(p.fase * 0.5 + p.vaga * 0.5) % 2 ? 'conversa' : 'parado';

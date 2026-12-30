@@ -27,13 +27,13 @@ const NU = [[0.9, 0.16, 0.11, 0.115], [0.93, 0.156, 0.107, 0.11], [1.0, 0.148, 0
 /** Colunas do furo do braço (a partir da frente). */
 const FURO = [5, 7];
 
-interface Tronco {
+export interface Tronco {
   /** O furo de cada braço: dez pontos, do alto, pela frente, até a axila e de volta por trás. */
   furos: [number[], number[]];
   /** Volta por onde a corrente passa, da nuca à frente e de volta. */
   colar: number[];
 }
-function tronco(m: Modelo, corpo: 'camisa' | 'regata' | 'nu', gola: number[]): Tronco {
+export function tronco(m: Modelo, corpo: 'camisa' | 'regata' | 'nu', gola: number[], solta = 0): Tronco {
   const T = corpo === 'camisa' ? CAMISA : NU;
   const pano = corpo !== 'nu';
   const l: number[][] = [];
@@ -57,7 +57,7 @@ function tronco(m: Modelo, corpo: 'camisa' | 'regata' | 'nu', gola: number[]): T
   const barra = corpo === 'camisa' ? 0 : corpo === 'regata' ? 0.006 : 0;
   if (pano) volta((a) => oval(a, T[0][1] * 0.93, T[0][2] * 0.91, T[0][3] * 0.91, T[0][0] + 0.03), () => 0.45);
   T.forEach(([y, rx, zf, zb], i) => volta((a) => {
-    const g = corpo === 'regata' ? 0.006 : 0;
+    const g = corpo === 'regata' ? 0.006 + (i < 2 ? solta : 0) : 0;
     const p = oval(a, rx + g, zf + g, zb + g, y);
     // a barra da camisa cai um pouco na frente e atrás
     if (i === 0) p.y -= barra + (pano ? 0.006 * Math.abs(Math.cos(a)) : 0);
@@ -148,7 +148,7 @@ const pesaBraco = (p: THREE.Vector3, s: number): Pesos => {
   const t = 1 - smoothstep(p.y, 1.07, 1.14);
   return t > 0 && t < 1 ? [[b, 1 - t], [a, t]] : [[t ? a : b, 1]];
 };
-function braco(m: Modelo, s: number, furo: number[], manga: boolean): void {
+export function braco(m: Modelo, s: number, furo: number[], manga: boolean, simples = false): void {
   const N = EM_VOLTA.length;
   const fila = (f: (q: number) => THREE.Vector3, k = 1): number[] => {
     const l = EM_VOLTA.map((_, q) => {
@@ -195,11 +195,11 @@ function braco(m: Modelo, s: number, furo: number[], manga: boolean): void {
     return naPele('braco', 1 - Math.abs((2 * j) / N - 1) === 0 ? 0 : Math.abs((2 * j) / N - 1), clamp((y - 0.87) / (1.43 - 0.87), 0, 1));
   };
   m.rede(pele, uvB, 'pele', { vira });
-  mao(m, s, pele[pele.length - 1]);
+  mao(m, s, pele[pele.length - 1], simples);
 }
 
-/** Mão: palma em quatro cortes, quatro dedos de quatro lados e o polegar. */
-function mao(m: Modelo, s: number, punho: number[]): void {
+/** Mão: palma em quatro cortes, quatro dedos de quatro lados e o polegar. `simples`: os quatro dedos juntos. */
+function mao(m: Modelo, s: number, punho: number[], simples: boolean): void {
   const L = s < 0 ? 0 : 1;
   const mo = X.maoL + L;
   const an = X.torceL + L;
@@ -216,11 +216,21 @@ function mao(m: Modelo, s: number, punho: number[]): void {
   }
   const uv = (i: number, j: number): UV => naPele('mao', 0.08 + 0.84 * Math.abs((2 * j) / N - 1), lerp(1, 0.5, i / 4));
   m.rede(l, uv, 'pele', { vira: s < 0 });
-  // embaixo da palma, entre os dedos
+  // embaixo da palma, entre os dedos (ou a ponta dos dedos juntos)
+  if (simples) {
+    const d = [l[l.length - 1]];
+    for (const [y, g, w, z, dx] of [[0.763, 0.0118, 0.0375, 0.0115, 0.003], [0.734, 0.0102, 0.0335, 0.0095, 0.011], [0.71, 0.0072, 0.025, 0.0075, 0.02]]) {
+      const q = EM_VOLTA.map((a) => m.ponto(V(s * (x0 - dx + sup(Math.cos(a), 2.7) * g), y, z + sup(Math.sin(a), 2.7) * w), [[mo, 1]]));
+      d.push([...q, q[0]]);
+    }
+    m.rede(d, (i, j) => naPele('mao', 0.1225 + 0.32 * (1 - Math.sin(EM_VOLTA[j % N])), lerp(0.46, 0.05, i / 3)), 'pele', { vira: s < 0 });
+    l.push(d[3]);
+  }
   const f = l[l.length - 1];
   const tampa = [[f[2], f[3]], [f[1], f[4]], [f[0], f[5]], [f[9], f[6]], [f[8], f[7]]];
-  m.rede(tampa, () => naPele('mao', 0.5, 0.5), 'pele', { vira: s > 0 });
+  m.rede(tampa, () => naPele('mao', 0.5, simples ? 0.05 : 0.5), 'pele', { vira: s > 0 });
   dedos(s).forEach((d, n) => {
+    if (simples && n < 4) return;
     const { D, eixo, F } = eixos(d);
     const pol = n === 4;
     const R = pol ? [1.35, 1.12, 1, 0.82] : [1.02, 1.05, 0.98, 0.8];
@@ -248,7 +258,9 @@ const LADOS = 16;
 /** Altura, meia largura, meia profundidade, meio em x, meio em z. */
 const LARGA = [[0.735, 0.0935, 0.113, 0.0955, 0], [0.655, 0.0945, 0.112, 0.098, 0], [0.57, 0.096, 0.111, 0.1, 0.002], [0.505, 0.0975, 0.112, 0.102, 0.003], [0.455, 0.1, 0.1135, 0.1035, 0.001], [0.4, 0.103, 0.116, 0.1055, -0.001]];
 const COMPRIDA = [[0.735, 0.0925, 0.112, 0.0945, 0], [0.64, 0.0905, 0.107, 0.095, 0], [0.545, 0.0865, 0.1, 0.095, 0.003], [0.47, 0.084, 0.0965, 0.095, 0.004], [0.4, 0.083, 0.0945, 0.095, 0], [0.28, 0.081, 0.093, 0.095, -0.004], [0.16, 0.0805, 0.0945, 0.0955, -0.003], [0.085, 0.084, 0.1, 0.096, 0.001], [0.03, 0.082, 0.102, 0.096, 0.004]];
-function quadril(m: Modelo, calca: boolean, cos: boolean): void {
+/** Bermuda curta e justa. */
+const CURTA = [[0.735, 0.0915, 0.109, 0.0945, 0], [0.7, 0.0905, 0.1065, 0.0955, 0], [0.655, 0.0915, 0.107, 0.0965, 0]];
+export function quadril(m: Modelo, calca: boolean, cos: boolean, curta = false): void {
   const l: number[][] = [];
   const volta = (y: number, rx: number, zf: number, zb: number, k = 1) => {
     const q: number[] = [];
@@ -271,7 +283,7 @@ function quadril(m: Modelo, calca: boolean, cos: boolean): void {
   m.rede(l, (i, j) => [j / VOLTA, faixa('baixo', m.p[l[i][j]].y + (i === 4 ? 0.02 : 0))], 'baixo');
   // o gancho: três pontos que as duas pernas dividem
   const meio = [[0.767, 0.062], [0.75, 0], [0.765, -0.066]].map(([y, z]) => m.ponto(V(0, y, z), [[O.quadril, 1]], 0.7));
-  const P = calca ? COMPRIDA : LARGA;
+  const P = calca ? COMPRIDA : curta ? CURTA : LARGA;
   for (const s of [-1, 1]) {
     const [cx, ca] = s < 0 ? [O.coxaL, O.canelaL] : [O.coxaR, O.canelaR];
     const topo = [...Array.from({ length: MEIA + 1 }, (_, c) => l[0][MEIA + s * c]), meio[2], meio[1], meio[0]];
@@ -318,7 +330,29 @@ function quadril(m: Modelo, calca: boolean, cos: boolean): void {
   }
 }
 
+/** Saia: um pano só em volta, da cintura à barra, com a beirada virada para dentro. */
+export function saia(m: Modelo, comprida: boolean): void {
+  const fim = comprida ? 0.42 : 0.53;
+  const T = [[0.955, 0.152, 0.108, 0.108, 1], [0.915, 0.165, 0.117, 0.12, 1], [0.85, 0.18, 0.121, 0.13, 1], [0.76, 0.188, 0.127, 0.135, 1]];
+  for (const t of [0.35, 0.7, 1]) T.push([lerp(0.76, fim, t), lerp(0.188, 0.215, t), lerp(0.127, 0.158, t), lerp(0.135, 0.162, t), 1]);
+  T.push([fim + 0.03, 0.198, 0.143, 0.147, 0.35], [fim + 0.17, 0.182, 0.128, 0.134, 0.22]);
+  const l = T.map(([y, rx, zf, zb, k], i) => {
+    const q = Array.from({ length: VOLTA }, (_, j) => {
+      const a = ((j - MEIA) / MEIA) * Math.PI;
+      // (as pregas: o pano ondula mais perto da barra)
+      const onda = i > 3 ? 0.007 * (j % 2 ? 1 : -1) * smoothstep(0.76 - y, 0, 0.25) : 0;
+      const p = oval(a, rx + onda, zf + onda, zb + onda, y, 2.15);
+      const c = 0.92 * (1 - smoothstep(y, 0.7, 0.92));
+      const d = smoothstep(p.x, -0.11, 0.11);
+      return m.ponto(p, [[O.quadril, 1 - c], [O.coxaL, c * (1 - d)], [O.coxaR, c * d]], k * (onda < 0 ? 0.86 : 1));
+    });
+    return [...q, q[0]];
+  });
+  m.rede(l.reverse(), (i, j) => [j / VOLTA, faixa('baixo', m.p[l[i][j]].y)], 'baixo');
+}
+
 /** Canela à mostra: altura, meia largura, meia profundidade, meio em z. */
+const COXA = [[0.72, 0.0815, 0.094, 0.002], [0.61, 0.0665, 0.0765, 0.006]];
 const CANELA = [[0.5, 0.051, 0.056, 0.007], [0.42, 0.0475, 0.0525, -0.002], [0.35, 0.052, 0.058, -0.014], [0.27, 0.046, 0.051, -0.015], [0.18, 0.0345, 0.0395, -0.011], [0.11, 0.0295, 0.035, -0.009]];
 /** Pé: cada corte vai de um ponto em cima a um embaixo (z, y), com meia largura e desvio para fora. */
 const PE = [[0.026, 0.078, -0.05, 0.06, 0.031, 0], [0.047, 0.071, -0.064, 0.024, 0.0335, 0], [0.066, 0.06, 0.0, 0.0185, 0.036, 0.001], [0.09, 0.05, 0.06, 0.0185, 0.0405, 0.003], [0.119, 0.0415, 0.112, 0.0185, 0.045, 0.006], [0.15, 0.0345, 0.147, 0.0185, 0.0415, 0.0065], [0.168, 0.0285, 0.168, 0.0195, 0.031, 0.005]];
@@ -326,7 +360,7 @@ const SAPATO = [[0.036, 0.108, -0.062, 0.1, 0.0405, 0], [0.058, 0.094, -0.078, 0
 const VOLTA_DA_PERNA = 10;
 const volteio = (j: number) => (j / VOLTA_DA_PERNA) * Math.PI * 2;
 
-function perna(m: Modelo, s: number, f: Forma): void {
+export function perna(m: Modelo, s: number, f: Forma): void {
   const [cx, ca, pe] = s < 0 ? [O.coxaL, O.canelaL, O.peL] : [O.coxaR, O.canelaR, O.peR];
   const px = s * (J.pernaX - 0.001);
   const calca = !!f.calca;
@@ -340,14 +374,14 @@ function perna(m: Modelo, s: number, f: Forma): void {
     });
     return [...l, l[0]];
   };
-  const cortes = calca ? CANELA.slice(4) : CANELA;
+  const cortes = calca ? CANELA.slice(4) : f.saia || f.curta ? [...COXA, ...CANELA] : CANELA;
   const l = cortes.map(([y, rx, rz, z]) => fila(
     (a) => V(px + s * rx * sup(Math.sin(a), 2.1), y, z + rz * sup(Math.cos(a), 2.1) + 0.003 * G(y - 0.42, 0.05) * Math.max(0, Math.cos(a))),
     () => {
       const t = 1 - smoothstep(y, 0.42, 0.53);
       return t > 0.99 ? [[ca, 1]] : [[cx, 1 - t], [ca, t]];
     },
-    calca || y > 0.45 ? 0.6 : 1,
+    calca || (y > 0.45 && !f.curta) ? 0.6 : 1,
   ));
   const anelDoPe = (P: number[][], e: number) => P.map(([z1, y1, z0, y0, rx, dx], i) => fila((a) => {
     const c = sup(Math.cos(a), e);
@@ -356,7 +390,7 @@ function perna(m: Modelo, s: number, f: Forma): void {
   }, () => (i === 0 ? [[ca, 0.3], [pe, 0.7]] : [[pe, 1]])));
   const uvL = (i: number, j: number): UV => {
     const y = i < cortes.length ? cortes[i][0] : 0;
-    return naPele('perna', Math.abs((2 * j) / N - 1), i < cortes.length ? lerp(0.42, 1, (y - 0.1) / 0.4) : lerp(0.36, 0.02, (i - cortes.length) / 6));
+    return naPele('perna', Math.abs((2 * j) / N - 1), i < cortes.length ? lerp(0.42, 1, clamp((y - 0.1) / 0.4, 0, 1)) : lerp(0.36, 0.02, (i - cortes.length) / 6));
   };
   if (fechado) {
     m.rede(l, (i, j) => (f.tenis && !calca ? uvL(i, j) : [0.2, 0.5]), f.tenis && !calca ? 'pele' : 'sola', { vira });
@@ -557,7 +591,7 @@ function monta(f: Forma): THREE.BufferGeometry {
 }
 
 /** Gola dobrada da polo e da camisa de botão: uma aba caída em volta do pescoço, aberta na frente. */
-function dobrada(m: Modelo): void {
+export function dobrada(m: Modelo): void {
   const N = 12;
   const abre = 0.3;
   const f = [[1.489, 0.067, 0.054, 0.08, 0.7], [1.494, 0.0745, 0.062, 0.088, 1], [1.462, 0.1, 0.088, 0.106, 1]].map(([y, rx, zf, zb, k], i) =>

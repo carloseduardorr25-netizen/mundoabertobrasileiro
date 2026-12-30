@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FAIXA, IMAGEM, REGIAO, type Barba, type Corte } from './corpo';
-import { bonePintado, dobrasDaCalca, dobrasDaCamisa, dobrasDaManga, membros, orelhaPintada, rostoPintado, tenisPintado, torsoPintado } from './pintaRosto';
+import { bonePintado, dobrasDaCalca, dobrasDaCamisa, dobrasDaManga, membros, orelhaPintada, rostoPintado, sapatoPintado, tenisPintado, torsoPintado } from './pintaRosto';
 
 /**
  * Pinta a imagem de uma pessoa: rosto, cabelo, camisa, bermuda ou saia, boné e chinelo. Uma imagem
@@ -36,8 +36,14 @@ export interface Pintura {
   calca?: boolean;
   bone: string | null;
   chinelo: string;
-  /** Quem joga: rosto e sombras pintados de perto (pintaRosto.ts). */
-  fino?: boolean;
+  /** Quem joga (o jeito dele: ouro, coroa no boné). */
+  eu?: boolean;
+  /** Número da pessoa: grossura da sobrancelha, cor do olho, pintas. */
+  jeito?: number;
+  /** Saia comprida; bermuda curta; pé fechado. */
+  comprida?: boolean;
+  curta?: boolean;
+  fechado?: boolean;
   /** Risquinho na sobrancelha. */
   risco?: boolean;
 }
@@ -150,244 +156,18 @@ export const dosDoisLados = (f: (s: 1 | -1) => void) => {
 
 // ------------------------------------------------------------------ cabeça
 
-/** Pele, olhos, nariz e boca do corpo simples. */
-function feicoes(c: C2, p: Pintura, w: number, h: number, alt: (y: number) => number, fio: string): void {
-  const M = w / 2;
-  c.fillStyle = p.pele;
-  c.fillRect(0, 0, w, h);
-  const escura = tom(p.pele, 0.5);
-  // volume: laterais, têmporas, debaixo do queixo
-  dosDoisLados((s) => {
-    sopro(c, escura, M + s * 46, alt(1.6), 26, 34, 0.3);
-    sopro(c, '#c0402a', M + s * 21, alt(1.606), 13, 9, p.mulher ? 0.2 : 0.12);
-    sopro(c, escura, M + s * 13, alt(1.654), 10, 6, 0.38);
-    sopro(c, tom(p.pele, 1.3), M + s * 19, alt(1.625), 9, 5, 0.3);
-  });
-  sopro(c, escura, M, alt(1.556), 14, 4, 0.3);
-  const g = c.createLinearGradient(0, alt(1.53), 0, h);
-  g.addColorStop(0, 'rgba(0,0,0,0)');
-  g.addColorStop(0.35, escura);
-  g.addColorStop(1, escura);
-  c.globalAlpha = 0.22;
-  c.fillStyle = g;
-  c.fillRect(0, alt(1.53), w, h);
-  c.globalAlpha = 1;
-  // olhos
-  dosDoisLados((s) => {
-    const x = M + s * 13.5;
-    const y = alt(1.653);
-    bola(c, '#e9e2d6', x, y, 5.4, 2.9);
-    bola(c, '#2b1a10', x - s * 0.3, y, 2.6, 2.8);
-    bola(c, '#050303', x - s * 0.3, y, 1.3);
-    bola(c, '#ffffff', x - 1.1, y - 1.1, 0.7);
-    c.strokeStyle = tom(p.pele, 0.32);
-    c.lineWidth = p.mulher ? 1.7 : 1.2;
-    c.beginPath();
-    c.moveTo(x - s * 5.6, y + 0.8);
-    c.quadraticCurveTo(x, y - 4.6, x + s * 6.2, y - 0.4);
-    c.stroke();
-    c.strokeStyle = tom(p.pele, 0.7);
-    c.lineWidth = 0.8;
-    c.beginPath();
-    c.moveTo(x - s * 5, y + 1.6);
-    c.quadraticCurveTo(x, y + 4.4, x + s * 5.4, y + 1);
-    c.stroke();
-    // sobrancelha
-    c.strokeStyle = mistura(fio, '#241810', fio > '#a' ? 0.15 : 0.4);
-    c.lineWidth = p.mulher ? 1.4 : 2.4;
-    c.lineCap = 'round';
-    c.beginPath();
-    c.moveTo(x - s * 6.4, y - 6.4);
-    c.quadraticCurveTo(x + s * 1, y - (p.mulher ? 10.2 : 8.8), x + s * 7.4, y - 5.6);
-    c.stroke();
-    // sombra do lado do nariz e narina
-    sopro(c, escura, M + s * 5.4, alt(1.62), 3.4, 11, 0.4);
-    bola(c, tom(p.pele, 0.4), M + s * 2.8, alt(1.604), 1.4, 0.8, 0.5);
-    // sulco da boca (mais forte em quem é mais velho)
-    c.strokeStyle = tom(p.pele, 0.62);
-    c.globalAlpha = p.idosa ? 0.75 : 0.35;
-    c.lineWidth = 1;
-    c.beginPath();
-    c.moveTo(M + s * 7, alt(1.605));
-    c.quadraticCurveTo(M + s * 12, alt(1.59), M + s * 12.5, alt(1.572));
-    c.stroke();
-    if (p.idosa) {
-      for (const k of [0, 1, 2]) {
-        c.beginPath();
-        c.moveTo(x + s * 6.6, y + 0.5 + k);
-        c.lineTo(x + s * 10, y - 2 + k * 2.4);
-        c.stroke();
-      }
-    }
-    c.globalAlpha = 1;
-  });
-  if (p.idosa) {
-    c.strokeStyle = tom(p.pele, 0.66);
-    c.globalAlpha = 0.5;
-    for (const y of [1.692, 1.701]) {
-      c.beginPath();
-      c.moveTo(M - 13, alt(y));
-      c.quadraticCurveTo(M, alt(y) - 1.6, M + 13, alt(y));
-      c.stroke();
-    }
-    c.globalAlpha = 1;
-  }
-  // boca
-  const yb = alt(1.577);
-  const labio = mistura(tom(p.pele, 0.72), '#a03a34', p.mulher ? 0.5 : 0.22);
-  forma(c, labio, [[M - 9.5, yb], [M - 3, yb - 2.6], [M, yb - 1.9], [M + 3, yb - 2.6], [M + 9.5, yb], [M + 4, yb + 3.4], [M - 4, yb + 3.4]]);
-  c.strokeStyle = tom(p.pele, 0.33);
-  c.lineWidth = 1;
-  c.beginPath();
-  c.moveTo(M - 9.5, yb);
-  c.quadraticCurveTo(M, yb + 1.1, M + 9.5, yb - 0.3);
-  c.stroke();
-  // barba por fazer
-  if (!p.mulher) {
-    sopro(c, p.cabelo, M, alt(1.555), 34, 16, 0.2);
-    sopro(c, p.cabelo, M, alt(1.592), 12, 5, 0.16);
-  }
-}
-
 function rosto(c: C2, p: Pintura): void {
   const fio = p.fio ?? p.cabelo;
-  if (p.fino) rostoPintado(c, p);
-  else regiao(c, 'cabeca', (w, h) => {
-    const alt = (y: number) => ((FAIXA.cabeca[1] - y) / (FAIXA.cabeca[1] - FAIXA.cabeca[0])) * h;
-    const M = w / 2;
-    feicoes(c, p, w, h, alt, fio);
-    if (p.bigode) {
-      forma(c, fio, [[M, alt(1.6)], [M + 7, alt(1.597)], [M + 13, alt(1.581)], [M + 8, alt(1.584)], [M, alt(1.587)], [M - 8, alt(1.584)], [M - 13, alt(1.581)], [M - 7, alt(1.597)]]);
-    }
-    if (p.barba) {
-      // [distância do meio, altura]: metade do rosto, espelhada
-      const DESENHO: Record<Barba, [number, number][]> = {
-        cheia: [[53, 1.668], [62, 1.64], [62, 1.585], [54, 1.53], [32, 1.49], [0, 1.485], [0, 1.562], [7, 1.562], [12, 1.572], [13.5, 1.598], [19, 1.59], [33, 1.588], [46, 1.615]],
-        cavanhaque: [[0, 1.564], [6, 1.563], [11.5, 1.574], [11, 1.597], [15, 1.592], [18, 1.572], [17, 1.535], [11, 1.505], [0, 1.498]],
-        desenhada: [[54, 1.665], [61, 1.64], [61, 1.58], [51, 1.532], [30, 1.508], [0, 1.502], [0, 1.519], [28, 1.524], [46, 1.548], [55, 1.59], [55, 1.64]],
-        costeleta: [[50, 1.668], [63, 1.65], [62, 1.592], [48, 1.572], [42, 1.578], [47, 1.61]],
-      };
-      dosDoisLados((s) => {
-        const q = DESENHO[p.barba!].map(([x, y]) => [M + s * x, alt(y)] as [number, number]);
-        c.save();
-        c.lineJoin = 'round';
-        c.strokeStyle = fio;
-        c.globalAlpha = 0.28;
-        c.lineWidth = 3;
-        c.beginPath();
-        q.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
-        c.closePath();
-        c.stroke();
-        c.restore();
-        forma(c, fio, q, 0.9);
-        // fios
-        c.save();
-        c.beginPath();
-        q.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
-        c.clip();
-        const r = sorte(19);
-        for (let i = 0; i < 90; i++) {
-          c.strokeStyle = tom(fio, r() < 0.5 ? 1.25 : 0.6);
-          c.globalAlpha = 0.35;
-          c.lineWidth = 0.8;
-          const [x, y] = [M + s * r() * 64, alt(1.48 + r() * 0.19)];
-          c.beginPath();
-          c.moveTo(x, y);
-          c.lineTo(x - s * r() * 2, y + 3);
-          c.stroke();
-        }
-        c.restore();
-      });
-      c.globalAlpha = 1;
-    }
-    // cabelo
-    const k = p.mulher ? 1 : 0;
-    const meia: [number, number][] = [
-      [0, alt(1.727)],
-      [18, alt(1.724)],
-      [36, alt(1.706)],
-      [48, alt(1.678)],
-      [55, alt(1.634 - 0.02 * k)],
-      [60, alt(1.63 - 0.02 * k)],
-      [63, alt(1.662)],
-      [76, alt(1.662)],
-      [82, alt(1.62)],
-      [90, alt(1.574 - 0.03 * k)],
-      [M, alt(1.566 - 0.034 * k)],
-      [M, -2],
-      [0, -2],
-    ];
-    dosDoisLados((s) => {
-      // beirada rala antes do cabelo cheio
-      const ralo = { raspado: 0.42, moicano: 0.34, trancas: 0.5, degrade: 0.3, espetado: 0.62 }[p.corte as string] ?? 1;
-      forma(c, p.cabelo, meia.map(([x, y]) => [M + s * x * 0.985, y > 0 ? y + 2.6 : y]), 0.35 * Math.min(1, ralo * 1.5));
-      forma(c, p.cabelo, meia.map(([x, y]) => [M + s * x, y]), ralo);
-      if (p.corte !== 'degrade' && p.corte !== 'espetado') return;
-      // a máquina vai baixando do alto para a nuca
-      const g = c.createLinearGradient(0, alt(1.72), 0, alt(1.61));
-      g.addColorStop(0, p.cabelo);
-      g.addColorStop(1, `${p.cabelo}00`);
-      c.save();
-      c.beginPath();
-      meia.forEach(([x, y], i) => (i ? c.lineTo(M + s * x, y) : c.moveTo(M + s * x, y)));
-      c.clip();
-      c.fillStyle = g;
-      c.fillRect(0, 0, w, h);
-      c.restore();
-    });
-    if (p.corte === 'trancas') {
-      // tranças coladas, da testa até a nuca
-      for (let q = -4; q <= 4; q++) {
-        const x = q * 0.0165;
-        for (const frente of [1, -1]) {
-          const pts: [number, number][] = [];
-          for (let y = 1.774; y > (frente > 0 ? 1.7 : 1.575); y -= 0.006) {
-            const k = Math.sqrt(Math.max(0.02, 1 - Math.max(0, (y - 1.68) / 0.1) ** 2));
-            const lado = x / (0.081 * k);
-            if (Math.abs(lado) > 0.97) continue;
-            const a = Math.atan2(lado, frente * Math.sqrt(1 - lado * lado));
-            pts.push([M + (a / Math.PI) * M, alt(y)]);
-          }
-          for (const [cor, larg, traco] of [[tom(p.pele, 0.55), 5.4, []], [p.cabelo, 4, []], [tom(p.cabelo, 1.5), 1.6, [1.6, 1.8]]] as [string, number, number[]][]) {
-            c.strokeStyle = cor;
-            c.lineWidth = larg;
-            c.setLineDash(traco);
-            c.beginPath();
-            pts.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py)));
-            c.stroke();
-          }
-          c.setLineDash([]);
-        }
-      }
-    }
-    const r = sorte(7);
-    for (let i = 0; i < (p.corte === 'trancas' ? 0 : 170); i++) {
-      const x = r() * w;
-      const y = r() * alt(1.6);
-      c.strokeStyle = r() < 0.5 ? tom(p.cabelo, 1.22) : tom(p.cabelo, 0.6);
-      c.globalAlpha = 0.28;
-      c.lineWidth = 1;
-      if (p.mechas && i % 2) {
-        c.strokeStyle = '#e2bd72';
-        c.globalAlpha = 0.75;
-        c.lineWidth = 1.7;
-      }
-      const d = Math.abs(x - M);
-      if (d < 56 && y > alt(1.752)) continue;
-      if (d > 62 && d < 80 && y > alt(1.668)) continue;
-      c.beginPath();
-      c.moveTo(x, y);
-      c.lineTo(x + (r() - 0.5) * 3, y + 3 + r() * 5);
-      c.stroke();
-    }
-    c.globalAlpha = 1;
-  });
+  rostoPintado(c, p);
   regiao(c, 'cabelo', (w, h) => {
     c.fillStyle = p.cabelo;
     c.fillRect(0, 0, w, h);
+    // o brilho em volta do alto da cabeça, e a ponta mais escura
+    macio(c, mistura(p.cabelo, '#c9a07a', 0.32), [[-4, h * 0.2], [w + 4, h * 0.2], [w + 4, h * 0.42], [-4, h * 0.42]], p.eu ? 0 : 0.75, 4);
+    macio(c, '#000000', [[-4, h * 0.85], [w + 4, h * 0.85], [w + 4, h + 6], [-4, h + 6]], p.eu ? 0 : 0.3, 4);
     const r = sorte(3);
     for (let i = 0; i < 40; i++) {
-      c.strokeStyle = r() < 0.5 ? tom(p.cabelo, p.fino ? 1.13 : 1.25) : tom(p.cabelo, 0.6);
+      c.strokeStyle = r() < 0.5 ? tom(p.cabelo, 1.13) : tom(p.cabelo, 0.6);
       c.globalAlpha = 0.4;
       const x = r() * w;
       c.beginPath();
@@ -412,7 +192,7 @@ function rosto(c: C2, p: Pintura): void {
       c.fillStyle = fio;
       c.fillRect(w * 0.52, 0, w, h);
       for (let i = 0; i < 24; i++) {
-        c.strokeStyle = tom(fio, i % 2 ? (p.fino ? 1.13 : 1.3) : 0.6);
+        c.strokeStyle = tom(fio, i % 2 ? 1.13 : 0.6);
         c.globalAlpha = 0.45;
         c.lineWidth = 0.8;
         c.beginPath();
@@ -448,20 +228,6 @@ function florido(c: C2, w: number, h: number, p: Pintura, semente: number): void
   }
 }
 
-/** Dobras macias do pano. */
-function dobras(c: C2, w: number, h: number, semente: number, forca: number): void {
-  const r = sorte(semente);
-  for (let i = 0; i < 9; i++) {
-    const x = r() * w;
-    const y = h * (0.35 + r() * 0.6);
-    c.save();
-    c.translate(x, y);
-    c.rotate((r() - 0.5) * 0.9);
-    sopro(c, r() < 0.65 ? '#000000' : '#ffffff', 0, 0, 2.4 + r() * 2, 12 + r() * 14, forca * (0.6 + r() * 0.6));
-    c.restore();
-  }
-}
-
 /** O escudo do time: branco e da cor da camisa, com a coroa dourada. */
 function escudo(c: C2, x: number, y: number, cor: string): void {
   const f = (k: number): [number, number][] => [[-4.4, -5], [0, -5.8], [4.4, -5], [4.4, 0.6], [3.2, 3.4], [0, 5.8], [-3.2, 3.4], [-4.4, 0.6]].map(([a, b]) => [x + a * k, y + b * k]);
@@ -479,32 +245,10 @@ function camisa(c: C2, p: Pintura): void {
     c.fillStyle = nua || p.estampa === 'regata' ? p.pele : p.camisa;
     c.fillRect(0, 0, w, h);
     const sombra = tom(p.pele, 0.5);
-    if (p.fino && (nua || p.estampa === 'regata')) torsoPintado(c, w, h, p.pele);
-    else if (nua || p.estampa === 'regata') {
-      // peito, umbigo, coluna
-      dosDoisLados((s) => {
-        sopro(c, sombra, M + s * 14, altT(1.215), 15, 4, 0.4);
-        bola(c, tom(p.pele, 0.6), M + s * 17, altT(1.255), 1.6, 1.3, 0.9);
-        sopro(c, sombra, M + s * 40, altT(1.2), 7, 26, 0.35);
-      });
-      sopro(c, sombra, M, altT(1.12), 3, 22, 0.32);
-      bola(c, tom(p.pele, 0.42), M, altT(1.02), 1.3, 1.7);
-      for (const x of [0, w]) sopro(c, sombra, x, altT(1.15), 3.5, 40, 0.4);
-    }
+    if (nua || p.estampa === 'regata') torsoPintado(c, w, h, p.pele, p.mulher);
     if (p.estampa === 'regata') {
       const alca = (m: number) => {
-        const lado = (s: number): [number, number][] => p.fino
-          ? ([[0, 1.335], [9, 1.342], [17, 1.375], [24, 1.422], [40.5, 1.46], [40.5, 1.418], [34, 1.402], [30, 1.37], [31, 1.315], [41, 1.24], [41, 0.8], [0, 0.8]] as [number, number][]).map(([x, y]) => [m + s * x, y < 0.85 ? h : altT(y)])
-          : [
-          [m + s * 0, altT(1.33)],
-          [m + s * 9, altT(1.355)],
-          [m + s * 13, altT(1.46)],
-          [m + s * 21, altT(1.46)],
-          [m + s * 24, altT(1.36)],
-          [m + s * 41, altT(1.25)],
-          [m + s * 41, h],
-          [m, h],
-        ];
+        const lado = (s: number): [number, number][] => ([[0, 1.335], [9, 1.342], [17, 1.375], [24, 1.422], [40.5, 1.46], [40.5, 1.418], [34, 1.402], [30, 1.37], [31, 1.315], [41, 1.24], [41, 0.8], [0, 0.8]] as [number, number][]).map(([x, y]) => [m + s * x, y < 0.85 ? h : altT(y)]);
         dosDoisLados((s) => {
           forma(c, sombra, lado(s).map(([x, y]) => [x, y + (y < h ? 1.6 : 0)]), 0.25);
           forma(c, p.camisa, lado(s));
@@ -597,12 +341,7 @@ function camisa(c: C2, p: Pintura): void {
         dosDoisLados((s) => forma(c, p.detalhe, [[M + s * 37, h], [M + s * 34, altT(1.12)], [M + s * 40, altT(1.27)], [M + s * 46, altT(1.12)], [M + s * 43, h]]));
       }
       // escudo no peito
-      if (p.fino) escudo(c, M + 17, altT(1.29), p.camisa);
-      else bola(c, '#f4f4f0', M + 16, altT(1.29), 4.6, 5.2);
-      if (!p.fino) {
-        bola(c, p.camisa, M + 16, altT(1.29), 3.4, 4);
-        bola(c, '#f4d35e', M + 16, altT(1.29), 1.5);
-      }
+      escudo(c, M + 17, altT(1.29), p.camisa);
       // patrocínio de mentira na frente e número atrás
       c.textAlign = 'center';
       c.textBaseline = 'middle';
@@ -680,28 +419,7 @@ function camisa(c: C2, p: Pintura): void {
         c.stroke();
       }
     }
-    // gola: pele no decote e a beirada
-    if (!nua && p.estampa !== 'regata' && !p.fino) {
-      const fundo = p.estampa === 'botoes' ? 1.345 : p.mulher ? 1.385 : 1.405;
-      const largo = p.mulher ? 17 : 13;
-      forma(c, p.pele, [[M - largo, 0], [M, altT(fundo)], [M + largo, 0]]);
-      sopro(c, sombra, M, altT(1.44), 12, 6, 0.35);
-      c.strokeStyle = p.estampa === 'botoes' ? tom(p.camisa, 0.8) : p.estampa === 'avental' ? tom(p.camisa, 0.85) : p.estampa === 'flores' ? tom(p.detalhe, 1.4) : p.estampa === 'xadrez' || p.estampa === 'lisa' || p.estampa === 'banda' ? tom(p.camisa, 0.8) : p.detalhe;
-      c.lineWidth = p.estampa === 'botoes' ? 4.5 : 3;
-      c.beginPath();
-      c.moveTo(M - largo - 1, -1);
-      c.lineTo(M, altT(fundo) + 0.5);
-      c.lineTo(M + largo + 1, -1);
-      c.stroke();
-      c.fillStyle = c.strokeStyle;
-      c.fillRect(0, 0, M - largo, altT(1.44));
-      c.fillRect(M + largo, 0, M - largo, altT(1.44));
-      // barra
-      c.fillStyle = 'rgba(0,0,0,0.16)';
-      c.fillRect(0, altT(0.897), w, 1);
-    }
-    if (!p.fino) dobras(c, w, h, 5, nua ? 0.05 : 0.13);
-    else if (!nua) dobrasDaCamisa(c, w, h);
+    if (!nua) dobrasDaCamisa(c, w, h, p.estampa === 'regata');
     // sombra do braço
     dosDoisLados((s) => sopro(c, '#000000', M + s * 40, altT(1.27), 9, 26, 0.2));
   });
@@ -722,8 +440,7 @@ function camisa(c: C2, p: Pintura): void {
     }
     if (p.estampa === 'flores') florido(c, w, h, p, 17);
     if (p.estampa === 'surfe') flor(c, w * 0.25, h * 0.45, 7, '#ffffff', p.detalhe, 1);
-    if (p.fino) dobrasDaManga(c, w, h);
-    else dobras(c, w, h, 9, 0.12);
+    dobrasDaManga(c, w, h);
     // (a ponta da manga fica no alto da imagem)
     if (p.estampa !== 'surfe') {
       c.fillStyle = p.estampa === 'botoes' || p.estampa === 'avental' || p.estampa === 'xadrez' || p.estampa === 'lisa' || p.estampa === 'banda' ? tom(p.camisa, 0.82) : p.detalhe;
@@ -750,7 +467,7 @@ function bermuda(c: C2, p: Pintura): void {
         c.fillRect(x, alt(0.85), 8, h);
       }
       c.fillStyle = p.estampa === 'flores' ? tom(p.detalhe, 1.2) : 'rgba(0,0,0,0.25)';
-      c.fillRect(0, alt(0.432), w, 2);
+      c.fillRect(0, alt(p.comprida ? 0.44 : 0.55), w, 1.6);
     } else {
       const esporte = p.pano ? p.pano === 'tactel' : p.estampa === 'time' || p.estampa === 'listras' || p.estampa === 'surfe';
       if (esporte) {
@@ -787,13 +504,7 @@ function bermuda(c: C2, p: Pintura): void {
           c.stroke();
         });
       }
-      c.fillStyle = 'rgba(0,0,0,0.22)';
-      if (!p.calca && !p.fino) {
-        c.fillRect(0, alt(0.552), w, 1);
-        c.fillRect(0, alt(0.532), w, 2);
-      }
-      if (p.fino) dobrasDaCalca(c, w, h, p.pano === 'jeans', !!p.calca);
-      else dobras(c, w, h, 31, 0.16);
+      dobrasDaCalca(c, w, h, p.pano === 'jeans', !!p.calca, p.curta ? 0.655 : 0.42);
     }
     if (p.estampa === 'avental') {
       // o avental continua por cima
@@ -811,17 +522,16 @@ function bermuda(c: C2, p: Pintura): void {
 
 /** Pinta tudo numa imagem de 256 x 256. */
 export function pinta(c: C2, p: Pintura): void {
-  c.clearRect(0, 0, IMAGEM, IMAGEM);
-  rosto(c, p);
-  camisa(c, p);
-  bermuda(c, p);
-  if (p.fino) membros(c, p);
-  else regiao(c, 'pele', (w, h) => {
-    c.fillStyle = p.pele;
-    c.fillRect(0, 0, w, h);
-    const r = sorte(41);
-    for (let i = 0; i < 26; i++) sopro(c, r() < 0.5 ? tom(p.pele, 0.6) : tom(p.pele, 1.25), r() * w, r() * h, 5 + r() * 6, 3 + r() * 5, 0.12);
-  });
+  for (const f of etapas(c, p)) f();
+}
+/** O mesmo, em pedaços que podem ser feitos um por quadro. */
+export const etapas = (c: C2, p: Pintura): (() => void)[] => [
+  () => (c.clearRect(0, 0, IMAGEM, IMAGEM), rosto(c, p)),
+  () => camisa(c, p),
+  () => bermuda(c, p),
+  () => (membros(c, p), resto(c, p)),
+];
+function resto(c: C2, p: Pintura): void {
   regiao(c, 'bone', (w, h) => {
     c.fillStyle = p.bone ?? p.cabelo;
     c.fillRect(0, 0, w, h);
@@ -831,29 +541,17 @@ export function pinta(c: C2, p: Pintura): void {
       for (let x = 0; x < w; x += 6) c.fillRect(x, 0, 1.5, h);
       c.fillStyle = p.detalhe;
       c.fillRect(0, h - 9, w, 3);
-    } else if (p.fino && p.bone) {
-      bonePintado(c, w, h, p.bone);
-    } else if (p.bone) {
-      c.strokeStyle = 'rgba(0,0,0,0.25)';
-      c.lineWidth = 1;
-      for (let x = 0; x <= w; x += w / 6) {
-        c.beginPath();
-        c.moveTo(x, 0);
-        c.lineTo(x, h);
-        c.stroke();
-      }
-      bola(c, '#f4f4f0', w / 2, h * 0.5, 2.3, 3.6);
-      bola(c, tom(p.bone, 0.7), w / 2, h * 0.5, 1.3, 2.2);
-    }
+    } else if (p.bone) bonePintado(c, w, h, p.bone, !!p.eu);
   });
   regiao(c, 'sola', (w, h) => {
     c.fillStyle = p.sola ?? tom(p.chinelo, 0.8);
     c.fillRect(0, 0, w, h);
-    if (p.fino) orelhaPintada(c, w, h, p.pele);
+    orelhaPintada(c, w, h, p.pele);
   });
   regiao(c, 'tira', (w, h) => {
     c.fillStyle = p.chinelo;
     c.fillRect(0, 0, w, h);
-    if (p.fino && p.sola) tenisPintado(c, w, h, p.chinelo);
+    if (p.sola) tenisPintado(c, w, h, p.chinelo);
+    else if (p.fechado) sapatoPintado(c, w, h);
   });
 }

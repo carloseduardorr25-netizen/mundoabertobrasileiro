@@ -293,6 +293,8 @@ export function buildBodega(ctx: ShopCtx, cx: number): Storefront {
     belly: true,
     mustache: true,
     idosa: true,
+    corte: 'careca',
+    rosto: 3,
     outfit: { name: 'Seu Zé', shirt: '#f2f2ee', stripe: '#d8d8d0', shorts: '#5a4a3a', cap: null, sandal: '#3b2616', estampa: 'botoes' },
   });
   const zeHome = v(cx - 0.6, F, counterZ - 0.85);

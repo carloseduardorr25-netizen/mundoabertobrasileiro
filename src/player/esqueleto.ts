@@ -9,10 +9,12 @@ import { JUNTA as J, OSSO as O } from './corpo';
 
 const B = O.peR + 1;
 export const X = {
-  pescoco: B, claviculaL: B + 1, claviculaR: B + 2, maoL: B + 3, maoR: B + 4, torceL: B + 5, torceR: B + 6,
-  cotoveloL: B + 7, cotoveloR: B + 8, joelhoL: B + 9, joelhoR: B + 10, virilhaL: B + 11, virilhaR: B + 12, ombroL: B + 13, ombroR: B + 14,
-  pontaL: B + 15, pontaR: B + 16, queixo: B + 17, olhoL: B + 18, olhoR: B + 19, cimaL: B + 20, cimaR: B + 21, baixoL: B + 22, baixoR: B + 23,
-  sobrancelhaL: B + 24, sobrancelhaR: B + 25, cantoL: B + 26, cantoR: B + 27,
+  // (rosto e pescoço primeiro: é só o que as outras pessoas têm)
+  pescoco: B, queixo: B + 1, olhoL: B + 2, olhoR: B + 3, cimaL: B + 4, cimaR: B + 5, baixoL: B + 6, baixoR: B + 7,
+  sobrancelhaL: B + 8, sobrancelhaR: B + 9, cantoL: B + 10, cantoR: B + 11,
+  claviculaL: B + 12, claviculaR: B + 13, maoL: B + 14, maoR: B + 15, torceL: B + 16, torceR: B + 17,
+  cotoveloL: B + 18, cotoveloR: B + 19, joelhoL: B + 20, joelhoR: B + 21, virilhaL: B + 22, virilhaR: B + 23, ombroL: B + 24, ombroR: B + 25,
+  pontaL: B + 26, pontaR: B + 27,
 } as const;
 /** Dedo `d` (0 indicador ... 3 mínimo, 4 polegar), junta `k` (0 a 2), da mão de x negativo (0) ou positivo (1). */
 export const ossoDoDedo = (lado: 0 | 1, d: number, k: number): number => B + 28 + lado * 15 + d * 3 + k;
@@ -88,8 +90,8 @@ export class Esqueleto {
   pisca = 0;
   private dobras: { b: THREE.Bone; eixo: THREE.Vector3; falta: number; lado: number }[] = [];
 
-  /** `base`: os 13 ossos de sempre, na ordem. `desce`: quanto a cabeça foi encaixada nos ombros. */
-  constructor(private base: THREE.Bone[], onde: (i: number) => THREE.Vector3, desce: number) {
+  /** `base`: os 13 ossos de sempre, na ordem. `desce`: quanto a cabeça foi encaixada nos ombros. `completo`: corpo e dedos também, e não só o rosto. */
+  constructor(private base: THREE.Bone[], onde: (i: number) => THREE.Vector3, desce: number, private completo = true) {
     const novo = (pai: THREE.Bone, paiEm: THREE.Vector3, em: THREE.Vector3): THREE.Bone => {
       const b = new THREE.Bone();
       b.position.copy(em).sub(paiEm);
@@ -101,6 +103,10 @@ export class Esqueleto {
     const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
     const lados = (f: (s: 1 | -1) => void) => (f(-1), f(1));
     filho(O.tronco, onde(O.cabeca));
+    const rosto = (q: T3, s = 1) => filho(O.cabeca, v(q[0] * s, q[1] - desce, q[2]));
+    rosto(FACE.queixo);
+    for (const q of [FACE.olho, FACE.olho, FACE.olho, FACE.sobrancelha, FACE.canto]) lados((s) => rosto(q, s));
+    if (!completo) return;
     lados((s) => filho(O.tronco, v(s * 0.025, 1.405, 0.01)));
     lados((s) => filho(s < 0 ? O.antebracoL : O.antebracoR, v(s * (J.ombroX + 0.006), PULSO, MAO_Z)));
     lados((s) => filho(s < 0 ? O.antebracoL : O.antebracoR, v(s * (J.ombroX + 0.006), 0.95, 0.006)));
@@ -109,9 +115,6 @@ export class Esqueleto {
     lados((s) => filho(O.quadril, onde(s < 0 ? O.coxaL : O.coxaR)));
     lados((s) => filho(O.tronco, onde(s < 0 ? O.bracoL : O.bracoR)));
     lados((s) => filho(s < 0 ? O.peL : O.peR, v(s * J.pernaX, 0.022, 0.112)));
-    const rosto = (q: T3, s = 1) => filho(O.cabeca, v(q[0] * s, q[1] - desce, q[2]));
-    rosto(FACE.queixo);
-    for (const q of [FACE.olho, FACE.olho, FACE.olho, FACE.sobrancelha, FACE.canto]) lados((s) => rosto(q, s));
     for (const lado of [0, 1] as const) {
       const s = lado ? 1 : -1;
       const mao = this.ossos[X.maoL - B + lado];
@@ -134,7 +137,7 @@ export class Esqueleto {
     const { base, ossos, cara } = this;
     const o = (i: number) => ossos[i - B];
     o(X.pescoco).quaternion.slerpQuaternions(EU, base[O.cabeca].quaternion, 0.5);
-    for (const lado of [0, 1]) {
+    if (this.completo) for (const lado of [0, 1]) {
       const s = lado ? 1 : -1;
       const braco = base[lado ? O.bracoR : O.bracoL];
       const ante = base[lado ? O.antebracoR : O.antebracoL];
@@ -162,6 +165,9 @@ export class Esqueleto {
       const pe = base[lado ? O.peR : O.peL];
       const sola = coxa.rotation.x + canela.rotation.x + pe.rotation.x;
       o(X.pontaL + lado).rotation.x = -clamp(sola, 0, 0.65) * 0.9;
+    }
+    for (const lado of [0, 1]) {
+      const s = lado ? 1 : -1;
       // rosto
       const fechado = clamp(this.pisca + Math.max(0, cara.aperta) * (1 - this.pisca), 0, 1);
       const [ox, oy] = this.olhar;

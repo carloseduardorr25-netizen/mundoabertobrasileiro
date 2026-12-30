@@ -43,9 +43,10 @@ export const LOUCA = new THREE.MeshLambertMaterial({ vertexColors: true });
 
 /** Óculos de grau, presos na cabeça. */
 export function oculos(): THREE.Mesh {
-  const aro = (x: number) => new THREE.TorusGeometry(0.029, 0.0045, 5, 14).translate(x, 0, 0);
+  const aro = (x: number) => new THREE.TorusGeometry(0.0255, 0.0027, 5, 14).scale(1, 0.86, 1).translate(x, 0, 0);
   const haste = (x: number) => new THREE.BoxGeometry(0.004, 0.006, 0.1).translate(x, 0.004, -0.05);
-  const g = mergeGeometries([aro(-0.036), aro(0.036), new THREE.BoxGeometry(0.016, 0.005, 0.005), haste(-0.068), haste(0.068)].map((q) => pinta(q, '#23211f')));
+  const ponta = (s: number) => new THREE.BoxGeometry(0.018, 0.004, 0.003).translate(s * 0.065, 0.004, -0.001);
+  const g = mergeGeometries([aro(-0.0325), aro(0.0325), new THREE.BoxGeometry(0.016, 0.005, 0.005), haste(-0.0735), haste(0.0735), ponta(-1), ponta(1)].map((q) => pinta(q, '#23211f')));
   return new THREE.Mesh(g, LOUCA);
 }
 
@@ -314,7 +315,7 @@ export class Figura {
     const m = (this.modelo = new CharacterModel(lookDe(this.g)));
     if (this.g.oculos) {
       const o = oculos();
-      o.position.set(0, 0.176, 0.112);
+      o.position.set(0, 0.162, 0.094);
       m.head.add(o);
     }
     this.turma.p.raiz.add(m.group);
@@ -385,6 +386,7 @@ export class Figura {
         }
       });
     }
+    if (this.falaT > 0) m.fala(0.15);
     m.pose(this.falaT > 0 ? 'fala' : this.faz, dt, () => {
       m.idle(t);
       const fala = this.falaT > 0 || ((this.faz === 'conversa' || this.faz === 'ensina') && (t * 0.13 + this.g.id.charCodeAt(1) * 0.1) % 1 < 0.5);

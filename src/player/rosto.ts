@@ -22,7 +22,7 @@ const CRANIO = [
 ];
 const EIXO = -0.006;
 /** A pele no ângulo (0 na frente) e na altura, sem o rosto. */
-export function cranio(a: number, y: number): THREE.Vector3 {
+function cranio(a: number, y: number): THREE.Vector3 {
   const [rx, zf, zb] = entre(CRANIO, y * 1000);
   const cs = Math.cos(a);
   // a nuca entra no pescoço
@@ -104,7 +104,7 @@ const PESCOCO = [
   { y: [1.478, 1.505, 1.53], r: [0.0585, 0.0415, 0.0735], n: 'meio' },
 ];
 
-export interface Cabeca {
+interface Cabeca {
   /** A fileira de baixo do pescoço, para emendar no tronco. */
   base: number[];
 }

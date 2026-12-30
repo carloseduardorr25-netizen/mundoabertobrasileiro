@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CharacterModel, type Look } from '../../player/CharacterModel';
 import { corpo, IMAGEM, OSSO } from '../../player/corpo';
-import { pinta } from '../../player/roupa';
+import { etapas } from '../../player/roupa';
 import { formaDe, pinturaDe } from '../../player/aparencia';
 import { comLuz } from '../city/luz';
 import { CAMADA_SOMBRA } from '../city/sombras';
@@ -13,18 +13,21 @@ import { CAMADA_SOMBRA } from '../city/sombras';
  */
 
 /** Movimentos gravados. */
-export const MOVIMENTO = { anda: 0, parado: 1, conversa: 2, sentado: 3, corre: 4 } as const;
+export const MOVIMENTO = { anda: 0, parado: 1, conversa: 2, sentado: 3, corre: 4, velho: 5, ginga: 6, rebola: 7 } as const;
+/** Jeitos de andar: normal, curvado e devagar, balançando os braços, com o quadril. */
+export type Passo = 'anda' | 'velho' | 'ginga' | 'rebola';
 export type Movimento = keyof typeof MOVIMENTO;
 const QUADROS = 32;
 const OSSOS = Object.keys(OSSO).length;
 const POR_SEXO = Object.keys(MOVIMENTO).length * (QUADROS + 1);
 /** Metros por volta completa do passo, andando e correndo (o pé não escorrega). */
-export const PASSADA = { anda: 0, corre: 0 };
+export const PASSADA = { anda: 0, corre: 0, velho: 0, ginga: 0, rebola: 0 };
 const VEL_ANDA = 1.3;
 const VEL_CORRE = 3.6;
+const VEL: Record<keyof typeof PASSADA, number> = { anda: VEL_ANDA, corre: VEL_CORRE, velho: 0.8, ginga: 1.2, rebola: 1.25 };
 
 /** Versões do corpo: a de perto, a média e a de longe. */
-const NIVEIS = [0, 1, 2] as const;
+const NIVEIS = [1, 2, 3] as const;
 
 /** Uma volta de cada movimento, com o corpo de homem ou de mulher. */
 function grava(mulher: boolean, saida: Float32Array, linha0: number): void {
@@ -34,6 +37,38 @@ function grava(mulher: boolean, saida: Float32Array, linha0: number): void {
   const faz: Record<Movimento, (f: number, i: number) => void> = {
     anda: (_f, i) => m.anda(i ? PASSADA.anda / QUADROS : 0, VEL_ANDA),
     corre: (_f, i) => m.anda(i ? PASSADA.corre / QUADROS : 0, VEL_CORRE),
+    velho: (_f, i) => {
+      m.anda(i ? PASSADA.velho / QUADROS : 0, VEL.velho);
+      m.spine.rotation.x += 0.17;
+      m.head.rotation.x -= 0.13;
+      m.armL.rotation.x = m.armL.rotation.x * 0.6 - 0.1;
+      m.armR.rotation.x = m.armR.rotation.x * 0.6 - 0.1;
+      m.elbowL.rotation.x -= 0.2;
+      m.elbowR.rotation.x -= 0.2;
+    },
+    ginga: (f, i) => {
+      m.anda(i ? PASSADA.ginga / QUADROS : 0, VEL.ginga);
+      const s = Math.sin(f * T);
+      m.spine.rotation.z = s * 0.06;
+      m.spine.rotation.x -= 0.04;
+      m.head.rotation.z = -s * 0.04;
+      m.armL.rotation.x *= 1.3;
+      m.armR.rotation.x *= 1.3;
+      m.armL.rotation.z = -0.2;
+      m.armR.rotation.z = 0.2;
+      m.elbowL.rotation.x -= 0.18;
+      m.elbowR.rotation.x -= 0.18;
+    },
+    rebola: (f, i) => {
+      m.anda(i ? PASSADA.rebola / QUADROS : 0, VEL.rebola);
+      const s = Math.sin(f * T);
+      m.hips.rotation.z = s * 0.055;
+      m.spine.rotation.z = -s * 0.075;
+      m.legL.rotation.z = -s * 0.055 + 0.03;
+      m.legR.rotation.z = -s * 0.055 - 0.03;
+      m.elbowL.rotation.x -= 0.25;
+      m.elbowR.rotation.x -= 0.25;
+    },
     parado: (f) => {
       m.solta();
       const r = Math.sin(f * T);
@@ -68,10 +103,11 @@ function grava(mulher: boolean, saida: Float32Array, linha0: number): void {
     },
   };
   for (const [nome, k] of Object.entries(MOVIMENTO) as [Movimento, number][]) {
-    if (nome === 'anda' || nome === 'corre') {
-      const v = nome === 'anda' ? VEL_ANDA : VEL_CORRE;
-      PASSADA[nome] = m.passada(v);
-      m.anda(PASSADA[nome] * (1 - m.faseDoPasso), v); // começa do zero
+    if (nome in VEL) {
+      const p = nome as keyof typeof PASSADA;
+      const v = VEL[p];
+      PASSADA[p] = m.passada(v);
+      m.anda(PASSADA[p] * (1 - m.faseDoPasso), v); // começa do zero
     }
     for (let i = 0; i <= QUADROS; i++) {
       faz[nome](i / QUADROS, i);
@@ -172,7 +208,7 @@ export class Multidao {
         .replace('#include <common>', '#include <common>\nvarying vec3 vRoupa;')
         .replace('#include <batching_pars_vertex>', `#include <batching_pars_vertex>\n${LE_OSSOS}`)
         .replace('#include <beginnormal_vertex>', `${EU}\nvRoupa = vec3(uv, eu.y);\nvec3 objectNormal = mat3(ossos) * normal;`)
-        .replace('#include <begin_vertex>', 'vec3 transformed = (ossos * vec4(position, 1.0)).xyz;');
+        .replace('#include <begin_vertex>', 'vec3 eu0 = position;\nif (skinIndex.w > 0.5) eu0.y -= skinWeight.w * (skinIndex.w > 1.5 ? eu.w * 0.011 : eu.z * 0.0095);\nvec3 transformed = (ossos * vec4(eu0, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform mediump sampler2DArray tRoupas;\nvarying vec3 vRoupa;')
         .replace('#include <map_fragment>', 'diffuseColor *= texture(tRoupas, vec3(vRoupa.xy, floor(vRoupa.z + 0.5)));');
@@ -231,10 +267,28 @@ export class Multidao {
     this.livres.push(i);
   }
 
-  private pintaVisual(k: number): void {
+  /** Pinta com calma quem ainda não apareceu: um pedaço da imagem por vez, para o jogo não engasgar. */
+  adianta(): void {
+    const k = this.pintada.indexOf(false);
+    if (k < 0) return;
+    if (this.meio?.k !== k) this.meio = { k, falta: etapas(this.pincel(), pinturaDe(this.looks[k])) };
+    this.meio.falta.shift()!();
+    if (!this.meio.falta.length) this.guarda(k);
+  }
+  private meio: { k: number; falta: (() => void)[] } | null = null;
+  private pincel(): CanvasRenderingContext2D {
     const c = this.tela.getContext('2d', { willReadFrequently: true })!;
     c.setTransform(1, 0, 0, 1, 0, 0);
-    pinta(c, pinturaDe(this.looks[k]));
+    return c;
+  }
+  private pintaVisual(k: number): void {
+    const falta = this.meio?.k === k ? this.meio.falta : etapas(this.pincel(), pinturaDe(this.looks[k]));
+    for (const f of falta) f();
+    this.guarda(k);
+  }
+  private guarda(k: number): void {
+    this.meio = null;
+    const c = this.pincel();
     const { data } = c.getImageData(0, 0, IMAGEM, IMAGEM);
     // (a imagem do jogo começa embaixo)
     const L = IMAGEM * 4;
@@ -260,9 +314,14 @@ export class Multidao {
     const linha = (this.looks[k].mulher ? POR_SEXO : 0) + MOVIMENTO[mov] * (QUADROS + 1) + 0.5 + (fase - Math.floor(fase)) * QUADROS;
     this.dados[i * 4] = linha / (POR_SEXO * 2);
     this.dados[i * 4 + 1] = k;
+    // piscada e boca de quem está perto
+    const t = performance.now() / 1000 + i * 1.73;
+    this.dados[i * 4 + 2] = t % (3.1 + (i % 5) * 0.37) < 0.13 ? 1 : 0;
+    this.dados[i * 4 + 3] = mov === 'conversa' ? Math.abs(Math.sin(t * 9) * Math.sin(t * 5.3)) : 0;
   }
 
   termina(): void {
+    this.adianta();
     this.tabela.needsUpdate = true;
   }
 }

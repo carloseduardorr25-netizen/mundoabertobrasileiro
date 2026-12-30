@@ -140,4 +140,4 @@ export const RITA: CenaDaRita[] = [
   },
 ];
 /** Como a Rita aparece depois que decide mudar: cabelo solto e a roupa que ela escolheu. */
-export const RITA_NOVA = { look: { skin: '#b9845a', hair: '#3a2214', solto: true, belly: true }, roupa: { shorts: '#7a2f5a', saia: true, calca: false } };
+export const RITA_NOVA = { look: { skin: '#b9845a', hair: '#3a2214', solto: true, cabelo: 'liso' as const, rosto: 4, belly: true }, roupa: { shorts: '#7a2f5a', saia: true, calca: false } };

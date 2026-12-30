@@ -1,4 +1,5 @@
 import type { Look } from '../../player/CharacterModel';
+import type { Passo } from './Multidao';
 
 /** Quem é a pessoa: decide por onde e a que horas ela aparece. */
 export type Quem = 'geral' | 'idoso' | 'trabalho' | 'escola' | 'fabrica' | 'praia' | 'corrida';
@@ -6,12 +7,15 @@ export type Quem = 'geral' | 'idoso' | 'trabalho' | 'escola' | 'fabrica' | 'prai
 export interface Visual extends Look {
   quem: Quem;
   tamanho: number;
+  /** Jeito de andar. */
+  passo: Passo;
 }
 
-const PELE = ['#d9a37a', '#b07a52', '#8a5a3b', '#6b4430', '#c08a5e', '#a06a44', '#54341f', '#e3b48c'];
+const PELE = ['#d9a37a', '#b07a52', '#8a5a3b', '#6b4430', '#c08a5e', '#a06a44', '#5f3d27', '#e3b48c'];
 const v = (quem: Quem, pele: number, hair: string, mulher: boolean, outfit: Partial<Look['outfit']>, mais: Partial<Visual> = {}): Visual => ({
   quem,
   tamanho: mulher ? 0.95 : 1,
+  passo: quem === 'idoso' ? 'velho' : mulher && quem !== 'corrida' ? 'rebola' : 'anda',
   skin: PELE[pele],
   hair,
   mulher,
@@ -19,35 +23,41 @@ const v = (quem: Quem, pele: number, hair: string, mulher: boolean, outfit: Part
   ...mais,
 });
 const PRETO = '#14100d';
-const ESCOLA = { shirt: '#f7f7f4', stripe: '#1f4fa8', shorts: '#23314f', estampa: 'faixa', calca: true, sandal: '#1d1d1d' } as const;
+const ESCOLA = { shirt: '#f7f7f4', stripe: '#1f4fa8', shorts: '#23314f', estampa: 'faixa', calca: true, pano: 'jeans', sandal: '#1d1d1d' } as const;
 const FARDA_AZUL = { shirt: '#3f6fa3', stripe: '#dfe6ee', shorts: '#2a3550', estampa: 'botoes', calca: true, sandal: '#1d1d1d' } as const;
 
-/** Os rostos e as roupas da rua. */
+/** Os rostos e as roupas da rua (o racha escolhe pelo número: gente nova vai no fim). */
 export const VISUAIS: Visual[] = [
-  v('geral', 1, PRETO, false, { shirt: '#1f8f3a', shorts: '#2f4f86', estampa: 'time', numero: '9' }),
-  v('geral', 2, PRETO, false, { shirt: '#e98d2f', stripe: '#1d1d1d', shorts: '#4a4a4a', estampa: 'faixa', cap: '#1d3f8f' }),
-  v('geral', 5, '#2b1a10', false, { shirt: '#1d1d1d', stripe: '#c62828', shorts: '#4a5f86', estampa: 'faixa', calca: true, sandal: '#e9e9e4' }),
-  v('geral', 3, PRETO, false, { shirt: '#f2f2ee', shorts: '#6a6f4a', estampa: 'regata', sandal: '#2c63b8' }, { belly: true, mustache: true }),
-  v('geral', 0, '#2b1a10', true, { shirt: '#f28ab0', stripe: '#ffffff', shorts: '#3d5478', estampa: 'faixa', calca: true }, { solto: true }),
-  v('geral', 5, PRETO, true, { shirt: '#6a3fa0', stripe: '#f2c12e', shorts: '#2f2f38', estampa: 'flores', saia: true }),
-  v('geral', 6, PRETO, true, { shirt: '#f2c12e', stripe: '#2f8f3a', shorts: '#3f5f96', estampa: 'regata' }, { solto: true }),
-  v('geral', 4, '#5a3a20', true, { shirt: '#3aa6a0', stripe: '#ffffff', shorts: '#f0ead8', estampa: 'listras', calca: true }),
-  v('idoso', 1, '#d6d6d2', false, { shirt: '#e8dcc0', shorts: '#5a4a3a', estampa: 'botoes', cap: '#d9cba0', calca: true }, { mustache: true, idosa: true }),
-  v('idoso', 2, '#b8b4ae', true, { shirt: '#5f8fc4', stripe: '#f4efe2', shorts: '#5f8fc4', estampa: 'flores', saia: true }, { idosa: true, belly: true }),
-  v('idoso', 0, '#e2e0da', true, { shirt: '#c9566b', stripe: '#ffe9c8', shorts: '#c9566b', estampa: 'flores', saia: true }, { idosa: true }),
-  v('trabalho', 4, PRETO, false, { shirt: '#cfe0ea', shorts: '#2b2f3a', estampa: 'botoes', calca: true, sandal: '#2a1a10' }),
-  v('trabalho', 3, PRETO, false, { shirt: '#f2f2ee', shorts: '#3b3f4a', estampa: 'botoes', calca: true, sandal: '#1d1d1d' }),
-  v('trabalho', 7, '#3a2416', true, { shirt: '#f4efe2', stripe: '#8e1b3a', shorts: '#2b2f3a', estampa: 'botoes', saia: true, sandal: '#1d1d1d' }),
-  v('escola', 5, PRETO, false, ESCOLA, { tamanho: 0.88 }),
-  v('escola', 0, '#2b1a10', true, ESCOLA, { tamanho: 0.86, solto: true }),
-  v('escola', 6, PRETO, true, ESCOLA, { tamanho: 0.84 }),
-  v('fabrica', 2, PRETO, false, { ...FARDA_AZUL, cap: '#e8eef4' }),
-  v('fabrica', 4, PRETO, true, FARDA_AZUL),
-  v('praia', 2, PRETO, false, { shirt: '#8a5a3b', stripe: '#8a5a3b', shorts: '#2c9fd6', shirtless: true }),
-  v('praia', 4, '#6b4a2a', true, { shirt: '#ff6f59', stripe: '#ffffff', shorts: '#f4efe2', estampa: 'regata' }, { solto: true }),
-  v('praia', 1, PRETO, false, { shirt: '#2c9fd6', stripe: '#ffd21f', shorts: '#e98d2f', estampa: 'surfe', cap: '#f2f2ee' }),
-  v('corrida', 7, '#3a2416', false, { shirt: '#e0443a', stripe: '#ffffff', shorts: '#1d1d1d', estampa: 'regata' }),
-  v('corrida', 0, '#2b1a10', true, { shirt: '#2f8f9f', stripe: '#ffffff', shorts: '#26262b', estampa: 'regata' }),
+  v('geral', 1, PRETO, false, { shirt: '#1f8f3a', shorts: '#2f4f86', estampa: 'time', numero: '9' }, { corte: 'degrade', corpo: 'normal', rosto: 1, passo: 'ginga' }),
+  v('geral', 2, PRETO, false, { shirt: '#e98d2f', stripe: '#1d1d1d', shorts: '#4a4a4a', estampa: 'faixa', cap: '#1d3f8f' }, { corpo: 'magro', rosto: 4, barba: 'costeleta', passo: 'ginga' }),
+  v('geral', 5, '#2b1a10', false, { shirt: '#1d1d1d', stripe: '#c62828', shorts: '#4a5f86', estampa: 'banda', calca: true, pano: 'jeans', sandal: '#e9e9e4' }, { corte: 'cacheado', corpo: 'magro', rosto: 3 }),
+  v('geral', 3, PRETO, false, { shirt: '#f2f2ee', shorts: '#6a6f4a', estampa: 'regata', sandal: '#2c63b8' }, { belly: true, mustache: true, rosto: 2 }),
+  v('geral', 0, '#2b1a10', true, { shirt: '#f28ab0', stripe: '#ffffff', shorts: '#3d5478', estampa: 'faixa', calca: true, pano: 'jeans' }, { solto: true, cabelo: 'liso', rosto: 1 }),
+  v('geral', 5, PRETO, true, { shirt: '#6a3fa0', stripe: '#f2c12e', shorts: '#2f2f38', estampa: 'flores', saia: true }, { cabelo: 'coque', rosto: 5, corpo: 'normal' }),
+  v('geral', 6, PRETO, true, { shirt: '#f2c12e', stripe: '#2f8f3a', shorts: '#3f5f96', estampa: 'regata', pano: 'jeans' }, { solto: true, cabelo: 'cacheado', rosto: 2 }),
+  v('geral', 4, '#5a3a20', true, { shirt: '#3aa6a0', stripe: '#ffffff', shorts: '#f0ead8', estampa: 'listras', calca: true }, { belly: true, cabelo: 'rabo', rosto: 4 }),
+  v('idoso', 1, '#d6d6d2', false, { shirt: '#e8dcc0', shorts: '#5a4a3a', estampa: 'botoes', cap: '#d9cba0', chapeu: 'balde', calca: true }, { mustache: true, idosa: true, corpo: 'magro', rosto: 3 }),
+  v('idoso', 2, '#b8b4ae', true, { shirt: '#5f8fc4', stripe: '#f4efe2', shorts: '#5f8fc4', estampa: 'flores', saia: true }, { idosa: true, belly: true, cabelo: 'curto', rosto: 4 }),
+  v('idoso', 0, '#e2e0da', true, { shirt: '#c9566b', stripe: '#ffe9c8', shorts: '#c9566b', estampa: 'flores', saia: true }, { idosa: true, cabelo: 'coque', rosto: 1, corpo: 'magro' }),
+  v('trabalho', 4, PRETO, false, { shirt: '#cfe0ea', shorts: '#2b2f3a', estampa: 'botoes', calca: true, sandal: '#2a1a10' }, { corte: 'social', corpo: 'normal', rosto: 5 }),
+  v('trabalho', 3, PRETO, false, { shirt: '#f2f2ee', shorts: '#3b3f4a', estampa: 'botoes', calca: true, sandal: '#1d1d1d' }, { corte: 'raspado', belly: true, rosto: 1, barba: 'cavanhaque' }),
+  v('trabalho', 7, '#3a2416', true, { shirt: '#f4efe2', stripe: '#8e1b3a', shorts: '#2b2f3a', estampa: 'botoes', saia: true, sandal: '#1d1d1d' }, { solto: true, cabelo: 'chanel', rosto: 3 }),
+  v('escola', 5, PRETO, false, ESCOLA, { tamanho: 0.88, corpo: 'magro', corte: 'espetado', rosto: 4, passo: 'ginga' }),
+  v('escola', 0, '#2b1a10', true, ESCOLA, { tamanho: 0.86, solto: true, cabelo: 'ondulado', corpo: 'magro', rosto: 0 }),
+  v('escola', 6, PRETO, true, ESCOLA, { tamanho: 0.84, cabelo: 'rabo', corpo: 'magro', rosto: 2 }),
+  v('fabrica', 2, PRETO, false, { ...FARDA_AZUL, cap: '#e8eef4' }, { corpo: 'forte', rosto: 2, barba: 'cheia' }),
+  v('fabrica', 4, PRETO, true, FARDA_AZUL, { cabelo: 'coque', rosto: 0, corpo: 'normal' }),
+  v('praia', 2, PRETO, false, { shirt: '#8a5a3b', stripe: '#8a5a3b', shorts: '#2c9fd6', shirtless: true, pano: 'tactel' }, { corpo: 'forte', corte: 'raspado', rosto: 5, passo: 'ginga' }),
+  v('praia', 4, '#6b4a2a', true, { shirt: '#ff6f59', stripe: '#ffffff', shorts: '#f4efe2', estampa: 'regata' }, { solto: true, cabelo: 'ondulado', rosto: 5 }),
+  v('praia', 1, PRETO, false, { shirt: '#2c9fd6', stripe: '#ffd21f', shorts: '#e98d2f', estampa: 'surfe', cap: '#f2f2ee', chapeu: 'tras' }, { corpo: 'normal', rosto: 0 }),
+  v('corrida', 7, '#3a2416', false, { shirt: '#e0443a', stripe: '#ffffff', shorts: '#1d1d1d', estampa: 'regata', tenis: true, sola: '#f2f2ee', pano: 'tactel', sandal: '#e9e9e4' }, { corpo: 'magro', corte: 'social', rosto: 1 }),
+  v('corrida', 0, '#2b1a10', true, { shirt: '#2f8f9f', stripe: '#ffffff', shorts: '#26262b', estampa: 'regata', tenis: true, sola: '#f2f2ee', sandal: '#d9566b' }, { cabelo: 'rabo', corpo: 'magro', rosto: 3 }),
+  v('geral', 6, PRETO, false, { shirt: '#c62828', stripe: '#f2f2ee', shorts: '#3a3f4a', estampa: 'listras', numero: '5' }, { corte: 'black', corpo: 'normal', rosto: 0, passo: 'ginga' }),
+  v('geral', 1, '#7a3a1c', true, { shirt: '#2f8f5a', stripe: '#ffffff', shorts: '#3a4f7a', estampa: 'lisa', pano: 'jeans' }, { belly: true, solto: true, cabelo: 'chanel', rosto: 2 }),
+  v('geral', 7, '#a8763a', false, { shirt: '#8a5ab0', stripe: '#f2c12e', shorts: '#a8946c', estampa: 'polo', pano: 'cargo' }, { corpo: 'normal', corte: 'surfista', rosto: 1 }),
+  v('idoso', 5, '#9a9690', false, { shirt: '#9fb8a0', shorts: '#4a4238', estampa: 'botoes' }, { idosa: true, belly: true, corte: 'careca', rosto: 0 }),
+  v('trabalho', 6, PRETO, false, { shirt: '#e8742a', stripe: '#f4f1d8', shorts: '#e8742a', estampa: 'faixa', calca: true, cap: '#e8742a', sandal: '#1d1d1d' }, { corpo: 'magro', rosto: 4, mustache: true }),
+  v('trabalho', 1, PRETO, true, { shirt: '#cfe0ea', stripe: '#ffffff', shorts: '#24304a', estampa: 'botoes', calca: true, sandal: '#1d1d1d' }, { cabelo: 'coque', rosto: 4 }),
 ];
 
 /** Movimento por hora do dia (0 a 1), em pontos [hora, quanto]; entre eles vai em linha reta. */

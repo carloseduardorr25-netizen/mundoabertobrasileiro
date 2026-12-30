@@ -26,12 +26,18 @@ const PELADO: Partial<Record<Corte, number>> = { raspado: 0.5, moicano: 0.4, tra
 /** A linha do cabelo: [graus, altura]. */
 const LINHA: P[] = [[0, 1.727], [25, 1.724], [44, 1.712], [60, 1.7], [67, 1.678], [75, 1.65], [83, 1.647], [88.6, 1.662], [107, 1.662], [115, 1.62], [126, 1.574], [150, 1.562], [180, 1.56]];
 
+/** Claridade de uma cor (0 a 255). */
+const claro = (cor: string) => Number.parseInt(cor.slice(1, 3), 16) * 0.4 + Number.parseInt(cor.slice(3, 5), 16) * 0.45 + Number.parseInt(cor.slice(5, 7), 16) * 0.15;
+
 export function rostoPintado(c: C2, p: Pintura): void {
   const fio = p.fio ?? p.cabelo;
-  const pelo = mistura(fio, '#140c08', 0.35);
-  const sombra = mistura(tom(p.pele, 0.42), '#3a1408', 0.25);
+  const n = p.jeito ?? 0;
+  const pelo = mistura(fio, '#140c08', p.idosa ? 0.12 : 0.35);
+  // (na pele mais escura a sombra é mais leve e a luz mais forte, senão o rosto some)
+  const escura = p.eu ? 0 : Math.max(0, Math.min(1, (118 - claro(p.pele)) / 60));
+  const sombra = mistura(tom(p.pele, 0.42 + 0.1 * escura), '#3a1408', 0.25);
   const funda = mistura(tom(p.pele, 0.2), '#200a04', 0.4);
-  const luz = mistura(tom(p.pele, 1.32), '#ffd9a0', 0.25);
+  const luz = mistura(tom(p.pele, 1.32 + 0.12 * escura), '#ffd9a0', 0.25);
   regiao(c, 'cabeca', (w, h) => {
     c.fillStyle = p.pele;
     c.fillRect(0, 0, w, h);
@@ -47,35 +53,38 @@ export function rostoPintado(c: C2, p: Pintura): void {
     // planos grandes: testa clara, lados e têmporas escuros, embaixo da maçã, mandíbula
     meio(luz, [[0, 222], [26, 220], [34, 204], [16, 196], [0, 195]], 0.3, 9);
     poli(sombra, [[50, 214], [66, 214], [72, 190], [68, 170], [57, 178], [51, 194]], 0.36, 8);
-    poli(sombra, [[71, 146], [60, 134], [44, 116], [36, 100], [42, 94], [56, 104], [67, 120], [71, 132]], 0.36, 8);
+    poli(sombra, [[71, 146], [60, 134], [44, 116], [36, 100], [42, 94], [56, 104], [67, 120], [71, 132]], p.mulher ? 0.2 : 0.36, 8);
+    if (p.mulher) poli('#c0402a', [[34, 142], [58, 146], [58, 128], [42, 118], [32, 128]], 0.16, 6);
     poli(luz, [[34, 146], [56, 151], [60, 142], [46, 134], [32, 134]], 0.36, 6);
     for (const [g0, g1, y0, y1, a] of [[-180, 180, 1.42, 1.538, 0.34], [-62, 62, 1.5, 1.545, 0.4]]) macio(c, sombra, [A(g0, y0), A(g1, y0), A(g1, y1), A(g0, y1)], a, 5);
     dosDoisLados((s) => {
       // quina da mandíbula até a orelha
-      macio(c, sombra, [A(s * 28, 1.546), A(s * 55, 1.556), A(s * 76, 1.578), A(s * 92, 1.606), A(s * 98, 1.6), A(s * 88, 1.56), A(s * 60, 1.53), A(s * 28, 1.53)], 0.55, 3.4);
+      macio(c, sombra, [A(s * 28, 1.546), A(s * 55, 1.556), A(s * 76, 1.578), A(s * 92, 1.606), A(s * 98, 1.6), A(s * 88, 1.56), A(s * 60, 1.53), A(s * 28, 1.53)], p.mulher ? 0.4 : 0.55, 3.4);
       // músculo do pescoço e a cova da garganta
       macio(c, luz, [A(s * 100, 1.57), A(s * 112, 1.56), A(s * 40, 1.44), A(s * 22, 1.44)], 0.13, 5);
     });
     // olhos: cova funda junto do nariz, pálpebra escura, olheira
-    poli(sombra, [[12, 178], [22, 180], [40, 180], [53, 175], [52, 167], [46, 160], [34, 155], [22, 156], [14, 163]], 0.46, 5);
+    poli(sombra, [[12, 178], [22, 180], [40, 180], [53, 175], [52, 167], [46, 160], [34, 155], [22, 156], [14, 163]], p.mulher ? 0.3 : 0.46, 5);
     linha(funda, [[18, 170], [27, 172.6], [38, 173], [50, 169.5]], 0.9, 0.5, 1.1);
-    poli(funda, [[11.5, 178], [20, 178], [23, 171], [18, 164], [13.5, 166]], 0.5, 4);
+    poli(funda, [[11.5, 178], [20, 178], [23, 171], [18, 164], [13.5, 166]], p.mulher ? 0.26 : 0.5, 4);
     poli(funda, [[18, 165], [27, 167.8], [38, 168.8], [50, 166.4], [46.4, 164.4], [37, 166.8], [26.4, 165.8], [18.6, 162.4]], 0.9, 0.9);
     poli(luz, [[32, 177.4], [45, 178], [47, 175.5], [38, 174.6], [32, 174.6]], 0.26, 2);
     linha(funda, [[19, 162], [26.5, 158.9], [37.2, 159], [45.8, 164.4]], 0.7, 0.55, 0.8);
-    linha(sombra, [[17.5, 158], [25, 151.5], [35, 151], [45, 155.5]], 1.1, 0.55, 2);
+    linha(sombra, [[17.5, 158], [25, 151.5], [35, 151], [45, 155.5]], 1.1, p.idosa ? 0.8 : p.mulher ? 0.32 : 0.55, 2);
+    if (p.mulher) linha('#120705', [[20, 165.4], [27, 168], [38, 169], [47, 166.6], [51.5, 168.6]], 1.35, 0.85, 0.6);
     // nariz: lados, luz no alto, asa, narina e a sombra embaixo dele
-    poli(sombra, [[8, 176], [13.5, 168], [15, 146], [20, 128], [15, 128], [10.5, 140], [7.5, 160]], 0.5, 3.2);
+    poli(sombra, [[8, 176], [13.5, 168], [15, 146], [20, 128], [15, 128], [10.5, 140], [7.5, 160]], p.mulher ? 0.32 : 0.5, 3.2);
     meio(luz, [[0, 172], [2.6, 168], [3, 142], [5, 128], [4, 122], [0, 120]], 0.55, 3);
     linha(funda, [[16.5, 129], [19.6, 123], [19.8, 117], [17, 112.8]], 1, 0.6, 1.4);
     meio(sombra, [[0, 116], [8, 117.6], [17.5, 114.6], [16.5, 110.6], [0, 109.6]], 0.62, 1.6);
     poli('#120503', [[4.2, 114.6], [7.5, 116], [11.6, 114.8], [11, 112.6], [5.8, 112.4]], 0.85, 1);
     // do nariz à boca
-    linha(sombra, [[21.5, 120], [27, 112], [31, 103], [33, 95]], 1.6, 0.5, 2.6);
+    linha(sombra, [[21.5, 120], [27, 112], [31, 103], [33, 95]], 1.6, p.mulher ? 0.22 : 0.5, 2.6);
     linha(luz, [[27, 122], [33, 112], [36.5, 101]], 1.8, 0.26, 3);
     risco(c, sombra, [F(0, 110), F(0, 103)], 1.8, 0.35, 1.6);
     // boca
-    const labio = mistura(p.pele, '#7a3428', 0.42);
+    const batom = ['#a8323a', '#9a3f3a', '#b04a52', '#8f3a34'][n % 4];
+    const labio = p.mulher ? mistura(p.pele, batom, p.idosa ? 0.4 : 0.62) : mistura(p.pele, '#7a3428', 0.42);
     meio(tom(labio, 0.7), [[0, 100.2], [5.6, 101.8], [15, 98.8], [26, 92.6], [17, 91.4], [0, 91]], 0.92, 0.9);
     meio(labio, [[0, 91.4], [17, 91.8], [25.4, 92], [18, 84.2], [9, 81.2], [0, 80.6]], 0.95, 0.9);
     meio(mistura(labio, '#ffcfae', 0.4), [[0, 88], [9, 88], [14, 86.6], [8, 84.4], [0, 84]], 0.55, 1.8);
@@ -84,19 +93,25 @@ export function rostoPintado(c: C2, p: Pintura): void {
     meio(sombra, [[0, 80], [12, 81], [20, 79], [14, 73], [0, 72]], 0.62, 2.4);
     meio(luz, [[0, 68], [9, 67], [10, 58], [0, 56]], 0.24, 4);
     // barba por fazer, sempre
-    if (p.barba !== 'cheia') {
+    if (p.barba !== 'cheia' && !p.mulher && (p.eu || n % 3 || p.idosa)) {
       poli(pelo, [[0, 74], [16, 72], [30, 74], [46, 84], [60, 106], [64, 96], [54, 74], [30, 52], [0, 44]], 0.16, 5);
       meio(pelo, [[0, 109], [16, 107], [28, 95], [22, 95], [10, 101], [0, 101]], 0.16, 2.5);
     }
     barbas(c, p, pelo, F);
-    // sobrancelhas: grossas, retas, com a ponta de dentro baixa
+    if (p.idosa) rugas((cor, l, a, f, b) => linha(cor, l, a, f * (p.mulher ? 0.65 : 1), b), meio, sombra, luz);
+    // sobrancelhas: grossas, retas, com a ponta de dentro baixa (as dela, finas e em arco)
+    const grossa = p.eu ? 1 : p.mulher ? 0.42 + (n % 3) * 0.1 : 0.72 + (n % 4) * 0.12;
     dosDoisLados((s) => {
-      const l: P[] = [[8.5, 176.4], [9.5, 183.4], [20, 186.2], [35, 190.4], [45, 189.6], [55.5, 181.5], [46, 184], [35, 183.6], [21, 179]];
-      macio(c, sombra, l.map(([x, y]) => F(s * x, y - 1.6)), 0.5, 2.4);
+      const baixo: P[] = p.mulher ? [[13, 183.5], [23, 186.5], [35, 189.4], [46, 188], [56, 181]] : [[8.5, p.eu ? 176.4 : 177.4 + (n % 3) * 1.8], [21, p.eu ? 179 : 180 + (n % 3)], [35, 183.6], [46, 184], [55.5, 181.5]];
+      const alto: P[] = [[9.5, 183.4 + (p.eu ? 0 : 1)], [20, 186.2], [35, 190.4], [45, 189.6]].map(([x, y], i) => [x, p.mulher ? baixo[i][1] + 6.4 * grossa : baixo[i][1] + (y - baixo[i][1]) * grossa]);
+      const l: P[] = [baixo[0], ...alto, baixo[4], baixo[3], baixo[2], baixo[1]];
+      macio(c, sombra, l.map(([x, y]) => F(s * x, y - 1.6)), p.mulher ? 0.3 : 0.5, 2.4);
       macio(c, pelo, l.map(([x, y]) => F(s * x, y)), 1, 0.7);
       macio(c, pelo, l.map(([x, y]) => F(s * x, y)), 0.7, 1.6);
       if (p.risco && s > 0) forma(c, tom(p.pele, 0.86), [[41.6, 178], [43.8, 178], [47, 194], [44.4, 194]].map(([x, y]) => F(x, y)), 0.95);
     });
+    // uma pinta
+    if (!p.eu && n % 5 === 1) bola(c, tom(p.pele, 0.35), ...F(n % 2 ? 38 : -30, n % 3 ? 112 : 84), 0.75, 0.7, 0.85);
     cabeloPintado(c, p, w);
   });
   // olho: branco de verdade não é branco, íris escura e a sombra da pálpebra
@@ -106,7 +121,7 @@ export function rostoPintado(c: C2, p: Pintura): void {
     const x = w * 0.42;
     for (const s of [-1, 1]) macio(c, '#9a5a48', [[x + s * 9, h * 0.4], [x + s * 15, h * 0.4], [x + s * 15, h * 0.62], [x + s * 9, h * 0.62]], 0.5, 3);
     bola(c, '#1a0c06', x, h / 2, 6.3, 7.6);
-    bola(c, '#43240f', x, h / 2 + 0.4, 5, 6.1);
+    bola(c, p.eu ? '#43240f' : ['#3a1e0c', '#4a2a12', '#2c170b', '#5a3c1a', '#3a1e0c', '#5c5a2c'][n % 6], x, h / 2 + 0.4, 5, 6.1);
     bola(c, '#050302', x, h / 2, 2.7, 3.2);
     macio(c, '#000000', [[0, 0], [w, 0], [w, h * 0.4], [0, h * 0.4]], 0.62, 4);
     bola(c, '#ffffff', x - 2, h * 0.41, 1.15, 1.3, 0.9);
@@ -117,6 +132,18 @@ export function rostoPintado(c: C2, p: Pintura): void {
     c.fillRect(w * 0.86, h * 0.5, w, h);
   });
   metal(c);
+}
+
+/** As marcas da idade: testa, canto do olho, bochecha caída e papada. */
+function rugas(linha: (cor: string, l: P[], larg: number, alfa: number, borra: number) => void, meio: (cor: string, l: P[], alfa: number, borra: number) => void, sombra: string, luz: string): void {
+  for (const y of [198, 205, 212]) linha(sombra, [[0, y], [16, y + 1.6], [32, y - 0.4]], 0.7, 0.5, 1);
+  for (const [a, b] of [[172, 178], [167, 168], [162, 158]]) linha(sombra, [[53, (a + 166) / 2], [62, b]], 0.7, 0.55, 0.9);
+  linha(sombra, [[21, 121], [28, 112], [33, 101], [35, 90], [33, 80]], 1.5, 0.65, 1.5);
+  linha(luz, [[26, 122], [34, 112], [39, 99]], 1.6, 0.35, 2);
+  linha(sombra, [[28, 89], [31, 80], [30, 70]], 1.2, 0.5, 1.4);
+  linha(sombra, [[17, 153], [26, 146.5], [38, 147.5]], 1, 0.5, 1.4);
+  linha(sombra, [[8, 186], [6.6, 177]], 0.8, 0.5, 0.9);
+  meio(sombra, [[0, 45], [20, 48], [34, 58], [30, 50], [0, 40]], 0.4, 2);
 }
 
 function barbas(c: C2, p: Pintura, pelo: string, f: (x: number, y: number) => P): void {
@@ -149,7 +176,9 @@ function cabeloPintado(c: C2, p: Pintura, w: number): void {
   const ralo = PELADO[p.corte as Corte] ?? 1;
   const cor = p.cabelo;
   dosDoisLados((s) => {
-    const l: P[] = [...LINHA.map(([g, y]) => H(s * g, y)), [s < 0 ? 0 : w, -4], [w / 2, -4]];
+    // (o careca só tem dos lados e atrás)
+    const alto: P[] = p.corte === 'careca' ? [H(s * 180, 1.725), H(s * 120, 1.722), H(s * 84, 1.708)] : [[s < 0 ? 0 : w, -4], [w / 2, -4]];
+    const l: P[] = [...LINHA.slice(p.corte === 'careca' ? 4 : 0).map(([g, y]) => H(s * g, y)), ...alto];
     macio(c, cor, l, 0.5 * Math.min(1, ralo * 1.4), 2.6);
     macio(c, cor, l, ralo, 0.7);
     if (p.corte === 'degrade' || p.corte === 'espetado') {
@@ -304,6 +333,14 @@ export function tenisPintado(c: C2, w: number, h: number, cor: string): void {
   for (let i = 0; i < 4; i++) forma(c, cor === '#eceae4' ? '#c9c6be' : '#f2f2ee', [[0, h * (0.36 + i * 0.09)], [w * 0.12, h * (0.33 + i * 0.09)], [w * 0.12, h * (0.36 + i * 0.09)], [0, h * (0.4 + i * 0.09)]]);
 }
 
+/** Sapato fechado de couro: brilho no bico, cadarço e a sombra junto da sola. */
+export function sapatoPintado(c: C2, w: number, h: number): void {
+  macio(c, '#000000', [[w * 0.38, -4], [w * 0.62, -4], [w * 0.62, h + 4], [w * 0.38, h + 4]], 0.4, 2.5);
+  macio(c, '#ffffff', [[w * 0.02, h * 0.78], [w * 0.2, h * 0.74], [w * 0.2, h * 0.9], [w * 0.02, h * 0.92]], 0.22, 2);
+  risco(c, '#000000', [[0, h * 0.72], [w * 0.5, h * 0.62]], 0.7, 0.5, 0.6);
+  for (let i = 0; i < 3; i++) risco(c, '#000000', [[0, h * (0.4 + i * 0.09)], [w * 0.1, h * (0.37 + i * 0.09)]], 0.9, 0.5, 0.3);
+}
+
 /** Uma dobra de pano: o fundo escuro e, do lado, a crista clara. */
 function dobra(c: C2, l: P[], larg: number, forca: number, dx = 1.4, dy = -1.2): void {
   risco(c, '#000000', l, larg, forca, larg * 1.3);
@@ -311,7 +348,7 @@ function dobra(c: C2, l: P[], larg: number, forca: number, dx = 1.4, dy = -1.2):
 }
 
 /** Peito, barriga, clavícula e costas de quem está sem camisa (ou o que a regata deixa ver). */
-export function torsoPintado(c: C2, w: number, h: number, pele: string): void {
+export function torsoPintado(c: C2, w: number, h: number, pele: string, dela = false): void {
   const M = w / 2;
   const y = (m: number) => ((1.47 - m) / 0.6) * h;
   const sombra = mistura(tom(pele, 0.42), '#3a1408', 0.25);
@@ -319,12 +356,13 @@ export function torsoPintado(c: C2, w: number, h: number, pele: string): void {
   dosDoisLados((s) => {
     const m = (cor: string, l: P[], a: number, b: number) => macio(c, cor, l.map(([x, q]) => [M + s * x, y(q)]), a, b);
     m(sombra, [[33, 1.25], [47, 1.25], [47, 0.86], [34, 0.86]], 0.4, 7);
-    // peito: claro em cima, sombra curva embaixo
-    m(luz, [[5, 1.34], [24, 1.35], [27, 1.28], [18, 1.25], [6, 1.25]], 0.26, 6);
-    m(sombra, [[1, 1.24], [10, 1.215], [22, 1.222], [31, 1.265], [32, 1.235], [22, 1.198], [9, 1.195], [1, 1.215]], 0.5, 2.6);
     // clavícula
     m(sombra, [[3, 1.412], [14, 1.428], [26, 1.432], [26, 1.42], [13, 1.415], [4, 1.4]], 0.36, 1.8);
     m(luz, [[3, 1.424], [14, 1.44], [26, 1.443], [26, 1.434], [14, 1.43]], 0.3, 1.4);
+    if (dela) return;
+    // peito: claro em cima, sombra curva embaixo
+    m(luz, [[5, 1.34], [24, 1.35], [27, 1.28], [18, 1.25], [6, 1.25]], 0.26, 6);
+    m(sombra, [[1, 1.24], [10, 1.215], [22, 1.222], [31, 1.265], [32, 1.235], [22, 1.198], [9, 1.195], [1, 1.215]], 0.5, 2.6);
     // barriga: linha do lado e os gomos bem de leve
     m(sombra, [[14, 1.2], [18, 1.19], [17, 1.0], [12, 0.92], [10, 0.92], [14, 1.02]], 0.3, 3.4);
     for (const q of [1.16, 1.105, 1.05]) m(sombra, [[2, q], [12, q + 0.006], [12, q - 0.004], [2, q - 0.012]], 0.2, 1.8);
@@ -340,7 +378,12 @@ export function torsoPintado(c: C2, w: number, h: number, pele: string): void {
 }
 
 /** Sombras e dobras da camisa: axila, cintura, costas. `w`, `h` da região, a frente no meio. */
-export function dobrasDaCamisa(c: C2, w: number, h: number): void {
+export function dobrasDaCamisa(c: C2, w: number, h: number, justa = false): void {
+  if (justa) {
+    // regata: só o lado escuro e a barra
+    for (const s of [-1, 1]) macio(c, '#000000', [[w / 2 + s * 33, h * 0.35], [w / 2 + s * 47, h * 0.35], [w / 2 + s * 45, h], [w / 2 + s * 36, h]], 0.2, 7);
+    return;
+  }
   const M = w / 2;
   const y = (m: number) => ((1.47 - m) / 0.6) * h;
   // lados e barra mais escuros
@@ -381,7 +424,7 @@ export function dobrasDaManga(c: C2, w: number, h: number): void {
 }
 
 /** Bermuda e calça: costuras, bolsos, braguilha, desbotado e dobras. */
-export function dobrasDaCalca(c: C2, w: number, h: number, jeans: boolean, calca: boolean): void {
+export function dobrasDaCalca(c: C2, w: number, h: number, jeans: boolean, calca: boolean, barra = 0.42): void {
   const M = w / 2;
   // altura de verdade para a da imagem (a calça comprida ocupa o quadro inteiro)
   const y = (m: number) => (calca ? 1 - (0.02 + (0.98 * (m - 0.03)) / 0.95) : (0.98 - m) / 0.58) * h;
@@ -417,19 +460,29 @@ export function dobrasDaCalca(c: C2, w: number, h: number, jeans: boolean, calca
   c.fillStyle = 'rgba(0,0,0,0.3)';
   c.fillRect(0, y(0.945), w, 0.4);
   if (!calca) {
-    c.fillRect(0, y(0.428), w, 0.5);
-    macio(c, '#000000', [[-4, y(0.42)], [w + 4, y(0.42)], [w + 4, h + 4], [-4, h + 4]], 0.2, 2);
+    c.fillRect(0, y(barra + 0.008), w, 0.5);
+    macio(c, '#000000', [[-4, y(barra)], [w + 4, y(barra)], [w + 4, h + 4], [-4, h + 4]], 0.2, 2);
   }
   if (jeans) {
     risco(c, '#000000', [[M, y(0.95)], [M, y(0.8)]], 0.8, 0.5, 0.5);
     risco(c, '#c99a55', [[M + 2, y(0.945)], [M + 2, y(0.845)], [M, y(0.825)]], 0.3, 0.85, 0);
-    if (!calca) risco(c, '#c99a55', [[0, y(0.424)], [w, y(0.424)]], 0.3, 0.8, 0);
+    if (!calca) risco(c, '#c99a55', [[0, y(barra + 0.004)], [w, y(barra + 0.004)]], 0.3, 0.8, 0);
     bola(c, '#d8b36a', M + 0.6, y(0.962), 0.75);
   }
 }
 
+/** A coroa bordada no boné de quem joga. */
+function coroa(c: C2, w: number, y: (v: number) => number): void {
+  const [m, b] = [w / 2, y(0.45)];
+  const pts: P[] = [[-2.9, 0], [-3.4, -4.6], [-1.7, -2.7], [0, -5.8], [1.7, -2.7], [3.4, -4.6], [2.9, 0]];
+  forma(c, '#4a1410', pts.map(([a, d]) => [m + a * 1.14, b + d * 1.1 + 0.4]));
+  forma(c, '#f0c23c', pts.map(([a, d]) => [m + a, b + d]));
+  forma(c, '#a87412', [[m - 2.8, b - 1.1], [m + 2.8, b - 1.1], [m + 2.8, b - 0.6], [m - 2.8, b - 0.6]]);
+  for (const a of [-3.4, 0, 3.4]) bola(c, '#f0c23c', m + a, b - (a ? 4.8 : 6), 0.5, 0.6);
+}
+
 /** Boné: gomos com pesponto, a coroa bordada no gomo da aba e a aba no pé da imagem. */
-export function bonePintado(c: C2, w: number, h: number, cor: string): void {
+export function bonePintado(c: C2, w: number, h: number, cor: string, coroado: boolean): void {
   const y = (v: number) => (1 - v) * h;
   const clara = tom(cor, 1.3);
   for (let i = 0; i < 6; i++) {
@@ -440,13 +493,8 @@ export function bonePintado(c: C2, w: number, h: number, cor: string): void {
   }
   macio(c, '#000000', [[-3, y(0.36)], [w + 3, y(0.36)], [w + 3, y(0.24)], [-3, y(0.24)]], 0.34, 2.4);
   macio(c, '#ffffff', [[-3, y(0.8)], [w + 3, y(0.8)], [w + 3, y(0.66)], [-3, y(0.66)]], 0.14, 3);
-  // coroa bordada
-  const [m, b] = [w / 2, y(0.45)];
-  const coroa: P[] = [[-2.9, 0], [-3.4, -4.6], [-1.7, -2.7], [0, -5.8], [1.7, -2.7], [3.4, -4.6], [2.9, 0]];
-  forma(c, tom(cor, 0.45), coroa.map(([a, d]) => [m + a * 1.14, b + d * 1.1 + 0.4]));
-  forma(c, '#f0c23c', coroa.map(([a, d]) => [m + a, b + d]));
-  forma(c, '#a87412', [[m - 2.8, b - 1.1], [m + 2.8, b - 1.1], [m + 2.8, b - 0.6], [m - 2.8, b - 0.6]]);
-  for (const a of [-3.4, 0, 3.4]) bola(c, '#f0c23c', m + a, b - (a ? 4.8 : 6), 0.5, 0.6);
+  if (coroado) coroa(c, w, y);
+  else macio(c, clara, [[w / 2 - 3.4, y(0.4)], [w / 2 + 3.4, y(0.4)], [w / 2 + 2.6, y(0.62)], [w / 2 - 2.6, y(0.62)]], 0.55, 0.8);
   // aba: três fileiras de pesponto e a ponta gasta
   for (const v of [0.07, 0.12, 0.17]) risco(c, '#000000', [[0, y(v)], [w, y(v)]], 0.25, 0.4, 0.3);
   macio(c, '#000000', [[-3, y(0.05)], [w + 3, y(0.05)], [w + 3, y(-0.1)], [-3, y(-0.1)]], 0.4, 1.6);

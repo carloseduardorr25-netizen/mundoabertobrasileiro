@@ -27,13 +27,13 @@ import { PEDIDO, ROTEIRO, falaDoChefe, falaDoVizinho, type Etapa, type Roteiro }
 type P2 = { x: number; z: number };
 
 DE_FORA.push(
-  { id: 'cadim', nome: 'Cadim', jeito: 'rapaz', turma: 0, look: { skin: '#8a5a3b', mustache: false }, roupa: { shirt: '#ece5d3', stripe: '#b3261e', estampa: 'faixa', shorts: '#4a5568', cap: '#f2c12e', sandal: '#1d1d1d' } },
-  { id: 'corisco', nome: 'Corisco', jeito: 'rapaz', turma: 0, look: { skin: '#6b4430', mustache: true }, roupa: { shirt: '#f1efe8', stripe: '#1f4f8f', estampa: 'botoes', shorts: '#1f2937', calca: true, cap: null, sandal: '#e9e9e4' } },
-  { id: 'bira', nome: 'Bira', jeito: 'rapaz', turma: 0, look: { skin: '#7a4c33', mustache: true }, roupa: { shirt: '#d9a520', stripe: '#1d1f24', estampa: 'listras', shorts: '#2b3038', cap: null, sandal: '#1d1d1d' } },
-  { id: 'tico', nome: 'Tico', jeito: 'rapaz', turma: 0, look: { skin: '#a8744c' }, roupa: { shirt: '#3f8f5a', stripe: '#f4efe2', estampa: 'faixa', shorts: '#4a5568', cap: '#f4efe2', sandal: '#e9e9e4' } },
-  { id: 'marreco', nome: 'Marreco', jeito: 'rapaz', turma: 0, look: { skin: '#c08a60', hair: '#7a4a22' }, roupa: { shirt: '#b8452f', stripe: '#f4efe2', estampa: 'time', shorts: '#23272e', cap: '#1d1f24', sandal: '#3a2a1a' } },
-  { id: 'dentinho', nome: 'Dentinho', jeito: 'rapaz', turma: 0, look: { skin: '#8f5f40', mustache: true, belly: true }, roupa: { shirt: '#d96a20', stripe: '#1d1b19', estampa: 'botoes', shorts: '#23211f', calca: true, cap: null, sandal: '#101010' } },
-  { id: 'piaba', nome: 'Piaba', jeito: 'rapaz', turma: 0, look: { skin: '#a06a44' }, roupa: { shirt: '#1d1f24', stripe: '#3a86d0', estampa: 'regata', shorts: '#3a4c66', cap: '#1f4f8f', sandal: '#e9e9e4' } },
+  { id: 'cadim', nome: 'Cadim', jeito: 'rapaz', turma: 0, look: { skin: '#8a5a3b', corpo: 'magro', rosto: 4, barba: 'costeleta', mustache: false }, roupa: { shirt: '#ece5d3', stripe: '#b3261e', estampa: 'faixa', shorts: '#4a5568', cap: '#f2c12e', sandal: '#1d1d1d' } },
+  { id: 'corisco', nome: 'Corisco', jeito: 'rapaz', turma: 0, look: { skin: '#6b4430', corpo: 'normal', rosto: 3, corte: 'degrade', mustache: true }, roupa: { shirt: '#f1efe8', stripe: '#1f4f8f', estampa: 'botoes', shorts: '#1f2937', calca: true, cap: null, sandal: '#e9e9e4' } },
+  { id: 'bira', nome: 'Bira', jeito: 'rapaz', turma: 0, look: { skin: '#7a4c33', corpo: 'forte', rosto: 2, corte: 'trancas', mustache: true }, roupa: { shirt: '#d9a520', stripe: '#1d1f24', estampa: 'listras', shorts: '#2b3038', cap: null, sandal: '#1d1d1d' } },
+  { id: 'tico', nome: 'Tico', jeito: 'rapaz', turma: 0, look: { skin: '#a8744c', corpo: 'magro', rosto: 1 }, roupa: { shirt: '#3f8f5a', stripe: '#f4efe2', estampa: 'faixa', shorts: '#4a5568', cap: '#f4efe2', sandal: '#e9e9e4' } },
+  { id: 'marreco', nome: 'Marreco', jeito: 'rapaz', turma: 0, look: { skin: '#c08a60', hair: '#7a4a22', corpo: 'normal', rosto: 0 }, roupa: { shirt: '#b8452f', stripe: '#f4efe2', estampa: 'time', shorts: '#23272e', cap: '#1d1f24', sandal: '#3a2a1a' } },
+  { id: 'dentinho', nome: 'Dentinho', jeito: 'rapaz', turma: 0, look: { skin: '#8f5f40', rosto: 5, corte: 'social', barba: 'cavanhaque', mustache: true, belly: true }, roupa: { shirt: '#d96a20', stripe: '#1d1b19', estampa: 'botoes', shorts: '#23211f', calca: true, cap: null, sandal: '#101010' } },
+  { id: 'piaba', nome: 'Piaba', jeito: 'rapaz', turma: 0, look: { skin: '#a06a44', corpo: 'magro', rosto: 3 }, roupa: { shirt: '#1d1f24', stripe: '#3a86d0', estampa: 'regata', shorts: '#3a4c66', cap: '#1f4f8f', sandal: '#e9e9e4' } },
 );
 export const cara = (id: string): Look => lookDe(quemE(id)!);
 

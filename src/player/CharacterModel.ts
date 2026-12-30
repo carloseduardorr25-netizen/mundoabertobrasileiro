@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { formaDe, pinturaDe } from './aparencia';
-import { IMAGEM, JUNTA as J, PESCOCO_FINO, corpo, type Corte, type Barba } from './corpo';
+import { IMAGEM, JUNTA as J, PESCOCO_FINO, corpo, type Cabelo, type Corte, type Barba, type Porte } from './corpo';
 import { pinta, type Estampa } from './roupa';
 import { Esqueleto } from './esqueleto';
 import { Vida } from './vida';
 import './classico';
+import './gente';
 
 /** Roupa de uma pessoa. */
 export interface Outfit {
@@ -68,6 +69,12 @@ export interface Look {
   fino?: number;
   /** Risquinho na sobrancelha. */
   risco?: boolean;
+  /** O jeito do corpo (sem isso: gordo com `belly`, senão sai da pessoa). */
+  corpo?: Porte['corpo'];
+  /** Qual dos rostos (0 a 5; sem isso sai da pessoa: a mesma tem sempre o mesmo). */
+  rosto?: number;
+  /** Penteado de mulher (sem isso, sai da pessoa). */
+  cabelo?: Cabelo;
 }
 
 export const OUTFITS: Outfit[] = [
@@ -170,8 +177,8 @@ export class CharacterModel {
   private retrato: THREE.Quaternion[];
   private retratoY = QUADRIL_Y;
   private mistura = 1;
-  /** Pálpebras e mãos (só no corpo esculpido). */
-  private vida: Vida | null = null;
+  /** O rosto (e as mãos de quem joga). */
+  private vida!: Vida;
   /** Quanto cada mão está fechada (0 solta, 1 fechada): sem isso, sai da pose. */
   aperta: [esquerda: number, direita: number] | null = null;
 
@@ -227,19 +234,19 @@ export class CharacterModel {
     this.mesh.boundingBox = new THREE.Box3(new THREE.Vector3(-0.45, 0, -0.3), new THREE.Vector3(0.45, 1.8, 0.35));
     this.mesh.add(this.hips);
     this.mesh.updateMatrixWorld(true);
-    // quem fica perto da câmera tem o esqueleto completo: juntas de ajuda, dedos e rosto
-    const mais = look.fino ? new Esqueleto(ossos, (i) => lugares[i], PESCOCO_FINO) : null;
+    // quem joga tem o esqueleto completo: juntas de ajuda, dedos e rosto; os outros, só o rosto
+    const mais = new Esqueleto(ossos, (i) => lugares[i], PESCOCO_FINO, !!look.fino);
     this.mesh.updateMatrixWorld(true);
-    this.mesh.bind(new THREE.Skeleton(mais ? [...ossos, ...mais.ossos] : ossos));
-    if (mais) {
-      this.vida = new Vida(mais);
-      // (as poses mexem nos 13 ossos de sempre; os outros se arrumam na hora de desenhar)
-      const { mesh } = this;
-      mesh.updateMatrixWorld = (f) => {
-        mais.ajusta();
-        THREE.SkinnedMesh.prototype.updateMatrixWorld.call(mesh, f);
-      };
-    }
+    this.mesh.bind(new THREE.Skeleton([...ossos, ...mais.ossos]));
+    this.vida = new Vida(mais);
+    // (as poses mexem nos 13 ossos de sempre; os outros se arrumam na hora de desenhar)
+    const { mesh, vida } = this;
+    mesh.updateMatrixWorld = (f) => {
+      if (!look.fino) vida.sozinho(this.head);
+      else Vida.alvo.set(0, 0.16, 0.06).applyMatrix4(this.head.matrixWorld);
+      mais.ajusta();
+      THREE.SkinnedMesh.prototype.updateMatrixWorld.call(mesh, f);
+    };
     this.group.add(this.mesh);
     this.solta();
     this.setOutfit(look.outfit);
@@ -271,6 +278,11 @@ export class CharacterModel {
   mudaAparencia(p: Partial<Aparencia>): void {
     Object.assign(this.look, p);
     this.setOutfit(this.outfit);
+  }
+
+  /** Mexe a boca por alguns segundos, como quem fala. */
+  fala(segundos: number): void {
+    this.vida.falando = segundos;
   }
 
   /** Não vai mais aparecer: devolve a memória da imagem do rosto e da roupa. */
@@ -310,7 +322,7 @@ export class CharacterModel {
       this.estado = estado;
     }
     faz();
-    this.vida?.tick(dt, estado, this.elbowL.rotation.x, this.elbowR.rotation.x, this.aperta);
+    if (this.look.fino) this.vida.tick(dt, estado, this.elbowL.rotation.x, this.elbowR.rotation.x, this.aperta);
     if (this.mistura >= 1) return;
     this.mistura = Math.min(1, this.mistura + dt / 0.17);
     const k = suave(this.mistura);
@@ -339,7 +351,7 @@ export class CharacterModel {
     this.armR.rotation.x = 0.02 - r * 0.02;
     this.head.rotation.y = Math.sin(t * 0.37) * 0.16;
     this.head.rotation.x = Math.sin(t * 0.53) * 0.04;
-    if (!this.vida) return;
+    if (!this.look.fino) return;
     // o jeito dele parado: peso numa perna, pés abertos, peito para a frente e queixo erguido
     this.legL.rotation.z = -0.075;
     this.legR.rotation.set(-0.1, 0.16, 0.085);

@@ -350,6 +350,9 @@ export function buildPadaria(ctx: PadariaCtx, cx: number): { store: Storefront; 
     skin: '#c99a6e',
     hair: '#3b2416',
     mulher: true,
+    cabelo: 'coque',
+    corpo: 'gordo',
+    rosto: 4,
     outfit: { name: 'Dona Fátima', shirt: '#f7f7f2', stripe: '#c62828', shorts: '#3a2f5a', cap: '#ffffff', sandal: '#1d1d1d', estampa: 'avental', touca: true, saia: true },
   });
   const fatHome = v(caixaX, F, counterZ - 0.85);
