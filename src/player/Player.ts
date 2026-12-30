@@ -5,6 +5,7 @@ import type { Input } from '../core/Input';
 import type { CenaDoCorpo } from '../vehicles/embarque';
 import { isTouchDevice } from '../ui/TouchControls';
 import { CharacterModel, OUTFITS, SENTADO, type Apoio } from './CharacterModel';
+import { carrega } from './real/Real';
 import { groundHeight, alturaVista } from '../world/Terrain';
 
 const WALK_SPEED = 2.4; // m/s
@@ -127,6 +128,14 @@ export class Player {
 
   /** Aparência (para trocar de roupa). */
   look!: CharacterModel;
+  private querNovo = false;
+  /** Troca entre o corpo de sempre e o novo, em teste (os arquivos dele só chegam quando ele é escolhido). */
+  corpoNovo(sim: boolean): void {
+    if (sim === this.querNovo) return;
+    this.querNovo = sim;
+    if (!sim) return this.look.poeReal(null);
+    carrega().then((p) => this.querNovo && this.look.poeReal(p), () => (this.querNovo = false));
+  }
 
   /**
    * Um passo de física. `camYaw` é o giro da câmera: frente = para onde a

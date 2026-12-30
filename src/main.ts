@@ -791,6 +791,7 @@ async function start(): Promise<void> {
     if (renderer.getPixelRatio() !== razao) (renderer.setPixelRatio(razao), renderer.setSize(window.innerWidth, window.innerHeight));
     tetoDosDetalhes = e.qualidade === 'leve' ? 0.7 : 1;
     if (!touch) detail.aperto = city.aperto = tetoDosDetalhes;
+    player.corpoNovo(e.corpo === 'novo');
   });
   salvo.parte('tela', { guarda: () => ajusta.guarda(), volta: (d) => ajusta.volta(d) });
   salvo.parte('dev', { guarda: () => dev!.guarda(), volta: (d) => dev!.liga(d.ligado === true, d.infinito === true, d.imortal === true) });

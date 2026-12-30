@@ -6,6 +6,7 @@ import { Esqueleto } from './esqueleto';
 import { Vida } from './vida';
 import './classico';
 import './gente';
+import { Real, type Pacote } from './real/Real';
 
 /** Roupa de uma pessoa. */
 export interface Outfit {
@@ -170,6 +171,9 @@ export class CharacterModel {
   readonly mesh: THREE.SkinnedMesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
   private tela = document.createElement('canvas');
   private ossos: THREE.Bone[] = [];
+  private lugares: THREE.Vector3[] = [];
+  /** O corpo novo em teste (ver real/Real.ts), por cima do de sempre. */
+  private real: Real | null = null;
   private fase = 0;
   private antes = -1;
   // passagem de uma pose para a outra
@@ -189,7 +193,7 @@ export class CharacterModel {
   ) {
     const ombro = J.ombroX - (look.mulher ? 0.02 : 0);
     const { ossos } = this;
-    const lugares: THREE.Vector3[] = [];
+    const { lugares } = this;
     const osso = (pai: THREE.Bone | null, base: [number, number, number], x: number, y: number, z: number): THREE.Bone => {
       const b = new THREE.Bone();
       b.position.set(x - base[0], y - base[1], z - base[2]);
@@ -245,6 +249,7 @@ export class CharacterModel {
       if (!look.fino) vida.sozinho(this.head);
       else Vida.alvo.set(0, 0.16, 0.06).applyMatrix4(this.head.matrixWorld);
       mais.ajusta();
+      this.real?.ajusta();
       THREE.SkinnedMesh.prototype.updateMatrixWorld.call(mesh, f);
     };
     this.group.add(this.mesh);
@@ -268,6 +273,26 @@ export class CharacterModel {
     c.setTransform(this.nitidez, 0, 0, this.nitidez, 0, 0);
     pinta(c, pinturaDe(look));
     this.mesh.material.map!.needsUpdate = true;
+    this.mostra();
+  }
+
+  /** Liga (ou desliga) o corpo novo em teste. */
+  poeReal(p: Pacote | null): void {
+    if (this.real) this.mesh.remove(this.real.mesh), this.real.mesh.skeleton.dispose(), (this.real = null);
+    if (p) (this.real = new Real(p, this.ossos, this.lugares)), this.mesh.add(this.real.mesh);
+    this.mostra();
+  }
+  /** O corpo novo só existe com a roupa e o cabelo de começo: com outra roupa, volta o de sempre. */
+  private mostra(): void {
+    const { corte, semBone, calcado, mechas, barba } = this.look;
+    const sim = !!this.real && this.outfit.name === OUTFITS[0].name && !corte && !semBone && !calcado && !mechas && barba === 'cavanhaque';
+    if (this.real) this.real.mesh.visible = sim;
+    this.mesh.material.visible = !sim;
+    this.mesh.castShadow = !sim;
+  }
+  /** O corpo novo, quando é ele que aparece. */
+  private get novo(): Real | null {
+    return this.real?.mesh.visible ? this.real : null;
   }
 
   /** O que o salão mexe: cor do cabelo, corte, barba e boné. */
@@ -283,6 +308,7 @@ export class CharacterModel {
   /** Mexe a boca por alguns segundos, como quem fala. */
   fala(segundos: number): void {
     this.vida.falando = segundos;
+    if (this.real) this.real.vida.falando = segundos;
   }
 
   /** Não vai mais aparecer: devolve a memória da imagem do rosto e da roupa. */
@@ -322,9 +348,9 @@ export class CharacterModel {
       this.estado = estado;
     }
     faz();
-    if (this.look.fino) this.vida.tick(dt, estado, this.elbowL.rotation.x, this.elbowR.rotation.x, this.aperta);
+    if (this.look.fino) (this.novo?.vida ?? this.vida).tick(dt, estado, this.elbowL.rotation.x, this.elbowR.rotation.x, this.aperta);
     if (this.mistura >= 1) return;
-    this.mistura = Math.min(1, this.mistura + dt / 0.17);
+    this.mistura = Math.min(1, this.mistura + dt / (this.novo ? 0.26 : 0.17));
     const k = suave(this.mistura);
     this.ossos.forEach((b, i) => {
       Q.copy(b.quaternion);
@@ -344,6 +370,7 @@ export class CharacterModel {
 
   /** Pose parada: respira e muda o peso de lado bem devagar. */
   idle(t: number): void {
+    if (this.novo) return this.novo.parado(t);
     this.solta();
     const r = Math.sin(t * 1.6);
     this.spine.rotation.x = r * 0.008;
@@ -380,6 +407,7 @@ export class CharacterModel {
 
   /** Metros por volta completa do passo nesta velocidade. */
   passada(v: number): number {
+    if (this.novo) return this.novo.gestos.passada(v);
     const corre = THREE.MathUtils.smoothstep(v, 2.8, 4.6);
     return (1.76 * Math.sin(Math.min(0.6, 0.12 + 0.25 * v) * (1 - 0.06 * corre))) / (0.6 - 0.3 * corre);
   }
@@ -399,6 +427,10 @@ export class CharacterModel {
    * que o corpo avança, então ele não escorrega.
    */
   anda(dist: number, v: number): void {
+    if (this.novo) {
+      this.fase = (((this.fase + dist / this.passada(v)) % 1) + 1) % 1;
+      return this.novo.anda(this.fase, dist, v);
+    }
     const corre = THREE.MathUtils.smoothstep(v, 2.8, 4.6);
     const amp = Math.min(0.6, 0.12 + 0.25 * v) * (1 - 0.06 * corre);
     const chao = 0.6 - 0.3 * corre;

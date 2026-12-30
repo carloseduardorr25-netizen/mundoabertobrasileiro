@@ -61,6 +61,7 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
 - **Tela limpa**: só minimapa, hora e dinheiro. O nome da rua, as necessidades baixas e as contas perto de vencer aparecem quando precisa; tudo junto fica na tela de pausa.
 - **Mira** (opção): um ponto no meio da tela mostra para onde o personagem olha; é só pôr em cima e tocar, sem nomes na tela.
 - Personagem em terceira pessoa: anda, corre, pula, sobe degraus, senta e deita.
+- **Personagem novo (teste)**: em Ajustes → Personagem, troca o protagonista por um de corpo e pele realistas (MakeHuman, CC0) que anda, corre e fica parado com movimentos gravados de gente de verdade (mocap.cs.cmu.edu, apoio NSF EIA-0196217). O de sempre continua sendo o padrão, e aparece também quando ele veste outra roupa. Como é feito: `ferramentas/pessoas`.
 - **Casa alugada do jogador (nº 47)**, com sala, quarto, cozinha e banheiro. Tudo funciona:
   - luz de cada cômodo no interruptor; portas que abrem e fecham (a da rua tranca);
   - sofá (com controle da TV), cadeira de balanço, cadeiras da mesa, vaso (com descarga);
@@ -180,7 +181,7 @@ src/world/servicos  os serviços da cidade: plantas, portas, horários, bicos, i
 src/world/moradores quem anda pela rua, a rotina de cada região e o racha
 src/world/city   a cidade: lê o mapa, monta chão, ruas, casas, muros, árvores, água e luz por bloco
 src/world/natureza  o mar, a praia, as cachoeiras, a mata, a serra e a cidade vista de longe
-src/player       personagem (corpo, roupa e poses) e câmera
+src/player       personagem (corpo, roupa e poses) e câmera; em real/, o personagem novo em teste
 src/interaction  sistema de interação e objetos usáveis da casa
 src/trabalhos    os empregos novos: aula passo a passo, seta, o supermercado (loja, fregueses, caixa, entrega) e os entregadores (rota, carga, trilha, turno), a cozinha e o balcão (dados, comandas, fogo, aulas) e os ofícios de rua (`oficios`: fregueses de carro, táxi, posto, oficina, pintura, fábrica, obra)
 src/escola       o Liceu por dentro (planta, prédio, móveis, placas), o horário, os alunos e funcionários com rotina, e as regras de presença, notas e auxílio (as lições e brincadeiras em aulas.ts, a tela em src/ui/Aula.ts, os esportes em esportes/, a história e o namoro em historia/, a encrenca, a fuga, as brigas e os grupos em Encrenca.ts e encrenca/, os clubes em clubes.ts, a tarde em Tarde.ts, o ônibus em OnibusEscolar.ts, falas em src/data/escola.json)
