@@ -95,7 +95,7 @@ export class Menu {
           <h1>BAIRRO REAL</h1>
           <div class="pg pg-inicio">
             <div class="ov-texto">
-              <p>Fortaleza, 2004. Você ficou desempregado, tem <b>R$ 37,50</b> no bolso e o aluguel vence em <b>7 dias</b>.
+              <p>Bairro Real, 2004. Você ficou desempregado, tem <b>R$ 37,50</b> no bolso e o aluguel vence em <b>7 dias</b>.
                 Trabalhar, estudar ou ir pelo caminho do morro: a escolha é sua.</p>
               <p class="ov-idade"><b>18</b><span>Para maiores de 18 anos: tem crime, armas e briga. Pessoas, marcas e lugares são inventados.</span></p>
             </div>

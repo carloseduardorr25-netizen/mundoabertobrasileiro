@@ -1460,7 +1460,7 @@ async function start(): Promise<void> {
     const hit = cityData.viaAt(x, z, 1.5);
     const reg = cityData.regionAt(x, z);
     const rua = hit ? nomeDaVia(hit.via) : '';
-    return rua ? (reg ? `${rua} · ${reg.nome}` : rua) : reg ? reg.nome : 'Fortaleza';
+    return rua ? (reg ? `${rua} · ${reg.nome}` : rua) : reg ? reg.nome : 'Bairro Real';
   }
 
   /** Água funda ou buraco no mapa: volta para o último lugar seguro. */

@@ -185,7 +185,7 @@ export class BigMap {
     this.root.innerHTML = `
       <canvas></canvas>
       <div class="bm-top">
-        <div class="bm-title">Mapa · Fortaleza</div>
+        <div class="bm-title">Mapa · Bairro Real</div>
         <div class="bm-hint">${touch ? 'Arraste para mover · pinça aproxima · toque marca um ponto' : 'Arraste ou WASD para mover · rodinha ou +/− aproxima · clique marca um ponto · M ou Esc fecha'}</div>
         <button class="bm-close" aria-label="Fechar o mapa">✕</button>
       </div>
@@ -489,7 +489,7 @@ export class BigMap {
     const hit = d.viaAt(x, z, 4);
     const nome = hit ? nomeDaVia(hit.via) : '';
     if (nome) return reg ? `${nome} · ${reg.nome}` : nome;
-    return reg ? reg.nome : 'Fortaleza';
+    return reg ? reg.nome : 'Bairro Real';
   }
 
   // ------------------------------------------------------------ desenho
