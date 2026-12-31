@@ -1,3 +1,6 @@
+import { ESTACOES } from '../radio/programa';
+import type { Radio } from '../radio/Radio';
+import type { Baloes } from '../rua/Baloes';
 import type { Amizade } from '../amizade/Amizade';
 import * as THREE from 'three';
 import { meu } from '../visual/pecas';
@@ -5,7 +8,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Builder } from '../world/Builder';
 import type { Interactions, Action } from './Interaction';
 import type { Player, PoseAnchor } from '../player/Player';
-import type { AudioManager, LoopKind, LoopSound } from '../core/Audio';
+import type { AudioManager, LoopSound } from '../core/Audio';
 import type { Hud } from '../ui/Hud';
 import type { GameClock } from '../core/GameClock';
 import { inteiro, type Salvo } from '../core/Salvo';
@@ -67,6 +70,9 @@ export interface PropCtx {
   salvo: Salvo;
   /** Amizades: conversa, presente, favor (só existe depois que a cidade está montada). */
   amizade?: Amizade;
+  /** As rádios do bairro e as falas em cima da cabeça do povo. */
+  radio?: Radio;
+  baloes?: Baloes;
 }
 
 /** Tem energia elétrica aqui? Se não, avisa. */
@@ -742,14 +748,6 @@ export class StandFan {
   }
 }
 
-/** As estações do rádio de casa. */
-const ESTACOES: { nome: string; som: LoopKind; fala: string; noticias?: string[] }[] = [
-  { nome: 'Rádio Verde FM 98,1', som: 'radio', fala: 'só forró das antigas!' },
-  { nome: 'Romântica FM 92,5', som: 'brega', fala: 'as mais pedidas do coração.' },
-  { nome: 'Maré FM 104,9', som: 'reggae', fala: 'reggae para quem mora perto do mar.' },
-  { nome: 'Rádio Povo AM 810', som: 'noticia', fala: 'notícia na hora certa.', noticias: ['Lotérica cheia no começo do mês: chegue cedo.', 'Dona de casa ensina: banho de cinco minutos corta a conta pela metade.', 'Verdão treina para o clássico de domingo contra o Tubarão.', 'Sol forte até o fim da tarde. Beba água!', 'Matrícula aberta e de graça no Liceu do Bairro.', 'Moradores pedem mais ônibus na Vila do Morro.'] },
-];
-
 /** Aparelho de som 3 em 1 com rádio FM. */
 export function radio(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
   const sala = ctx.b.salaEm(pos)!;
@@ -766,7 +764,6 @@ export function radio(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
   ctx.b.scene.add(display);
   let on = false;
   let qual = 0;
-  let noticia = 0;
   let falta = 0;
   // (cada estação só é preparada quando alguém sintoniza)
   const sons = new Map<number, LoopSound>();
@@ -777,7 +774,7 @@ export function radio(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
     ctx.audio.setOn(sons.get(qual)!, true);
     falta = 2;
   };
-  const diz = () => ctx.hud.toast(`${ESTACOES[qual].nome}: ${ESTACOES[qual].fala}`);
+  const diz = () => ctx.hud.toast(`${ESTACOES[qual].nome}, com ${ESTACOES[qual].locutor}`, 3);
   ctx.salvo.parte('radio', { guarda: () => ({ estacao: qual }), volta: (d) => void (qual = inteiro(d.estacao, 0, 0, ESTACOES.length - 1)) });
   const turnOff = () => {
     on = false;
@@ -810,15 +807,15 @@ export function radio(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
       } }] : []),
     ],
   });
-  // na estação de notícia, quem está perto ouve as manchetes
+  // quem está perto ouve o locutor
   ctx.ix.onUpdate((dt) => {
-    if (!on || !ESTACOES[qual].noticias) return;
+    if (!on || !ctx.radio) return;
     falta -= dt;
     const p = ctx.player.feet();
     if (falta > 0 || Math.hypot(p.x - pos.x, p.z - pos.z) > 6) return;
-    falta = 14;
-    const l = ESTACOES[qual].noticias!;
-    ctx.hud.toast(`Rádio: "${l[noticia++ % l.length]}"`, 5);
+    const t = ctx.radio.proxima(qual);
+    ctx.radio.diz(qual, t);
+    falta = 14 + t.length * 0.07;
   });
 }
 

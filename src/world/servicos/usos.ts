@@ -1,3 +1,4 @@
+import { comenta } from '../../radio/povo';
 import type * as THREE from 'three';
 import type { Action } from '../../interaction/Interaction';
 import { brl } from '../../economy/Wallet';
@@ -53,7 +54,7 @@ export function fala(p: Planta, x: number, z: number, principal: () => Action[],
   const converso = () => {
     const bicos = [...(p.ctx.cozinha?.opcoes(p) ?? []), ...(p.ctx.oficios?.dentroDo(p.s, p) ?? []), ...(p.ctx.entregas?.opcoes(p.s) ?? []), ...(p.ctx.bicos?.opcoes(p.s, p) ?? [])];
     if (!bicos.length) return papo();
-    p.ctx.escolha.open(p.s.nome, `${p.s.dono}: "${sorteia(p.s.dados?.falas ?? ['Opa!'])}"`, [...bicos, { nome: 'Jogar conversa fora', detalhe: 'Uns minutos de prosa', cor: '#8a5a8a', botao: 'Prosear', faz: papo }]);
+    p.ctx.escolha.open(p.s.nome, `${p.s.dono}: "${comenta(p.ctx, 'loja', 0.55) ?? sorteia(p.s.dados?.falas ?? ['Opa!'])}"`, [...bicos, { nome: 'Jogar conversa fora', detalhe: 'Uns minutos de prosa', cor: '#8a5a8a', botao: 'Prosear', faz: papo }]);
   };
   p.ponto(p.s.dono, x, 1.3, z, raio, () => (ocupado() ? [] : [...principal(), { label: p.ctx.entregas?.tem(p.s) || p.ctx.oficios?.tem(p.s) || p.ctx.cozinha?.tem(p) ? 'Conversar / trabalho' : p.ctx.bicos?.tem(p.s) ? 'Conversar / bicos' : 'Conversar', run: converso }].slice(0, 2)));
 }

@@ -52,6 +52,7 @@ const TECLAS: [string, string][] = [
   ['Rodinha', 'chegar perto e afastar'],
   ['I', 'sacola'],
   ['L', 'celular (depois de comprar um)'],
+  ['B', 'rádio do carro (liga, troca, desliga)'],
   ['M', 'mapa da cidade'],
   ['N', 'caderninho: o que fazer'],
   ['No veículo', 'W e S andam, A e D viram, Espaço freia, E sai, R buzina'],

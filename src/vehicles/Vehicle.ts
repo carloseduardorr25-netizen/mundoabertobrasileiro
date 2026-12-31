@@ -372,6 +372,7 @@ export class Vehicle {
   /** Bateu: acha em que parte da lataria foi e afunda ali (e no outro, se for um veículo). */
   private amassa(forca: number): void {
     vibra(Math.min(1, forca / 12), 90 + Math.min(160, forca * 14));
+    if (forca > 9 && this.driven) this.ctx.radio?.conta('batida', this.position);
     const { tocado: t, spec } = this;
     if (!t) return;
     const l = Math.hypot(t.x, t.z);

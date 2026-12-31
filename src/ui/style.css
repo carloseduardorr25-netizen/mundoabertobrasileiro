@@ -1477,3 +1477,17 @@ body.em-conversa .touch-ui { visibility: hidden; }
 .cel-ligando .nao { background: #a82a22; }
 body.touch .cel-ligando { left: 58%; }
 body.parado .cel-ligando, body.no-cinema .cel-ligando { visibility: hidden; }
+
+/* rádio no ar e falas em cima da cabeça do povo */
+.tbtn-radio { left: calc(var(--borda-e) + 104px); top: 58px; }
+.radio-faixa { font-family: var(--letra); font-weight: 500; position: fixed; z-index: 21; left: 50%; bottom: 20px; transform: translateX(-50%) translateY(8px); max-width: min(560px, 62vw); padding: 7px 14px 8px; border-radius: 9px; border-left: 4px solid var(--amarelo); background: rgba(12,14,16,.74); color: #fff; font-size: 15.5px; line-height: 1.25; pointer-events: none; opacity: 0; transition: opacity .25s, transform .25s; }
+.radio-faixa.show { opacity: 1; transform: translateX(-50%); }
+.radio-faixa b { display: block; font-size: 12.5px; color: var(--amarelo); letter-spacing: .02em; }
+body.touch .radio-faixa { bottom: 8px; max-width: 44vw; font-size: 13.5px; padding: 5px 11px 6px; }
+body.touch .radio-faixa b { font-size: 11.5px; }
+body.parado .radio-faixa, body.no-cinema .radio-faixa, body.no-jogo .radio-faixa, body.na-cartela .radio-faixa { visibility: hidden; }
+.baloes { position: fixed; inset: 0; z-index: 12; pointer-events: none; overflow: hidden; }
+.baloes span { font-family: var(--letra); position: absolute; left: 0; top: 0; max-width: 210px; width: max-content; padding: 4px 10px 5px; border-radius: 10px; background: rgba(255,253,244,.94); color: #1d1a14; font-size: 14px; font-weight: 600; line-height: 1.2; text-align: center; transform-origin: 50% 100%; }
+.baloes span::after { content: ''; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: rgba(255,253,244,.94); }
+body.touch .baloes span { font-size: 12.5px; max-width: 170px; }
+body.parado .baloes, body.no-cinema .baloes { visibility: hidden; }

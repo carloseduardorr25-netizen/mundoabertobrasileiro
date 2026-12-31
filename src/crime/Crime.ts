@@ -214,6 +214,8 @@ export class Crime {
     this.m.bichos?.assusta(onde.x, onde.z, 4 + 40 * barulho);
     if (this.calmo) return;
     if (que !== 'atropelou') this.acidente = false;
+    if (que === 'roubo') this.ctx.radio?.conta('roubo', onde);
+    if (que === 'baleou' || que === 'tiro') this.ctx.radio?.conta('tiro', onde);
     const eu = this.eu();
     if (que === 'tiro') {
       // tiro ao ar: com muitas estrelas não muda nada
@@ -260,6 +262,7 @@ export class Crime {
   private acidente = false;
   atropelou(onde: THREE.Vector3, forte: boolean): void {
     const limpo = !this.nivel && !this.denuncias.length;
+    this.ctx.radio?.conta('atropelou', onde);
     this.fez('atropelou', onde, 0.7);
     if (forte) for (const d of this.denuncias) if (d.onde.distanceTo(onde) < 30) d.nivel = Math.max(d.nivel, 2);
     if (limpo) this.acidente = true;
@@ -268,6 +271,7 @@ export class Crime {
   ajudou(): void {
     const { hud, audio, player } = this.ctx;
     this.fama(2);
+    this.ctx.radio?.conta('ajudou', player.position);
     audio.oneShot('estrela', player.position);
     const devia = this.nivel > 0 || this.denuncias.length > 0;
     if (this.acidente && this.nivel <= 2) {
@@ -437,6 +441,7 @@ export class Crime {
     const nome = levado?.modelo.nome;
     if (levado) this.some(levado);
     this.fama(REPUTACAO.preso);
+    ctx.radio?.conta('prisao', eu);
     const perto = this.policia.viaturas.filter((q) => q.longe(eu) < 45).sort((a, b) => a.longe(eu) - b.longe(eu))[0];
     const onde = perto ? { x: perto.x, z: perto.z, rumo: perto.rumo } : null;
     this.solta();
@@ -695,6 +700,7 @@ export class Crime {
   private despista(dt: number): void {
     this.sumido += dt;
     if (this.sumido < SOME_EM[this.nivel]) return;
+    if (this.nivel > 1) this.ctx.radio?.conta('fuga', this.ultimo);
     this.nivel = 0;
     this.sumido = 0;
     this.ctx.hud.toast(this.arsenal.tem.size ? 'Você despistou a polícia!' : 'Você despistou a polícia! O povo fala que na Vila do Morro tem serviço para quem dirige assim. O Cadim, seu vizinho, conhece alguém lá.', this.arsenal.tem.size ? 4 : 8);

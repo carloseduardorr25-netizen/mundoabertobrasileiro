@@ -8,6 +8,7 @@ import type { City } from '../city/City';
 import type { Roundabout, Via } from '../city/CityData';
 import { casasComPorta, frenteDaCasa } from '../city/portas';
 import { terrainAt } from '../Terrain';
+import { comenta, jeitoDoPovo } from '../../radio/povo';
 import { ocupado, sorteia } from '../comercio/util';
 import type { CtxServico } from '../servicos/Planta';
 import { atende, type Servico } from '../servicos/dados';
@@ -57,6 +58,8 @@ export interface Pessoa {
   longe: number;
   /** Vem um carro em cima: quanto falta para reagir (s). Quem demora não escapa. */
   reage?: number;
+  /** Já reparou em quem joga (não fala de novo). */
+  reparou?: boolean;
 }
 
 const D = new THREE.Vector3();
@@ -668,8 +671,30 @@ export class Moradores {
     const { hud, needs } = this.ctx;
     this.atende(p);
     const dica = Math.random() < 0.28;
-    hud.toast(`"${sorteia(dica ? T.dicas : this.falasDe(p))}"`, 5);
+    hud.toast(`"${comenta(this.ctx, 'rua', 0.5) ?? sorteia(dica ? T.dicas : this.falasDe(p))}"`, 5);
     if (p.conversou++ < 3) needs?.add('diversao', 2.5);
+  }
+
+  private reparo = 3;
+  /** Quem passa cumprimenta quem tem fama boa e olha torto para quem apronta. */
+  private repara(dt: number, eu: THREE.Vector3): void {
+    const { ctx } = this;
+    if ((this.reparo -= dt) > 0) return;
+    this.reparo = 1.2;
+    const r = ctx.crime?.reputacao ?? 50;
+    const jeito = jeitoDoPovo(r);
+    if (!jeito || !ctx.baloes || ctx.player.anchor || ctx.crime?.nivel) return;
+    const p = this.gente.find((q) => !q.reparou && q.medo <= 0 && !q.naPista && Math.hypot(q.x - eu.x, q.z - eu.z) < 5.5 && Math.abs(q.y - eu.y) < 1.5);
+    if (!p) return;
+    p.reparou = true;
+    const texto = comenta(ctx, 'passa', 0.75);
+    if (!texto) return;
+    const alto = (p.modo === 'sentado' ? 1.3 : 1.72) * VISUAIS[p.visual].tamanho;
+    ctx.baloes.diz(p, texto, () => ({ x: p.x, y: p.y + alto, z: p.z }));
+    this.reparo = 7;
+    // (perigoso: sai de perto; os outros param e olham)
+    if (r < 20 && p.modo !== 'sentado') p.medo = 3;
+    else p.espera = Math.max(p.espera, 2.4);
   }
 
   private informa(p: Pessoa): void {
@@ -731,6 +756,7 @@ export class Moradores {
       this.povoa(pulou);
     }
     const eu = this.ctx.player.feet();
+    this.repara(dt, eu);
     const atravessando: Pessoa[] = [];
     let perto: Pessoa | null = null;
     let dPerto = 1.6;

@@ -3,6 +3,7 @@ import type { ShopPanel } from '../../ui/ShopPanel';
 import type { PropCtx } from '../../interaction/props';
 import type { Storefront } from '../Storefront';
 import type { Visual } from '../../visual/Visual';
+import { comenta } from '../../radio/povo';
 import type { Comer } from '../../comer/Comer';
 
 export interface LojaCtx extends PropCtx {
@@ -53,7 +54,7 @@ export function conversa(ctx: PropCtx, dono: string, falas: string[]): () => voi
   let n = Math.floor(Math.random() * falas.length);
   return () => {
     const suja = ctx.needs && ctx.needs.higiene < 25 ? ' ...E um banhozinho, hein?' : '';
-    ctx.hud.toast(`${dono}: "${falas[n++ % falas.length]}"${suja}`, 5);
+    ctx.hud.toast(`${dono}: "${comenta(ctx, 'loja', 0.55) ?? falas[n++ % falas.length]}"${suja}`, 5);
     ctx.needs?.add('diversao', 3);
   };
 }

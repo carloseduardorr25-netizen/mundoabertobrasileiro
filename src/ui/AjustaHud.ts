@@ -20,6 +20,7 @@ const PECAS: Peca[] = [
   { id: 'menu', nome: 'Menu', sel: '.tbtn-menu', quando: 'sempre', so: 'cel' },
   { id: 'sacola', nome: 'Sacola', sel: '.tbtn-bag', quando: 'sempre', so: 'cel' },
   { id: 'celular', nome: 'Celular', sel: '.tbtn-cel', quando: 'sempre', so: 'cel' },
+  { id: 'radio', nome: 'Rádio do carro', sel: '.tbtn-radio', quando: 'carro', so: 'cel' },
   { id: 'mira', nome: 'Mira de usar as coisas', sel: '.tbtn-mira', quando: 'pe', so: 'cel' },
   { id: 'arma', nome: 'Armas', sel: '.tbtn-arma', quando: 'pe', so: 'cel' },
   { id: 'pular', nome: 'Pular e frear', sel: '.tbtn-jump', quando: 'sempre', so: 'cel' },

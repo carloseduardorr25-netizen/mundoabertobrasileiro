@@ -197,6 +197,7 @@ export class AssaltoLoja {
     this.alarme = Math.max(this.alarme, 2);
     this.desde = 0;
     c.fama(REPUTACAO.crime * 1.5);
+    ctx.radio?.conta('assalto', eu, `a loja de ${this.p.dono}`);
     ctx.hud.toast(`Você levou ${brl(valor)} do caixa. O alarme tocou: saia daí!`, 5);
   }
   /** A Dona Fátima manda embora quem trabalha com ela e assalta a padaria. */

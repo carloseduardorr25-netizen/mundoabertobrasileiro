@@ -1,3 +1,4 @@
+import { comenta } from '../radio/povo';
 import type { Atendente } from './comercio/gente';
 import * as THREE from 'three';
 import { plaqueTexture } from './textures';
@@ -354,10 +355,10 @@ export function buildBodega(ctx: ShopCtx, cx: number): Storefront {
           label: 'Conversar',
           run: () => {
             const papo = () => {
-            const lines = bodegaData.falas;
-            const h = ctx.needs && ctx.needs.higiene < 25 ? ' ...Ôxe, que catinga! Vai tomar um banho, macho!' : '';
-            ctx.hud.toast(`Seu Zé: "${lines[talk++ % lines.length]}"${h}`);
-            ctx.needs?.add('diversao', 4);
+              const lines = bodegaData.falas;
+              const h = ctx.needs && ctx.needs.higiene < 25 ? ' ...Ôxe, que catinga! Vai tomar um banho, macho!' : '';
+              ctx.hud.toast(`Seu Zé: "${comenta(ctx, 'loja', 0.4) ?? lines[talk++ % lines.length]}"${h}`);
+              ctx.needs?.add('diversao', 4);
             };
             if (ctx.amizade) ctx.amizade.menu('ze', papo);
             else papo();

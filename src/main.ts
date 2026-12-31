@@ -66,6 +66,9 @@ import { OnibusEscolar } from './escola/OnibusEscolar';
 import { DECK } from './world/natureza/mata';
 import { PIER } from './world/marcos/dados';
 import type { PropCtx } from './interaction/props';
+import { Radio } from './radio/Radio';
+import { RadioDoCarro } from './radio/RadioDoCarro';
+import { Baloes } from './rua/Baloes';
 import { Amizade } from './amizade/Amizade';
 import { emPier } from './world/marcos/pier';
 import { LICEU } from './world/servicos/Planta';
@@ -961,6 +964,15 @@ async function start(): Promise<void> {
     roubouBodega: () => crime!.loja.roubadas.has('bodega'),
   });
   (ctx as PropCtx).amizade = amizade;
+  const radio = new Radio({ audio, clock, player: () => player, lugar: (x, z) => {
+    const n = cityData.regionAt(x, z)?.nome ?? 'Bairro Real';
+    return `${/^(Vila|Praia|Lagoa|Serra|Cohab|Orla|Ilha|Área|Zona|Beira)/.test(n) ? 'na' : /^(Centro|Distrito|Conjunto|Alto|Morro|Bairro|Parque|Jardim|Residencial)/.test(n) ? 'no' : 'em'} ${n}`;
+  } });
+  const baloes = new Baloes(camera);
+  Object.assign(ctx as PropCtx, { radio, baloes });
+  const radioDoCarro = new RadioDoCarro({ audio, hud, radio });
+  salvo.parte('noticias', radio);
+  salvo.parte('radiodocarro', radioDoCarro);
   household.semMulta = () => amizade.amigo('socorro');
   celular.contatos = () => [...familia(clock), ...amizade.contatos()];
   celular.respostas = (m) => amizade.respostas(m);
@@ -1388,6 +1400,7 @@ async function start(): Promise<void> {
       }
       if (input.justPressed('KeyI')) openBag();
       if (input.justPressed('KeyL')) pegaCelular();
+      if (input.justPressed('KeyB')) radioDoCarro.troca();
       if (dev!.ligado && input.justPressed('KeyV')) toggleFly();
       if (dev!.ligado && input.justPressed('F2')) dev!.abre();
       if (input.justPressed('KeyM')) openMap();
@@ -1554,6 +1567,10 @@ async function start(): Promise<void> {
       palco.update(anyPanel() ? 0 : dt);
       tarefas.update(anyPanel() ? 0 : dt);
       amizade.update(anyPanel() ? 0 : dt);
+      radio.update(dt);
+      radioDoCarro.update(anyPanel() ? 0 : dt, garage.driving, touch);
+      document.querySelector('.tbtn-radio')?.classList.toggle('hidden', !radioDoCarro.tem(garage.driving));
+      baloes.update(anyPanel() ? 0 : dt, !anyPanel() && !player.emCena && !interiores.dentro);
       abertura.update(dt, !semAbertura && !anyPanel() && !escolhendo() && !ocupado() && !player.anchor && inHouse(player.feet()));
       guia(anyPanel() ? 0 : dt);
     });
@@ -1691,7 +1708,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { amizade, celular, aparelho, recados, naMao, ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, bichos, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
+  (window as unknown as { __game: unknown }).__game = { amizade, radio, radioDoCarro, baloes, celular, aparelho, recados, naMao, ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, bichos, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
 }
 
 start().catch((err) => {

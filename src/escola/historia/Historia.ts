@@ -413,6 +413,8 @@ export class Historia {
     this.ocupada = true;
     e.abreMouse();
     ctx.wallet.earn(premio);
+    ctx.radio?.conta('diploma', ctx.player.position);
+    ctx.crime?.fama(8);
     e.placar.abre({
       titulo: 'DIPLOMA DO LICEU', estrelas: this.media >= 8 ? 3 : this.media >= 6 ? 2 : 1,
       fala: 'O Liceu do Bairro certifica que você concluiu o terceiro ano em 2004. A parede da entrada ganhou mais uma foto.',

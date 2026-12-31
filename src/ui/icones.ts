@@ -35,6 +35,7 @@ const RISCOS = {
   tv: '<path d="M4 7.5h16V19H4zM8 3.5l4 4 4-4"/>',
   lixo: '<path d="M5 7h14M9 7V4h6v3M7 7l1 13.5h8L17 7"/>',
   relogio: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.2l3.5 2"/>',
+  radio: '<path d="M9 18.5V6l10-2v12.5"/><circle cx="6.5" cy="18.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/>',
   celular: '<rect x="7.5" y="6" width="9" height="15.5" rx="2"/><path d="M14.5 6V2.5M10 9h4v3.5h-4zM10 16h.01M12 16h.01M14 16h.01M10 18.5h.01M12 18.5h.01M14 18.5h.01"/>',
   telefone: '<path d="M5 4h4l1.5 5L8 10.5a11 11 0 0 0 5.5 5.5l1.5-2.5 5 1.5v4a1.5 1.5 0 0 1-1.6 1.5C10.5 20 4 13.5 3.5 5.6A1.5 1.5 0 0 1 5 4z"/>',
   olhar: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',

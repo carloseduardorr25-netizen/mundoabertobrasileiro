@@ -254,6 +254,8 @@ export class Tarefas {
   private cumpriu(): void {
     const { crime } = this.m;
     const p = PREMIOS[1];
+    crime.ctx.radio?.conta('tarefa', crime.ctx.player.position);
+    crime.fama(4);
     crime.placar.abre({
       titulo: 'TAREFA CUMPRIDA', estrelas: null, explica: true, fala: 'Dona Socorro: "Agora eu sei com quem eu posso contar nessa rua!"',
       linhas: [['Você ganhou', this.oQue(p)], ['Fica onde', 'Onde você largar. O caderninho mostra o lugar']], botao: 'Boa!',
