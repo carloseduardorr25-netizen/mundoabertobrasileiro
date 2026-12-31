@@ -308,7 +308,7 @@ export class Mobilia<I extends string = string> {
     vela(p.ctx, 'cozinha', p.em(x, 0.785, z), p.em(x + w * 0.3, 0.9, z));
   }
   /** Banheiro completo: box no canto do fundo à esquerda, lavatório e vaso no fundo, tanque com varal na direita. Uns 2,8 × 3,4 m. */
-  banheiro(id: I): void {
+  banheiro(id: I, soBanho = false): void {
     const { p } = this;
     const [x0, z0, x1, z1] = this.predio.o.alas[id].r;
     this.em(id, () => {
@@ -339,10 +339,12 @@ export class Mobilia<I extends string = string> {
       faucet(p.ctx, bica, 0, 'Pia do banheiro', bica.y - 0.138, 0.12);
       p.poe(lx, z0 + 0.005, 0, () => quadro(m, QUADRO.espelho, 0.5, 0.66), 1.68);
       p.poe(x1 - 0.005, z0 + 0.95, -PI / 2, () => toalhaNoVarao(m, 0.5, 0.7, PANO.banho), 1.4);
-      tanque(p.ctx, this.roupas, p.em(x1 - 0.27, 0, z1 - 1.35), -PI / 2);
-      this.cesto(x0 + 0.32, z0 + 1.85);
+      if (!soBanho) {
+        tanque(p.ctx, this.roupas, p.em(x1 - 0.27, 0, z1 - 1.35), -PI / 2);
+        this.cesto(x0 + 0.32, z0 + 1.85);
+      }
       p.poe(x0 + 1.5, z0 + 1.75, 0, () => tapete(m, 0.75, 0.5, PANO.retalho));
-      vela(p.ctx, 'banheiro', p.em(lx + 0.17, 0.9, z0 + 0.12), p.em(lx, 1.1, z0 + 0.7));
+      if (!soBanho) vela(p.ctx, 'banheiro', p.em(lx + 0.17, 0.9, z0 + 0.12), p.em(lx, 1.1, z0 + 0.7));
     });
   }
   cesto(x: number, z: number): void {

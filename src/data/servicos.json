@@ -49,7 +49,7 @@
     "hotel": {
       "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[0, 24]] }],
       "falas": ["Seja bem-vindo! Café da manhã incluso.", "Na alta estação isso aqui lota de turista.", "O quarto com vista é um pouquinho mais caro."],
-      "quartos": [["simples", "Quarto com ventilador", 2500], ["ar", "Quarto com ar-condicionado", 4500]]
+      "quartos": [["simples", "Quarto com ventilador", 2500], ["ar", "Quarto com ar-condicionado", 4500], ["suite", "Suíte com vista", 8000]]
     },
     "roupas": {
       "horarios": [{ "dias": [1, 2, 3, 4, 5], "faixas": [[8, 18]] }, { "dias": [6], "faixas": [[8, 16]] }],

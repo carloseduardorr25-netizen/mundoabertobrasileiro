@@ -7,9 +7,8 @@ import type { Parte } from '../../visual/pecas';
 import type { Look } from '../../player/CharacterModel';
 import { inteiro, type Dados } from '../../core/Salvo';
 import lojas from '../../data/lojas.json';
-import { greeting } from '../Bodega';
 import { ocupado, paga, passaTempo, sorteia } from '../comercio/util';
-import { abajur, botijao, cama, mesinha, sofa, tapete } from '../dentro/casa';
+import { botijao, mesinha, sofa } from '../dentro/casa';
 import {
   aparelhoDePressao, arCondicionado, balancaDeColuna, bancadaDeLan, bebedouro, bufe, cadeiraDeSalao, cadeiraGiratoria, churrasqueira, computador, cruz, estanteDeFitas, gondola, lavaCabelo,
   mesaDeUnha, neon, penteadeira, pilhaDePratos, recepcao, revistas, secadorDePe, sinuca, suporteDeTv, temperos, tvLigada, videocassete,
@@ -24,13 +23,14 @@ import {
 import { SORTIMENTO, capa, enche } from '../dentro/produtos';
 import {
   altar, arara, armarios, arquivo, balcaoRefrigerado, bancadaDeOficina, bancoDeIgreja, biombo, caixas, caixoteDeFruta, canos, carnes, carteira, compressor, cruzDeMadeira, escrivaninha, esteira, estanteDeDeposito,
-  estanteDeSapatos, fornoALenha, fornoDeFarinha, ganchos, guiche, longarina, lousa, maca, manequim, maquina, palco, palete, pizza, pneuEmPe, pneus, pulpito, quadroDeChaves, refletores, sorvetes, tambor, tijolos,
+  estanteDeSapatos, fornoALenha, fornoDeFarinha, ganchos, guiche, longarina, lousa, maca, manequim, maquina, palco, palete, pizza, pneuEmPe, pneus, pulpito, refletores, sorvetes, tambor, tijolos,
 } from '../dentro/servicos';
 import { cozinhaDaPizzaria, cozinhaDoBar, cozinhaDoRestaurante } from '../../trabalhos/cozinha/casas';
 import { cantoDosDrinques, chapa, chopeira, cubas, tabuaDePizza } from '../../trabalhos/cozinha/moveis';
 import { DIVISA, LOJA } from '../../trabalhos/mercado/dados';
 import { Loja } from '../../trabalhos/mercado/Loja';
 import { LICEU, type MedidaDaPlanta, type Planta } from './Planta';
+import { hotel } from '../../hotel/hotel';
 import { moradia } from '../../imoveis/casas';
 import { corretora } from '../../imoveis/corretora';
 import { liceu } from '../../escola/liceu';
@@ -478,54 +478,6 @@ const lanhouse: Tipo = {
     for (const l of [-1, 1]) p.poe(l * (W / 2 - 0.03), -3.6, 0, () => neon(m, [0, 0, -2.6], [0, 0, 2.6], l < 0 ? '#35e0b0' : '#b04aff'), 2.75);
     p.pega.push(p.em(-2.6, 0, -8.4));
     p.entrega.push(p.em(1.2, 0, -4));
-  },
-};
-
-const hotel: Tipo = {
-  medida: (s) => ({ W: 9, D: 9.4, H: 3.3, piso: s.regiao === 'praia' ? ['ceramica', '#e9d9b8'] : ['granilite', '#e4ddcf'], paredes: s.regiao === 'praia' ? [{ ate: 1.0, mat: 'tinta', cor: '#4aa3b8' }, { ate: 1.06, mat: 'tinta', cor: '#ffffff' }, { mat: 'tinta', cor: '#fdf6e6' }] : [{ ate: 1.0, mat: 'madeira', cor: '#6a4428' }, { mat: 'tinta', cor: '#f2e6cc' }], teto: ['forro', '#fffaf0'], luzes: luzes(9, 9.4, 2, 2), lampada: '#ffecc8', forca: 3.8, fresco: true }),
-  monta: (p) => {
-    const { m } = p;
-    const { W, D } = p.o;
-    const { ctx } = p;
-    const praia = p.s.regiao === 'praia';
-    p.movel(-1.6, -5.4, 0, [3.2, 1.1, 0.6], () => { recepcao(m, 3.2, praia ? '#2f7f96' : '#5a3a22', '#efe6d2'); m.em(-0.6, 0, -0.02, PI, () => computador(m, TELA.mesa, 0.77, null)); });
-    p.poe(-2.6, -6.72, 0, () => quadroDeChaves(m), 1.6);
-    const dorme = (nome: string, preco: number, ar: boolean) => {
-      if (ocupado() || !paga(ctx, p.s.dono, preco)) return;
-      const noite = ctx.clock.hour >= 18 || ctx.clock.hour < 5;
-      const horas = noite ? (6.5 - ctx.clock.hour + 24) % 24 : 5;
-      passaTempo(ctx, noite ? 'Boa noite...' : 'Descansando no quarto...', Math.round(horas * 60), ar ? 14 : 8, () => {
-        ctx.needs?.add('energia', noite ? 100 : 55);
-        ctx.needs?.add('higiene', 70);
-        ctx.needs?.add('calor', ar ? -60 : -30);
-        if (noite) { ctx.needs?.add('fome', 45); ctx.needs?.add('sede', 40); }
-        return noite ? `Dormiu bem no ${nome.toLowerCase()}, tomou banho e o café da manhã da casa.` : 'Tomou um banho e descansou. Outra pessoa!';
-      });
-    };
-    const quem = dono(p, -1.2, -6.15, FARDA(praia ? '#f4efe2' : '#ffffff', praia ? '#2f7f96' : '#7a1f1a'));
-    const abre = () =>
-      ctx.escolha.open(p.s.nome, `${p.s.dono}: "${greeting(ctx.clock.hour)}! Tem quarto livre. Café da manhã incluso."`, (p.s.dados?.quartos ?? []).map(([id, nome, preco]) => ({ nome, detalhe: `Banho, cama e café da manhã · ${brl(preco)}`, cor: id === 'ar' ? '#2f7f96' : '#c79a3a', botao: 'Ficar', faz: () => dorme(nome, preco, id === 'ar') })));
-    fala(p, -1.4, -5.1, () => (quem.aqui ? [{ label: 'Pedir um quarto', run: abre }] : []));
-    // sala de espera
-    p.poe(2.4, -3.0, 0, () => tapete(m, 2.8, 2.2, PANO.tapete));
-    p.movel(W / 2 - 0.55, -3.0, -PI / 2, [2.0, 0.45, 0.85], () => sofa(m, 2.0, 0.85));
-    for (const z of [-2.55, -3.45]) p.assento('Sofá', W / 2 - 0.6, 0.46, z, -PI / 2, () => comerDaSacola(p));
-    p.movel(2.6, -3.0, 0, [0.6, 0.42, 1.0], () => { mesinha(m, 0.6, 1.0, 0.42, '#7a4a28'); m.em(0, 0.42, 0.1, 0, () => revistas(m, 4, 2)); });
-    p.movel(1.7, -4.7, 0, [0.7, 0.5, 0.7], () => { mesinha(m, 0.7, 0.7, 0.5, '#7a4a28'); m.em(0, 0.5, 0, 0, () => abajur(m, 0, '#f2dca8')); });
-    // porta aberta para um quarto: a cama aparece no fundo
-    p.movel(2.6, -D + 1.2, 0, [1.5, 0.5, 2.0], () => cama(m, 1.45, 1.95, '#7a4a28'));
-    p.movel(0.95, -D + 1.6, 0, [0.12, 3.2, 3.2], () => { m.mat('tinta'); m.bloco([0.12, p.o.H, 3.2], [0, 0, 0], praia ? '#fdf6e6' : '#f2e6cc', { faces: 'ftde' }); });
-    p.poe(3.9, -D + 0.5, 0, () => { mesinha(m, 0.5, 0.4, 0.5, '#7a4a28'); m.em(0, 0.5, 0, 0, () => abajur(m, 0, '#f7c98a')); });
-    p.poe(2.6, -D + 0.02, 0, () => quadro(m, QUADRO.jangada, 1.0, 0.75), 1.9);
-    p.placa(['QUARTOS'], 0.9, 0.28, 0.88, 2.4, -D + 2.4, -PI / 2, '#2a2a2e', '#f2d9a0');
-    for (const [x, z] of [[-W / 2 + 0.4, -0.6], [W / 2 - 0.4, -0.6], [0.5, -5.6]]) p.poe(x, z, 0, () => planta(m, 1.0));
-    p.movel(-W / 2 + 0.4, -2.6, PI / 2, [1.1, 0.8, 0.45], () => { mesinha(m, 1.1, 0.45, 0.8, '#7a4a28'); m.em(-0.2, 0.8, 0, 0, () => maquinaDeCafe(m, '#2a2a2e')); });
-    deGraca(p, 'Café da recepção', 'Tomar um cafezinho', -W / 2 + 1.0, -2.6, { energia: 8, sede: 5 }, 'Cafezinho da casa, ainda quente.');
-    quadros(p, [[QUADRO.jangada, -W / 2 + 0.01, 1.8, -4.4, PI / 2, 1.0, 0.76], [QUADRO.relogio, 0, 2.5, -6.7, 0, 0.36, 0.36]]);
-    p.movel(-1.8, -6.8, 0, [5.4, 3.2, 0.12], () => { m.mat('tinta'); m.bloco([5.4, p.o.H, 0.12], [0, 0, 0], praia ? '#fdf6e6' : '#f2e6cc', { faces: 'f' }); });
-    p.ventilador(1.6, -3);
-    p.pega.push(p.em(-3.4, 0, -4.2));
-    p.entrega.push(p.em(1.7, 0, -D + 2.8));
   },
 };
 

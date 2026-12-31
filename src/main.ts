@@ -115,6 +115,7 @@ import { noMapaGrande } from './world/servicos/noMapa';
 import { Servicos } from './world/servicos/Servicos';
 import { Interiores } from './world/servicos/Interiores';
 import { Imoveis } from './imoveis/Imoveis';
+import { Estadia } from './hotel/Estadia';
 import { Garagens } from './imoveis/Garagens';
 import { NaRua } from './imoveis/naRua';
 import { LUZ, acendeAsDePerto, fechaOsDePerto, lugarFechado, luzNosObjetos } from './world/city/luz';
@@ -328,6 +329,7 @@ async function start(): Promise<void> {
   salvo.parte('locadora', fita, { importante: true });
   let crime: Crime | undefined;
   let imoveis: Imoveis | undefined;
+  const hotel = new Estadia(clock);
   let dev: Dev | undefined;
   const anyPanel = () => panel.isOpen || bag.isOpen || escolha.isOpen || bigMap.isOpen || visual.escolhendo || caderno.isOpen || papel.isOpen || aparelho.isOpen || !!dev?.isOpen || !!crime?.lendo;
   const comer: Comer = new Comer(() => ctx);
@@ -361,6 +363,7 @@ async function start(): Promise<void> {
     get imoveis() {
       return imoveis;
     },
+    hotel,
     get player() {
       return player;
     },
@@ -1051,6 +1054,7 @@ async function start(): Promise<void> {
   crime!.loja.demite = () => void (job.hired = cozinha.carreiras.padaria.contratado = false);
   salvo.parte('veiculos', garage, { lugar: true });
   salvo.parte('imoveis', casas, { importante: true });
+  salvo.parte('hotel', hotel, { importante: true });
   salvo.parte('combustivel', garage.tanques);
   salvo.parte('desgaste', garage.desgaste);
   salvo.parte('pintura', garage.cores);
@@ -1787,7 +1791,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { imoveis, promocao, ambulantes, carroDeSom, acontecimentos, amizade, radio, radioDoCarro, baloes, celular, aparelho, recados, naMao, ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, bichos, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
+  (window as unknown as { __game: unknown }).__game = { hotel, imoveis, promocao, ambulantes, carroDeSom, acontecimentos, amizade, radio, radioDoCarro, baloes, celular, aparelho, recados, naMao, ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, bichos, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
 }
 
 start().catch((err) => {

@@ -1,5 +1,6 @@
 import type { Crime } from '../../crime/Crime';
 import type { Imoveis } from '../../imoveis/Imoveis';
+import type { Estadia } from '../../hotel/Estadia';
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Cena, type Action, type Interactable, type Interactions } from '../../interaction/Interaction';
@@ -41,6 +42,8 @@ export interface CtxServico extends LojaCtx {
   vistaDaRua?: THREE.Material;
   /** Casas à venda e compradas. */
   imoveis?: Imoveis;
+  /** O quarto de hotel onde o jogador está hospedado. */
+  hotel?: Estadia;
   /** Sai do prédio com este texto na tela escura. */
   sair?: (texto: string) => void;
   /** A vida de estudante no Liceu. */
@@ -72,6 +75,8 @@ export interface MedidaDaPlanta {
   luzes: [number, number][];
   /** Som de fundo (rádio, TV, ventilador). */
   som?: [tipo: LoopKind, volume: number, x: number, z: number];
+  /** Largura, fundo e altura do que se vê da rua pela porta (prédio de várias salas). */
+  vitrine?: [number, number, number];
   /** Prédio de várias salas: as paredes e a luz são por conta dele. */
   predio?: boolean;
   /** Tem ventilador ou ar: refresca. */
@@ -102,7 +107,7 @@ const E = 0.3;
  * z = -D) e a altura contada do piso. A frente dos móveis (+z) olha para a rua.
  */
 /** Prédios de várias salas nunca saem espelhados. */
-const SEM_ESPELHO = new Set(['corretora', 'moradia']);
+const SEM_ESPELHO = new Set(['corretora', 'moradia', 'hotel']);
 /** Para que lado a planta deste serviço fica (1 normal, −1 espelhada). */
 export const ladoDaPlanta = (s: Servico): 1 | -1 => (s.id === LICEU || SEM_ESPELHO.has(s.tipo) || sorteio(s.semente)() < 0.5 ? 1 : -1);
 

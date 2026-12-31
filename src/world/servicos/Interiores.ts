@@ -20,7 +20,7 @@ const FUNDURA = 60;
 const GUARDA = 3;
 /** A loja começa a se montar quando o jogador chega a esta distância da porta (m). */
 const PERTO = 10;
-const GRANDES = new Set(['escola', 'supermercado', 'hospital', 'fabrica', 'deposito']);
+const GRANDES = new Set(['escola', 'supermercado', 'hospital', 'fabrica', 'deposito', 'hotel']);
 /** Metade da abertura da foto da rua (tangente). */
 const ABRE = 1.7;
 const LADO = 512;
@@ -257,6 +257,17 @@ void main() {
     const { cam, player } = this.c;
     player.facing = rumo;
     cam.yaw = rumo + Math.PI;
+    cam.snap();
+  }
+
+  /** O elevador levou quem está nele: `dy` mais alto, olhando para o mesmo lado. */
+  sobe(dy: number): void {
+    const { cam, player } = this.c;
+    const [p, rumo, yaw, pitch] = [player.position.clone(), player.facing, cam.yaw, cam.pitch];
+    player.teleport(p.setY(p.y + dy));
+    player.facing = rumo;
+    [cam.yaw, cam.pitch] = [yaw, pitch];
+    player.syncVisual(1);
     cam.snap();
   }
 

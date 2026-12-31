@@ -232,6 +232,71 @@ const { FOTOS, CELULAR, ESCALA } = process.env;
       confere('sai pedalando na rua', s && !f.g && !f.d && f.dirige && f.pai, f);
       await foto('saiu-da-garagem');
     },
+    async hotel() {
+      const hoteis = (process.env.HOTEIS ?? '16,74').split(',').map(Number);
+      for (const id of hoteis) {
+        const nome = await E((id) => { const { servicos, imoveis: im } = T.g; im.m.interiores.larga(); T.quadros(2); const s = servicos.lista.find((q) => q.id === id); T.g.city.prime(s.portas[0].x, s.portas[0].z); im.m.interiores.poe(s, s.portas[0]); T.g.hotel.atual = null; T.quadros(10); return s.nome; }, id);
+        if (process.env.SO !== 'usos') await comodos(`hotel${id}`, process.env.SALAS?.split(','));
+        if (process.env.SO === 'fotos') continue;
+        // recepção: três quartos e a chave
+        await E(() => { T.dia(3, 21); T.g.wallet.cents = 30000; const v = T.g.servicos.interiores.dentro.em(-1.4, 0.95, -4.9); T.g.player.teleport(v); T.quadros(4); const p = T.g.servicos.interiores.dentro; T.acao(p.s.dono, 'quarto'); T.quadros(2); });
+        const o = await opcoes();
+        confere(`${nome}: três quartos no balcão`, o.length === 3, o);
+        await foto(`recepcao${id}`);
+        await escolhe('Suíte');
+        const c = await E(() => ({ q: T.g.hotel.atual?.quarto, din: T.g.wallet.cents, a: T.aviso() }));
+        confere(`${nome}: pegou a chave da suíte`, c.q === 'suite' && c.din === 22000, c);
+        // elevador
+        const el = await E(() => {
+          const p = T.g.servicos.interiores.dentro; const eu = T.g.player;
+          eu.teleport(p.em(2.8, 0.95, -9.1)); T.quadros(6);
+          const b = T.acao('Painel do elevador', 'Subir'); const s = T.ate(() => eu.position.y - p.origem.y > 3.7, 12); T.quadros(120);
+          return { b, s, y: +(eu.position.y - p.origem.y).toFixed(2), chao: eu.grounded };
+        });
+        confere(`${nome}: o elevador sobe`, el.y > 4 && el.s < 9 && el.chao, el);
+        await foto(`saindo-do-elevador${id}`);
+        await E(() => { T.g.player.teleport(T.g.servicos.interiores.dentro.em(-3.4, 4.65, -7.05)); T.quadros(150); });
+        await foto(`corredor${id}`, ...(await E(() => { const p = T.g.servicos.interiores.dentro; const q = (x, y, z) => { const v = p.em(x, y, z); return [v.x, v.y, v.z]; }; return [q(-2.4, 5.4, -7.05), q(5, 4.7, -7.1)]; })), 60);
+        const pt = await E(() => {
+          const p = T.g.servicos.interiores.dentro; const eu = T.g.player; const n = p.s.id === 16 ? 3 : 2;
+          eu.teleport(p.em(-8.2, 3.7 + 0.95, -6.9)); T.quadros(4);
+          const alheia = T.de(`Quarto ${n}01`).map((a) => a.label);
+          eu.teleport(p.em(-2.15, 3.7 + 0.95, -7.2)); T.quadros(4);
+          const minha = T.de(`Quarto ${n}03`).map((a) => a.label);
+          const anda = () => { eu.teleport(p.em(-2.15, 3.7 + 0.95, -7.2)); eu.facing = Math.PI; T.g.cam.yaw = 0; T.g.input.keys?.add?.('KeyW'); };
+          T.acao(`Quarto ${n}03`, 'chave'); T.quadros(30);
+          const ray = T.g.physics.world.castRay({ origin: p.em(-2.15, 4.7, -7.2), dir: { x: 0, y: 0, z: -1 } }, 3, true, undefined, undefined, undefined, undefined, (q) => q.handle !== eu.collider.handle)?.timeOfImpact ?? 99;
+          return { alheia, minha, ray };
+        });
+        confere(`${nome}: só a chave certa abre`, pt.alheia[0] === 'Bater na porta' && pt.minha[0]?.startsWith('Abrir com a chave') && pt.ray > 2, pt);
+        await foto(`porta-aberta${id}`);
+        // na suíte: telefone, banheira e cama
+        await E(() => { const p = T.g.servicos.interiores.dentro; T.g.player.teleport(p.em(-4.6, 3.7 + 0.95, -9.8)); T.quadros(100); T.acao('Telefone do quarto', 'serviço'); T.quadros(2); });
+        await foto(`servico-de-quarto${id}`);
+        await escolhe('Misto'); await E(() => T.quadros(320));
+        const chegou = await E(() => T.aviso());
+        const comeu = await E(() => { T.g.needs.fome = 30; const a = T.acao('Telefone do quarto', 'Receber'); T.quadros(8); return { a, f: T.g.comer.filmando }; });
+        confere(`${nome}: serviço de quarto chega e se come na mesa`, comeu.f, [chegou, comeu]);
+        await E(() => { T.ate(() => !T.g.comer.filmando, 90); });
+        const banho = await E(() => { const p = T.g.servicos.interiores.dentro; T.g.needs.higiene = 10; T.g.player.standUp(); T.g.player.teleport(p.em(-5.6, 3.7 + 0.95, -8.8)); T.quadros(4); return T.acao('Banheira', 'banho'); });
+        await page.waitForTimeout(2500); await E(() => T.quadros(20));
+        confere(`${nome}: banheira`, !!banho && (await E(() => T.g.needs.higiene)) > 90, await E(() => T.aviso()));
+        const cama = await E(() => { const p = T.g.servicos.interiores.dentro; T.g.player.teleport(p.em(-4.6, 3.7 + 0.95, -11.6)); T.quadros(4); T.g.needs.energia = 10; T.acao('Cama do hotel', 'Deitar'); T.quadros(20); return T.acao('Cama do hotel', 'Dormir'); });
+        await page.waitForTimeout(3500); await E(() => T.quadros(30));
+        const d = await E(() => ({ h: T.g.clock.hour, dia: T.g.clock.day, e: T.g.needs.energia, a: T.aviso(), q: T.g.hotel.em(T.g.servicos.interiores.dentro.s.id) }));
+        confere(`${nome}: dormiu e acordou no quarto`, !!cama && d.dia === 4 && d.h < 7 && d.q === 'suite', d);
+        await E(() => { const p = T.g.servicos.interiores.dentro; T.g.player.standUp(); T.g.player.teleport(p.em(-3.4, 3.7 + 0.95, -15.3)); T.quadros(10); });
+        const vista = await E(() => { const p = T.g.servicos.interiores.dentro; const q = (x, y, z) => { const v = p.em(x, y, z); return [v.x, v.y, v.z]; }; return [q(-3.4, 5.5, -14.0), q(-2.6, 4.4, -22)]; });
+        await foto(`vista${id}`, ...vista, 65);
+        // café no salão
+        await E(() => { const p = T.g.servicos.interiores.dentro; T.g.clock.minutes = (4 * 24 + 7) * 60; T.g.player.teleport(p.em(8.35, 0.95, -7.3)); T.quadros(60); T.g.needs.fome = 30; T.acao('Café da manhã', 'Servir'); T.quadros(150); });
+        await foto(`cafe${id}`);
+        const k = await E(() => { const f = T.g.comer.filmando; T.ate(() => !T.g.comer.filmando, 90); T.g.player.standUp(); T.quadros(4); T.acao('Café da manhã', 'Servir'); return { f, de: T.aviso(), fome: T.g.needs.fome }; });
+        confere(`${nome}: café da manhã uma vez por dia`, k.f && k.fome > 45 && k.de.includes('já tomou'), k);
+        const j = await E(() => { const j = JSON.parse(JSON.stringify(T.g.salvo.foto())); const id = T.g.servicos.interiores.dentro.s.id; T.g.hotel.atual = null; T.g.salvo.aplica(j); T.quadros(3); const volta = T.g.hotel.atual?.quarto; T.dia(4, 13); T.quadros(3); return { volta, depois: T.g.hotel.em(id) }; });
+        confere(`${nome}: jogo salvo guarda a chave, e ela vence ao meio-dia`, j.volta === 'suite' && !j.depois, j);
+      }
+    },
     async laje() {
       await entra('morro', true);
       await E(() => T.g.imoveis.sobeNaLaje()); await page.waitForTimeout(1100); await E(() => T.quadros(30));

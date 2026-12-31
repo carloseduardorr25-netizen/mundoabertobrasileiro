@@ -33,7 +33,7 @@ export class PortasAbertas {
       const foto = FOTOS.indexOf(s.tipo);
       if (foto < 0) continue;
       const m = PLANTAS[s.tipo].medida(s, ((s.semente >> 3) % 97) / 97);
-      for (const p of s.portas) this.portas.push({ s, p, foto, sala: [m.W, m.D, m.H], vira: ladoDaPlanta(s) });
+      for (const p of s.portas) this.portas.push({ s, p, foto, sala: m.vitrine ?? [m.W, m.D, m.H], vira: ladoDaPlanta(s) });
     }
     const geo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
     geo.setAttribute('aPorta', this.aPorta);
