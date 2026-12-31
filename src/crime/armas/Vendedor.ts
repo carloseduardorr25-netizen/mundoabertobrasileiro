@@ -140,7 +140,7 @@ export class Vendedor {
       'Arma nova quem libera é o Corisco. Ele tá logo ali.',
     ]);
     const bal = b.clone().setY(b.y + 1.1);
-    ctx.ix.add({ name: NOME, pos: bal, radius: 2.1, actions: () => (p.aqui && a.c.livre() && !a.c.nivel && !ctx.player.anchor ? [{ label: 'Ver as armas', run: () => this.abre() }, { label: 'Conversar', run: papo }] : p.aqui && a.c.nivel ? [{ label: 'Conversar', run: () => ctx.hud.toast('Catraca: "Com polícia na tua cola? Some daqui, tá doido?"', 3.5) }] : []) });
+    ctx.ix.add({ name: NOME, pos: bal, radius: 2.1, actions: () => (p.aqui && a.c.livre() && !a.c.nivel && !ctx.player.anchor ? [{ label: 'Ver as armas', run: () => this.abre() }, { label: 'Conversar', run: () => (ctx.amizade ? ctx.amizade.menu('catraca', papo) : papo()) }] : p.aqui && a.c.nivel ? [{ label: 'Conversar', run: () => ctx.hud.toast('Catraca: "Com polícia na tua cola? Some daqui, tá doido?"', 3.5) }] : []) });
   }
 
   // ------------------------------------------------------------ vender
@@ -159,7 +159,7 @@ export class Vendedor {
       const tem = a.tem.has(n);
       const falta = tem ? '' : this.falta(n);
       const cheia = tem && a.balas(n) >= q.guarda + (joga ? 1 : q.pente);
-      const preco = tem || joga ? q.municao : q.preco;
+      const preco = tem || joga ? (ctx.amizade?.preco('catraca', q.municao) ?? q.municao) : q.preco;
       l.push({
         nome: tem && !joga ? `Munição: ${q.nome}` : q.nome,
         detalhe: falta || (tem ? (cheia ? `Está cheio (${a.balas(n)})` : joga ? `${brl(preco)} cada. Você tem ${a.balas(n)}` : `${q.caixa} tiros por ${brl(preco)}. Você tem ${a.balas(n)}`) : `${q.tipo}. ${brl(preco)}${joga ? '' : `, com ${q.pente * 2} tiros`}`),

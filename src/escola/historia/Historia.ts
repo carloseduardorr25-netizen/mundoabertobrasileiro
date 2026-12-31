@@ -41,7 +41,8 @@ const ESTADOS: Estado[] = ['nada', 'amiga', 'namoro', 'magoada'];
 export interface MundoDaHistoria {
   cena: THREE.Object3D;
   sai(): void;
-  vai(l: LugarDeSair, quem: string): Chao;
+  /** `prepara`: monta o bairro em volta, para já estar lá. */
+  vai(l: LugarDeSair, quem: string, prepara?: boolean): Chao;
   volta(pos: THREE.Vector3): void;
 }
 
@@ -626,9 +627,34 @@ export class Historia {
     };
   }
 
+  // ------------------------------------------------------------------ encontros marcados pelo celular
+
+  /** Já trocaram telefone? */
+  podeLigar(id: Amor): boolean {
+    return this.e.matriculado && this.pronta(id) && (this.lacos[id].estado === 'amiga' || this.lacos[id].estado === 'namoro');
+  }
+  /** O encontro acontece onde vocês combinaram, fora da escola. */
+  encontraFora(id: Amor, r: RoteiroH, chao: Chao, fim: () => void, sai: () => void): void {
+    this.fora = true;
+    this.abre(r, chao, () => {
+      this.fora = false;
+      this.lacos[id].saiu = this.ctx.clock.day;
+      this.vale(id, 6);
+      for (const k of this.namoradas) if (k !== id) this.lacos[k].susp = Math.min(100, this.lacos[k].susp + 7);
+      fim();
+    }, () => {
+      this.fora = false;
+      sai();
+    });
+  }
+  flagraFora(ids: Amor[], chao: Chao): void {
+    this.fora = true;
+    this.flagra(ids, chao);
+  }
+
   // ------------------------------------------------------------------ segredo, briga e fim
 
-  private flagra(ids: Amor[]): void {
+  private flagra(ids: Amor[], la?: Chao): void {
     const { e, ctx } = this;
     const [x, z, ry, longe] = LOCAL[e.ala ?? 'frente'] ?? LOCAL.patio!;
     this.combinado.ids = [];
@@ -640,18 +666,19 @@ export class Historia {
     const linhas: Linha<Historia>[] = [
       [b, FLAGRA[b].chega, '=cruza', 'dois'], [a, FLAGRA[a].chega, '=cruza'], ...(c ? [[c, FLAGRA[c].chega, '=cruza'] as [string, string, string]] : []),
       [a, FLAGRA[a].briga, FLAGRA[a].empurra ? 'empurra' : 'aponta', 'dois'] as [string, string, string, 'dois'], [b, FLAGRA[b].briga, FLAGRA[b].empurra ? 'empurra' : undefined, 'dois'],
-      { faz: (_, k) => k.move('osvaldo', { u: 0.6, w: -0.9 }) },
+      ...(la ? [['', 'Quem estava em volta parou para olhar. O que você diz?'] as [string, string]] : [{ faz: (_: Historia, k: Cena<Historia>) => k.move('osvaldo', { u: 0.6, w: -0.9 }) },
       ['osvaldo', 'EI! Epa, epa, epa! Aqui ninguém briga. Muito menos por causa DESSE aí!', '=cruza', 'geral'],
-      ['', 'A escola inteira está olhando. O que você diz?'],
+      ['', 'A escola inteira está olhando. O que você diz?']] as Linha<Historia>[]),
       { escolha: [
         ...ids.map((id) => ({ diz: `"${NOME[id]}, é contigo que eu quero ficar."`, faz: fica(id), linhas: [...ids.filter((q) => q !== id).map((q) => [q, FLAGRA[q].sai, 'triste'] as [string, string, string]), [id, FLAGRA[id].fica] as [string, string]] })),
         { diz: '"Errei com vocês. Desculpa. Não mereço nenhuma."', faz: () => ids.forEach((q) => this.magoa(q, 12)), linhas: ids.map((q) => [q, FLAGRA[q].sai, '=cabisbaixo'] as [string, string, string]) },
         { diz: '"Não é nada disso que vocês estão pensando!"', faz: () => ids.forEach((q) => this.magoa(q, 0)), linhas: [[a, 'Ah, não é?'], [b, 'Mentira tem perna curta. E a tua nem perna tem.', FLAGRA[b].empurra ? 'empurra' : 'aponta', 'dois'], ['', 'As duas foram embora juntas, rindo de você.']] },
       ] },
     ];
-    const vai = () => this.abre({ titulo: 'Flagrante!', gente: [{ id: 'eu', u: -1.3, w: 0.2 }, ...ids.map((id, i) => ({ id, u: u[i], w: i % 2 ? 0.1 : -0.1, olha: i ? -85 : 80 }))], linhas }, this.aqui(x, z, ry, longe), () => {
+    const vai = () => this.abre({ titulo: 'Flagrante!', gente: [{ id: 'eu', u: -1.3, w: 0.2 }, ...ids.map((id, i) => ({ id, u: u[i], w: i % 2 ? 0.1 : -0.1, olha: i ? -85 : 80 }))], linhas }, la ?? this.aqui(x, z, ry, longe), () => {
+      this.fora = false;
       ctx.hud.toast(this.namoradas.length ? 'Acabou o segredo. Agora é cuidar de quem ficou.' : 'Você ficou só. Dá para pedir desculpa daqui a dois dias.', 7);
-    }, () => this.adia(ids));
+    }, () => ((this.fora = false), this.adia(ids)));
     vai();
   }
   private magoa(id: Amor, v = 6): void {

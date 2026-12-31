@@ -1,0 +1,62 @@
+import type * as THREE from 'three';
+import type { Linha, Posto } from '../escola/historia/Cena';
+import type { Historia } from '../escola/historia/Historia';
+import type { Amor } from '../escola/historia/namoro';
+import type { RoteiroH } from '../escola/historia/capitulos';
+import type { Lugar } from './amigos';
+
+export type LugarDoCasal = 'praia' | 'lagoa' | 'jantar' | 'moto';
+export const DO_CASAL: LugarDoCasal[] = ['praia', 'lagoa', 'jantar', 'moto'];
+/** O que o encontro custa, em centavos. */
+export const CUSTO: Record<LugarDoCasal, number> = { praia: 240, lagoa: 0, jantar: 1800, moto: 0 };
+
+type L = [abre: string, meio: string, certa: [string, string], outra: [string, string], fim: string];
+const TEXTO: Record<Amor, Record<LugarDoCasal, L>> = {
+  livia: {
+    praia: ['Trouxe a bola! Quem errar o passe entra na água de roupa.', 'Tu ficou calado de repente. Tá pensando em quê?', ['"Que eu não queria estar em outro lugar."', 'Para! Fiquei vermelha. É o sol, viu? É o SOL.'], ['"Que a água tá gelada."', 'Então corre! Quem chegar por último é a mulher do padre!'], 'Vocês saíram da água batendo o queixo e rindo.'],
+    lagoa: ['Bora dar a volta na lagoa inteira correndo? Brincadeira. Hoje eu só quero sentar.', 'Aquele pato manco sempre chega primeiro na comida. Eu torço por ele.', ['"Parece alguém que eu conheço."', 'Eu não sou manca! ...Mas chego primeiro. Tá, gostei.'], ['"Ele é o mais guloso, isso sim."', 'Guloso é tu, que comeu meu pastel no recreio!'], 'Ela encostou a cabeça no seu ombro e ficou quieta. Coisa rara.'],
+    jantar: ['Nunca vim num lugar com vela na mesa. Posso assoprar?', 'Meu pai perguntou de ti hoje. Disse "e aquele rapaz?". Pra ele, isso é um discurso.', ['"Diz que o rapaz mandou um abraço."', 'Ele vai fingir que não ouviu e vai sorrir de costas. Eu conheço.'], ['"Ele ainda me dá medo."', 'Em mim também! Bota mais queijo nesse prato.'], 'Ela comeu o prato dela e metade do seu.'],
+    moto: ['Aqui em cima é lindo! Mas tu dirige devagar demais. Eu ia mais rápido a pé.', 'Na curva eu te segurei forte. Era por causa do vento, tá?', ['"Então vou voltar pelo caminho com mais curva."', 'Tu não presta! ...Vai pelo das curvas.'], ['"O vento tava forte mesmo."', 'Tava, né? Muito vento. Demais.'], 'Na volta, ela foi cantando alto e errado a música inteira.'],
+  },
+  beatriz: {
+    praia: ['O mar me assusta um pouco. Ele não acaba. Lá em Quixadá, tudo acaba em pedra.', 'Eu trouxe um caderno para anotar a cor da água. Já escrevi sete nomes de verde.', ['"Escreve o oitavo: o da tua blusa."', 'Verde-de-quem-veio-comigo. Pronto. Anotei.'], ['"Pra mim é tudo verde."', 'É por isso que quem anota sou eu.'], 'Vocês ficaram até o céu mudar de cor três vezes.'],
+    lagoa: ['Sabia que essa água vem da chuva que caiu longe, anos atrás? Eu acho isso bonito e triste.', 'Quando era pequena, eu mandava carta em garrafa no açude. Ninguém nunca respondeu.', ['"Manda uma agora. Eu respondo."', 'Ela rasgou uma folha, escreveu e pôs no seu bolso. "Lê só em casa."'], ['"Era um açude, não tinha pra onde ir."', 'A minha avó disse a mesma coisa. E mesmo assim guardou as garrafas.'], 'Uma garça passou tão baixo que os dois abaixaram a cabeça.'],
+    jantar: ['Li o cardápio inteiro duas vezes. Tem um erro de português na sobremesa.', 'Domingo eu contei de ti pro meu pai, no telefone. Gastei um minuto inteiro.', ['"E o que ele disse?"', '"Um minuto é muito, filha. Deve ser coisa séria." E eu disse que era.'], ['"Só um minuto?"', 'De três! É um terço da minha semana.'], 'Vocês foram os últimos a sair. O garçom já estava virando as cadeiras.'],
+    moto: ['Fechei os olhos na subida. Mas abri na última curva, por tua causa.', 'De cima, a cidade parece um céu virado. Olha: ali é o Cruzeiro do Sul, ó. É a rua da padaria.', ['"E a gente tá em que estrela?"', 'Numa que ainda não tem nome. Eu vou pensar em um bom.'], ['"Prefiro o céu de verdade."', 'Eu também. Mas este aqui a gente pode visitar de moto.'], 'Ela anotou a hora: 18 e 12. Disse que um dia ia precisar lembrar.'],
+  },
+  rita: {
+    praia: ['Trouxe o caderno de desenho. Fica parado aí. Mais pra esquerda. Isso.', 'Tu se mexe muito. Vou desenhar o coqueiro, que ele colabora.', ['"Desenha nós dois."', 'Nós dois? ...Tá. Mas tu vai ficar com o nariz que eu quiser.'], ['"Me desenha mais bonito."', 'Eu desenho o que eu vejo. Já tá bonito. Fica quieto.'], 'No desenho, vocês dois eram do tamanho do mar.'],
+    lagoa: ['Aqui é bom porque ninguém olha pra gente. Só pato.', 'Antes eu vinha pra me esconder. Hoje eu vim pra mostrar. É diferente, né?', ['"Muito diferente. E eu gosto de ver."', 'Então olha. Pode olhar. Eu não vou baixar a cabeça.'], ['"O pato tá olhando, sim."', 'Tá mesmo! Esse aí vai pro caderno.'], 'Ela cantou para os patos. Um deles respondeu.'],
+    jantar: ['Pedi sem falar "desculpa" pro garçom. Tu viu? Nem uma vez!', 'Minha mãe perguntou se tu é bom pra mim. Eu disse: "Ele me escuta." Ela chorou no arroz.', ['"E eu vou continuar escutando."', 'Eu sei. É por isso que eu falo mais agora.'], ['"Tomara que o arroz não tenha ficado salgado."', 'Bobo! Ficou sim. A gente comeu rindo.'], 'Ela deixou um desenho do garçom embaixo do prato. De gorjeta.'],
+    moto: ['Eu gritei na descida. Pela primeira vez, sem vergonha! Tu ouviu?', 'De longe, tudo que me dava medo fica desse tamaninho. Até o Liceu.', ['"Tu que cresceu."', 'Acho que foi. E nem doeu tanto.'], ['"Quer gritar de novo?"', 'AAAAAH! ...Pronto. Agora tu.'], 'O eco dos dois voltou lá de baixo, um depois do outro.'],
+  },
+};
+
+const ROUPA: Record<Amor, Posto['roupa']> = {
+  livia: { shirt: '#f2c12e', stripe: '#1f8f5a', shorts: '#3b5d8a', estampa: 'faixa', tenis: true, sandal: '#f4f4f0' },
+  beatriz: { shirt: '#5aa08a', stripe: '#f3ead0', shorts: '#5aa08a', saia: true, estampa: 'flores', sandal: '#8a5a34' },
+  rita: { shirt: '#8a5aa0', stripe: '#f2e4f4', shorts: '#39415a', estampa: 'lisa', sandal: '#2a2a2a' },
+};
+export const roupaDeSair = (id: Amor): Posto['roupa'] => ROUPA[id];
+
+/** A cena do encontro marcado pelo celular. `n`: quantas vezes já saíram, para variar a ordem das respostas. */
+export function encontroFora(id: Amor, lugar: LugarDoCasal, namora: boolean, monta: (l: Lugar, poe: (o: THREE.Object3D, u: number, y: number, w: number, ry?: number) => void) => void): RoteiroH {
+  const [abre, meio, certa, outra, fim] = TEXTO[id][lugar];
+  const senta = lugar === 'jantar';
+  const roupa = ROUPA[id];
+  const gente: Posto[] = senta
+    ? [{ id: 'eu', u: -0.78, w: 0, base: 'banco', olha: 90, chao: 0.47 }, { id, u: 0.78, w: 0, base: 'banco', olha: -90, chao: 0.47, roupa }]
+    : [{ id: 'eu', u: namora ? -0.42 : -0.55, w: 0, ...(namora ? { base: 'maos' as const } : {}) }, { id, u: namora ? 0.42 : 0.55, w: 0, roupa, ...(namora ? { base: 'maos' as const } : {}) }];
+  const narra = (t: string): [string, string] => (/^(Ela|Vocês|O |Um)/.test(t) ? ['', t] : [id, t]);
+  const respostas = [
+    { diz: certa[0], faz: (h: Historia) => h.vale(id, 9), linhas: [narra(certa[1])] },
+    { diz: outra[0], faz: (h: Historia) => h.vale(id, 4), linhas: [narra(outra[1])] },
+  ];
+  const linhas: Linha<Historia>[] = [
+    [id, abre, undefined, 'geral'], [id, meio, senta ? undefined : '=parado', 'perto'],
+    { escolha: lugar === 'lagoa' || lugar === 'moto' ? respostas.reverse() : respostas },
+    ...(namora && !senta ? [{ faz: (_: Historia, c: Parameters<Extract<Linha<Historia>, { faz: unknown }>['faz']>[1]) => (c.move('eu', { u: -0.22, base: 'abraca' }), c.move(id, { u: 0.2, base: 'abraca' })) }] : []),
+    ['', fim],
+  ];
+  return { gente, linhas, monta: (c) => monta(lugar, (o, u, y, w, ry) => c.coisa(o, u, y, w, ry)) };
+}

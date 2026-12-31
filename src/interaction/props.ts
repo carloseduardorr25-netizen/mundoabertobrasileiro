@@ -1,3 +1,4 @@
+import type { Amizade } from '../amizade/Amizade';
 import * as THREE from 'three';
 import { meu } from '../visual/pecas';
 import type RAPIER from '@dimforge/rapier3d-compat';
@@ -64,6 +65,8 @@ export interface PropCtx {
   openBag?: () => void;
   /** Onde cada objeto que muda registra o que guardar no jogo salvo. */
   salvo: Salvo;
+  /** Amizades: conversa, presente, favor (só existe depois que a cidade está montada). */
+  amizade?: Amizade;
 }
 
 /** Tem energia elétrica aqui? Se não, avisa. */

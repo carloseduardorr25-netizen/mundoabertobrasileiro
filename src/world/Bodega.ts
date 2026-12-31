@@ -340,9 +340,9 @@ export function buildBodega(ctx: ShopCtx, cx: number): Storefront {
               seller: 'Seu Zé',
               greeting: hello(),
               placeId: 'bodega',
-              products,
+              products: products.map((p) => (p.id.startsWith('credito') ? p : { ...p, preco: ctx.amizade?.preco('ze', p.preco) ?? p.preco })),
               wallet,
-              fiadoLimit: bodegaData.limiteFiado,
+              fiadoLimit: bodegaData.limiteFiado * (ctx.amizade?.amigo('ze', 80) ? 2 : 1),
               fiadoBlock: fiadoBlock(),
               today: ctx.clock.day,
               names,
@@ -353,10 +353,14 @@ export function buildBodega(ctx: ShopCtx, cx: number): Storefront {
         {
           label: 'Conversar',
           run: () => {
+            const papo = () => {
             const lines = bodegaData.falas;
             const h = ctx.needs && ctx.needs.higiene < 25 ? ' ...Ôxe, que catinga! Vai tomar um banho, macho!' : '';
             ctx.hud.toast(`Seu Zé: "${lines[talk++ % lines.length]}"${h}`);
             ctx.needs?.add('diversao', 4);
+            };
+            if (ctx.amizade) ctx.amizade.menu('ze', papo);
+            else papo();
           },
         },
       ];

@@ -232,12 +232,15 @@ export class Household {
     for (const c of this.contas) c.pula(dias);
   }
 
+  /** Dona Socorro perdoa a multa de quem é amigo dela. */
+  semMulta: () => boolean = () => false;
+
   rentLateDays(clock: GameClock): number {
     return Math.max(0, clock.day - this.rentDue);
   }
 
   rentOwed(clock: GameClock): number {
-    return contas.aluguel.valor + this.rentLateDays(clock) * contas.aluguel.multaPorDia;
+    return contas.aluguel.valor + (this.semMulta() ? 0 : this.rentLateDays(clock) * contas.aluguel.multaPorDia);
   }
   /** O aluguel deste mês já está pago? (falta mais de um mês para o próximo) */
   emDia(clock: GameClock): boolean {

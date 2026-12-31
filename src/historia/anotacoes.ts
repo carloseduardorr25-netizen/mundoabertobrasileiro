@@ -37,6 +37,7 @@ export interface MundoDoCaderno {
   veiculos(): MeuVeiculo[];
   /** Tarefas que não são do morro (as da vizinha). */
   tarefas(): Anotacao[];
+  amigos(): Anotacao[];
   /** Veículo que vem junto com a missão do morro de número `n` (1 = a primeira). */
   premio(n: number): string;
   reve(): void;
@@ -157,6 +158,7 @@ export function paginas(m: MundoDoCaderno): PaginaDoCaderno[] {
     { nome: 'O que fazer', linhas: agora },
     { nome: 'Missões', recado: bonde?.ouviu ? '' : 'As do morro abrem depois de falar com o Cadim.', linhas: missoes },
     { nome: 'Contas', linhas: [...m.contas().map((c): Anotacao => ({ titulo: c.texto, detalhe: '', grave: c.grave })), ...(casa.contas.some((c) => c.bill?.pego) ? [{ titulo: 'As contas de papel', detalhe: 'Quanto gastou, quando vence e quanto é.', botao: 'Ver', faz: () => m.papel() }] : []), { titulo: `No bolso: ${brl(ctx.wallet.cents)}`, detalhe: '' }, { titulo: 'O dia da cobrança', detalhe: 'Ver de novo a conversa com a Dona Socorro.', botao: 'Rever', faz: () => m.reve() }] },
+    { nome: 'Amigos', recado: 'Converse, dê presente e saia junto. Quem é amigo ajuda.', linhas: m.amigos() },
     {
       nome: 'Veículos', recado: 'Comprado fica onde você deixou. Roubado some se você for para longe.',
       linhas: veiculos.length ? veiculos.map((v) => ({ titulo: v.nome, detalhe: `${v.detalhe} · a ${longe(v)}`, botao: 'Me leva lá', faz: () => m.marca(v, `${v.nome}: marcado no mapa.`) })) : [{ titulo: 'Nenhum veículo ainda', detalhe: 'Tem loja de bicicleta, de moto e de carro na cidade.' }],

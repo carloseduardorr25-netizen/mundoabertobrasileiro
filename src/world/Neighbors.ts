@@ -69,14 +69,16 @@ export function buildSocorro(ctx: PropCtx, home: Household, casa: CasaComPorta |
     if (t) list.push(t);
     list.push({
       label: 'Conversar',
-      run: () => {
-        const late = home.rentLateDays(ctx.clock);
-        const extra = late ? ` E o aluguel, hein? Já são ${late} dias de atraso!` : emDia ? ` Aluguel só dia ${ctx.clock.dateOf(home.rentDue)}, viu?` : '';
-        ctx.hud.toast(`Dona Socorro: "${FALAS[talk++ % FALAS.length]}"${extra}`, 5);
-        ctx.needs?.add('diversao', 5);
-      },
+      run: () => (ctx.amizade ? ctx.amizade.menu('socorro', papo) : papo()),
     });
     return list.slice(0, 2);
+  };
+  const papo = () => {
+    const late = home.rentLateDays(ctx.clock);
+    const emDia = home.emDia(ctx.clock);
+    const extra = late ? ` E o aluguel, hein? Já são ${late} dias de atraso!` : emDia ? ` Aluguel só dia ${ctx.clock.dateOf(home.rentDue)}, viu?` : '';
+    ctx.hud.toast(`Dona Socorro: "${FALAS[talk++ % FALAS.length]}"${extra}`, 5);
+    ctx.needs?.add('diversao', 5);
   };
 
   ctx.ix.add({ name: 'Dona Socorro', pos: v(seatPos.x + 0.3, 1.5, seatPos.z), radius: 1.8, actions: () => (outside() ? deal() : []) });

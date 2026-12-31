@@ -610,7 +610,7 @@ export class Escola {
       if (!this.falouCom.has(g.id)) this.ctx.needs?.add('diversao', 3);
       this.conhece(g.id);
       this.encrenca.conversou(g.id);
-    } }, ...(h.antes ? [] : h.l), ...this.encrenca.acoesCom(f)];
+    } }, ...(g.id === 'tonhao' && this.ctx.amizade?.conhece('tonhao') ? [{ label: 'Trocar uma ideia', run: () => this.ctx.amizade!.menu('tonhao', () => this.diz('Tonhão', sorteia(['Dormi três horas hoje. Tá bom demais.', 'Frações eu entendi. Agora me explica vírgula.', 'Meu pai mandou um abraço pra ti.', 'Se alguém mexer contigo, tu me fala.']), 5)) }] : []), ...(h.antes ? [] : h.l), ...this.encrenca.acoesCom(f)];
   }
 
   // ------------------------------------------------------------------ a cada quadro

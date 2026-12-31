@@ -37,6 +37,7 @@ DE_FORA.push(
 );
 export const cara = (id: string): Look => lookDe(quemE(id)!);
 
+const PAPO_DO_CHEFE = ['Quem fala muito, erra muito.', 'Tu já viu o sol nascer daqui de cima? Devia.', 'O morro cuida de quem cuida do morro.', 'Confiança é igual vidro. Tu sabe o resto.', 'Hoje tá calmo. Calmo demais.'];
 const PAPO_DO_MORRO = ['"Tudo na paz, cria."', '"Se os homem aparecer, tu ouve o assobio."', '"Fica na sombra que hoje tá quente demais."', '"O Corisco gosta de gente que cumpre o que fala."', '"Aqui em cima ninguém mexe com tu."', '"Já viu o jogo ontem? Que vergonha."'];
 /** O que o Corisco diz no fim das missões de gente grande. */
 const NO_FIM: Partial<Record<NomeMissao, string>> = {
@@ -58,6 +59,9 @@ export class Bonde {
   cena: Cena<Bonde> | null = null;
   /** `avulsa`: tarefa de outra pessoa, com o nome de quem pediu e o que acontece quando ela acaba bem. */
   missao: { ficha: Pick<FichaDaMissao, 'nome'> & Partial<FichaDaMissao>; r: Roteiro; i: number; avulsa?: { quem: string; fim: () => void } } | null = null;
+  /** Alguém do bonde levou uma de quem joga; uma missão começou. */
+  aoApanhar: ((nome: string) => void) | null = null;
+  aoComecar: (() => void) | null = null;
   /** Presente que vem junto da missão de número `n` (linha do placar), ou nada. */
   brinde: ((n: number) => [string, string] | null) | null = null;
   /** Quem está na missão de agora. */
@@ -105,8 +109,8 @@ export class Bonde {
     const it: Interactable = ctx.ix.add({ name: '', pos: new THREE.Vector3(0, -99, 0), radius: 2.1, actions: () => {
       const q = this.pertoDe;
       if (!q || c.preso || c.filmando || this.escolhendo || ctx.player.anchor || ocupado()) return [];
-      if (q === this.viz) return [{ label: 'Conversar', run: () => this.comVizinho() }];
-      if (q === this.chefe) return this.missao ? [] : [{ label: 'Falar com o Corisco', run: () => this.comChefe() }];
+      if (q === this.viz) return [{ label: 'Conversar', run: () => (this.ouviu && c.ctx.amizade && !this.missao ? c.ctx.amizade.menu('cadim', () => this.comVizinho()) : this.comVizinho()) }];
+      if (q === this.chefe) return this.missao ? [] : [{ label: 'Falar com o Corisco', run: () => this.comChefe() }, ...(this.entrou && c.ctx.amizade ? [{ label: 'Trocar uma ideia', run: () => c.ctx.amizade!.menu('corisco', () => ctx.hud.toast(`Corisco: "${sorteia(PAPO_DO_CHEFE)}"`, 5)) }] : [])];
       return [{ label: 'Conversar', run: () => this.papo(q) }];
     } });
     ctx.ix.onUpdate(() => {
@@ -279,6 +283,7 @@ export class Bonde {
       if (!eu || performance.now() - this.avisou < 4000) return;
       this.avisou = performance.now();
       this.c.ctx.hud.toast(`${nome}: "Tá doido? Eu sou do teu lado!"`, 3);
+      this.aoApanhar?.(nome);
     };
     return q;
   }
@@ -498,6 +503,7 @@ export class Bonde {
     const ficha = MISSOES.find((q) => q.id === id)!;
     if (this.missao) this.larga(false);
     this.painel.abre(ficha.nome, ficha.resumo);
+    if (!this.teste) this.aoComecar?.();
     this.c.ctx.audio.oneShot('estrela', this.c.ctx.player.position);
     this.limpaRestos(-1);
     const r = ROTEIRO[id](this);
