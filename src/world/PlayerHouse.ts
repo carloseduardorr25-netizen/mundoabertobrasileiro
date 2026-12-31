@@ -52,6 +52,11 @@ import type { LojaCtx } from './comercio/util';
 import { meu } from '../visual/pecas';
 import { MEU_JEITO, OUTFITS, ROUPAS } from '../player/CharacterModel';
 import { armario } from '../economy/Armario';
+import type { Household } from '../economy/Household';
+import type { Papel } from '../ui/Papel';
+import { contasDePapel } from './casa/papel';
+import { Roupas, tanque } from './casa/roupa';
+import { vela } from './casa/vela';
 import { cooking } from '../interaction/cooking';
 import type { Action } from '../interaction/Interaction';
 
@@ -90,7 +95,7 @@ interface Opening {
   top?: number;
 }
 
-export function buildPlayerHouse(b: Builder, ctx: PropCtx): { spawn: THREE.Vector3; frontDoor: Door; bed: THREE.Vector3 } {
+export function buildPlayerHouse(b: Builder, ctx: PropCtx, casaDasContas: Household, papel: Papel): { spawn: THREE.Vector3; frontDoor: Door; bed: THREE.Vector3 } {
   const { x0, x1, z0, z1, midX, midZ, floor: F, wallH: H } = HOUSE;
 
   /** Parede só de física e de sombra (o que se vê é da sala de cada lado). A sombra entra um pouco no teto, para não sobrar fresta. */
@@ -387,6 +392,9 @@ export function buildPlayerHouse(b: Builder, ctx: PropCtx): { spawn: THREE.Vecto
   quad(sSala, QUADRO.jangada, 0.78, 0.6, -9.6, 1.9, midZ - t2, S);
   quad(sSala, QUADRO.santo, 0.34, 0.42, midX + t2, 1.72, 18.5, O);
   poe(sSala, -9.2, 0, 16.4, 0, (m) => tapete(m, 1.9, 1.35, PANO.tapete));
+  // o papel das contas chega aqui, debaixo da porta; pego, vai para o prego da cozinha
+  contasDePapel(ctx, casaDasContas, papel, v(-7.35, F, 16.6), v(-13.9, F + 1.62, z0 + T + 0.004));
+  vela(ctx, 'sala', v(-10.2, F + 0.552, 19.86), v(-10.1, F + 0.8, 19.3));
   poe(sSala, -10.82, 0, 19.9, 0.7, (m) => planta(m, 0.95));
   b.physics.addStaticCylinder(0.16, 0.5, [-10.82, F + 0.25, 19.9]);
   // mesinha com o som, debaixo da janela
@@ -476,6 +484,7 @@ export function buildPlayerHouse(b: Builder, ctx: PropCtx): { spawn: THREE.Vecto
     poe(sCozinha, -13.6, 0, z, yaw, (m) => cadeiraMadeira(m, '#a56f3f'));
     seat(ctx, 'Cadeira', v(-13.6, F + 0.48, z), yaw, () => [], 'Sentar', -0.65);
   }
+  vela(ctx, 'cozinha', v(-13.25, F + 0.785, 16.8), v(-13.1, F + 0.9, 16.8));
   // filtro de barro no banquinho
   poe(sCozinha, -11.6, 0, 13.6, L, (m) => mesaMadeira(m, 0.44, 0.44, 0.5, '#a56f3f'));
   b.physics.addStaticBox([0.45, 0.5, 0.45], [-11.6, F + 0.25, 13.6]);
@@ -489,7 +498,10 @@ export function buildPlayerHouse(b: Builder, ctx: PropCtx): { spawn: THREE.Vecto
   b.physics.addStaticCylinder(0.15, 0.36, [-14.45, F + 0.18, 19.98]);
 
   // ================= BANHEIRO =================
-  shower(ctx, v(-16.15, F + 2.15, 21.1), F);
+  const roupas = new Roupas(ctx);
+  shower(ctx, v(-16.15, F + 2.15, 21.1), F, roupas);
+  tanque(ctx, roupas, v(-11.58, F, 23.0), L);
+  vela(ctx, 'banheiro', v(-12.42, F + 1.257, z1 - T - 0.06), v(-12.3, F + 1.2, 26.4));
   poe(sBanheiro, -15.7, 0, 21.03, 0, (m) => {
     m.mat('ceramica');
     m.bloco([1.3, 0.025, 1.3], [0, 0, 0], '#dfeaf0', { faces: 'fdc', tapa: false });
@@ -556,6 +568,7 @@ export function buildPlayerHouse(b: Builder, ctx: PropCtx): { spawn: THREE.Vecto
     m.tapa(-0.18, 0, -0.18, 0.18, 0.5, 0.18);
   });
   b.physics.addStaticCylinder(0.24, 0.52, [-11.6, F + 0.26, 25.4]);
+  ctx.ix.add({ name: 'Cesto de roupa', pos: v(-11.95, F + 0.7, 25.35), radius: 1.0, actions: () => roupas.noCesto() });
   // vitrô basculante
   sBanheiro.vidro.em(x0 + T * 0.55, F + 1.95, 24.1, O, () => {
     const g = sBanheiro.vidro;
@@ -575,6 +588,7 @@ export function buildPlayerHouse(b: Builder, ctx: PropCtx): { spawn: THREE.Vecto
     m.bloco([0.09, 0.02, 0.13], [0.14, 0.52, 0.08], '#7a2430', { tapa: false });
   });
   b.physics.addStaticBox([0.4, 0.52, 0.44], [-10.9, F + 0.26, 24.88]);
+  vela(ctx, 'quarto', v(-10.95, F + 0.52, 25.02), v(-10.5, F + 0.8, 24.75));
   poe(sQuarto, -8.55, 0, 25.7, O, (m) => tapete(m, 1.0, 0.6, PANO.croche));
   poe(sQuarto, -8.95, 0, 24.75, 0.9, (m) => sandalias(m, '#d8a21b'));
   // guarda-roupa (abre e troca de roupa)

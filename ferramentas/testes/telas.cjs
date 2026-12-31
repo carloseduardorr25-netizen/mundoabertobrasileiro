@@ -310,7 +310,7 @@ const NO_MAPA = ['.bm-title', '.bm-hint', '.so-serv', '.bm-close', '.bm-tools bu
     const g = window.__game;
     g.wallet.addDebt('bodega', 1250, 0);
     g.household.rentDue = g.clock.day - 1;
-    g.household.bill = { kwh: 30, amount: 1850, due: g.clock.day, issued: 0 };
+    g.household.luz.bill = { gasto: 30, amount: 1850, due: g.clock.day, issued: 0, pego: true };
     Object.assign(g.needs, { fome: 15, sede: 30, energia: 25, higiene: 30, calor: 75, diversao: 20 });
     g.needs.update = () => {};
     g.job.turnoPerto = () => ({ texto: 'Atrasado para o trabalho', grave: true });

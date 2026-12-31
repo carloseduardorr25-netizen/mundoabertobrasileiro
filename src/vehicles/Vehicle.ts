@@ -1,3 +1,4 @@
+import { vibra } from '../core/Vibra';
 import * as THREE from 'three';
 import { BATIVEIS, fundura, junta, MARCAS, marcaEm, type Batida } from './oficina/amassado';
 import type RAPIER from '@dimforge/rapier3d-compat';
@@ -370,6 +371,7 @@ export class Vehicle {
 
   /** Bateu: acha em que parte da lataria foi e afunda ali (e no outro, se for um veículo). */
   private amassa(forca: number): void {
+    vibra(Math.min(1, forca / 12), 90 + Math.min(160, forca * 14));
     const { tocado: t, spec } = this;
     if (!t) return;
     const l = Math.hypot(t.x, t.z);

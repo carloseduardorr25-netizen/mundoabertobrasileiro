@@ -55,7 +55,7 @@ const pasta = process.argv[2] === '-' ? undefined : process.argv[2];
     g.salvo.aplica(j); F(5);
     return o;
   });
-  ok('avisos do aluguel (3 dias, 1 dia, venceu, cadeado) e pagar para voltar', alug.avisos === 5 && alug.preso && alug.livre && alug.deve === 17200, alug);
+  ok('avisos do aluguel (3 dias, 1 dia, venceu, cadeado) e pagar para voltar', alug.avisos === 5 && alug.preso && alug.livre && alug.deve === 20500, alug);
   ok('sem pagar aluguel ela não pede', await p.evaluate(() => __game.socorro.tarefa() === null));
   await p.evaluate(() => { __game.household.rentPaidCount = 1; vai(__game.socorro.pos.x + 1.8, __game.socorro.pos.z); });
   ok('pede ajuda depois do primeiro aluguel', await p.evaluate(() => { const a = __game.socorro.tarefa(); a?.run(); return !!a; }));

@@ -4,7 +4,7 @@ import { dados, inteiro, lista, num, type Dados } from '../core/Salvo';
 import { brl, type Wallet } from './Wallet';
 import contas from '../data/contas.json';
 
-/** Área da casa do jogador (só o que está dentro entra na conta de luz). */
+/** Área da casa do jogador (só o que está dentro entra nas contas). */
 export interface Area {
   x0: number;
   x1: number;
@@ -13,13 +13,13 @@ export interface Area {
 }
 
 /**
- * Medidor de luz da casa: cada aparelho ligado soma watts; o medidor
- * acumula kWh com o tempo do jogo. Se a companhia (Celuz) cortar, nada liga.
+ * Relógio de luz ou de água da casa: cada coisa ligada gasta por hora do jogo e o relógio soma.
+ * Se a companhia cortar, nada liga.
  */
-export class PowerMeter {
-  kwh = 0;
+export class Relogio {
+  total = 0;
   cut = false;
-  private consumers: { watts: number; on: () => boolean; off?: () => void }[] = [];
+  private consumers: { porHora: number; on: () => boolean; off?: () => void }[] = [];
 
   constructor(private area: Area) {}
 
@@ -27,67 +27,172 @@ export class PowerMeter {
     return p.x >= this.area.x0 && p.x <= this.area.x1 && p.z >= this.area.z0 && p.z <= this.area.z1;
   }
 
-  /** Registra um aparelho (ignorado se estiver fora da casa). */
-  add(watts: number, pos: THREE.Vector3, on: () => boolean, off?: () => void): void {
-    if (this.inside(pos)) this.consumers.push({ watts, on, off });
+  /** Registra uma coisa que gasta (ignorada se estiver fora da casa). */
+  add(porHora: number, pos: THREE.Vector3, on: () => boolean, off?: () => void): void {
+    if (this.inside(pos)) this.consumers.push({ porHora, on, off });
+  }
+  /** Gastou de uma vez (encher o filtro, lavar roupa). */
+  gasta(n: number): void {
+    if (!this.cut) this.total += n;
   }
 
-  /** Corta (ou religa) a luz. Cortando, tudo que estava ligado apaga. */
+  /** Corta (ou religa). Cortando, tudo que estava ligado para. */
   setCut(cut: boolean): void {
     this.cut = cut;
     if (cut) for (const c of this.consumers) if (c.on()) c.off?.();
   }
 
-  /** Tem luz neste ponto? (fora da casa, sempre tem) */
+  /** Tem luz (ou água) neste ponto? (fora da casa, sempre tem) */
   powered(pos: THREE.Vector3): boolean {
     return !this.cut || !this.inside(pos);
   }
 
-  /** Potência ligada agora (W). */
+  /** Quanto gasta por hora agora. */
   load(): number {
-    return this.consumers.reduce((s, c) => s + (c.on() ? c.watts : 0), 0);
+    return this.consumers.reduce((s, c) => s + (c.on() ? c.porHora : 0), 0);
   }
 
   update(hours: number): void {
-    if (hours > 0 && !this.cut) this.kwh += (this.load() / 1000) * hours;
+    if (hours > 0 && !this.cut) this.total += this.load() * hours;
   }
 
   guarda(): Dados {
-    return { kwh: this.kwh, cortada: this.cut };
+    return { total: this.total, cortada: this.cut };
   }
   volta(d: Dados): void {
-    this.kwh = num(d.kwh, 0, 0);
+    // (nos jogos salvos antes da conta de água, o total da luz se chamava kwh)
+    this.total = num(d.total, num(d.kwh, 0, 0), 0);
     // (volta com tudo desligado em casa)
     this.setCut(true);
     this.setCut(d.cortada === true);
   }
 }
 
+/** Medidor de luz: os aparelhos são registrados em watts. */
+export class PowerMeter extends Relogio {
+  override add(watts: number, pos: THREE.Vector3, on: () => boolean, off?: () => void): void {
+    super.add(watts / 1000, pos, on, off);
+  }
+}
+
 export interface Bill {
-  kwh: number;
+  /** Quanto gastou desde a última leitura (kWh ou litros). */
+  gasto: number;
   amount: number;
   due: number;
   issued: number;
+  /** O papel já foi pego do chão? */
+  pego: boolean;
+}
+
+export type QualConta = 'luz' | 'agua';
+export const COMPANHIA: Record<QualConta, { nome: string; sigla: string; conta: string; unidade: string }> = {
+  luz: { nome: 'Companhia de Luz do Bairro', sigla: 'CELUZ', conta: 'luz', unidade: 'kWh' },
+  agua: { nome: 'Companhia de Água do Bairro', sigla: 'AGUALAR', conta: 'água', unidade: 'litros' },
+};
+
+/** A conta de uma companhia: a leitura do relógio, o papel que chega, o atraso, o corte e a religação. */
+export class ContaDaCasa {
+  bill: Bill | null = null;
+  nextReading: number;
+  private last = 0;
+  /** Os últimos gastos, do mais velho ao mais novo (o gráfico do papel). */
+  historico: number[] = [];
+  private readonly r;
+
+  constructor(
+    readonly qual: QualConta,
+    readonly relogio: Relogio,
+  ) {
+    this.r = contas[qual];
+    this.nextReading = this.r.primeiraLeitura;
+  }
+
+  get religacao(): number {
+    return this.relogio.cut ? this.r.religacao : 0;
+  }
+  /** O dia em que cortam, se ninguém pagar. */
+  get corte(): number {
+    return (this.bill?.due ?? 0) + this.r.diasParaCorte + 1;
+  }
+  owed(): number {
+    return this.bill ? this.bill.amount + this.religacao : 0;
+  }
+
+  /** Um dia de cada vez. Devolve o que aconteceu. */
+  passa(day: number): 'chegou' | 'atrasou' | 'cortou' | null {
+    let houve: 'chegou' | 'atrasou' | 'cortou' | null = null;
+    while (day >= this.nextReading) {
+      const gasto = Math.max(0, this.relogio.total - this.last);
+      this.last = this.relogio.total;
+      const antiga = this.bill;
+      if (!this.relogio.cut) {
+        const novo = Math.min(this.r.teto, Math.round(this.r.taxaMinima + gasto * this.r.preco));
+        // (conta velha sem pagar: soma na nova, e o prazo continua o da velha)
+        this.bill = { gasto, amount: novo + (antiga?.amount ?? 0), due: antiga?.due ?? this.nextReading + this.r.prazoDias, issued: this.nextReading, pego: false };
+        this.historico = [...this.historico, gasto].slice(-6);
+        houve = 'chegou';
+      }
+      this.nextReading += this.r.cicloDias;
+    }
+    if (!this.bill) return houve;
+    if (!this.relogio.cut && day >= this.corte) {
+      this.relogio.setCut(true);
+      return 'cortou';
+    }
+    return houve ?? (day > this.bill.due && !this.relogio.cut ? 'atrasou' : null);
+  }
+
+  paga(): void {
+    this.bill = null;
+    this.relogio.setCut(false);
+  }
+  pula(dias: number): void {
+    this.nextReading = Math.max(1, this.nextReading + dias);
+    if (this.bill) (this.bill.due = Math.max(0, this.bill.due + dias)), (this.bill.issued = Math.max(0, this.bill.issued + dias));
+  }
+  /** Jogo salvo no tempo do mês de 30 dias: os prazos encurtam sem cobrar nada de surpresa. */
+  encurta(day: number): void {
+    this.nextReading = Math.min(this.nextReading, day + this.r.cicloDias);
+    if (this.bill && !this.relogio.cut) this.bill.due = Math.min(Math.max(this.bill.due, day + 1), day + this.r.prazoDias);
+  }
+
+  guarda(): Dados {
+    return { conta: this.bill, proximaLeitura: this.nextReading, ultimaLeitura: this.last, historico: this.historico };
+  }
+  volta(d: Dados): void {
+    this.nextReading = inteiro(d.proximaLeitura, this.r.primeiraLeitura, 1);
+    this.last = num(d.ultimaLeitura, 0, 0);
+    this.historico = lista(d.historico).map((q) => num(q, 0, 0)).slice(-6);
+    const c = dados(d.conta);
+    this.bill = d.conta ? { gasto: num(c.gasto, num(c.kwh, 0, 0), 0), amount: inteiro(c.amount, 0, 0), due: inteiro(c.due, 0, 0), issued: inteiro(c.issued, 0, 0), pego: c.pego === true } : null;
+  }
 }
 
 /**
- * Aluguel e conta de luz da casa. A dona da casa (Dona Socorro) recebe os dois.
- * - Aluguel: R$ 150 por mês; o primeiro vence no dia 7 do jogo (08/03).
+ * Aluguel, luz e água da casa. Um mês da vida são 7 dias do jogo.
+ * - Aluguel: R$ 150 por mês, pagos à Dona Socorro; o primeiro vence no dia 7 (08/03).
  *   Atrasou: multa por dia. Muito atrasado: despejo (cadeado na porta).
- * - Luz: leitura a cada 30 dias (a primeira no dia 10), vence 7 dias depois.
- *   Atrasou muito: a Celuz corta a luz; para religar paga a taxa.
+ * - Luz e água: o papel chega debaixo da porta e é pago na lotérica. Atrasou: aviso, corte e taxa para religar.
  */
 export class Household {
   rentDue = contas.aluguel.primeiroVencimento;
   rentPaidCount = 0;
   evicted = false;
-  bill: Bill | null = null;
-  nextReading = contas.luz.primeiraLeitura;
-  private lastKwh = 0;
+  readonly luz: ContaDaCasa;
+  readonly agua: ContaDaCasa;
   private listeners: ((msg: string) => void)[] = [];
   private warned = new Set<string>();
+  /** Jogo salvo de antes do mês de 7 dias. */
+  private antigo = false;
 
-  constructor(readonly meter: PowerMeter) {}
+  constructor(readonly meter: Relogio, hidrometro: Relogio) {
+    this.luz = new ContaDaCasa('luz', meter);
+    this.agua = new ContaDaCasa('agua', hidrometro);
+  }
+  get contas(): ContaDaCasa[] {
+    return [this.luz, this.agua];
+  }
 
   onEvent(fn: (msg: string) => void): void {
     this.listeners.push(fn);
@@ -103,10 +208,10 @@ export class Household {
       aluguelVence: this.rentDue,
       alugueisPagos: this.rentPaidCount,
       despejado: this.evicted,
-      conta: this.bill,
-      proximaLeitura: this.nextReading,
-      ultimaLeitura: this.lastKwh,
-      avisos: [...this.warned],
+      ...this.luz.guarda(),
+      agua: this.agua.guarda(),
+      mes: contas.aluguel.cicloDias,
+      avisos: [...this.warned].slice(-40),
     };
   }
 
@@ -114,21 +219,17 @@ export class Household {
     this.rentDue = inteiro(d.aluguelVence, contas.aluguel.primeiroVencimento, 0);
     this.rentPaidCount = inteiro(d.alugueisPagos, 0, 0);
     this.evicted = d.despejado === true;
-    this.nextReading = inteiro(d.proximaLeitura, contas.luz.primeiraLeitura, 1);
-    this.lastKwh = num(d.ultimaLeitura, 0, 0);
+    this.luz.volta(d);
+    this.agua.volta(dados(d.agua));
     this.warned = new Set(lista(d.avisos).map(String));
-    const c = dados(d.conta);
-    this.bill = d.conta ? { kwh: num(c.kwh, 0, 0), amount: inteiro(c.amount, 0, 0), due: inteiro(c.due, 0, 0), issued: inteiro(c.issued, 0, 0) } : null;
+    // (num jogo novo não vem nada aqui: só é antigo se já tinha data de aluguel e não tinha o mês)
+    this.antigo = d.aluguelVence !== undefined && d.mes === undefined;
   }
 
   /** A data pulou no modo desenvolvedor: os vencimentos pulam junto, e faltam os mesmos dias. */
   pula(dias: number): void {
     this.rentDue = Math.max(0, this.rentDue + dias);
-    this.nextReading = Math.max(1, this.nextReading + dias);
-    if (this.bill) {
-      this.bill.due = Math.max(0, this.bill.due + dias);
-      this.bill.issued = Math.max(0, this.bill.issued + dias);
-    }
+    for (const c of this.contas) c.pula(dias);
   }
 
   rentLateDays(clock: GameClock): number {
@@ -138,34 +239,41 @@ export class Household {
   rentOwed(clock: GameClock): number {
     return contas.aluguel.valor + this.rentLateDays(clock) * contas.aluguel.multaPorDia;
   }
-
-  billOwed(): number {
-    if (!this.bill) return 0;
-    return this.bill.amount + (this.meter.cut ? contas.luz.religacao : 0);
+  /** O aluguel deste mês já está pago? (falta mais de um mês para o próximo) */
+  emDia(clock: GameClock): boolean {
+    return this.rentDue - clock.day > contas.aluguel.cicloDias;
   }
 
   update(clock: GameClock): void {
-    // leitura do medidor
-    while (clock.day >= this.nextReading) {
-      const used = this.meter.kwh - this.lastKwh;
-      this.lastKwh = this.meter.kwh;
-      const amount = Math.round(contas.luz.taxaMinima + used * contas.luz.precoKwh) + (this.bill?.amount ?? 0);
-      this.bill = { kwh: used, amount, due: this.nextReading + contas.luz.prazoDias, issued: this.nextReading };
-      this.nextReading += contas.luz.cicloDias;
-      this.warned.delete('luz-atraso');
-      this.emit(`conta-${this.bill.issued}`, `Chegou a conta de luz: ${used.toFixed(1)} kWh, ${brl(amount)}. Vence ${clock.dateOf(this.bill.due)}. Pague à Dona Socorro.`);
+    if (this.antigo) {
+      this.antigo = false;
+      if (!this.evicted) this.rentDue = Math.max(Math.min(this.rentDue, clock.day + contas.aluguel.cicloDias), clock.day - 1);
+      // (a água nem existia: a primeira leitura é daqui a uma semana)
+      if (!this.agua.bill) this.agua.nextReading = clock.day + contas.agua.cicloDias;
+      for (const c of this.contas) c.encurta(clock.day);
+      this.emit('mes-7', 'Agora um mês dura 7 dias: aluguel, luz e água vencem toda semana. Luz e água chegam em papel e são pagas na lotérica.');
     }
-    if (this.bill && clock.day > this.bill.due) this.emit('luz-atraso', `A conta de luz está atrasada! Com ${contas.luz.diasParaCorte} dias de atraso a Celuz corta.`);
-    if (this.bill && !this.meter.cut && clock.day > this.bill.due + contas.luz.diasParaCorte) {
-      this.meter.setCut(true);
-      this.emit(`corte-${this.bill.issued}`, 'A Celuz cortou a sua luz! Pague a conta (mais a taxa de religação) com a Dona Socorro.');
+    // luz e água
+    const chegou: ContaDaCasa[] = [];
+    for (const c of this.contas) {
+      const houve = c.passa(clock.day);
+      if (!houve) continue;
+      const { sigla, conta } = COMPANHIA[c.qual];
+      if (houve === 'chegou') chegou.push(c);
+      else if (houve === 'atrasou') this.emit(`atraso-${c.qual}-${c.bill!.due}`, `Aviso de corte: a conta de ${conta} venceu! Pague na lotérica até ${clock.dateOf(c.corte - 1)}, ou a ${sigla} corta.`);
+      else this.emit(`corte-${c.qual}-${c.bill!.due}`, c.qual === 'luz' ? 'A CELUZ cortou a sua luz! Pague a conta e a religação na lotérica. Até lá, só com vela.' : 'A AGUALAR cortou a sua água! Pague a conta e a religação na lotérica. Até lá, só a do filtro de barro.');
     }
+    if (chegou.length) {
+      const nomes = chegou.map((c) => `${COMPANHIA[c.qual].conta} (${brl(c.bill!.amount)})`).join(' e ');
+      this.emit(`chegou-${chegou.map((c) => `${c.qual}${c.bill!.issued}`).join('-')}`, `Chegou papel debaixo da porta: conta de ${nomes}. Paga na lotérica até ${clock.dateOf(Math.min(...chegou.map((c) => c.bill!.due)))}.`);
+    }
+    for (const c of this.contas) if (c.bill && !c.relogio.cut && c.bill.due - clock.day === 1) this.emit(`amanha-${c.qual}-${c.bill.due}`, `A conta de ${COMPANHIA[c.qual].conta} vence amanhã: ${brl(c.owed())}, na lotérica.`);
     // aluguel
     const falta = this.rentDue - clock.day;
     if (falta === 3) this.emit(`faltam3-${this.rentDue}`, `Faltam 3 dias para o aluguel: ${brl(contas.aluguel.valor)} até ${clock.dateOf(this.rentDue)}. Pague à Dona Socorro, na casa do lado.`);
     if (falta === 1) this.emit(`falta1-${this.rentDue}`, `O aluguel vence amanhã: ${brl(contas.aluguel.valor)}. Pague à Dona Socorro para não correr multa.`);
     const late = this.rentLateDays(clock);
-    if (late > 0) this.emit(`aluguel-${this.rentDue}`, `O aluguel venceu! Multa de ${brl(contas.aluguel.multaPorDia)} por dia. Com ${contas.aluguel.diasParaDespejo} dias de atraso, despejo.`);
+    if (late > 0) this.emit(`aluguel-${this.rentDue}`, `O aluguel venceu! Multa de ${brl(contas.aluguel.multaPorDia)} por dia. Com mais de ${contas.aluguel.diasParaDespejo} dias de atraso, despejo.`);
     if (!this.evicted && late > contas.aluguel.diasParaDespejo) {
       this.evicted = true;
       this.emit(`despejo-${this.rentDue}`, 'Dona Socorro botou um cadeado na sua porta! Pague o aluguel atrasado para entrar.');
@@ -184,14 +292,17 @@ export class Household {
     return `Você pagou ${brl(owed)} de aluguel. Dona Socorro: "${wasEvicted ? 'Tá aqui a chave nova. Não me apronta mais isso!' : 'Deus lhe pague, meu filho!'}" Próximo vencimento: ${clock.dateOf(this.rentDue)}.`;
   }
 
-  payBill(wallet: Wallet, clock: GameClock): string {
-    const owed = this.billOwed();
-    if (!owed) return 'Dona Socorro: "Não tem conta de luz pra pagar não."';
-    if (!wallet.pay(owed)) return `Dona Socorro: "A conta tá ${brl(owed)}, meu filho. Volta quando tiver."`;
-    const wasCut = this.meter.cut;
-    this.bill = null;
-    this.meter.setCut(false);
-    return `Você pagou ${brl(owed)} de luz.${wasCut ? ' Dona Socorro ligou pra Celuz: a luz voltou!' : ''} Próxima leitura: ${clock.dateOf(this.nextReading)}.`;
+  /** O que a lotérica cobra: a conta e, sem o papel na mão, a segunda via. */
+  naLoterica(quais: ContaDaCasa[]): number {
+    return quais.reduce((s, c) => s + c.owed() + (c.bill && !c.bill.pego ? contas.segundaVia : 0), 0);
+  }
+  /** Paga na lotérica. Devolve o recado, ou null se o dinheiro não deu. */
+  payBills(quais: ContaDaCasa[], wallet: Wallet): string | null {
+    const total = this.naLoterica(quais);
+    if (!wallet.pay(total)) return null;
+    const voltou = quais.filter((c) => c.relogio.cut).map((c) => `a ${COMPANHIA[c.qual].conta} voltou`);
+    for (const c of quais) c.paga();
+    return `Conta de ${quais.map((c) => COMPANHIA[c.qual].conta).join(' e ')} paga: ${brl(total)}.${voltou.length ? ` Avisaram a companhia: ${voltou.join(' e ')}!` : ''}`;
   }
 
   /** Texto do aluguel para o HUD. */
@@ -212,17 +323,19 @@ export class Household {
     const aluguel = this.rentDue - clock.day;
     if (this.evicted) lista.push({ texto: 'Despejo: pague o aluguel', grave: true });
     else if (aluguel <= 2) lista.push({ texto: `Aluguel ${quando(aluguel)}`, grave: aluguel <= 0 });
-    if (this.bill) {
-      const luz = this.bill.due - clock.day;
-      if (this.meter.cut) lista.push({ texto: 'Luz cortada', grave: true });
-      else if (luz <= 2) lista.push({ texto: `Luz: ${luz < 0 ? 'conta atrasada' : quando(luz)}`, grave: luz < 0 });
+    for (const c of this.contas) {
+      if (!c.bill) continue;
+      const nome = c.qual === 'luz' ? 'Luz' : 'Água';
+      const d = c.bill.due - clock.day;
+      if (c.relogio.cut) lista.push({ texto: `${nome} cortada`, grave: true });
+      else if (d <= 2) lista.push({ texto: `${nome}: ${d < 0 ? 'conta atrasada' : quando(d)}`, grave: d < 0 });
     }
     return lista;
   }
 
-  billText(clock: GameClock): string | null {
-    if (!this.bill) return null;
-    const late = clock.day > this.bill.due;
-    return `luz ${brl(this.billOwed())}${this.meter.cut ? ' CORTADA' : late ? ' atrasada' : ` vence ${clock.dateOf(this.bill.due)}`}`;
+  billText(clock: GameClock, c: ContaDaCasa): { text: string; late: boolean } | null {
+    if (!c.bill) return null;
+    const late = clock.day > c.bill.due;
+    return { text: `${COMPANHIA[c.qual].conta} ${brl(c.owed())}${c.relogio.cut ? ' CORTADA' : late ? ' atrasada' : ` vence ${clock.dateOf(c.bill.due)}`}`, late: late || c.relogio.cut };
   }
 }

@@ -11,6 +11,8 @@ export class BagPanel {
   isOpen = false;
   /** A cena de comer. Diz se deu para mostrar (dirigindo ou na água, come sem cena). */
   mostra: ((id: string) => boolean) | null = null;
+  /** Recado com a sacola já fechada. */
+  avisa: ((texto: string) => void) | null = null;
   private onUse: ((id: string, msg: string) => void) | null = null;
 
   constructor(
@@ -70,8 +72,8 @@ export class BagPanel {
           const antes = w.count(id);
           const msg = useItem(w, id, this.needs);
           this.onUse?.(id, msg);
-          // comeu ou bebeu de verdade: a sacola fecha e aparece a mão levando à boca
-          if (w.count(id) < antes && this.mostra?.(id)) return this.close();
+          // comeu ou bebeu de verdade: a sacola fecha e a mão leva à boca, sem parar o jogo
+          if (w.count(id) < antes && this.mostra?.(id)) return this.close(), this.avisa?.(msg);
           this.render(msg);
         });
       } else {

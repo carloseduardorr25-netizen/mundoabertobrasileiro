@@ -12,6 +12,7 @@ const FALAS = [
   'No meu tempo, aluguel era pago em cruzeiro!',
   'Desliga esse chuveiro elétrico, menino, a conta vem uma fortuna.',
   'Tu viu a novela ontem? A Maria do Carmo tá sofrendo...',
+  'Luz e água agora é na lotérica, meu filho. Comigo é só o aluguel.',
   'Se precisar de açúcar, bate aqui que eu empresto.',
   'O Seu Zé da bodega é meu compadre, sabia?',
 ];
@@ -19,7 +20,7 @@ const FALAS = [
 /**
  * Dona Socorro, a dona da casa do jogador. Mora na casa vizinha (`casa`, que vem do mapa). De manhã e
  * no fim da tarde fica sentada na calçada na cadeira de balanço; no resto do
- * tempo atende na porta (até as 22h). Recebe o aluguel e a conta de luz.
+ * tempo atende na porta (até as 22h). Recebe o aluguel (luz e água são na lotérica).
  */
 export function buildSocorro(ctx: PropCtx, home: Household, casa: CasaComPorta | null): { emCena: boolean; pos: THREE.Vector3; fora: () => boolean; tarefa: () => Action | null } {
   /** (quando está numa cena, a cadeira fica vazia) */
@@ -62,22 +63,20 @@ export function buildSocorro(ctx: PropCtx, home: Household, casa: CasaComPorta |
 
   const deal = (): Action[] => {
     const list: Action[] = [];
-    const days = home.rentDue - ctx.clock.day;
-    if (days <= 10) list.push({ label: `Pagar aluguel (${brl(home.rentOwed(ctx.clock))})`, run: () => ctx.hud.toast(home.payRent(ctx.wallet, ctx.clock), 6) });
-    if (home.bill) list.push({ label: `Pagar a luz (${brl(home.billOwed())})`, run: () => ctx.hud.toast(home.payBill(ctx.wallet, ctx.clock), 6) });
+    const emDia = home.emDia(ctx.clock);
+    if (!emDia) list.push({ label: `Pagar aluguel (${brl(home.rentOwed(ctx.clock))})`, run: () => ctx.hud.toast(home.payRent(ctx.wallet, ctx.clock), 6) });
     const t = ela.tarefa();
     if (t) list.push(t);
     list.push({
       label: 'Conversar',
       run: () => {
         const late = home.rentLateDays(ctx.clock);
-        const extra = late ? ` E o aluguel, hein? Já são ${late} dias de atraso!` : days > 10 ? ` Aluguel só dia ${ctx.clock.dateOf(home.rentDue)}, viu?` : '';
+        const extra = late ? ` E o aluguel, hein? Já são ${late} dias de atraso!` : emDia ? ` Aluguel só dia ${ctx.clock.dateOf(home.rentDue)}, viu?` : '';
         ctx.hud.toast(`Dona Socorro: "${FALAS[talk++ % FALAS.length]}"${extra}`, 5);
         ctx.needs?.add('diversao', 5);
       },
     });
-    // (com aluguel e luz para pagar, o pedido dela aparece no lugar da luz: as contas ela lembra depois)
-    return t && !list.slice(0, 2).includes(t) ? [list[0], t] : list.slice(0, 2);
+    return list.slice(0, 2);
   };
 
   ctx.ix.add({ name: 'Dona Socorro', pos: v(seatPos.x + 0.3, 1.5, seatPos.z), radius: 1.8, actions: () => (outside() ? deal() : []) });

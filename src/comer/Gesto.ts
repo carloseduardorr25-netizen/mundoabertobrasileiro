@@ -6,7 +6,7 @@ import type { Comida } from './comidas';
 const V = THREE.Vector3;
 const suave = (t: number) => t * t * (3 - 2 * t);
 /** A boca, a partir do osso da cabeça. */
-const BOCA = new V(0, 0.105, 0.117);
+export const BOCA = new V(0, 0.105, 0.117);
 const EIXO = new V(1, 0, 0);
 
 /** Onde a peça está, nas medidas do corpo: lugar e giro. */

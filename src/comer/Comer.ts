@@ -67,10 +67,12 @@ interface CenaDeComer {
   pula(): void;
 }
 
-/** Comer na mesa, com a bandeja, e comer da sacola, com a mão na frente da câmera. */
+/** Comer na mesa, com a bandeja (uma cena), e comer da sacola, com um gesto, até andando. */
 export class Comer {
   private m!: MundoDeComer;
   private cena: CenaDeComer | null = null;
+  /** O que está na mão agora, sem parar o jogo. */
+  mao: NaMao | null = null;
   lente!: Lente;
   /** Bandejas vazias que ainda estão nas mesas. */
   private sobras: { o: THREE.Object3D; t: number }[] = [];
@@ -156,6 +158,8 @@ export class Comer {
    */
   senta(casa: Casa, ids: string[], levaSozinho = false): boolean {
     if (this.cena) return false;
+    this.mao?.larga();
+    this.mao = null;
     const c = this.livre(casa);
     if (!c) {
       this.ctx.hud.toast('Não tem mesa livre agora: ficou tudo na sua sacola.', 5);
@@ -172,23 +176,24 @@ export class Comer {
     this.sobras = this.sobras.filter((s) => s.o.parent !== raiz || (descarta(s.o), false));
   }
 
-  /** Dá para mostrar a cena da mão aqui e agora? */
+  /** As mãos e o corpo estão livres para comer aqui e agora? */
   private podeNaMao(): boolean {
     const { player, crime } = this.ctx;
     const a = player.anchor;
-    if (this.cena || this.m.ocupado() || player.flying || player.carregando || player.apontando || document.hidden) return false;
+    if (this.cena || this.m.ocupado() || player.flying || player.carregando || player.apontando || player.batendo || player.montaria) return false;
     if (a && (a.kind !== 'sit' || a.locked || a.veiculo || a.cena)) return false;
     const p = player.root.position;
-    if (!a && (!player.grounded || player.speed > 3 || this.m.molhado(p.x, p.z))) return false;
-    return !crime || !(crime.nivel || crime.preso || crime.bonde.missao || crime.arsenal.sacada || crime.filmando || crime.escolhendo);
+    if (!a && this.m.molhado(p.x, p.z)) return false;
+    return !crime || !(crime.preso || crime.arsenal.sacada || crime.filmando || crime.escolhendo);
   }
 
-  /** Acabou de gastar isto da sacola: mostra a mão levando à boca. Diz se mostrou. */
+  /** Acabou de gastar isto: a mão leva à boca, e dá para continuar andando. Diz se mostrou. */
   mostra(id: string): boolean {
     if (!temForma(id) || !this.podeNaMao()) return false;
     const c = novaComida(id, true);
     if (!c) return false;
-    this.cena = new NaMao(this, c);
+    this.mao?.larga();
+    this.mao = new NaMao(this, c);
     return true;
   }
 
@@ -198,6 +203,12 @@ export class Comer {
       this.cena.corpo(dt);
       this.lente.camera(dt);
       return true;
+    }
+    if (this.mao) {
+      // sacou a arma, entrou no carro, caiu na água: guarda (o que comeu, comeu)
+      if (this.podeNaMao()) this.mao.corpo(dt);
+      else this.mao.larga();
+      if (this.mao.acabou) this.mao = null;
     }
     return !!this.lente?.solta();
   }
@@ -218,16 +229,17 @@ export class Comer {
 
 // ------------------------------------------------------------------ da sacola
 
-class NaMao implements CenaDeComer {
+/** Comer ou beber por cima do que o corpo já está fazendo (parado, andando, sentado): o jogo não para. */
+class NaMao {
   acabou = false;
-  private g: Gesto;
-  private t = Math.random() * 9;
+  readonly g: Gesto;
   private fica: THREE.Object3D | null = null;
   private entrou = false;
 
-  constructor(private m: Comer, private c: Comida) {
+  constructor(m: Comer, private c: Comida) {
     const { player, audio } = m.ctx;
     const { look } = player;
+    this.look = look;
     const talher = c.modo === 'talher';
     // (o prato na mão esquerda, na frente do peito; o resto sai da sacola, do lado)
     const prato = v(0.06, 1.13, 0.31);
@@ -239,36 +251,23 @@ class NaMao implements CenaDeComer {
     c.sobe.position.copy(talher ? v(-0.16, 1.1, 0.24) : v(-0.27, 0.98, 0.2));
     look.group.add(c.sobe);
     this.g = new Gesto(look, c, prato.clone().add(c.monte), 2, !!player.anchor, (q) => audio.oneShot(q.bebida ? 'drink' : 'bump', player.feet()));
-    m.cinema.abre(() => this.pula());
-    const de = (a: number) => v(Math.sin(player.facing + a), 0, Math.cos(player.facing + a));
-    m.lente.filma({ alvo: () => look.group.localToWorld(v(-0.02, talher ? 1.4 : 1.49, 0.12)), de: [de(0.62), de(1.0), de(0.2), de(-0.6), de(-1.1)], dist: talher ? 1.18 : 1.0, alto: 0.08, fov: 42, avanca: 0.05 });
-    m.cinema.fala(itemName(c.id));
   }
-  update(): void {
-    // levaram o personagem para outro canto: a cena acaba (já tinha comido)
-    if (this.g.acabou) this.fim();
-  }
+  private look: CharacterModel;
+
+  /** Um quadro, depois que o corpo já está na pose dele. */
   corpo(dt: number): void {
     if (this.acabou) return;
-    const { player } = this.m.ctx;
-    const { look } = player;
-    this.t += dt;
-    if (player.anchor) look.pose('senta', dt, () => look.senta());
-    else look.pose('parado', dt, () => look.idle(this.t));
     this.g.tick(this.entrou ? dt : 0);
     this.entrou = true;
-    if (this.fica) look.pega([0.13, 1.115, 0.27], null);
+    if (this.fica) this.look.pega([0.13, 1.115, 0.27], null);
+    if (this.g.acabou) this.larga();
   }
-  pula(): void {
-    this.fim();
-  }
-  private fim(): void {
+  larga(): void {
     if (this.acabou) return;
     this.acabou = true;
     this.g.larga();
     descarta(this.c.sobe);
     if (this.fica) descarta(this.fica);
-    this.m.cinema.fecha();
   }
 }
 

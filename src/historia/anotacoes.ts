@@ -30,6 +30,9 @@ export interface MundoDoCaderno {
   socorro: P2;
   eu(): P2;
   marca(p: P2, texto: string): void;
+  /** Mostra as contas de papel, e marca a lotérica mais perto. */
+  papel(): void;
+  loterica(): void;
   contas(): Aviso[];
   veiculos(): MeuVeiculo[];
   /** Tarefas que não são do morro (as da vizinha). */
@@ -100,13 +103,20 @@ export function paginas(m: MundoDoCaderno): PaginaDoCaderno[] {
   const meus = vagas(m).filter((v) => v.minha);
   const liceu = m.lista.find((s) => s.id === LICEU);
   const aluguel = casa.rentText(clock);
-  const folga = casa.rentDue - clock.day > 10;
+  const folga = casa.emDia(clock);
+  const papeis = casa.contas.filter((c) => c.bill);
+  const total = papeis.reduce((s, c) => s + c.owed(), 0);
   const agora: Anotacao[] = [
     {
       titulo: 'Pagar o aluguel', feito: folga, grave: aluguel.late,
       detalhe: folga ? `Pago! O próximo é dia ${clock.dateOf(casa.rentDue)}.` : `${brl(casa.rentOwed(clock))} para a Dona Socorro, ${casa.evicted ? 'para tirar o cadeado' : casa.rentDue < clock.day ? 'atrasado' : casa.rentDue === clock.day ? 'vence hoje' : `até ${clock.dateOf(casa.rentDue)}`}. Você tem ${brl(ctx.wallet.cents)}.`,
       botao: folga ? undefined : 'Me leva lá', faz: () => m.marca(m.socorro, 'A casa da Dona Socorro está no mapa.'),
     },
+    ...(papeis.length ? [{
+      titulo: `Pagar ${papeis.map((c) => (c.qual === 'luz' ? 'a luz' : 'a água')).join(' e ')}`, grave: papeis.some((c) => c.relogio.cut || c.bill!.due < clock.day),
+      detalhe: `${brl(total)} na lotérica, até ${clock.dateOf(Math.min(...papeis.map((c) => c.bill!.due)))}. Atrasou, cortam, e tem taxa para religar.`,
+      botao: 'Me leva lá', faz: () => m.loterica(),
+    }] : []),
     {
       titulo: 'Arrumar um emprego ou um bico', feito: !!meus.length,
       detalhe: meus.length ? `Você trabalha em: ${meus.map((v) => v.nome.toLowerCase()).join(', ')}.` : 'Tem vaga fixa por todo o bairro, e bico no balcão das lojas.',
@@ -138,7 +148,7 @@ export function paginas(m: MundoDoCaderno): PaginaDoCaderno[] {
   return [
     { nome: 'O que fazer', linhas: agora },
     { nome: 'Missões', recado: bonde?.ouviu ? '' : 'As do morro abrem depois de falar com o Cadim.', linhas: missoes },
-    { nome: 'Contas', linhas: [...m.contas().map((c): Anotacao => ({ titulo: c.texto, detalhe: '', grave: c.grave })), { titulo: `No bolso: ${brl(ctx.wallet.cents)}`, detalhe: '' }, { titulo: 'O dia da cobrança', detalhe: 'Ver de novo a conversa com a Dona Socorro.', botao: 'Rever', faz: () => m.reve() }] },
+    { nome: 'Contas', linhas: [...m.contas().map((c): Anotacao => ({ titulo: c.texto, detalhe: '', grave: c.grave })), ...(casa.contas.some((c) => c.bill?.pego) ? [{ titulo: 'As contas de papel', detalhe: 'Quanto gastou, quando vence e quanto é.', botao: 'Ver', faz: () => m.papel() }] : []), { titulo: `No bolso: ${brl(ctx.wallet.cents)}`, detalhe: '' }, { titulo: 'O dia da cobrança', detalhe: 'Ver de novo a conversa com a Dona Socorro.', botao: 'Rever', faz: () => m.reve() }] },
     {
       nome: 'Veículos', recado: 'Comprado fica onde você deixou. Roubado some se você for para longe.',
       linhas: veiculos.length ? veiculos.map((v) => ({ titulo: v.nome, detalhe: `${v.detalhe} · a ${longe(v)}`, botao: 'Me leva lá', faz: () => m.marca(v, `${v.nome}: marcado no mapa.`) })) : [{ titulo: 'Nenhum veículo ainda', detalhe: 'Tem loja de bicicleta, de moto e de carro na cidade.' }],

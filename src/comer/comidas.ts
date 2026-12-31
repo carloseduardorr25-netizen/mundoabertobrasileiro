@@ -460,6 +460,7 @@ const FAZ: Record<string, Faz> = {
   leite: () => copo('leite', '#fdfbf4'),
   vitamina: () => copo('vitamina', '#f59a2a', { h: 0.1, espuma: '#ffd9a0' }),
   soro: () => copo('soro', '#dfe9e6'),
+  copo_agua: () => copo('copo_agua', '#d6e8ee', { h: 0.1 }),
   antiacido: () => copo('antiacido', '#eef4f2', { h: 0.1, espuma: '#ffffff' }),
   dor: () => copo('dor', '#d6e8ee', { h: 0.1 }),
   agua: () => {

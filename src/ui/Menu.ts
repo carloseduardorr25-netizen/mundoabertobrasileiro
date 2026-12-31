@@ -1,6 +1,6 @@
 import { desenho } from './icones';
 import type { Aviso, Necessidade } from './Hud';
-import { LETRAS, QUALIDADES, type Ajustes } from './Ajustes';
+import { LETRAS, QUALIDADES, VIBRACOES, type Ajustes } from './Ajustes';
 
 /**
  * Tela de começo e de pausa. Com ela aberta o jogo fica parado. Tocar em qualquer lugar dela
@@ -66,10 +66,23 @@ const TOQUES: [string, string][] = [
   ['Arma', 'lista das armas; a Mão guarda tudo'],
   ['Mira', 'mostra o ponto para usar as coisas de longe'],
   ['Mapa redondo', 'abre o mapa da cidade; toque num lugar para marcar'],
-  ['Sacola', 'comer, beber e usar o que você carrega'],
+  ['Sacola', 'comer, beber (até andando) e usar o que você carrega'],
   ['No veículo', 'esquerda dirige, a seta freia, o botão grande sai'],
   ['Caderninho', 'na pausa: o que fazer, missões, contas e veículos'],
   ['Ajeitar a tela', 'na pausa, em Ajustes: muda os botões de lugar'],
+];
+
+const CONTROLE: [string, string][] = [
+  ['Alavancas', 'a esquerda anda, a direita gira a câmera'],
+  ['L1 / LB', 'correr (ou aperte a alavanca esquerda)'],
+  ['X / A', 'pular; nas cenas, passar; nos menus, escolher'],
+  ['Quadrado / X', 'usar o que está perto (E)'],
+  ['Triângulo / Y', 'a segunda opção (R)'],
+  ['Bola / B', 'soco; dirigindo, freio de mão; nos menus, voltar'],
+  ['R2 e L2', 'atirar e mirar; dirigindo, acelerar e frear'],
+  ['R1 / RB', 'sacar ou guardar a arma; no veículo, dar grau'],
+  ['Cruzeta', 'cima sacola, baixo caderninho, direita armas'],
+  ['Select e Start', 'mapa e pausa'],
 ];
 
 /** Tela de começo e de pausa: continuar, caderninho, como jogar, ajustes, créditos e começar de novo. */
@@ -120,12 +133,14 @@ export class Menu {
           <div class="pg pg-como">
             <h2>Como jogar</h2>
             <dl class="ov-teclas">${(touch ? TOQUES : TECLAS).map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('')}</dl>
+            <h3>Com controle</h3>
+            <dl class="ov-teclas">${CONTROLE.map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('')}</dl>
           </div>
           <div class="pg pg-ajustes">
             <h2>Ajustes</h2>
             <div class="aj-lista">
               ${barra('volume', 'Volume', 0)}${barra('camera', 'Velocidade da câmera', 1)}
-              ${opcoes('qualidade', 'Qualidade da imagem', QUALIDADES)}<p class="ov-nota" style="margin:-4px 0;line-height:1.1">Média e Alta pedem aparelho forte. Se travar, volte para a Leve.</p>${opcoes('letra', 'Tamanho do texto', LETRAS)}
+              ${opcoes('qualidade', 'Qualidade da imagem', QUALIDADES)}<p class="ov-nota" style="margin:-4px 0;line-height:1.1">Média e Alta pedem aparelho forte. Se travar, volte para a Leve.</p>${opcoes('letra', 'Tamanho do texto', LETRAS)}${opcoes('vibra', 'Vibração', VIBRACOES)}
             </div>
             <div class="ov-opcoes"><button class="ov-ajeita">Ajeitar a tela</button><button class="ov-mira"></button><button class="ov-medidor"></button></div>
           </div>
@@ -197,7 +212,7 @@ export class Menu {
       i.parentElement!.querySelector('output')!.textContent = id === 'volume' && !agora.volume ? 'mudo' : String(agora[id]);
     }
     for (const linha of this.root.querySelectorAll<HTMLElement>('[data-de]'))
-      for (const b of linha.querySelectorAll('button')) b.setAttribute('aria-pressed', String(agora[linha.dataset.de as 'qualidade' | 'letra'] === b.dataset.v));
+      for (const b of linha.querySelectorAll('button')) b.setAttribute('aria-pressed', String(agora[linha.dataset.de as 'qualidade' | 'letra' | 'vibra'] === b.dataset.v));
   }
 
   /** `resumo` é o ponto em que o jogo está; sem ele, é a primeira vez (mostra a história). */

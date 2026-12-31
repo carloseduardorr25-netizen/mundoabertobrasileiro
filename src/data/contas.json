@@ -1,5 +1,7 @@
 {
-  "_comentario": "Contas da casa. Dinheiro em centavos, prazos em dias do jogo (dia 0 = seg 01/03/2004). Luz: preço parecido com o de Fortaleza em 2004 (a Celuz é uma companhia inventada).",
-  "aluguel": { "valor": 15000, "primeiroVencimento": 7, "cicloDias": 30, "multaPorDia": 200, "diasParaDespejo": 10 },
-  "luz": { "primeiraLeitura": 10, "cicloDias": 30, "prazoDias": 7, "taxaMinima": 500, "precoKwh": 45, "diasParaCorte": 10, "religacao": 500 }
+  "_comentario": "Contas da casa. Dinheiro em centavos, prazos em dias do jogo (dia 0 = seg 01/03/2004). Um mês da vida são 7 dias do jogo. A Celuz e a Agualar são companhias inventadas. Luz por kWh, água por litro.",
+  "aluguel": { "valor": 15000, "primeiroVencimento": 7, "cicloDias": 7, "multaPorDia": 500, "diasParaDespejo": 4 },
+  "luz": { "primeiraLeitura": 5, "cicloDias": 7, "prazoDias": 4, "taxaMinima": 400, "preco": 45, "teto": 8000, "diasParaCorte": 3, "religacao": 800 },
+  "agua": { "primeiraLeitura": 5, "cicloDias": 7, "prazoDias": 4, "taxaMinima": 500, "preco": 1, "teto": 5000, "diasParaCorte": 3, "religacao": 800 },
+  "segundaVia": 100
 }

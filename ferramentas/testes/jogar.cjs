@@ -114,9 +114,10 @@ async function casa(browser) {
   // cozinha: fogo, panela, filtro
   await page.evaluate(() => { __game.wallet.addItem('flocao', 1); });
   await poe(page, -15.4, 0.47, 14.7);
-  confere('acende o fogão', (r = await usa(page, 'Fogão', 'Acender')).ok, texto(r));
-  await poe(page, -15.95, 0.47, 14.95);
-  confere('põe o cuscuz no fogo', (r = await usa(page, 'Panela', 'Fazer')).ok, texto(r));
+  confere('abre as receitas', (r = await usa(page, 'Panela', 'Cozinhar')).ok, texto(r));
+  await page.evaluate(() => document.querySelector('.panel:not(.hidden) .row button').click());
+  await page.waitForFunction(() => !__game.player.anchor && __game.ix.list.find((i) => i.name === 'Panela').actions().some((a) => /falta/.test(a.label)), null, { timeout: 60000 }).catch(() => {});
+  confere('põe o cuscuz no fogo', await page.evaluate(() => __game.ix.list.find((i) => i.name === 'Fogão').actions().some((a) => /Apagar/.test(a.label)) && !__game.wallet.count('flocao')));
   await hora(page, 19);
   confere('o cuscuz fica pronto', (r = await usa(page, 'Panela', 'Tirar')).ok, texto(r));
   confere('foi para a sacola', (await page.evaluate(() => __game.wallet.count('cuscuz'))) > 0);

@@ -6,7 +6,7 @@ import * as THREE from 'three';
  * Volume cai com a distância do jogador. O navegador só libera o som depois
  * de um toque ou clique, por isso `unlock()`.
  */
-export type LoopKind = 'water' | 'shower' | 'fan' | 'static' | 'tv' | 'flame' | 'radio' | 'crickets' | 'fliper' | 'festa' | 'helice' | 'cachoeira' | 'mar';
+export type LoopKind = 'water' | 'shower' | 'fan' | 'static' | 'tv' | 'flame' | 'radio' | 'brega' | 'reggae' | 'noticia' | 'crickets' | 'fliper' | 'festa' | 'helice' | 'cachoeira' | 'mar';
 
 /** Batida da música de festa (as luzinhas da carreta piscam junto). */
 export const FESTA_BPM = 130;
@@ -616,13 +616,17 @@ export class AudioManager {
   }
 
   private buffer(kind: LoopKind): AudioBuffer {
-    const key: LoopKind = kind === 'radio' || kind === 'fan' || kind === 'crickets' || kind === 'fliper' || kind === 'festa' || kind === 'helice' || kind === 'cachoeira' || kind === 'mar' ? kind : 'water';
+    const key: LoopKind = kind === 'radio' || kind === 'brega' || kind === 'reggae' || kind === 'noticia' || kind === 'fan' || kind === 'crickets' || kind === 'fliper' || kind === 'festa' || kind === 'helice' || kind === 'cachoeira' || kind === 'mar' ? kind : 'water';
     let b = this.buffers.get(key);
     if (b) return b;
     const ctx = this.ctx!;
     const rate = ctx.sampleRate;
     if (key === 'radio') {
       b = this.forro(ctx);
+    } else if (key === 'brega' || key === 'reggae') {
+      b = this.banda(ctx, key);
+    } else if (key === 'noticia') {
+      b = this.locutor(ctx);
     } else if (key === 'festa') {
       b = this.festa(ctx);
     } else if (key === 'helice') {
@@ -769,6 +773,94 @@ export class AudioManager {
    * Um forrozinho de rádio AM sintetizado: zabumba, triângulo e uma
    * "sanfona" (onda dente-de-serra). Toca em loop.
    */
+  /** Banda pequena de rádio: bateria, baixo, teclado e uma melodia, com o balanço de cada estilo. */
+  private banda(ctx: AudioContext, estilo: 'brega' | 'reggae'): AudioBuffer {
+    const rate = 22050;
+    const reggae = estilo === 'reggae';
+    const col = 60 / (reggae ? 76 : 104) / 2;
+    const acordes = reggae ? [220, 293.66, 220, 329.63] : [261.63, 220, 174.61, 196];
+    const menor = reggae ? [true, false, true, false] : [false, true, false, false];
+    const len = Math.floor(col * 8 * 4 * rate);
+    const b = ctx.createBuffer(1, len, rate);
+    const d = b.getChannelData(0);
+    const poe = (ini: number, dur: number, fn: (t: number) => number) => {
+      const s0 = Math.floor(ini * rate);
+      const n = Math.floor(dur * rate);
+      for (let i = 0; i < n; i++) d[(s0 + i) % len] += fn(i / rate);
+    };
+    const bumbo = (t: number, v: number) => poe(t, 0.26, (q) => Math.sin(2 * Math.PI * (52 * q + 5 * (1 - Math.exp(-q * 34)))) * Math.exp(-q * 15) * v);
+    const chimbal = (t: number, v: number) => poe(t, 0.05, (q) => (Math.random() * 2 - 1) * Math.exp(-q * 90) * v);
+    const caixa = (t: number, v: number) => poe(t, 0.14, (q) => ((Math.random() * 2 - 1) * 0.8 + Math.sin(2 * Math.PI * 190 * q) * 0.6) * Math.exp(-q * 27) * v);
+    const orgao = (f: number, t: number, dur: number, v: number) => poe(t, dur, (q) => (Math.sin(2 * Math.PI * f * q) + 0.45 * Math.sin(4 * Math.PI * f * q) + 0.2 * Math.sin(6 * Math.PI * f * q)) * Math.min(1, q * 70) * Math.min(1, (dur - q) * 40) * v);
+    acordes.forEach((r, c) => {
+      const t0 = c * col * 8;
+      const triade = [r, r * (menor[c] ? 1.1892 : 1.2599), r * 1.4983];
+      for (let k = 0; k < 8; k++) {
+        chimbal(t0 + k * col, k % 2 ? 0.1 : 0.06);
+        // no reggae o acorde cai no contratempo e o bumbo só no terceiro tempo; na romântica o acorde segura
+        if (reggae && k % 2) for (const f of triade) orgao(f, t0 + k * col, col * 0.45, 0.075);
+        if (!reggae && k % 4 === 0) for (const f of triade) orgao(f, t0 + k * col, col * 3.8, 0.04);
+      }
+      if (reggae) bumbo(t0 + 4 * col, 0.85), caixa(t0 + 4 * col, 0.2);
+      else for (const [k, v] of [[0, 0.75], [3, 0.5], [4, 0.7]]) bumbo(t0 + k * col, v);
+      if (!reggae) caixa(t0 + 2 * col, 0.2), caixa(t0 + 6 * col, 0.24);
+      const baixo = reggae ? [[0, 1], [1.5, 1], [3, 1.4983], [5, 1.3348], [6, 1]] : [[0, 1], [3, 1], [4, 1.4983], [6, 1.4983]];
+      for (const [k, m] of baixo) poe(t0 + k * col, col * 1.3, (q) => Math.tanh(1.6 * Math.sin((2 * Math.PI * r * m * q) / 4)) * Math.exp(-q * 3.2) * Math.min(1, q * 120) * 0.3);
+    });
+    // a melodia: guitarra chorosa na romântica, escaleta no reggae
+    const nota = (s: number) => 440 * 2 ** (s / 12);
+    const linha: [number, number, number][] = reggae
+      ? [[1, 0, 1], [2, 3, 1], [3, 5, 2], [9, 5, 1], [10, 2, 2], [13, 0, 2], [17, 7, 1], [18, 5, 1], [19, 3, 2], [25, 2, 1], [26, -1, 1], [27, -5, 3]]
+      : [[0, 7, 3], [3, 5, 1], [4, 3, 3], [8, 3, 2], [10, 5, 2], [12, 7, 3], [16, 8, 3], [19, 7, 1], [20, 5, 3], [24, 5, 2], [26, 3, 2], [28, 2, 4]];
+    for (const [k, s, n] of linha) {
+      const f = nota(s);
+      const dur = n * col * 0.96;
+      let fase = 0;
+      poe(k * col, dur, (q) => {
+        fase += (f * (1 + 0.008 * Math.sin(2 * Math.PI * 5.4 * q) * Math.min(1, q * 4))) / rate;
+        const w = reggae ? (fase % 1 < 0.35 ? 1 : -0.55) * 0.6 : Math.sin(2 * Math.PI * fase) + 0.35 * Math.sin(4 * Math.PI * fase) + 0.16 * Math.sin(6 * Math.PI * fase);
+        return w * Math.min(1, q * 45) * Math.min(1, (dur - q) * 20) * (reggae ? 0.075 : 0.11);
+      });
+    }
+    for (let i = 0; i < len; i++) d[i] = Math.tanh(d[i] * 1.25) * 0.85 + (Math.random() * 2 - 1) * 0.01;
+    return b;
+  }
+
+  /** Locutor de AM: sílabas de uma voz grave por um alto-falante pequeno, sem palavra nenhuma. */
+  private locutor(ctx: AudioContext): AudioBuffer {
+    const rate = 16000;
+    const len = rate * 9;
+    const b = ctx.createBuffer(1, len, rate);
+    const d = b.getChannelData(0);
+    // cada vogal: as duas alturas da boca
+    const bocas = [[720, 1240], [480, 1900], [320, 2200], [500, 900], [350, 720]];
+    let t = 0.1;
+    let k = 0;
+    while (t < 8.6) {
+      const pausa = k % 11 === 10 ? 0.42 : k % 4 === 3 ? 0.09 : 0.02;
+      const dur = 0.1 + ((k * 37) % 7) * 0.012;
+      const [f1, f2] = bocas[(k * 7 + (k >> 2)) % 5];
+      const f0 = 118 + Math.sin(k * 1.7) * 16 - (k % 11) * 2.4;
+      const s0 = Math.floor(t * rate);
+      let fase = 0;
+      let [a1, a2, c1, c2] = [0, 0, 0, 0];
+      for (let i = 0; i < dur * rate && s0 + i < len; i++) {
+        fase += f0 / rate;
+        const fonte = (fase % 1 < 0.12 ? 1 : -0.13) + (i < 0.022 * rate ? (Math.random() * 2 - 1) * 0.7 : 0);
+        // dois tubos que ressoam, um atrás do outro
+        const q1 = 2 * Math.cos((2 * Math.PI * f1) / rate) * 0.965 * a1 - 0.931 * a2 + fonte * 0.06;
+        [a2, a1] = [a1, q1];
+        const q2 = 2 * Math.cos((2 * Math.PI * f2) / rate) * 0.955 * c1 - 0.912 * c2 + fonte * 0.05;
+        [c2, c1] = [c1, q2];
+        d[s0 + i] += (q1 * 0.6 + q2 * 0.5) * Math.sin((Math.PI * i) / (dur * rate)) ** 0.5;
+      }
+      t += dur + pausa;
+      k++;
+    }
+    for (let i = 0; i < len; i++) d[i] = Math.tanh(d[i] * 1.6) * 0.7 + (Math.random() * 2 - 1) * 0.022;
+    return b;
+  }
+
   private forro(ctx: AudioContext): AudioBuffer {
     const rate = 22050;
     const bpm = 118;

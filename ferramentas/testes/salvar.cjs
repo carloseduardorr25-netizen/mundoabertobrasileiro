@@ -55,8 +55,8 @@ async function vive(page) {
     Object.assign(g.job, { hired: true, firstDay: 3, shifts: 4, warnings: 1 });
     g.household.rentDue = 37;
     g.household.rentPaidCount = 1;
-    g.household.bill = { kwh: 31.5, amount: 1850, due: 17, issued: 10 };
-    g.meter.kwh = 44.4;
+    g.household.luz.bill = { gasto: 31.5, amount: 1850, due: 17, issued: 10, pego: true };
+    g.meter.total = 44.4;
     g.poeMira(true);
     const p = (nome, d) => g.salvo.partes.get(nome).parte.volta(d);
     p('cartao', { unidades: 7 });

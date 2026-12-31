@@ -1,6 +1,7 @@
 import { PALETES } from '../../trabalhos/oficios/paletes';
 import type { Action } from '../../interaction/Interaction';
-import type { Household } from '../../economy/Household';
+import { COMPANHIA, type ContaDaCasa, type Household } from '../../economy/Household';
+import type { Opcao } from '../../ui/Escolha';
 import { brl } from '../../economy/Wallet';
 import type { Parte } from '../../visual/pecas';
 import type { Look } from '../../player/CharacterModel';
@@ -682,13 +683,27 @@ const loterica: Tipo = {
     p.solido(W, 2.2, 0.2, 0, -4.35);
     const quem = dono(p, 0, -5.05, FARDA('#e8f2f4', '#1f6f8f'));
     p.fregues(-1.5, -5.05, 0, 'olha');
-    const pagaLuz = () => {
+    const pagaContas = () => {
       const { household } = j;
-      const devo = household.billOwed();
-      if (!devo) return ctx.hud.toast(`${p.s.dono}: "Não tem conta em aberto no teu nome não. Próximo!"`);
-      ctx.hud.toast(household.payBill(ctx.wallet, ctx.clock).replace(/Dona Socorro ligou pra Celuz/g, 'O sistema avisou a Celuz').replace(/Dona Socorro/g, p.s.dono), 7);
+      const abertas = household.contas.filter((c) => c.bill);
+      if (!abertas.length) return ctx.hud.toast(`${p.s.dono}: "Não tem conta em aberto no teu nome não. Próximo!"`);
+      const paga = (quais: ContaDaCasa[]) => {
+        const recado = household.payBills(quais, ctx.wallet);
+        if (!recado) return ctx.hud.toast(`${p.s.dono}: "Dá ${brl(household.naLoterica(quais))}, e tu só tem ${brl(ctx.wallet.cents)}."`, 5);
+        ctx.audio.oneShot('gaveta', ctx.player.feet());
+        ctx.hud.toast(`${p.s.dono} carimbou. ${recado}`, 7);
+      };
+      const linha = (c: ContaDaCasa): Opcao => {
+        const { sigla, conta } = COMPANHIA[c.qual];
+        const mais = [c.religacao ? `com a taxa de religar (${brl(c.religacao)})` : `vence ${ctx.clock.dateOf(c.bill!.due)}`, ...(c.bill!.pego ? [] : [`segunda via do papel: ${brl(household.naLoterica([c]) - c.owed())}`])];
+        return { nome: `Conta de ${conta}: ${brl(household.naLoterica([c]))}`, detalhe: `${sigla} · ${mais.join(' · ')}`, cor: c.qual === 'luz' ? '#c77a00' : '#1766a6', botao: 'Pagar', faz: () => paga([c]) };
+      };
+      ctx.escolha!.open('CONTAS DA CASA', `${p.s.dono}: "Traz o papel que eu carimbo." Você tem ${brl(ctx.wallet.cents)}.`, [
+        ...(abertas.length > 1 ? [{ nome: `Todas: ${brl(household.naLoterica(abertas))}`, detalhe: 'Luz e água de uma vez', cor: '#2b8a3e', botao: 'Pagar', faz: () => paga(abertas) }] : []),
+        ...abertas.map(linha),
+      ]);
     };
-    fala(p, 0, -3.8, () => (quem.aqui ? [{ label: 'Pagar a conta de luz', run: pagaLuz }] : []), 1.6);
+    fala(p, 0, -3.8, () => (quem.aqui ? [{ label: 'Pagar as contas', run: pagaContas }] : []), 1.6);
     p.ponto('Guichê 3', 1.5, 1.3, -3.8, 1.0, () => [{ label: 'Comprar cartão de orelhão (R$ 3,50)', run: () => { if (paga(ctx, p.s.dono, 350)) { ctx.wallet.addItem('cartao'); ctx.hud.toast('Cartão de orelhão na sacola.'); } } }]);
     for (let i = 0; i < 4; i++) { const x = -1.1 + (i % 2) * 2.2; const z = i < 2 ? -3.0 : -1.8; p.poe(x, z, 0, () => { m.mat('inox'); m.cilindro(0.15, 0.13, 0.03, [0, 0, 0], INOX, { lados: 12, tapa: false }); m.cano([[0, 0, 0], [0, 0.95, 0]], 0.022, INOX, 6); }); p.coluna(0.08, 0.95, x, z); }
     p.poe(0, 0, 0, () => { m.mat('tecido'); for (const x of [-1.1, 1.1]) m.bloco([0.008, 0.05, 1.2], [x, 0.86, -2.4], '#c62828', { tapa: false }); });

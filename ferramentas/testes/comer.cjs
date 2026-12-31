@@ -1,4 +1,4 @@
-// Comer e beber: na mesa (bandeja, alguém serve, come e levanta), da sacola (a mão leva à boca), pular no meio,
+// Comer e beber: na mesa (bandeja, alguém serve, come e levanta), da sacola (a mão leva à boca, até correndo), pular no meio,
 // toque duplo, quando a cena não pode passar. O teste anda o tempo quadro a quadro, com a própria mão.
 // uso: node comer.cjs [bar | padaria | bufe | dentro | ilha | sacola]   (sem nada, tudo)
 // FOTOS=pasta guarda fotos das cenas; CELULAR=1 usa a tela do celular em pé; ESCALA=2 para fotos nítidas
@@ -51,7 +51,7 @@ const { FOTOS, CELULAR, ESCALA } = process.env;
       },
       clica(sel) { const b = document.querySelector(`.panel:not(.hidden) ${sel}`); if (!b || b.disabled) return false; b.click(); return true; },
       come: (id) => { const l = [...document.querySelectorAll('.panel:not(.hidden) .row button')].find((b) => b.dataset.id === id); l?.click(); return l; },
-      est: () => ({ cents: g.wallet.cents, itens: Object.fromEntries(g.wallet.items), fome: g.needs.fome, sede: g.needs.sede, div: g.needs.diversao, filma: g.comer.filmando, senta: g.player.anchor?.kind, painel: g.panel.isOpen || g.bag.isOpen, y: g.player.feet().y, legenda: document.querySelector('.cinema p').textContent, no: document.body.classList.contains('no-cinema') }),
+      est: () => ({ cents: g.wallet.cents, itens: Object.fromEntries(g.wallet.items), fome: g.needs.fome, sede: g.needs.sede, div: g.needs.diversao, filma: g.comer.filmando, mao: !!g.comer.mao, senta: g.player.anchor?.kind, painel: g.panel.isOpen || g.bag.isOpen, y: g.player.feet().y, legenda: document.querySelector('.cinema p').textContent, no: document.body.classList.contains('no-cinema') }),
       prepara() { g.wallet.cents = 20000; for (const [id, n] of [...g.wallet.items]) g.wallet.removeItem(id, n); Object.assign(g.needs, { fome: 15, sede: 15, energia: 90, higiene: 60, diversao: 40 }); },
     });
   });
@@ -167,37 +167,18 @@ const { FOTOS, CELULAR, ESCALA } = process.env;
         await E((id) => { T.prepara(); __game.wallet.addItem(id, 2); __game.bag.open((_i, m) => (T.fala = m)); }, id);
         // toque duplo: come um só
         const r = await E((id) => { const b = [...document.querySelectorAll('.panel:not(.hidden) .row')].find((q) => q.querySelector('button')).querySelector('button'); b.click(); b.click(); return { ...T.est(), n: __game.wallet.count(id) }; }, id);
-        confere(`sacola: ${id} com toque duplo gasta um só e mostra a mão`, r.n === 1 && r.filma && !r.painel && r.fome + r.sede > 31, `sobrou ${r.n}`);
-        await E(() => T.ate(() => { const g = __game.comer.cena.g; return g.i === (g.c.modo === 'talher' ? 4 : 2) && g.t > 0.02; }));
+        confere(`sacola: ${id} com toque duplo gasta um só e mostra a mão`, r.n === 1 && r.mao && !r.filma && !r.painel && r.fome + r.sede > 31, `sobrou ${r.n}`);
+        await E(() => T.ate(() => { const g = __game.comer.mao.g; return g.i === (g.c.modo === 'talher' ? 4 : 2) && g.t > 0.02; }));
         await foto(`mao-${id}`);
-        const dura = await E(() => __game.comer.cena.g.dura);
-        await E(() => T.ate(() => !__game.comer.filmando));
-        const e = await E((id) => ({ ...T.est(), n: __game.wallet.count(id), fov: __game.cam.camera.fov, soltos: __game.player.look.group.children.length, mao: __game.player.look.mesh.geometry === T.corpo }), id);
-        confere(`sacola: ${id} acaba sozinha`, dura >= 2 && dura < 3.6 && e.n === 1 && !e.no && e.mao && e.soltos === soltos, `${dura.toFixed(1)} s, lente ${e.fov.toFixed(0)}, ${e.soltos} peças no corpo`);
+        const dura = await E(() => __game.comer.mao.g.dura);
+        await E(() => T.ate(() => !__game.comer.mao));
+        const e = await E((id) => ({ ...T.est(), n: __game.wallet.count(id), soltos: __game.player.look.group.children.length, corpo: __game.player.look.mesh.geometry === T.corpo }), id);
+        confere(`sacola: ${id} acaba sozinha`, dura >= 2 && dura < 3.6 && e.n === 1 && !e.no && e.corpo && e.soltos === soltos, `${dura.toFixed(1)} s, ${e.soltos} peças no corpo`);
       }
-      // do lado do orelhão, virado para todo lado: nada tapa o personagem
-      const tapa = await E(() => {
-        const g = __game;
-        const r = [];
-        for (let k = 0; k < 8; k++) {
-          T.prepara();
-          g.player.facing = (k * Math.PI) / 4;
-          g.wallet.addItem('pao', 1);
-          g.bag.open(() => 0);
-          const t0 = performance.now();
-          T.clica('.row button');
-          r.push([g.comer.lente.tapada, Math.round(performance.now() - t0)]);
-          T.quadros(3);
-          g.comer.cena.pula();
-          T.quadros(3);
-        }
-        return r;
-      });
-      confere('sacola: a câmera acha um lado sem nada na frente', tapa.every((q) => !q[0]), JSON.stringify(tapa));
-      const p = await E(() => { T.prepara(); __game.wallet.addItem('pao', 1); __game.bag.open(() => 0); T.clica('.row button'); T.quadros(12); __game.input.press('Space'); T.quadros(1); __game.input.release('Space'); T.quadros(3); return T.est(); });
-      confere('sacola: pular não perde nem repete', !p.filma && !p.itens.pao && p.fome > 30, p.fome);
-      const v = await E(() => { const g = __game; T.prepara(); g.bike.entra?.(); T.quadros(30); const dir = !!g.garage.driving; g.wallet.addItem('pao', 1); g.bag.open(() => 0); T.clica('.row button'); const e = T.est(); T.clica('.leave'); return { dir, ...e }; });
-      confere('na bicicleta come sem cena', v.dir && !v.filma && !v.itens.pao && v.fome > 30, JSON.stringify(v));
+      const p = await E(() => { T.prepara(); __game.wallet.addItem('pao', 1); __game.bag.open(() => 0); T.clica('.row button'); T.quadros(12); const p0 = __game.player.feet().clone(); __game.input.setVirtualMove(0, 1, true); T.quadros(25); __game.input.setVirtualMove(0, 0, false); return { ...T.est(), andou: p0.distanceTo(__game.player.feet()) }; });
+      confere('sacola: correr comendo não para nem repete', p.mao && !p.itens.pao && p.fome > 30 && p.andou > 1.5, p.andou);
+      const v = await E(() => { const g = __game; T.ate(() => !g.comer.mao); T.prepara(); g.bike.entra?.(); T.quadros(30); const dir = !!g.garage.driving; g.wallet.addItem('pao', 1); g.bag.open(() => 0); T.clica('.row button'); const e = T.est(); T.clica('.leave'); return { dir, ...e }; });
+      confere('na bicicleta come sem o gesto', v.dir && !v.mao && !v.itens.pao && v.fome > 30, JSON.stringify(v));
     },
   };
   for (const k of so ?? Object.keys(PARTES)) await PARTES[k]().catch((e) => confere(`${k} até o fim`, false, e.message.slice(0, 400)));

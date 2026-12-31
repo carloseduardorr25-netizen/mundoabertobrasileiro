@@ -1,3 +1,4 @@
+import { vibra } from '../../core/Vibra';
 import * as THREE from 'three';
 import type { CharacterModel } from '../../player/CharacterModel';
 import type { Arsenal, Corpo } from './Arsenal';
@@ -115,6 +116,7 @@ export class Soco {
     const { dano } = GOLPES[this.g];
     c.ctx.audio.arma('soco', new THREE.Vector3(q.x, q.y + 1.4, q.z));
     this.a.tremor = Math.max(this.a.tremor, 0.22 + this.g * 0.06);
+    vibra(0.45, 60);
     q.leva(dano, de, new THREE.Vector3(q.x, q.y + 1.45, q.z), true);
   }
 

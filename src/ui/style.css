@@ -1392,3 +1392,34 @@ body.em-conversa .touch-ui { visibility: hidden; }
   .panel-bag { padding: 3px 12px; }
   .panel-foot { padding: 4px 10px 6px; }
 }
+
+/* contas de luz e de água no papel */
+.papel-mesa { display: flex; flex-direction: column; gap: 12px; max-width: 100%; max-height: 100%; }
+.papel-folhas { display: flex; gap: 14px; overflow: auto; padding: 4px; justify-content: safe center; }
+.folha { position: relative; flex: 0 0 min(300px, 84vw); background: #fdfcf6; color: #2a2823; padding: 0 14px 12px; border-radius: 2px; box-shadow: 0 6px 20px rgba(0, 0, 0, .45); font-size: 16px; }
+.folha header { margin: 0 -14px 8px; padding: 7px 14px 6px; background: var(--cor); color: #fff; line-height: 1.1; border-radius: 2px 2px 0 0; }
+.folha header b { display: block; font-size: 25px; font-weight: 800; letter-spacing: 1px; }
+.folha header span { font-size: 14px; }
+.folha p { margin: 0 0 8px; line-height: 1.2; }
+.folha-gasto { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; border-top: 1px dashed #b9b3a0; padding: 6px 0; }
+.folha-gasto small { display: block; font-size: 14px; color: #6a6454; }
+.folha-gasto strong { font-size: 20px; }
+.folha-barras { display: flex; align-items: flex-end; gap: 4px; height: 38px; }
+.folha-barras i { width: 11px; background: #cfc9b6; }
+.folha-barras i.agora { background: var(--cor); }
+.folha dl { margin: 0; border-top: 1px dashed #b9b3a0; padding-top: 4px; }
+.folha dl div { display: flex; justify-content: space-between; padding: 2px 0; }
+.folha dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.folha .folha-total { font-size: 21px; font-weight: 800; border-top: 2px solid #2a2823; margin-top: 3px; padding-top: 4px; }
+.folha .ruim { color: #b3261e; }
+.folha-nota { font-size: 14px; margin-top: 6px !important; color: #4a4538; }
+.folha-codigo { display: flex; height: 26px; overflow: hidden; }
+.folha-codigo i { flex: none; background: #2a2823; }
+.folha-carimbo { position: absolute; right: 12px; top: 74px; transform: rotate(-9deg); border: 3px solid #b3261e; color: #b3261e; font-style: normal; font-weight: 800; font-size: 17px; padding: 1px 8px; background: rgba(253, 252, 246, .85); }
+.papel-pe { display: flex; gap: 10px; justify-content: center; }
+.papel-pe button { min-height: 46px; padding: 0 18px; background: #fdfcf6; color: #2a2823; border: 0; font-size: 17px; }
+.papel-pe .papel-guarda { background: #2b5d12; color: #fff; }
+@media (max-height: 460px) { .folha { font-size: 14px; flex-basis: 270px; } .folha header b { font-size: 20px; display: inline; margin-right: 8px; } .folha header span { font-size: 12px; } .folha p { margin-bottom: 4px; } .folha-gasto { padding: 3px 0; } .folha-barras { height: 26px; } .folha .folha-total { font-size: 18px; } .folha-codigo { height: 14px; } .folha-carimbo { top: 36px; } .papel-mesa { gap: 6px; } }
+
+/* o botão em que o controle está */
+.no-controle { outline: 3px solid #ffd21f !important; outline-offset: 2px; }

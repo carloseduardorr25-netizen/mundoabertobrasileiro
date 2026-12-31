@@ -104,6 +104,8 @@ class MeuArmario {
   viu = false;
   /** Enquanto se experimenta: o que estava valendo antes (é isso que vai para o jogo salvo). */
   prova: { aparencia: Aparencia; roupa: Outfit } | null = null;
+  /** Tomando banho: a roupa que ele tirou (é ela que vai para o jogo salvo). */
+  noBanho: Outfit | null = null;
 
   tem(parte: Parte, id: string): boolean {
     return !peca(parte, id).preco || this.compradas.has(id) || ROUPAS_DA_LOJA.some((o) => armario.tem(o.name) && DESMONTA[o.name][parte] === id) || (parte === 'pe' && this.calcado() === id);

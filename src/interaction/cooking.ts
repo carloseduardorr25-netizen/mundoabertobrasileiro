@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { PropCtx } from './props';
-import type { Action } from './Interaction';
+import type { Opcao } from '../ui/Escolha';
+import { mexe } from '../world/casa/rotina';
 import { ITEMS, RECIPES, itemName } from '../economy/Items';
 import { dados, num } from '../core/Salvo';
 
@@ -8,12 +9,14 @@ type ItemId = string;
 
 /**
  * Panela no fogão de casa: com os ingredientes da bodega dá para fazer
- * cuscuz, café e baião de dois. Precisa de fogo aceso; o tempo de cozimento
- * é em minutos do jogo. Se esquecer no fogo depois de pronto, queima.
+ * cuscuz, café e baião de dois. Cozinhar acende o fogo e mexe a panela; o tempo
+ * é em minutos do jogo (mexer apressa). Se esquecer no fogo depois de pronto, queima.
  */
-export function cooking(ctx: PropCtx, stove: { lit: () => number; pan: THREE.Mesh }): void {
+export function cooking(ctx: PropCtx, stove: { lit: () => number; pan: THREE.Mesh; fogo: (sim: boolean) => void; pe: THREE.Vector3; olha: number }): void {
   const recipes = RECIPES;
   let cur: { id: ItemId; left: number; ready: boolean; over: number } | null = null;
+  /** Quantas vezes já mexeu esta panela. */
+  let mexeu = 0;
   let lastMin = ctx.clock.minutes;
   ctx.salvo.parte('panela', {
     guarda: () => ({ panela: cur }),
@@ -25,6 +28,33 @@ export function cooking(ctx: PropCtx, stove: { lit: () => number; pan: THREE.Mes
       lastMin = ctx.clock.minutes;
     },
   });
+
+  const sai = stove.pe.clone().add(new THREE.Vector3(-Math.sin(stove.olha) * 0.12, 0.03, -Math.cos(stove.olha) * 0.12));
+  /** Mexe com a colher de pau: fica pronto um pouco antes. */
+  const mistura = (dura: number, pronto: () => void) => {
+    lid.visible = false;
+    mexe(ctx, stove.pe, stove.olha, sai, stove.pan.position.clone().add(new THREE.Vector3(0, 0.04, 0)), dura, pronto);
+  };
+  const comeca = (id: ItemId, usa: string[], minutos: number) => {
+    for (const i of usa) ctx.wallet.removeItem(i);
+    cur = { id, left: minutos, ready: false, over: 0 };
+    mexeu = 0;
+    lastMin = ctx.clock.minutes;
+    stove.fogo(true);
+    mistura(3.4, () => ctx.hud.toast(`${itemName(id)} no fogo: fica pronto em ${Math.max(1, Math.ceil(cur?.left ?? 0))} minutos (do jogo). Não esquece!`, 4));
+  };
+  const receitas = () => {
+    const l = recipes.map((r): Opcao => {
+      const falta = r.usa.filter((i) => !ctx.wallet.count(i));
+      return {
+        nome: itemName(r.id), detalhe: falta.length ? `Falta: ${falta.map((i) => itemName(i).toLowerCase()).join(' e ')}` : `${r.usa.map((i) => itemName(i).toLowerCase()).join(' e ')} · ${r.minutos} min`,
+        apagada: !!falta.length, botao: falta.length ? 'Falta' : 'Fazer',
+        faz: () => (falta.length ? ctx.hud.toast(`Falta ${falta.map((i) => itemName(i).toLowerCase()).join(' e ')}. A bodega e o supermercado têm quase tudo.`) : comeca(r.id, r.usa, r.minutos)),
+      };
+    });
+    l.sort((a, b) => +!!a.apagada - +!!b.apagada);
+    ctx.escolha?.open('O QUE VAI FAZER?', 'Os ingredientes saem da sua sacola.', l);
+  };
 
   // tampa e vapor
   const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.015, 16), ctx.b.mat('#b8bec4', { metalness: 0.6, roughness: 0.3 }));
@@ -53,7 +83,8 @@ export function cooking(ctx: PropCtx, stove: { lit: () => number; pan: THREE.Mes
             label: `Tirar: ${itemName(c.id)}`,
             run: () => {
               ctx.wallet.addItem(c.id, ITEMS[c.id].doses ?? 1);
-              ctx.hud.toast(`${itemName(c.id)} foi para a sacola. Não esquece de apagar o fogo!`);
+              stove.fogo(false);
+              ctx.hud.toast(`${itemName(c.id)} foi para a sacola. Fogo apagado.`);
               ctx.audio.oneShot('click', stove.pan.position);
               cur = null;
             },
@@ -62,36 +93,20 @@ export function cooking(ctx: PropCtx, stove: { lit: () => number; pan: THREE.Mes
       }
       if (cur) {
         const c = cur;
+        if (!stove.lit()) return [{ label: `Voltar ao fogo: ${itemName(c.id)}`, run: () => stove.fogo(true) }];
         return [
-          {
-            label: `${itemName(c.id)}: falta ${Math.max(1, Math.ceil(c.left))} min`,
-            run: () => ctx.hud.toast(stove.lit() ? 'Cozinhando... espera um pouco (segurar T acelera o tempo).' : 'O fogo tá apagado! Acende uma boca do fogão.'),
-          },
-        ];
+          ...(mexeu < 2 && c.left > 5 ? [{ label: 'Mexer a panela', run: () => {
+            mexeu++;
+            mistura(2.6, () => {
+              if (cur === c && !c.ready) c.left = Math.max(1, c.left - 4);
+              ctx.hud.toast('Mexeu bem: vai ficar pronto antes.');
+            });
+          } }] : []),
+          { label: `${itemName(c.id)}: falta ${Math.max(1, Math.ceil(c.left))} min`, run: () => ctx.hud.toast('Cozinhando... dá para fazer outra coisa enquanto isso.') },
+          { label: 'Apagar o fogo', run: () => stove.fogo(false) },
+        ].slice(0, 2);
       }
-      const can = recipes.filter((r) => r.usa.every((i) => ctx.wallet.count(i) > 0));
-      if (!can.length) {
-        return [
-          {
-            label: 'Cozinhar',
-            run: () => ctx.hud.toast('Falta ingrediente. Na bodega tem: flocão (cuscuz), café e açúcar, arroz e feijão (baião).'),
-          },
-        ];
-      }
-      return can.slice(0, 2).map<Action>((r) => ({
-        label: `Fazer ${itemName(r.id)}`,
-        run: () => {
-          if (!stove.lit()) {
-            ctx.hud.toast('Acende o fogo primeiro (a boca da panela é a primeira).');
-            return;
-          }
-          for (const i of r.usa) ctx.wallet.removeItem(i);
-          cur = { id: r.id as ItemId, left: r.minutos, ready: false, over: 0 };
-          lastMin = ctx.clock.minutes;
-          ctx.hud.toast(`Fazendo ${itemName(r.id)}: fica pronto em ${r.minutos} minutos (do jogo).`);
-          ctx.audio.oneShot('click', stove.pan.position);
-        },
-      }));
+      return [{ label: 'Cozinhar', run: receitas }, stove.lit() ? { label: 'Apagar o fogo', run: () => stove.fogo(false) } : { label: 'Acender o fogo', run: () => stove.fogo(true) }];
     },
   });
 
@@ -118,7 +133,7 @@ export function cooking(ctx: PropCtx, stove: { lit: () => number; pan: THREE.Mes
         smokeLeft = 8; // fumaça preta por um tempo
       }
     }
-    lid.visible = !!cur;
+    lid.visible = !!cur && ctx.player.anchor?.pos !== stove.pe;
     smokeLeft = Math.max(0, smokeLeft - dt);
     const smoking = smokeLeft > 0;
     const show = (cur && fire) || smoking;

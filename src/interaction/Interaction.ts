@@ -74,8 +74,10 @@ export class Interactions {
     if (this.current === i) this.current = null;
   }
 
-  onUpdate(fn: (dt: number) => void): void {
+  /** Chama `fn` a cada quadro. Devolve como parar. */
+  onUpdate(fn: (dt: number) => void): () => void {
     this.updaters.push(fn);
+    return () => void (this.updaters = this.updaters.filter((q) => q !== fn));
   }
 
   update(dt: number, feet: THREE.Vector3, facing: number, mira: Mira | null = null): void {

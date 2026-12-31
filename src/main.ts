@@ -43,7 +43,10 @@ import { Comer } from './comer/Comer';
 import { BagPanel } from './ui/BagPanel';
 import { payphone } from './interaction/payphone';
 import { Needs, NEED_LABELS, type NeedId } from './economy/Needs';
-import { Household, PowerMeter } from './economy/Household';
+import { Household, PowerMeter, Relogio } from './economy/Household';
+import { Papel } from './ui/Papel';
+import { ligaVibra } from './core/Vibra';
+import { Controle } from './core/Controle';
 import { buildSocorro } from './world/Neighbors';
 import { seat } from './interaction/props';
 import { Places } from './world/Places';
@@ -235,7 +238,9 @@ async function start(): Promise<void> {
     needs.addSource('calor', p, 4.5, -250, () => true, true);
   }
   const meter = new PowerMeter(HOUSE);
-  const household = new Household(meter);
+  const hidrometro = new Relogio(HOUSE);
+  const household = new Household(meter, hidrometro);
+  const papel = new Papel(clock, () => vaiNaLoterica());
   const bag = new BagPanel(wallet, needs);
   const openBag = () => bag.open((_id, msg) => hud.toast(msg));
   const job = new Job('padaria');
@@ -247,16 +252,18 @@ async function start(): Promise<void> {
   salvo.parte('necessidades', needs);
   salvo.parte('emprego', job, { importante: true });
   salvo.parte('luz', meter);
+  salvo.parte('agua', hidrometro);
   salvo.parte('casa', household, { importante: true });
   const fita = new Locacao();
   salvo.parte('locadora', fita, { importante: true });
   let crime: Crime | undefined;
   let dev: Dev | undefined;
-  const anyPanel = () => panel.isOpen || bag.isOpen || escolha.isOpen || bigMap.isOpen || visual.escolhendo || caderno.isOpen || !!dev?.isOpen || !!crime?.lendo;
+  const anyPanel = () => panel.isOpen || bag.isOpen || escolha.isOpen || bigMap.isOpen || visual.escolhendo || caderno.isOpen || papel.isOpen || !!dev?.isOpen || !!crime?.lendo;
   const comer: Comer = new Comer(() => ctx);
   const visual: Visual = new Visual(() => ctx);
   const caderno = new Caderno();
   bag.mostra = (id) => comer.mostra(id);
+  bag.avisa = (t) => hud.toast(t);
   const ctx = {
     wallet,
     panel,
@@ -264,6 +271,7 @@ async function start(): Promise<void> {
     wakeHour: () => (job.hired ? 5 : 6),
     needs,
     meter,
+    agua: hidrometro,
     openBag,
     comer,
     visual,
@@ -283,7 +291,7 @@ async function start(): Promise<void> {
       return player;
     },
   };
-  const house = buildPlayerHouse(builder, ctx);
+  const house = buildPlayerHouse(builder, ctx, household, papel);
   const bodega = buildBodega(ctx, info.lojas.bodega);
   const padaria = buildPadaria(ctx, info.lojas.padaria);
   const { lojas } = info;
@@ -716,6 +724,12 @@ async function start(): Promise<void> {
     bigMap.onMark?.(bigMap.mark);
     hud.toast(texto, 5);
   };
+  /** A lotérica mais perto de onde está. */
+  const vaiNaLoterica = (): void => {
+    const p = garage.driving?.position ?? interiores.porta ?? player.position;
+    const l = servicos.lista.filter((q) => q.tipo === 'loterica').map((q) => q.portas[0] ?? q).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+    marcaNoMapa(l, 'A lotérica está no mapa. Abre de segunda a sexta das 8h às 18h, e sábado até as 13h.');
+  };
   const abertura = new Abertura({
     palco, raiz: scene, audio, clock, porta: house.frontDoor, socorro,
     sala: new THREE.Vector3(HOUSE.x1 - 1.45, HOUSE.floor, 16.6),
@@ -735,6 +749,8 @@ async function start(): Promise<void> {
     eu: () => garage.driving?.position ?? interiores.porta ?? player.position,
     marca: marcaNoMapa,
     contas: () => contasDeAgora(),
+    papel: () => papel.abre(household.contas.filter((c) => c.bill?.pego)),
+    loterica: () => vaiNaLoterica(),
     veiculos: () => garage.list.filter((v) => v === bike || meus.todos.has(v) || crime!.roubados.has(v)).map((v) => ({ nome: v.name, detalhe: v.driven ? 'Com você agora' : crime!.roubados.has(v) ? `Roubado · ${lugarDe(v.position.x, v.position.z)}` : lugarDe(v.position.x, v.position.z), x: v.position.x, z: v.position.z })),
     tarefas: () => tarefas.linhas(marcaNoMapa),
     premio: (n) => tarefas.premio(n),
@@ -805,6 +821,7 @@ async function start(): Promise<void> {
   const ajustes = new Ajustes((e) => {
     audio.poeVolume((e.volume / 8) ** 1.6);
     cam.giro = Ajustes.giro(e.camera);
+    ligaVibra(e.vibra === 'sim');
     // imagem: nitidez e de quão longe aparecem os objetos pequenos
     const nitidez = { economica: 1, leve: touch ? 1.5 : 2, media: touch ? 1.75 : 2, alta: 2 }[e.qualidade];
     const razao = Math.min(window.devicePixelRatio, nitidez);
@@ -908,11 +925,10 @@ async function start(): Promise<void> {
   const contasDeAgora = (): Aviso[] => {
     const maiuscula = (t: string) => t[0].toUpperCase() + t.slice(1);
     const aluguel = household.rentText(clock);
-    const luz = household.billText(clock);
     const fiado = wallet.totalDebt();
     return [
       { texto: maiuscula(aluguel.text), grave: aluguel.late },
-      ...(luz ? [{ texto: maiuscula(luz), grave: /CORTADA|atrasada/.test(luz) }] : []),
+      ...household.contas.flatMap((c) => household.billText(clock, c) ?? []).map((q) => ({ texto: maiuscula(q.text), grave: q.late })),
       ...(fiado > 0 ? [{ texto: `Fiado: ${brl(fiado)}`, grave: false }] : []),
       ...(job.hired ? [{ texto: `Padaria: ${job.nextShiftText(clock).toLowerCase()}`, grave: false }] : []),
       ...crime!.contas(),
@@ -1152,6 +1168,14 @@ async function start(): Promise<void> {
 
   loading.remove();
 
+  const controle = new Controle(input, () => ({
+    painel: parado || (anyPanel() && !crime!.lendo),
+    mapa: bigMap.isOpen,
+    cena: input.mudo || !!crime!.lendo,
+    dirigindo: !!garage.driving,
+    armado: !!crime!.arsenal.sacada,
+  }), () => hud.toast('Controle ligado! Os botões estão na pausa, em "Como jogar".', 5));
+
   // ---------- loop ----------
   let last = performance.now();
   let acc = 0;
@@ -1204,6 +1228,7 @@ async function start(): Promise<void> {
     const passou = (now - last) / 1000;
     last = now;
     const real = Math.min(0.1, passou);
+    tenta('controle', () => controle.update(real));
     // tela de começo ou de pausa: o jogo fica parado (só o desenho continua)
     if (!parado) {
       if ((input.justPressed('Escape') || input.justPressed('Menu')) && !anyPanel()) pausa();
@@ -1246,6 +1271,7 @@ async function start(): Promise<void> {
       bag.close();
       bigMap.close();
       caderno.close();
+      papel.close();
       escolha.larga();
       dev!.fecha();
     }
@@ -1365,6 +1391,7 @@ async function start(): Promise<void> {
       working: job.onDuty || mercado.trabalhando || entregas.trabalhando || cozinha.trabalhando || oficios.trabalhando,
     });
     meter.update(hours);
+    hidrometro.update(hours);
     household.update(clock);
     player.speedMul = needs.speedFactor() * escola.folego * (interiores.dentro ? 1 : terrainAt(p.x, p.z).walk);
     tenta('serviços', () => servicos.update(dt, hours));

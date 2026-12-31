@@ -92,6 +92,11 @@
         "diversao": 3
       }
     },
+    "vela": {
+      "nome": "Vela",
+      "tipo": "outro",
+      "dica": "Para quando cortarem a luz de casa."
+    },
     "cartao": {
       "nome": "Cartão de orelhão",
       "tipo": "outro",

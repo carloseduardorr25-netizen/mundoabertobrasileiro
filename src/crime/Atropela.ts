@@ -1,3 +1,4 @@
+import { vibra } from '../core/Vibra';
 import * as THREE from 'three';
 import type { Interactable } from '../interaction/Interaction';
 import type { CharacterModel, Look } from '../player/CharacterModel';
@@ -373,6 +374,7 @@ export class Atropelamento implements CenaDoCorpo {
       return e;
     }
     if (forca === 'forte') c.arsenal.efeitos.gotas(q.pos.setY(q.y + 1), f);
+    vibra(forca === 'forte' ? 1 : 0.6, 160);
     c.atropelou(q.pos, forca === 'forte');
     if (this.avisou++ < 2) hud.toast(e.fica ? 'Você atropelou uma pessoa! Pare, desça e ajude: a ambulância vem mais rápido e a polícia pega mais leve.' : 'Você derrubou uma pessoa! Cuidado com quem está na rua.', 6);
     else hud.toast(`"${sorteia(POVO)}"`, 3.5);

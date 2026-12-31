@@ -63,6 +63,11 @@
       "preco": 50
     },
     {
+      "id": "vela",
+      "nome": "Vela (unidade)",
+      "preco": 40
+    },
+    {
       "id": "picole",
       "nome": "Picolé de cajá",
       "preco": 50

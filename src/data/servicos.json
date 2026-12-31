@@ -78,7 +78,7 @@
     },
     "loterica": {
       "horarios": [{ "dias": [1, 2, 3, 4, 5], "faixas": [[8, 18]] }, { "dias": [6], "faixas": [[8, 13]] }],
-      "falas": ["Próximo!", "Dia dez isso aqui dobra a esquina.", "Traz a conta de luz que a gente recebe aqui."]
+      "falas": ["Próximo!", "Dia dez isso aqui dobra a esquina.", "Luz e água é aqui mesmo. Trouxe o papel?"]
     },
     "sorveteria": {
       "horarios": [{ "dias": [0, 1, 2, 3, 4, 5, 6], "faixas": [[10, 22]] }],

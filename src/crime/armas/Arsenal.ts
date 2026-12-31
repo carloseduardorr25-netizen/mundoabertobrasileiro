@@ -1,3 +1,4 @@
+import { vibra } from '../../core/Vibra';
 import * as THREE from 'three';
 import { inteiro, num, type Dados } from '../../core/Salvo';
 import type { Input } from '../../core/Input';
@@ -416,6 +417,7 @@ export class Arsenal {
     const peito = player.feet().setY(player.feet().y + 1.38);
     const { ponto, normal, corpo, ferro, fixo } = this.raio(de, d, q.alcance, peito, m.celular && !luneta ? 0.16 : 0.03);
     audio.tiro(n as 'pistola', player.position);
+    vibra(n === 'fuzil' || n === 'precisao' ? 0.8 : 0.5, 45);
     if (!luneta) this.efeitos.clarao(boca, d, n === 'fuzil' || n === 'precisao' ? 1.35 : n === 'pistola' ? 1 : 0.85);
     this.efeitos.risco(boca, ponto);
     if (n === 'precisao') this.ferrolho = 0;
@@ -641,6 +643,7 @@ export class Arsenal {
     if (de) lado = Math.atan2(Math.sin(this.cam.yaw + Math.PI - Math.atan2(de.x - player.position.x, de.z - player.position.z)), Math.cos(this.cam.yaw + Math.PI - Math.atan2(de.x - player.position.x, de.z - player.position.z)));
     audio.arma('corpo', player.position);
     this.tremor = Math.min(1, this.tremor + 0.12);
+    vibra(0.7, 110);
     if (this.vida.leva(n, lado)) this.c.lascou(de);
   }
 
@@ -744,6 +747,7 @@ export class Arsenal {
     };
     const de = player.position.distanceTo(p);
     this.tremor = Math.max(this.tremor, clamp(1.3 - de / 38, 0, 1));
+    if (de < 45) vibra(clamp(1.3 - de / 38, 0.1, 1), 320);
     for (const q of this.corpos()) {
       const k = forca(V(q.x, q.y + (q.coisa ? 0.1 : 1), q.z));
       if (k > 0) q.leva(ARMA.granada.dano * k, p, alto);

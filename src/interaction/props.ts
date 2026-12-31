@@ -4,7 +4,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Builder } from '../world/Builder';
 import type { Interactions, Action } from './Interaction';
 import type { Player, PoseAnchor } from '../player/Player';
-import type { AudioManager } from '../core/Audio';
+import type { AudioManager, LoopKind, LoopSound } from '../core/Audio';
 import type { Hud } from '../ui/Hud';
 import type { GameClock } from '../core/GameClock';
 import { inteiro, type Salvo } from '../core/Salvo';
@@ -12,7 +12,10 @@ import type { Outfit } from '../player/CharacterModel';
 import type { Locacao } from '../economy/Locacao';
 import type { Wallet } from '../economy/Wallet';
 import type { Needs } from '../economy/Needs';
-import type { PowerMeter } from '../economy/Household';
+import type { PowerMeter, Relogio } from '../economy/Household';
+import type { Escolha } from '../ui/Escolha';
+import { banho, escova, lava } from '../world/casa/rotina';
+import type { Roupas } from '../world/casa/roupa';
 import { LuzDeDentro } from '../world/city/luz';
 import {
   cabecaDeVentilador,
@@ -49,6 +52,12 @@ export interface PropCtx {
   needs?: Needs;
   /** Medidor de luz da casa (conta de luz e corte). */
   meter?: PowerMeter;
+  /** Hidrômetro da casa (conta de água e corte). */
+  agua?: Relogio;
+  /** O gesto de comer ou beber com a mão. */
+  comer?: { mostra(id: string): boolean };
+  /** Painel de escolha (receitas). */
+  escolha?: Escolha;
   /** Filme alugado na locadora (dá para ver na TV de casa). */
   fita?: Locacao;
   /** Abre a sacola (para comer sentado à mesa). */
@@ -60,7 +69,14 @@ export interface PropCtx {
 /** Tem energia elétrica aqui? Se não, avisa. */
 export function hasPower(ctx: PropCtx, pos: THREE.Vector3): boolean {
   if (!ctx.meter || ctx.meter.powered(pos)) return true;
-  ctx.hud.toast('Sem luz! A companhia cortou a energia. Pague a conta com a Dona Socorro.');
+  ctx.hud.toast('Sem luz! A CELUZ cortou. Pague a conta na lotérica. Vela vende na bodega.');
+  ctx.audio.oneShot('click', pos);
+  return false;
+}
+/** Tem água na torneira? Se não, avisa. */
+export function hasWater(ctx: PropCtx, pos: THREE.Vector3): boolean {
+  if (!ctx.agua || ctx.agua.powered(pos)) return true;
+  ctx.hud.toast('Só pinga... A AGUALAR cortou a água. Pague a conta na lotérica.');
   ctx.audio.oneShot('click', pos);
   return false;
 }
@@ -423,7 +439,7 @@ export class TubeTV {
   private redraw = 0;
   private sound;
   private glow: LuzDeDentro;
-  static CHANNELS = ['Novela das 8', 'Futebol: Verdão x Tubarão', 'Jornal da Noite', 'Chuvisco'];
+  static CHANNELS = ['Novela das 8', 'Futebol: Verdão x Tubarão', 'Jornal da Noite', 'Desenho do Calango', 'Show do Bigode', 'Chuvisco'];
 
   constructor(
     private ctx: PropCtx,
@@ -486,7 +502,7 @@ export class TubeTV {
   }
 
   private applySound(): void {
-    const chuvisco = this.channel === 3;
+    const chuvisco = this.channel === TubeTV.CHANNELS.length - 1;
     this.ctx.audio.setOn(this.sound, this.on, chuvisco ? 0.4 : 0.12);
   }
 
@@ -578,6 +594,78 @@ export class TubeTV {
       c.font = 'bold 10px Arial';
       const msg = 'BAIRRO REAL: CHUVA ALAGA RUAS NA PERIFERIA • LAN HOUSE VIRA FEBRE NOS BAIRROS • ';
       c.fillText(msg + msg, -((t * 40) % 420), 114);
+    } else if (this.channel === 3) {
+      // desenho: um calango de óculos escuros correndo do urubu na caatinga
+      c.fillStyle = '#7fd0f2';
+      c.fillRect(0, 0, W, H);
+      c.fillStyle = '#ffd94a';
+      c.beginPath();
+      c.arc(132, 24, 13, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#e0a04c';
+      c.fillRect(0, 86, W, 34);
+      c.fillStyle = '#2f8f3a';
+      for (let i = 0; i < 4; i++) {
+        const x = ((i * 58 - t * 46) % 232 + 232) % 232 - 30;
+        c.fillRect(x, 54, 9, 36);
+        c.fillRect(x - 9, 62, 9, 6);
+        c.fillRect(x - 9, 54, 5, 10);
+        c.fillRect(x + 9, 68, 9, 6);
+        c.fillRect(x + 13, 58, 5, 12);
+      }
+      const pulo = Math.abs(Math.sin(t * 7)) * 7;
+      c.fillStyle = '#57b02e';
+      c.beginPath();
+      c.ellipse(72, 84 - pulo, 20, 7, 0, 0, Math.PI * 2);
+      c.ellipse(94, 77 - pulo, 9, 7, 0, 0, Math.PI * 2);
+      c.fill();
+      c.lineWidth = 4;
+      c.strokeStyle = '#57b02e';
+      c.beginPath();
+      c.moveTo(54, 85 - pulo);
+      c.quadraticCurveTo(38, 88 - pulo, 30, 78 - pulo + Math.sin(t * 9) * 5);
+      for (const [x, f] of [[62, 0], [82, 1]]) c.moveTo(x, 88 - pulo), c.lineTo(x + Math.sin(t * 14 + f * 3) * 8, 97);
+      c.stroke();
+      c.fillStyle = '#111';
+      c.fillRect(90, 72 - pulo, 12, 4);
+      c.fillStyle = '#26221f';
+      const bate = Math.sin(t * 6) * 9;
+      c.beginPath();
+      c.moveTo(20, 34 + bate);
+      c.lineTo(34, 30);
+      c.lineTo(48, 34 + bate);
+      c.lineTo(36, 38);
+      c.fill();
+    } else if (this.channel === 4) {
+      // auditório: apresentador de bigode, bailarinas e a roleta
+      c.fillStyle = '#5a1f7a';
+      c.fillRect(0, 0, W, H);
+      for (let i = 0; i < 16; i++) {
+        c.fillStyle = (i + Math.floor(t * 4)) % 2 ? '#ffd21f' : '#ff5a8a';
+        c.fillRect(i * 10 + 2, 3, 6, 6);
+      }
+      for (let i = 0; i < 8; i++) {
+        c.fillStyle = ['#ffd21f', '#e0392f', '#2f9fe0', '#3fae4a'][i % 4];
+        c.beginPath();
+        c.moveTo(120, 48);
+        c.arc(120, 48, 27, t * 2.2 + (i * Math.PI) / 4, t * 2.2 + ((i + 1) * Math.PI) / 4);
+        c.fill();
+      }
+      c.fillStyle = '#2a2140';
+      c.fillRect(0, 96, W, 24);
+      c.fillStyle = '#f2f2ee';
+      c.fillRect(40, 58, 30, 42);
+      c.fillStyle = '#c98a60';
+      c.beginPath();
+      c.arc(55, 44, 13, 0, Math.PI * 2);
+      c.fill();
+      c.fillRect(68, 60 + Math.sin(t * 5) * 6, 18, 6);
+      c.fillStyle = '#1c130e';
+      c.fillRect(43, 30, 24, 7);
+      c.fillRect(47, 48, 16, 5);
+      c.fillStyle = '#fff';
+      c.font = 'bold 11px Arial';
+      c.fillText(Math.floor(t / 2.5) % 2 ? 'RODA A ROLETA!' : 'VALE UM FOGÃO!', 10, 113);
     } else {
       const img = c.createImageData(W, H);
       for (let i = 0; i < img.data.length; i += 4) {
@@ -651,6 +739,14 @@ export class StandFan {
   }
 }
 
+/** As estações do rádio de casa. */
+const ESTACOES: { nome: string; som: LoopKind; fala: string; noticias?: string[] }[] = [
+  { nome: 'Rádio Verde FM 98,1', som: 'radio', fala: 'só forró das antigas!' },
+  { nome: 'Romântica FM 92,5', som: 'brega', fala: 'as mais pedidas do coração.' },
+  { nome: 'Maré FM 104,9', som: 'reggae', fala: 'reggae para quem mora perto do mar.' },
+  { nome: 'Rádio Povo AM 810', som: 'noticia', fala: 'notícia na hora certa.', noticias: ['Lotérica cheia no começo do mês: chegue cedo.', 'Dona de casa ensina: banho de cinco minutos corta a conta pela metade.', 'Verdão treina para o clássico de domingo contra o Tubarão.', 'Sol forte até o fim da tarde. Beba água!', 'Matrícula aberta e de graça no Liceu do Bairro.', 'Moradores pedem mais ônibus na Vila do Morro.'] },
+];
+
 /** Aparelho de som 3 em 1 com rádio FM. */
 export function radio(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
   const sala = ctx.b.salaEm(pos)!;
@@ -665,11 +761,24 @@ export function radio(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
   display.rotation.y = yaw;
   display.visible = false;
   ctx.b.scene.add(display);
-  const sound = ctx.audio.loop('radio', pos, 0.55, 14);
   let on = false;
+  let qual = 0;
+  let noticia = 0;
+  let falta = 0;
+  // (cada estação só é preparada quando alguém sintoniza)
+  const sons = new Map<number, LoopSound>();
+  const toca = () => {
+    for (const s of sons.values()) ctx.audio.setOn(s, false);
+    if (!on) return;
+    if (!sons.has(qual)) sons.set(qual, ctx.audio.loop(ESTACOES[qual].som, pos, 0.55, 14));
+    ctx.audio.setOn(sons.get(qual)!, true);
+    falta = 2;
+  };
+  const diz = () => ctx.hud.toast(`${ESTACOES[qual].nome}: ${ESTACOES[qual].fala}`);
+  ctx.salvo.parte('radio', { guarda: () => ({ estacao: qual }), volta: (d) => void (qual = inteiro(d.estacao, 0, 0, ESTACOES.length - 1)) });
   const turnOff = () => {
     on = false;
-    ctx.audio.setOn(sound, false);
+    toca();
     display.visible = false;
   };
   ctx.meter?.add(20, pos, () => on, turnOff);
@@ -684,18 +793,34 @@ export function radio(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
         run: () => {
           if (!on && !hasPower(ctx, pos)) return;
           on = !on;
-          ctx.audio.setOn(sound, on);
+          toca();
           display.visible = on;
           ctx.audio.oneShot('click', pos);
-          if (on) ctx.hud.toast('Rádio Verde FM 98,1 — só forró das antigas!');
+          if (on) diz();
         },
       },
+      ...(on ? [{ label: 'Mudar de estação', run: () => {
+        qual = (qual + 1) % ESTACOES.length;
+        toca();
+        ctx.audio.oneShot('click', pos);
+        diz();
+      } }] : []),
     ],
+  });
+  // na estação de notícia, quem está perto ouve as manchetes
+  ctx.ix.onUpdate((dt) => {
+    if (!on || !ESTACOES[qual].noticias) return;
+    falta -= dt;
+    const p = ctx.player.feet();
+    if (falta > 0 || Math.hypot(p.x - pos.x, p.z - pos.z) > 6) return;
+    falta = 14;
+    const l = ESTACOES[qual].noticias!;
+    ctx.hud.toast(`Rádio: "${l[noticia++ % l.length]}"`, 5);
   });
 }
 
 /** Torneira (pia da cozinha, pia do banheiro): o bico em `spout`; nasce na altura `base`, `vai` metros atrás dele. */
-export function faucet(ctx: PropCtx, spout: THREE.Vector3, yaw: number, name: string, base: number, vai: number): void {
+export function faucet(ctx: PropCtx, spout: THREE.Vector3, yaw: number, name: string, base: number, vai: number, chao = base - 0.862): void {
   const sala = ctx.b.salaEm(spout)!;
   sala.m.em(spout.x, base, spout.z, yaw, () => torneira(sala.m, 0, 0, -vai, undefined, vai));
   const handle = sala.movel([spout.x - Math.sin(yaw) * vai, base + 0.262, spout.z - Math.cos(yaw) * vai], (m) => {
@@ -712,6 +837,46 @@ export function faucet(ctx: PropCtx, spout: THREE.Vector3, yaw: number, name: st
   ctx.b.scene.add(handle, water);
   const sound = ctx.audio.loop('water', spout, 0.35, 8);
   let open = false;
+  const poe = (sim: boolean): boolean => {
+    if (sim === open) return true;
+    if (sim && !hasWater(ctx, spout)) return false;
+    open = sim;
+    water.visible = open;
+    ctx.audio.setOn(sound, open);
+    handle.rotation.y += Math.PI / 2;
+    return true;
+  };
+  ctx.agua?.add(300, spout, () => open, () => poe(false));
+  const bath = name.toLowerCase().includes('banheiro');
+  // em pé na frente da pia, virado para ela
+  const pe = v(spout.x + Math.sin(yaw) * 0.52, chao + 0.005, spout.z + Math.cos(yaw) * 0.52);
+  const sai = v(spout.x + Math.sin(yaw) * 0.64, chao + 0.03, spout.z + Math.cos(yaw) * 0.64);
+  const olha = yaw + Math.PI;
+  /** Os dentes valem duas vezes por dia: de manhã e de noite. */
+  let escovou = -1;
+  const metade = () => Math.floor(ctx.clock.minutes / 720);
+  if (bath) ctx.salvo.parte('dentes', { guarda: () => ({ em: escovou }), volta: (d) => void (escovou = inteiro(d.em, -1, -1)) });
+  const dentes: Action = {
+    label: 'Escovar os dentes',
+    run: () => {
+      if (!hasWater(ctx, spout)) return;
+      escova(ctx, pe, olha, sai, poe, () => {
+        const nova = escovou !== metade();
+        escovou = metade();
+        ctx.needs?.add('higiene', nova ? 15 : 2);
+        ctx.hud.toast(nova ? 'Dentes limpos e hálito de hortelã!' : 'Já estavam brilhando. De novo só mais tarde.');
+      });
+    },
+  };
+  // deixou aberta e foi embora: ele lembra (a conta vem)
+  let longe = false;
+  ctx.ix.onUpdate(() => {
+    if (!open) return void (longe = false);
+    const p = ctx.player.feet();
+    if (longe || Math.hypot(p.x - spout.x, p.z - spout.z) < 9) return;
+    longe = true;
+    ctx.hud.toast(`Você deixou a torneira aberta! Olha a conta de água...`, 4);
+  });
   ctx.ix.add({
     name,
     pos: spout.clone().add(v(Math.sin(yaw) * 0.45, 0, Math.cos(yaw) * 0.45)),
@@ -720,32 +885,27 @@ export function faucet(ctx: PropCtx, spout: THREE.Vector3, yaw: number, name: st
       const list: Action[] = [
         {
           label: open ? 'Fechar a torneira' : 'Abrir a torneira',
-          run: () => {
-            open = !open;
-            water.visible = open;
-            ctx.audio.setOn(sound, open);
-            handle.rotation.y += Math.PI / 2;
-          },
+          run: () => void poe(!open),
         },
       ];
+      if (!open && bath) list.unshift(dentes);
       if (open) {
-        const bath = name.toLowerCase().includes('banheiro');
         list.push(
           bath
             ? {
                 label: 'Lavar o rosto',
-                run: () => {
+                run: () => lava(ctx, pe, olha, sai, 'rosto', spout, () => {
                   ctx.needs?.add('higiene', 12);
                   ctx.needs?.add('calor', -10);
                   ctx.hud.toast('Lavou o rosto. Que refresco!');
-                },
+                }),
               }
             : {
                 label: 'Lavar as mãos',
-                run: () => {
+                run: () => lava(ctx, pe, olha, sai, 'maos', spout, () => {
                   ctx.needs?.add('higiene', 6);
                   ctx.hud.toast('Mãos lavadas.');
-                },
+                }),
               },
         );
       }
@@ -758,7 +918,7 @@ export function faucet(ctx: PropCtx, spout: THREE.Vector3, yaw: number, name: st
 }
 
 /** Chuveiro elétrico com água caindo (partículas). */
-export function shower(ctx: PropCtx, head: THREE.Vector3, floorY: number): void {
+export function shower(ctx: PropCtx, head: THREE.Vector3, floorY: number, roupas?: Roupas): void {
   const sala = ctx.b.salaEm(head)!;
   sala.m.em(head.x, head.y, head.z, Math.PI / 2, () => chuveiro(sala.m, head.x - sala.o.x0));
 
@@ -785,23 +945,43 @@ export function shower(ctx: PropCtx, head: THREE.Vector3, floorY: number): void 
   ctx.b.scene.add(drops);
   const sound = ctx.audio.loop('shower', head, 0.45, 9);
   let on = false;
-  // chuveiro elétrico: o vilão da conta de luz
-  ctx.meter?.add(4500, head, () => on, () => {
-    on = false;
-    drops.visible = false;
-    ctx.audio.setOn(sound, false);
-  });
+  const poe = (sim: boolean): void => {
+    on = sim;
+    drops.visible = sim;
+    ctx.audio.setOn(sound, sim);
+  };
+  const quente = () => !ctx.meter || ctx.meter.powered(head);
+  // chuveiro elétrico: o vilão da conta de luz (sem luz, a água sai fria)
+  ctx.meter?.add(4500, head, () => on && quente());
+  ctx.agua?.add(360, head, () => on, () => poe(false));
   const under = v(head.x, floorY, head.z);
   ctx.needs?.addSource('higiene', under, 0.75, 480, () => on);
   ctx.needs?.addSource('calor', under, 0.75, -400, () => on, true);
   let cleanToast = false;
+  const pe = v(head.x + 0.13, floorY + 0.028, head.z + 0.05);
+  const toma: Action = {
+    label: 'Tomar banho',
+    run: () => {
+      if (!hasWater(ctx, head)) return;
+      const frio = !quente();
+      banho(ctx, pe, Math.PI / 2, v(head.x + 1.25, floorY + 0.03, head.z + 0.4), poe, () => {
+        const limpa = roupas?.troca();
+        ctx.needs?.add('higiene', 100);
+        ctx.needs?.add('calor', frio ? -50 : -35);
+        ctx.needs?.add('energia', 3);
+        ctx.agua?.gasta(35);
+        if (!frio) ctx.meter?.gasta(0.5);
+        ctx.hud.toast(`${frio ? 'Banho frio de arrepiar! Mas limpou.' : 'Banho tomado! Limpinho e fresquinho.'}${limpa ? ' E de roupa limpa.' : roupas?.suja ? ' Só falta uma roupa limpa...' : ''}`, 4);
+      });
+    },
+  };
   ctx.ix.onUpdate(() => {
-    if (!on || !ctx.needs) return;
+    if (!on || !ctx.needs || ctx.player.anchor) return;
     const p = ctx.player.feet();
     const close = Math.hypot(p.x - head.x, p.z - head.z) < 0.75;
     if (close && ctx.needs.higiene >= 99 && !cleanToast) {
       cleanToast = true;
-      ctx.hud.toast('Banho tomado! Limpinho e fresquinho. Desliga o chuveiro pra não gastar luz.');
+      ctx.hud.toast('Banho tomado! Limpinho e fresquinho. Desliga o chuveiro pra não gastar luz nem água.');
     }
     if (!close) cleanToast = false;
   });
@@ -810,14 +990,13 @@ export function shower(ctx: PropCtx, head: THREE.Vector3, floorY: number): void 
     pos: v(head.x + 0.5, floorY + 1.0, head.z),
     radius: 1.3,
     actions: () => [
+      ...(on ? [] : [toma]),
       {
         label: on ? 'Desligar o chuveiro' : 'Ligar o chuveiro',
         run: () => {
-          if (!on && !hasPower(ctx, head)) return;
-          on = !on;
-          drops.visible = on;
-          ctx.audio.setOn(sound, on);
-          if (on) ctx.hud.toast('Chuveiro ligado no "inverno". Entre debaixo dele. Cuidado com a conta de luz!');
+          if (!on && !hasWater(ctx, head)) return;
+          poe(!on);
+          if (on) ctx.hud.toast(quente() ? 'Chuveiro ligado no "inverno". Entre debaixo dele. Cuidado com as contas de luz e de água!' : 'Sem luz, a água sai fria. Coragem!');
         },
       },
     ],
@@ -835,7 +1014,7 @@ export function shower(ctx: PropCtx, head: THREE.Vector3, floorY: number): void 
 }
 
 /** Fogão de 4 bocas. Devolve quantas bocas estão acesas e onde fica a panela. */
-export function stove(ctx: PropCtx, pos: THREE.Vector3, yaw: number): { lit: () => number; pan: THREE.Mesh } {
+export function stove(ctx: PropCtx, pos: THREE.Vector3, yaw: number): { lit: () => number; pan: THREE.Mesh; fogo: (sim: boolean) => void; pe: THREE.Vector3; olha: number } {
   const f = { x: pos.x, z: pos.z, rotY: yaw };
   const sala = ctx.b.salaEm(pos)!;
   sala.m.em(pos.x, pos.y, pos.z, yaw, () => fogao(sala.m));
@@ -844,10 +1023,10 @@ export function stove(ctx: PropCtx, pos: THREE.Vector3, yaw: number): { lit: () 
   const flames: THREE.Mesh[] = [];
   const flameMat = new THREE.MeshBasicMaterial({ color: '#4f8dff', transparent: true, opacity: 0.85 });
   for (const [lx, lz] of [
-    [-0.14, -0.14],
-    [0.14, -0.14],
     [-0.14, 0.14],
     [0.14, 0.14],
+    [-0.14, -0.14],
+    [0.14, -0.14],
   ]) {
     const [wx, wz] = ctx.b.toWorld(f, lx, lz);
     const p = v(wx, pos.y + 0.875, wz);
@@ -882,6 +1061,8 @@ export function stove(ctx: PropCtx, pos: THREE.Vector3, yaw: number): { lit: () 
     name: 'Fogão',
     pos: pos.clone().add(v(Math.sin(yaw) * 0.6, 0.9, Math.cos(yaw) * 0.6)),
     radius: 1.2,
+    // (a panela vem primeiro: é nela que se cozinha)
+    passagem: 0.7,
     actions: () => {
       const list: Action[] = [];
       if (lit < 4) {
@@ -911,7 +1092,13 @@ export function stove(ctx: PropCtx, pos: THREE.Vector3, yaw: number): { lit: () 
     if (!lit) return;
     for (const fl of flames) if (fl.visible) fl.scale.set(1, 0.8 + Math.random() * 0.5, 1);
   });
-  return { lit: () => lit, pan };
+  const fogo = (sim: boolean) => {
+    if (sim === lit > 0) return;
+    lit = sim ? 1 : 0;
+    apply();
+    ctx.audio.oneShot(sim ? 'ignite' : 'click', burners[0]);
+  };
+  return { lit: () => lit, pan, fogo, pe: v(p0.x + Math.sin(yaw) * 0.52, pos.y + 0.005, p0.z + Math.cos(yaw) * 0.52), olha: yaw + Math.PI };
 }
 
 /** Geladeira: abre a porta, luz acende dentro, dá para beber água gelada. */
@@ -980,7 +1167,7 @@ export function fridge(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
         {
           label: 'Beber água gelada',
           run: () => {
-            ctx.audio.oneShot('drink', pos);
+            if (!ctx.comer?.mostra('copo_agua')) ctx.audio.oneShot('drink', pos);
             ctx.needs?.add('sede', 30);
             ctx.needs?.add('calor', -10);
             ctx.hud.toast('Ahh, água gelada!');
@@ -994,6 +1181,7 @@ export function fridge(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
               run: () => {
                 melancia--;
                 melon.visible = melancia > 0;
+                ctx.comer?.mostra('melancia');
                 ctx.needs?.add('fome', 10);
                 ctx.needs?.add('sede', 8);
                 ctx.needs?.add('calor', -8);
@@ -1016,25 +1204,44 @@ export function fridge(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
   });
 }
 
-/** Filtro de barro: o jeito cearense de ter água fresquinha. */
+/** Quantos copos cabem no filtro de barro, e os litros para encher. */
+const COPOS = 12;
+
+/** Filtro de barro: o jeito cearense de ter água fresquinha. Seca, e enche na torneira (se tiver água). */
 export function clayFilter(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
   const sala = ctx.b.salaEm(pos)!;
   sala.m.em(pos.x, pos.y, pos.z, yaw, () => filtroDeBarro(sala.m));
-  ctx.ix.add({
+  let copos = COPOS;
+  ctx.salvo.parte('barro', { guarda: () => ({ copos }), volta: (d) => void (copos = inteiro(d.copos, COPOS, 0, COPOS)) });
+  const tem = () => (copos ? `${copos} ${copos === 1 ? 'copo' : 'copos'}` : 'seco');
+  const it = {
     name: 'Filtro de barro',
     pos: pos.clone().add(v(Math.sin(yaw) * 0.5, 0.4, Math.cos(yaw) * 0.5)),
     radius: 1.1,
-    actions: () => [
-      {
-        label: 'Beber água do filtro',
+    actions: (): Action[] => {
+      const bebe: Action = {
+        label: `Beber água (${tem()})`,
         run: () => {
-          ctx.audio.oneShot('drink', pos);
+          copos--;
+          if (!ctx.comer?.mostra('copo_agua')) ctx.audio.oneShot('drink', pos);
           ctx.needs?.add('sede', 35);
-          ctx.hud.toast(ctx.needs && ctx.needs.sede > 97 ? 'Água fresquinha do filtro. Sede matada!' : 'Água fresquinha do filtro de barro.');
+          ctx.hud.toast(!copos ? 'Era o último copo: o filtro secou.' : ctx.agua?.cut ? `Água fresquinha do barro. Sobram ${tem()}: economize!` : 'Água fresquinha do filtro de barro.');
         },
-      },
-    ],
-  });
+      };
+      const enche: Action = {
+        label: 'Encher o filtro',
+        run: () => {
+          if (!hasWater(ctx, pos)) return;
+          ctx.agua?.gasta((COPOS - copos) * 0.4);
+          copos = COPOS;
+          ctx.audio.oneShot('flush', pos);
+          ctx.hud.toast('Filtro cheio até a boca.');
+        },
+      };
+      return [...(copos ? [bebe] : []), ...(copos < COPOS ? [enche] : [])];
+    },
+  };
+  ctx.ix.add(it);
 }
 
 // ------------------------------------------------------------------ guarda-roupa
@@ -1074,7 +1281,7 @@ export function wardrobe(ctx: PropCtx, pos: THREE.Vector3, yaw: number, outfits:
   let open = false;
   let angle = 0;
   /** A roupa do corpo (com o uniforme do trabalho, -1: a próxima é a primeira). */
-  const vestida = () => outfits.indexOf(meu.prova?.roupa ?? ctx.player.look.outfit);
+  const vestida = () => outfits.indexOf(meu.prova?.roupa ?? meu.noBanho ?? ctx.player.look.outfit);
   ctx.salvo.parte('roupa', {
     guarda: () => ({ vestida: vestida() }),
     volta: (d) => {

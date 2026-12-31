@@ -46,6 +46,8 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
 | Espaço / Shift (no helicóptero) | Seta para cima / para baixo | Subir / descer; o botão de usar pousa sozinho |
 | E / R (no veículo) | Botões de ação | Sair / buzinar (ou campainha) |
 
+**Controle (joystick)**: ligue no computador e aperte um botão. Alavancas andam e giram a câmera; A/X pula e escolhe, X/Quadrado usa, Y/Triângulo é a segunda opção, B/Bola dá soco e volta; gatilhos aceleram e freiam, ou miram e atiram. A lista toda está na pausa, em "Como jogar". O celular (e o controle) treme nas batidas; dá para desligar em Ajustes.
+
 ## O que já tem
 
 - **A cidade**, de 3 × 2 km, com 15 regiões:
@@ -68,7 +70,12 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
   - sofá (com controle da TV), cadeira de balanço, cadeiras da mesa, vaso (com descarga);
   - TV de tubo com 4 canais (novela, futebol, jornal, chuvisco), rádio tocando forró,
     ventilador com 3 velocidades;
-  - fogão com 4 bocas, geladeira que abre (água gelada), filtro de barro, pias e chuveiro com água;
+  - **cozinhar**: na panela, escolha a receita (mostra o que falta); o fogo acende sozinho, o personagem mexe com a colher de pau e mexer de novo apressa;
+  - **filtro de barro** com 12 copos: seca, e enche na torneira; geladeira que abre (água gelada);
+  - **banho** com roupa de banho e espuma (sem luz, a água sai fria), **escovar os dentes**, lavar o rosto e as mãos na pia;
+  - **roupa**: suja com o uso, troca no cesto (ou depois do banho), lava no tanque e seca no varal em 4 horas;
+  - TV com 6 canais e som com 4 estações (forró, romântica, reggae e notícia);
+  - velas em quatro cantos, para quando cortarem a luz;
   - rede que balança e cama: deitar e cochilar;
   - guarda-roupa que abre (E) e troca a roupa do personagem (R).
 - **Relógio do jogo**: 1 dia = 48 minutos reais. Começa na segunda, 01/03/2004, às 7h30.
@@ -82,7 +89,7 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
   Se você estiver dentro na hora de fechar, ele avisa e espera você sair.
   Também tem: freezer de picolé (a tampa abre), caderno de fiado para conferir a dívida,
   rádio no forró e ventilador de teto. Fiado com mais de 7 dias sem pagar: Seu Zé não vende mais fiado até quitar.
-- **Sacola** (tecla I ou botão da sacola): mostra o que você comprou; dá para comer e beber, e a mão do personagem leva a comida ou o copo à boca.
+- **Sacola** (tecla I ou botão da sacola): mostra o que você comprou; dá para comer e beber, e a mão do personagem leva a comida ou o copo à boca sem parar o jogo, até andando ou correndo.
 - **Comer no lugar ou levar**: no bar, na padaria, na pizzaria e nos restaurantes você escolhe. Na mesa, alguém traz a bandeja e a cena mostra o personagem comendo (dá para pular); para levar, vai para a sacola.
 - **Cabelo, barba e roupa**: nos salões e nas lojas de roupa e calçado, a mudança aparece no próprio personagem, que dá para girar, e só paga quem gostar. No salão são 9 cortes, 11 cores e 6 opções de barba, com cena curta do corte; na roupa, 45 peças soltas e provador. No guarda-roupa de casa, trocar as peças que já são suas é de graça.
 - **Cozinhar em casa**: com fogo aceso, a panela faz cuscuz (flocão), cuscuz com ovo,
@@ -108,9 +115,10 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
     energia zerada = apaga onde estiver.
 - **Contas da casa** com a **Dona Socorro** (a dona da casa, vizinha do lado; fica na calçada de manhã e no fim
   da tarde, e atende na janela até as 22h):
-  - Aluguel de R$ 150 por mês (o primeiro vence seg 08/03). Atrasou: multa de R$ 2 por dia; 10 dias de atraso: cadeado na porta.
-  - Conta de luz: o medidor conta o que fica ligado na casa (o chuveiro elétrico pesa!). Leitura no dia 11/03 e a cada 30 dias,
-    vence 7 dias depois; 10 dias de atraso: a Celuz corta a luz (religação R$ 5).
+  - **Um mês da vida são 7 dias do jogo**, para aluguel, luz e água.
+  - Aluguel de R$ 150 por mês, com a Dona Socorro (o primeiro vence seg 08/03). Atrasou: multa de R$ 5 por dia; mais de 4 dias de atraso: cadeado na porta.
+  - Luz (CELUZ) e água (AGUALAR): o relógio conta o que se usa na casa. O papel chega debaixo da porta no dia 06/03 e a cada 7 dias, e
+    é pago na **lotérica** em até 4 dias. Atrasou: aviso; 3 dias depois, corte, com taxa de R$ 8 para religar. Sem luz: vela da bodega. Sem água: só a do filtro.
 - **Veículos** (todos desenhados do zero em código, sem modelo 3D pronto). O jogo começa só com a **Magrela**; os outros são comprados nas três lojas de veículos, ganhos em missão, roubados na rua, das firmas (só no turno), do cais e da praia (aluguel) ou do modo desenvolvedor, que traz qualquer um e não o salva:
   - **Sua Magrela**, a bicicleta na calçada da casa: pedala, freia, dá uma ré curtinha, tem campainha; desce da calçada alta
     e sobe pelos degraus. Pedalar cansa e dá sede.

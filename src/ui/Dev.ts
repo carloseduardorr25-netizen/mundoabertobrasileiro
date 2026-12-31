@@ -168,7 +168,7 @@ export class Dev {
           <button class="dev-ir">Ir para a data</button>
           <button data-soma="60">+1 hora</button><button data-soma="1440">+1 dia</button><button data-soma="10080">+7 dias</button>
         </div>
-        <p class="dev-nota">O aluguel e a luz não vencem por causa do pulo: os prazos andam junto.</p></section>
+        <p class="dev-nota">Aluguel, luz e água não vencem por causa do pulo: os prazos andam junto.</p></section>
       <section><h3>Tempo</h3><div class="dev-linha">${VELOCIDADES.map((v) => `<button data-vel="${v}">${v === 1 ? 'Normal' : `${v}×`}</button>`).join('')}</div></section>
       <section><h3>Mundo</h3><div class="dev-linha"><button class="dev-voa"></button><button class="dev-col"></button><button class="dev-copia">Copiar o lugar</button></div>
         <p class="dev-nota">Colisões: vermelho é parado, azul anda, amarelo está logo à frente.</p></section>
