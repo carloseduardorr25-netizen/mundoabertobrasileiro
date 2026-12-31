@@ -119,7 +119,8 @@ const so = process.argv[2];
   await vez('transito', async () => {
     const r = await p.evaluate(() => {
       const g = __game, o = { pior: 9, perto: 0, quem: '', carros: 0 };
-      for (const [x, z] of [[-190, 620], [-120, -150]]) {
+      for (const [vez, [x, z]] of [[-190, 620], [-120, -150], [-190, 620], [-120, -150], [-190, 620], [-120, -150]].entries()) {
+        if (vez > 1 && o.perto > 10) break; // só insiste enquanto nenhum carro cruzou com eles
         vai(x, z); for (let i = 0; i < 5 && !g.bichos.lista.some((b) => b.g.jeito === 'estrada'); i++) passo(40);
         for (let i = 0; i < 500; i++) {
           passo(); const l = g.bichos.lista.filter((b) => b.g.jeito === 'estrada');
