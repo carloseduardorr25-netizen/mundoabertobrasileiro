@@ -160,6 +160,9 @@ const { FOTOS, CELULAR, ESCALA } = process.env;
           if (!a.atual) return null;
           const d0 = a.dist(); let gritou = ''; let menor = d0;
           for (let i = 0; i < 80 && a.dist() > 9; i++) { T.quadros(30); gritou ||= g.baloes.todos.join(); menor = Math.min(menor, a.dist()); if (i > 25) { const f = a.atual.f; T.poe(f.x + 7, g.cityData.pisoEm(f.x + 7, f.z), f.z, -1.57); } }
+          // (nasceu numa rua do lado, longe demais para ouvir: espera o próximo grito de perto)
+          for (let i = 0; i < 70 && !gritou; i++) { T.quadros(15); gritou = g.baloes.todos.join(); }
+          { const f = a.atual.f; if (a.dist() > 9) T.poe(f.x + 7, g.cityData.pisoEm(f.x + 7, f.z), f.z, -1.57); T.quadros(2); }
           const chama = T.acao(a.item.name, 'Chamar'); T.quadros(400);
           const m = a.atual.modo;
           return { d0, menor, gritou, chama, m, perto: a.dist() };
