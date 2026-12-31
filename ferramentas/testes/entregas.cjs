@@ -24,6 +24,7 @@ const ESTAS = process.argv[3] ? LINHAS.filter((l) => process.argv[3].split(',').
     // o teste anda o tempo com a própria mão, sem desenhar
     window.requestAnimationFrame = () => 0;
     const g = window.__game;
+    g.needs.update = () => {}; // o teste pula dias: sem isto o personagem desmaia no meio do turno
     const E = g.entregas;
     const V = g.player.position.constructor;
     window.T = {
