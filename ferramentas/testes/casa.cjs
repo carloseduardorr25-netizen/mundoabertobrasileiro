@@ -126,8 +126,8 @@ const { FOTOS, CELULAR, ESCALA } = process.env;
         return { semLuz, semVela, tem: g.wallet.count('vela'), agora: T.de('Vela (sala)').map((q) => q.label) };
       }, F);
       confere('sem luz a lâmpada não acende, e a vela sim', /CELUZ/.test(v.semLuz) && /bodega/.test(v.semVela) && v.tem === 1 && v.agora[0] === 'Apagar a vela', v);
-      await E(() => { const p = T.g.player; p.teleport(new T.V(-9.6, 1.42, 18.7)); p.facing = 0; T.quadros(4); });
-      await foto('sala-com-vela', [-8.2, 2.1, 17.0], [-9.9, 1.25, 19.6], 50);
+      await E(() => { const p = T.g.player; p.teleport(new T.V(-8.75, 1.42, 18.5)); p.facing = -0.9; T.quadros(4); });
+      await foto('sala-com-vela', [-10.2, 1.95, 16.9], [-9.6, 1.2, 19.6], 50);
       confere('a vela acaba em 5 horas', await E(() => { T.g.clock.minutes += 295; T.quadros(2); const a = T.de('Vela (sala)')[0].label; T.g.clock.minutes += 20; T.quadros(3); return a === 'Apagar a vela' && T.de('Vela (sala)')[0].label === 'Acender uma vela'; }));
       // guarda e volta com tudo cortado
       const s = await E(() => { const g = T.g; const j = JSON.parse(JSON.stringify(g.salvo.foto())); const antes = JSON.stringify([g.household.luz.bill, g.household.agua.bill, g.meter.cut]); g.household.luz.paga(); g.household.agua.paga(); g.salvo.aplica(j); T.quadros(3); return [antes, JSON.stringify([g.household.luz.bill, g.household.agua.bill, g.meter.cut])]; });

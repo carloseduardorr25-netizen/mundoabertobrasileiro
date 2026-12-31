@@ -29,6 +29,8 @@ export function vela(ctx: PropCtx, onde: string, pos: THREE.Vector3, usa: THREE.
     name: `Vela (${onde})`,
     pos: usa,
     radius: 1.2,
+    // (no escuro ela vem antes do que está desligado do lado)
+    passagem: -0.5,
     actions: () => {
       if (resta > 0) return [{ label: 'Apagar a vela', run: apaga }];
       if (!ctx.meter?.cut) return [];

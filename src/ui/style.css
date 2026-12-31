@@ -1419,7 +1419,7 @@ body.em-conversa .touch-ui { visibility: hidden; }
 .papel-pe { display: flex; gap: 10px; justify-content: center; }
 .papel-pe button { min-height: 46px; padding: 0 18px; background: #fdfcf6; color: #2a2823; border: 0; font-size: 17px; }
 .papel-pe .papel-guarda { background: #2b5d12; color: #fff; }
-@media (max-height: 460px) { .folha { font-size: 14px; flex-basis: 270px; } .folha header b { font-size: 20px; display: inline; margin-right: 8px; } .folha header span { font-size: 12px; } .folha p { margin-bottom: 4px; } .folha-gasto { padding: 3px 0; } .folha-barras { height: 26px; } .folha .folha-total { font-size: 18px; } .folha-codigo { height: 14px; } .folha-carimbo { top: 36px; } .papel-mesa { gap: 6px; } }
+@media (max-height: 460px) { .folha { font-size: 14px; line-height: 1.15; flex-basis: 285px; padding-bottom: 6px; } .folha header { margin-bottom: 4px; padding: 4px 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .folha header b { font-size: 18px; display: inline; margin-right: 8px; } .folha header span { font-size: 12px; } .folha p { margin-bottom: 3px; } .folha-gasto { padding: 2px 0; } .folha-gasto small { font-size: 12px; } .folha-gasto strong { font-size: 16px; } .folha-barras { height: 24px; } .folha dl div { padding: 1px 0; } .folha .folha-total { font-size: 17px; padding-top: 2px; } .folha-nota { font-size: 12px; margin-top: 3px !important; } .folha-codigo { height: 12px; } .folha-carimbo { top: 32px; font-size: 14px; } .papel-mesa { gap: 6px; } }
 
 /* o botão em que o controle está */
 .no-controle { outline: 3px solid #ffd21f !important; outline-offset: 2px; }
