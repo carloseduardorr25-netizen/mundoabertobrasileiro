@@ -17,7 +17,6 @@ export interface Escolhas {
 const PADRAO: Escolhas = { volume: 8, camera: 5, qualidade: 'leve', letra: 'normal', vibra: 'sim' };
 export const QUALIDADES: [Qualidade, string][] = [['economica', 'Econômica'], ['leve', 'Leve'], ['media', 'Média'], ['alta', 'Alta']];
 export const LETRAS: [Letra, string][] = [['normal', 'Normal'], ['grande', 'Grande'], ['maior', 'Maior']];
-export const VIBRACOES: [Vibra, string][] = [['sim', 'Ligada'], ['nao', 'Desligada']];
 const TAMANHO: Record<Letra, number> = { normal: 1, grande: 1.14, maior: 1.28 };
 
 /** O que cada um escolhe na tela de pausa: volume, câmera, imagem e letra. Fica no jogo salvo. */

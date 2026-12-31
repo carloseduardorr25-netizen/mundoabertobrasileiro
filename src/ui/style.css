@@ -89,6 +89,7 @@ body.parado .hud, body.parado .touch-ui, body.parado .minimap { visibility: hidd
 .overlay-box .ov-confirma .ov-sim { background: #a32a1c; }
 .overlay-box .ov-nota { margin: 10px 0 0; font-size: 15px; opacity: .7; }
 .ov-teclas { margin: 6px 0 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; text-align: left; font-size: 16px; line-height: 1.25; }
+.ov-teclas[hidden] { display: none; }
 .ov-teclas div { display: flex; gap: 8px; align-items: baseline; }
 .ov-teclas dt { flex: none; min-width: 62px; padding: 1px 7px; border-radius: 5px; background: rgba(255,255,255,.16);
   text-align: center; }

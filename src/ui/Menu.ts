@@ -1,6 +1,6 @@
 import { desenho } from './icones';
 import type { Aviso, Necessidade } from './Hud';
-import { LETRAS, QUALIDADES, VIBRACOES, type Ajustes } from './Ajustes';
+import { LETRAS, QUALIDADES, type Ajustes } from './Ajustes';
 
 /**
  * Tela de começo e de pausa. Com ela aberta o jogo fica parado. Tocar em qualquer lugar dela
@@ -132,17 +132,17 @@ export class Menu {
           </div>
           <div class="pg pg-como">
             <h2>Como jogar</h2>
-            <dl class="ov-teclas">${(touch ? TOQUES : TECLAS).map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('')}</dl>
-            <h3>Com controle</h3>
-            <dl class="ov-teclas">${CONTROLE.map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('')}</dl>
+            <dl class="ov-teclas" data-jeito="comum">${(touch ? TOQUES : TECLAS).map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('')}</dl>
+            <dl class="ov-teclas" data-jeito="controle" hidden>${CONTROLE.map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('')}</dl>
+            <div class="ov-opcoes"><button class="ov-jeito">Ver com controle</button></div>
           </div>
           <div class="pg pg-ajustes">
             <h2>Ajustes</h2>
             <div class="aj-lista">
               ${barra('volume', 'Volume', 0)}${barra('camera', 'Velocidade da câmera', 1)}
-              ${opcoes('qualidade', 'Qualidade da imagem', QUALIDADES)}<p class="ov-nota" style="margin:-4px 0;line-height:1.1">Média e Alta pedem aparelho forte. Se travar, volte para a Leve.</p>${opcoes('letra', 'Tamanho do texto', LETRAS)}${opcoes('vibra', 'Vibração', VIBRACOES)}
+              ${opcoes('qualidade', 'Qualidade da imagem', QUALIDADES)}<p class="ov-nota" style="margin:-4px 0;line-height:1.1">Média e Alta pedem aparelho forte. Se travar, volte para a Leve.</p>${opcoes('letra', 'Tamanho do texto', LETRAS)}
             </div>
-            <div class="ov-opcoes"><button class="ov-ajeita">Ajeitar a tela</button><button class="ov-mira"></button><button class="ov-medidor"></button></div>
+            <div class="ov-opcoes"><button class="ov-ajeita">Ajeitar a tela</button><button class="ov-mira"></button><button class="ov-vibra"></button><button class="ov-medidor"></button></div>
           </div>
           <div class="pg pg-creditos">
             <h2>Créditos</h2>
@@ -187,6 +187,17 @@ export class Menu {
       const vai = async () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' }));
       vai().catch(() => (cheia.textContent = 'Tela cheia: não funciona aqui'));
     });
+    botao('vibra', () => {
+      this.acoes.ajustes.poe({ vibra: this.acoes.ajustes.agora.vibra === 'sim' ? 'nao' : 'sim' });
+      this.pintaAjustes();
+    });
+    // como jogar: as teclas (ou os toques) e o controle, um de cada vez
+    botao('jeito', () => {
+      const [comum, controle] = [...this.root.querySelectorAll<HTMLElement>('[data-jeito]')];
+      comum.hidden = !comum.hidden;
+      controle.hidden = !comum.hidden;
+      q('jeito').textContent = comum.hidden ? (touch ? 'Ver no toque' : 'Ver no teclado') : 'Ver com controle';
+    });
     botao('mira', () => this.poe('mira', this.acoes.mira()));
     for (const id of ['volume', 'camera'] as const) (q(id) as HTMLInputElement).addEventListener('input', (e) => {
       this.acoes.ajustes.poe({ [id]: Number((e.target as HTMLInputElement).value) });
@@ -212,7 +223,8 @@ export class Menu {
       i.parentElement!.querySelector('output')!.textContent = id === 'volume' && !agora.volume ? 'mudo' : String(agora[id]);
     }
     for (const linha of this.root.querySelectorAll<HTMLElement>('[data-de]'))
-      for (const b of linha.querySelectorAll('button')) b.setAttribute('aria-pressed', String(agora[linha.dataset.de as 'qualidade' | 'letra' | 'vibra'] === b.dataset.v));
+      for (const b of linha.querySelectorAll('button')) b.setAttribute('aria-pressed', String(agora[linha.dataset.de as 'qualidade' | 'letra'] === b.dataset.v));
+    this.root.querySelector('.ov-vibra')!.textContent = `Vibração: ${agora.vibra === 'sim' ? 'ligada' : 'desligada'}`;
   }
 
   /** `resumo` é o ponto em que o jogo está; sem ele, é a primeira vez (mostra a história). */

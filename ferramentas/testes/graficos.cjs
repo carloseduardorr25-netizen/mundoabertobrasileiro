@@ -44,7 +44,7 @@ const { chromium } = require('playwright');
   await p.setViewportSize({ width: tela.height, height: tela.width }); await p.waitForTimeout(200);
   const v = await p.evaluate(() => olha()); diz('virou a tela na Alta', v.cheio > 0.55 && !v.gl, JSON.stringify(v));
   if (!cel) {
-    const pombo = await p.evaluate(() => { const g = __game; g.ajustes.poe({ qualidade: 'leve' }); vai(679, 12, 10); passo(20, false); const b = g.bichos.lista.find((q) => q.especie === 'pombo' && !q.rota && Math.hypot(q.x - 679, q.z - 24) < 12); const m = g.moradores.lista[0]; if (!b || !m) return [!!b, !!m]; for (let i = 0; i < 8 && !b.rota; i++) { m.x = b.x + 0.3; m.z = b.z; passo(1, false); } return !!b.rota; });
+    const pombo = await p.evaluate(() => { const g = __game; g.ajustes.poe({ qualidade: 'leve' }); vai(679, 12, 10); passo(20, false); let b; for (let i = 0; i < 900 && !b; i += 10) { b = g.bichos.lista.find((q) => q.especie === 'pombo' && !q.rota && Math.hypot(q.x - 679, q.z - 24) < 14); if (!b) passo(10, false); /* (se alguém já passou, espera pousarem) */ } const m = g.moradores.lista[0]; if (!b || !m) return [!!b, !!m]; for (let i = 0; i < 8 && !b.rota; i++) { m.x = b.x + 0.3; m.z = b.z; passo(1, false); } return !!b.rota; });
     diz('morador no meio dos pombos: voam', pombo === true, JSON.stringify(pombo));
   }
   diz('sem erros', !erros.length, erros.slice(0, 3).join(' || '));
