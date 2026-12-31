@@ -435,3 +435,4 @@ Cada etapa termina com algo **jogável e testável no navegador**.
 - [x] Entrega 8: igreja do morro com a escadaria pintada, shopping em obra, ferro-velho, píer e trânsito do Centro sem fila travada
 - [x] Parte 3 (casa e contas): mês de 7 dias, luz e água em papel, lotérica, corte e vela, banho, dentes, roupa, cozinhar, comer andando, vibração e controle
 - [x] Parte 4 (cidade que reage): celular de 2004; amizade com seis pessoas e encontros marcados; rádio que dá notícia do que você fez; povo que comenta conforme a fama; feira com 14 barracas e pechincha; vendedores ambulantes; carro de som com promoção que vale na loja; cinco surpresas de rua
+- [x] Parte 5 (casas e hotéis): corretora com visita, à vista ou em parcelas; cinco casas mobiliadas, duas com garagem; móveis, pintura e visitas; hotel com elevador, corredor e três quartos; quatro negócios (banca, lava-jato, sorveteria e pousada) com caixa, mercadoria, problemas e fama

@@ -188,6 +188,9 @@ src/visual/nivel.ts, ImagemAlta.ts   as qualidades Média e Alta: o capricho dos
 src/world/dentro    como os interiores são feitos: móveis, produtos, texturas e a luz calculada em cada cômodo
 src/world/comercio  as sete lojas da avenida e quem fica dentro delas
 src/world/servicos  os serviços da cidade: plantas, portas, horários, bicos, ilha, feira e quadras
+src/imoveis          corretora, casas compradas, garagens, móveis, pintura e visitas
+src/hotel            estadia, recepção, corredor, quartos e vista
+src/negocios         banca, lava-jato e a administração dos quatro negócios
 src/world/bichos    os bichos: formas e movimentos, onde cada um vive, carinho e cavalo de montar
 src/world/moradores quem anda pela rua, a rotina de cada região e o racha
 src/world/city   a cidade: lê o mapa, monta chão, ruas, casas, muros, árvores, água e luz por bloco
