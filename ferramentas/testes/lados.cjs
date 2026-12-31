@@ -14,6 +14,8 @@ const { chromium } = require('playwright');
   await page.waitForFunction(() => window.__game, null, { timeout: 60000 });
   await page.click('#hud-overlay');
   const E = (f, a) => page.evaluate(f, a);
+  // o carro e a moto não vêm mais com o jogo: pega um de cada só para o teste
+  await E(() => { const g = window.__game; g.car = g.pega('fusca'); g.moto = g.pega('cinquentinha'); });
   for (const name of process.argv[3] ? [process.argv[3]] : ['bike', 'car', 'moto']) {
     for (const side of [1, -1]) {
       await E(([name, side]) => {
