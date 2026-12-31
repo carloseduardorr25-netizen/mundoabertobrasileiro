@@ -178,7 +178,7 @@
     "feira": {
       "horarios": [{ "dias": [6], "faixas": [[5, 13]] }],
       "falas": ["Olha a fruta, freguês! Doce que nem mel!", "Três é um real, três é um real!", "Leva o coentro que eu dou o cheiro-verde.", "No fim da feira fica mais barato."],
-      "produtos": [["caju", 100], ["manga", 100], ["banana", 100], ["melancia", 250], ["caldo_cana", 80], ["pastel", 100], ["castanha", 280], ["farinha", 130], ["rapadura", 45], ["queijo", 450]]
+      "produtos": [["caju", 100], ["manga", 100], ["banana", 100], ["melancia", 250], ["caldo_cana", 80], ["pastel", 100], ["castanha", 280], ["farinha", 130], ["rapadura", 45], ["queijo", 450], ["verdura", 100], ["tapioca", 120], ["beiju", 80], ["rede", 1800], ["coco", 100], ["panela", 900], ["carne", 380], ["linguica", 260], ["pipa", 150], ["bola", 1100], ["gibi", 120], ["arroz", 170], ["feijao", 190], ["cafe", 220], ["cafe_leite", 70], ["bolo", 100], ["paodoce", 60], ["radinho", 1900], ["cruzadinha", 120], ["vela", 40], ["caldo", 150], ["pamonha", 130]]
     }
   },
   "mudam": {

@@ -97,10 +97,26 @@
       "tipo": "outro",
       "dica": "Para quando cortarem a luz de casa."
     },
-    "celular": {"nome": "Celular Acauã", "tipo": "outro", "dica": "Abre pelo botão do celular (ou tecla L)."},
-    "credito5": {"nome": "Crédito de celular R$ 5,00", "tipo": "outro", "dica": "Entra sozinho no celular."},
-    "credito10": {"nome": "Crédito de celular R$ 10,00", "tipo": "outro", "dica": "Entra sozinho no celular."},
-    "credito20": {"nome": "Crédito de celular R$ 20,00", "tipo": "outro", "dica": "Entra sozinho no celular."},
+    "celular": {
+      "nome": "Celular Acauã",
+      "tipo": "outro",
+      "dica": "Abre pelo botão do celular (ou tecla L)."
+    },
+    "credito5": {
+      "nome": "Crédito de celular R$ 5,00",
+      "tipo": "outro",
+      "dica": "Entra sozinho no celular."
+    },
+    "credito10": {
+      "nome": "Crédito de celular R$ 10,00",
+      "tipo": "outro",
+      "dica": "Entra sozinho no celular."
+    },
+    "credito20": {
+      "nome": "Crédito de celular R$ 20,00",
+      "tipo": "outro",
+      "dica": "Entra sozinho no celular."
+    },
     "cartao": {
       "nome": "Cartão de orelhão",
       "tipo": "outro",
@@ -641,6 +657,53 @@
       "nome": "Radinho de pilha",
       "tipo": "outro",
       "dica": "Com ele, a diversão cai mais devagar enquanto você anda por aí."
+    },
+    "pamonha": {
+      "nome": "Pamonha",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "De milho verde, quentinha. Gosto de São João!",
+      "efeito": {
+        "fome": 28,
+        "diversao": 4
+      }
+    },
+    "algodao_doce": {
+      "nome": "Algodão-doce",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Sumiu na boca! Ficou só o dedo melado.",
+      "efeito": {
+        "fome": 4,
+        "energia": 5,
+        "diversao": 10
+      }
+    },
+    "verdura": {
+      "nome": "Verduras (um molho)",
+      "tipo": "ingrediente",
+      "dica": "Com carne vira sopa no fogão de casa."
+    },
+    "sopa": {
+      "nome": "Sopa de carne com verdura",
+      "tipo": "comida",
+      "usar": "Tomar",
+      "fala": "Sopa quentinha: cura até saudade.",
+      "efeito": {
+        "fome": 65,
+        "sede": 12,
+        "energia": 6
+      }
+    },
+    "rede": {
+      "nome": "Rede de dormir",
+      "tipo": "outro",
+      "dica": "Presente que ninguém recusa."
+    },
+    "panela": {
+      "nome": "Panela de barro",
+      "tipo": "outro",
+      "dica": "Bom presente para quem gosta de cozinhar."
     }
   },
   "receitas": [
@@ -698,6 +761,14 @@
         "arroz"
       ],
       "minutos": 25
+    },
+    {
+      "id": "sopa",
+      "usa": [
+        "verdura",
+        "carne"
+      ],
+      "minutos": 35
     }
   ]
 }

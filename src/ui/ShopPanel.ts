@@ -30,6 +30,8 @@ export interface MesaDaCompra {
 export class ShopPanel {
   private root: HTMLElement;
   isOpen = false;
+  /** Promoção do dia: quanto por cento sai de desconto nesta loja agora. */
+  promocao: ((placeId: string) => number) | null = null;
   private onClose: (() => void) | null = null;
 
   constructor() {
@@ -68,6 +70,11 @@ export class ShopPanel {
     this.isOpen = true;
     this.onClose = opts.onClose ?? null;
     let message = `${opts.seller}: "${opts.greeting ?? 'Diga, macho! Vai querer o quê?'}"`;
+    const pct = this.promocao?.(opts.placeId) ?? 0;
+    if (pct) {
+      opts.products = opts.products.map((p) => ({ ...p, preco: Math.max(5, Math.round((p.preco * (100 - pct)) / 500) * 5) }));
+      message += ` Promoção de hoje: ${pct}% de desconto em tudo!`;
+    }
     const hasFiado = opts.fiadoLimit > 0;
     if (opts.fiadoBlock) message += ` ${opts.fiadoBlock}`;
     const { mesa } = opts;

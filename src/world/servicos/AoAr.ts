@@ -42,11 +42,17 @@ const BARRACAS: { nome: string; lona: string; vende: string[] | null; monte: str
   { nome: 'Barraca de frutas', lona: '#d8352a', vende: ['caju', 'manga', 'banana', 'melancia'], monte: ['#e8a020', '#d9402a', '#f0c62a', '#5f9a35', '#e8702a', '#c9b02a'], falas: ['Olha a fruta, freguês! Doce que nem mel!', 'Três é um real, três é um real!', 'Prova esse caju, prova!'] },
   { nome: 'Queijo e castanha', lona: '#2467b8', vende: ['queijo', 'castanha', 'rapadura', 'farinha'], monte: ['#f0dca0', '#c99a5a', '#8a5426', '#f3efe2', '#e8cf8a', '#b5803a'], falas: ['Queijo coalho do sertão, pode provar!', 'Castanha torrada hoje cedo.', 'Rapadura do Cariri, da boa!'] },
   { nome: 'Pastel e caldo de cana', lona: '#e8a800', vende: ['pastel', 'caldo_cana'], monte: ['#d9a03a', '#cf8f2a', '#dba848', '#c98a2a', '#a8c060', '#9ab850'], falas: ['Pastel saindo na hora!', 'Caldo de cana geladinho, com limão ou sem?', 'No fim da feira fica mais barato.'] },
-  { nome: 'Barraca de verduras', lona: '#2f8f3a', vende: null, monte: ['#3f8a35', '#d9402a', '#e8702a', '#5fa83f', '#f1efe0', '#7a3a7a'], falas: ['Leva o coentro que eu dou o cheiro-verde.', 'Tomate, cebola, pimentão... tudo fresquinho!', 'Só vendo pra quem vai fazer panelada, viu?'] },
-  { nome: 'Barraca de verduras', lona: '#f1efe6', vende: null, monte: ['#3f8a35', '#5fa83f', '#d9402a', '#e8702a', '#c9b02a', '#3f8a35'], falas: [] },
-  { nome: 'Barraca de redes', lona: '#7a3a8a', vende: null, monte: ['#c9403a', '#3a6ab0', '#e8b02a', '#3a9a6a', '#e87a9a', '#f1efe6'], falas: [] },
-  { nome: 'Barraca de frutas', lona: '#e8702a', vende: null, monte: ['#f0c62a', '#5f9a35', '#5f9a35', '#d9402a', '#e8a020', '#e8702a'], falas: [] },
-  { nome: 'Barraca de panelas', lona: '#1f8f8a', vende: null, monte: ['#a8552a', '#8a4220', '#b5653a', '#9aa0a4', '#c0c6ca', '#7a3a1c'], falas: [] },
+  { nome: 'Barraca de verduras', lona: '#2f8f3a', vende: ['verdura'], monte: ['#3f8a35', '#d9402a', '#e8702a', '#5fa83f', '#f1efe0', '#7a3a7a'], falas: ['Leva o coentro que eu dou o cheiro-verde.', 'Tomate, cebola, pimentão... tudo fresquinho!', 'Só vendo pra quem vai fazer panelada, viu?'] },
+  { nome: 'Tapioca e beiju', lona: '#f1efe6', vende: ['tapioca', 'beiju', 'farinha'], monte: ['#fbf8ee', '#f1e6c8', '#fbf8ee', '#e8d9b0', '#f6efdc', '#fbf8ee'], falas: ['Goma peneirada hoje!', 'Beiju crocante, faz barulho na boca!', 'Tapioca boa não gruda no dente.'] },
+  { nome: 'Barraca de redes', lona: '#7a3a8a', vende: ['rede'], monte: ['#c9403a', '#3a6ab0', '#e8b02a', '#3a9a6a', '#e87a9a', '#f1efe6'], falas: ['Rede de casal, de solteiro e de quem brigou!', 'Pode deitar pra testar. Só não pode dormir.', 'Essa aqui aguenta até o sogro!'] },
+  { nome: 'Coco e melancia', lona: '#e8702a', vende: ['coco', 'melancia'], monte: ['#5f9a35', '#5f9a35', '#6fa83f', '#3f7a35', '#4f8a35', '#3f7a35'], falas: ['Melancia doce ou seu dinheiro de volta!', 'Coco gelado, freguesia!', 'Bate nela e escuta: tá madura!'] },
+  { nome: 'Barraca de panelas', lona: '#1f8f8a', vende: ['panela'], monte: ['#a8552a', '#8a4220', '#b5653a', '#9aa0a4', '#c0c6ca', '#7a3a1c'], falas: ['Panela de barro, comida com gosto de vó!', 'Alumínio batido, dura três casamentos!', 'Essa não gruda nem fofoca!'] },
+  { nome: 'Carne de sol', lona: '#a8322a', vende: ['carne', 'linguica'], monte: ['#8a2f26', '#a84432', '#8a2f26', '#b0503a', '#9a3a2c', '#a84432'], falas: ['Carne de sol sequinha, do sertão!', 'Linguiça caseira, eu mesmo faço!', 'Pro baião ficar completo!'] },
+  { nome: 'Brinquedos e pipas', lona: '#f4c62a', vende: ['pipa', 'bola', 'gibi'], monte: ['#e8483c', '#3a8fd0', '#58b04a', '#f4c62a', '#e87ab0', '#f7f3ea'], falas: ['Pipa que voa sozinha!', 'Leva a bola, que a pelada é hoje!', 'Gibi usado, história nova!'] },
+  { nome: 'Barraca de grãos', lona: '#2467b8', vende: ['arroz', 'feijao', 'farinha', 'cafe'], monte: ['#f6f1df', '#7a3a24', '#e8d9a8', '#4a2f1c', '#c9a050', '#2a2420'], falas: ['Feijão novo, cozinha rapidinho!', 'Farinha fininha de Quixelô!', 'Pesa certo, pode conferir!'] },
+  { nome: 'Café e bolo', lona: '#8a5a34', vende: ['cafe_leite', 'bolo', 'paodoce'], monte: ['#e8b840', '#d99a3a', '#f4d27a', '#c9803a', '#e8b840', '#d99a3a'], falas: ['Cafezinho pra acordar a feira!', 'Bolo de milho quentinho!', 'Senta que o café é passado agora!'] },
+  { nome: 'Fitas e radinhos', lona: '#3a3f7a', vende: ['radinho', 'cruzadinha', 'vela'], monte: ['#2a2d31', '#c9402a', '#3a6ab0', '#2a2d31', '#d8dadb', '#58b04a'], falas: ['Fita do forró original, quase!', 'Radinho pega até rádio de fora!', 'Com pilha e tudo, freguês!'] },
+  { nome: 'Caldo e pamonha', lona: '#58a03a', vende: ['caldo', 'pamonha'], monte: ['#c4cf6a', '#a9bd52', '#c4cf6a', '#b8c45a', '#a9bd52', '#d2d97a'], falas: ['Caldo de mocotó levanta até defunto!', 'Pamonha de milho verde, saiu agora!', 'Quem toma meu caldo não falta serviço!'] },
 ];
 
 /** Barraca do mirante: todo dia, até o povo ir embora depois do pôr do sol. */
@@ -121,7 +127,7 @@ export class AoAr {
   }
 
   /** Quem vende ao ar livre: a pessoa, o ponto de falar e a lista de preços. */
-  private vendedor(s: Servico, nome: string, jeito: JeitoDeGente, pe: THREE.Vector3, yaw: number, ponto: THREE.Vector3, titulo: string, produtos: ProdutoCurto[], falas: string[], roupa: object): void {
+  private vendedor(s: Servico, nome: string, jeito: JeitoDeGente, pe: THREE.Vector3, yaw: number, ponto: THREE.Vector3, titulo: string, produtos: ProdutoCurto[], falas: string[], roupa: object, daFeira = false): void {
     const { ctx } = this;
     const loja = { get open() { return atende(s, ctx.clock); } };
     const p = new Pessoa(ctx, loja, {
@@ -134,13 +140,14 @@ export class AoAr {
     });
     const papo = conversa(ctx, nome, falas);
     const itens = produtos.map(([id, preco]) => ({ id, nome: itemName(id), preco }));
+    const trato = () => { const q = this.tratos.get(nome); return q?.dia === ctx.clock.day ? q : null; };
     const compra = () =>
       ctx.panel.open({
-        title: titulo.toUpperCase(), seller: nome, greeting: `${greeting(ctx.clock.hour)}! Vai querer o quê?`, placeId: `servico${s.id}`, products: itens, wallet: ctx.wallet, fiadoLimit: 0,
+        title: titulo.toUpperCase(), seller: nome, greeting: (trato()?.paga ?? 1) < 1 ? 'Trato é trato! O preço já tá com desconto.' : `${greeting(ctx.clock.hour)}! Vai querer o quê?`, placeId: `servico${s.id}`, products: itens.map((q) => ({ ...q, preco: Math.max(5, Math.round((q.preco * (trato()?.paga ?? 1)) / 5) * 5) })), wallet: ctx.wallet, fiadoLimit: 0,
         names: Object.fromEntries(itens.map((q) => [q.id, q.nome])),
         onBuy: () => ctx.audio.oneShot('click', pe),
       });
-    this.ponto(nome, ponto, 1.8, () => (!p.aqui ? [] : [...(itens.length ? [{ label: 'Comprar', run: compra }] : []), { label: 'Conversar', run: papo }]));
+    this.ponto(nome, ponto, 1.8, () => (!p.aqui ? [] : [...(itens.length ? [{ label: 'Comprar', run: compra }] : []), daFeira && !trato() ? { label: 'Pechinchar', run: () => this.pechincha(nome) } : { label: 'Conversar', run: papo }]));
   }
 
   /** Banco de praça, de ripas com pés de ferro. */
@@ -214,7 +221,7 @@ export class AoAr {
     const bancas: { x: number; z: number; y: number; ry: number }[] = [];
     BARRACAS.forEach((q, i) => {
       const lado = i % 2 ? 1 : -1;
-      const x = -7.8 + Math.floor(i / 2) * 5.2;
+      const x = -15.6 + Math.floor(i / 2) * 5.2;
       const z = lado * 3.5;
       const p = t.em(x, 0, z);
       const y = this.chao(p.x, p.z) - t.pos.y;
@@ -263,23 +270,62 @@ export class AoAr {
     this.poe({ x: s.x, z: s.z, malhas: [t.malha('feira de sábado')], quando: aberta }, () => {
       for (const { x, y, z, ry } of bancas) this.bate(t, 2.6, 0.95, 1.05, x, y, z + (ry ? -0.55 : 0.55));
     });
-    const nomes: [string, JeitoDeGente][] = [['Dona Lindalva', 'senhora'], ['Seu Expedito', 'senhor'], ['Dona Zuleide', 'senhora'], ['Seu Raimundo', 'senhor']];
+    const nomes: [string, JeitoDeGente][] = [
+      ['Dona Lindalva', 'senhora'], ['Seu Expedito', 'senhor'], ['Dona Zuleide', 'senhora'], ['Seu Raimundo', 'senhor'], ['Dona Mundica', 'senhora'], ['Seu Tarcísio', 'senhor'], ['Zeca Melancia', 'moço'],
+      ['Dona Filomena', 'senhora'], ['Seu Jurandir', 'senhor'], ['Naldinho', 'moço'], ['Seu Evaristo', 'senhor'], ['Dona Carminha', 'senhora'], ['Beto das Fitas', 'moço'], ['Dona Toinha', 'senhora'],
+    ];
+    const gritam: { nome: string; pos: THREE.Vector3; falas: string[] }[] = [];
     const preco = new Map(s.dados?.produtos ?? []);
     nomes.forEach(([nome, jeito], i) => {
       const q = BARRACAS[i];
       const b = bancas[i];
       const f = b.ry ? -1 : 1;
-      this.vendedor(s, nome, jeito, t.em(b.x + 0.1, b.y, b.z - f * 0.35), b.ry, t.em(b.x, b.y + 1.05, b.z + f * 0.95), q.nome, (q.vende ?? []).map((id) => [id, preco.get(id) ?? 100]), q.falas, { cap: i === 1 ? '#d9cba0' : null });
+      this.vendedor(s, nome, jeito, t.em(b.x + 0.1, b.y, b.z - f * 0.35), b.ry, t.em(b.x, b.y + 1.05, b.z + f * 0.95), q.nome, (q.vende ?? []).map((id) => [id, preco.get(id) ?? 100]), q.falas, { cap: i % 5 === 1 ? '#d9cba0' : null }, true);
+      gritam.push({ nome, pos: t.em(b.x + 0.1, b.y + 1.75, b.z - f * 0.35), falas: q.falas });
     });
     // fregueses escolhendo
     const loja = { get open() { return aberta(); } };
-    ([[4, 1.0, 'senhora'], [5, 0.9, 'moça'], [6, 1.0, 'rapaz'], [1, 1.45, 'senhor']] as const).forEach(([i, w, jeito], k) => {
+    ([[4, 1.0, 'senhora'], [5, 0.9, 'moça'], [6, 1.0, 'rapaz'], [1, 1.45, 'senhor'], [2, 1.2, 'rapaz'], [9, 1.0, 'moça'], [11, 1.1, 'senhor'], [12, 1.0, 'rapaz'], [13, 1.2, 'senhora']] as const).forEach(([i, w, jeito], k) => {
       const b = bancas[i];
       const f = b.ry ? -1 : 1;
       const p = t.em(b.x + (k % 2 ? 0.5 : -0.45), 0, b.z + f * (w + 0.75));
       p.y = this.chao(p.x, p.z);
       new Pessoa(ctx, loja, { look: () => freguesLook({ nome: `freguês da feira ${k * 7}`, jeito }), pos: p, yaw: b.ry + PI, jeito: 'olha' });
     });
+    // os feirantes gritam o que vendem, cada um na sua vez
+    let falta = 1;
+    ctx.ix.onUpdate((dt) => {
+      if ((falta -= dt) > 0) return;
+      falta = 2.6 + Math.random() * 1.6;
+      const eu = ctx.player.position;
+      if (!aberta() || Math.hypot(eu.x - s.x, eu.z - s.z) > 40) return;
+      const perto = gritam.filter((q) => q.pos.distanceTo(eu) < 17 && !ctx.baloes?.fala(q));
+      if (!perto.length) return;
+      const q = sorteia(perto);
+      ctx.baloes?.diz(q, sorteia(q.falas), () => q.pos);
+    });
+  }
+
+  /** Pechincha: uma tentativa por barraca em cada dia de feira. Guarda o dia e quanto se paga (0 a 1). */
+  private tratos = new Map<string, { dia: number; paga: number }>();
+  private pechincha(nome: string): void {
+    const { ctx } = this;
+    const { clock, hud } = ctx;
+    // no fim da feira ninguém quer levar mercadoria de volta
+    const fim = clock.hour >= 11 ? 0.25 : 0;
+    const fama = ((ctx.crime?.reputacao ?? 50) - 50) / 200;
+    const tenta = (chance: number, off: number, sim: string, nao: string) => () => {
+      const deu = Math.random() < chance + fim + fama;
+      this.tratos.set(nome, { dia: clock.day, paga: deu ? 1 - off / 100 : 1 });
+      if (deu) ctx.audio.oneShot('moeda', ctx.player.position);
+      ctx.needs?.add('diversao', deu ? 5 : 1);
+      hud.toast(`${nome}: "${deu ? `${sim} ${off}% a menos pra tu.` : nao}"`, 5);
+    };
+    ctx.escolha.open('Pechinchar', `${nome}: "${fim ? 'Fim de feira, né? Diga sua conversa.' : 'O preço é bom, mas diga lá...'}" Só dá para tentar uma vez por dia.`, [
+      { nome: '"Que banca mais bonita!"', detalhe: 'Desconto pequeno, quase sempre cola', cor: '#58a03a', botao: 'Elogiar', faz: tenta(0.75, 10, 'Eita, obrigado! Assim eu dou desconto.', 'Bonita e cara. É esse o preço.') },
+      { nome: '"Faz um precinho pra mim?"', detalhe: 'Desconto médio', cor: '#d8a21b', botao: 'Pedir', faz: tenta(0.5, 20, 'Tá bom, tá bom. Só porque é tu.', 'Se eu fizer pra tu, tenho que fazer pra todo mundo.') },
+      { nome: '"Ali na frente tá mais barato..."', detalhe: 'Desconto grande, mas arriscado', cor: '#c23a34', botao: 'Ir embora', faz: tenta(0.28, 35, 'Volta aqui, criatura! Fechado.', 'Pois vá com Deus, e boa caminhada!') },
+    ]);
   }
 
   private campo(s: Servico): void {

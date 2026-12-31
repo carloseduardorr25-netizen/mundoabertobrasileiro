@@ -68,6 +68,10 @@ import { PIER } from './world/marcos/dados';
 import type { PropCtx } from './interaction/props';
 import { Radio } from './radio/Radio';
 import { RadioDoCarro } from './radio/RadioDoCarro';
+import { Acontecimentos } from './rua/Acontecimentos';
+import { Ambulantes } from './rua/Ambulantes';
+import { CarroDeSom } from './rua/CarroDeSom';
+import { Promocao } from './rua/Promocao';
 import { Baloes } from './rua/Baloes';
 import { Amizade } from './amizade/Amizade';
 import { emPier } from './world/marcos/pier';
@@ -973,6 +977,17 @@ async function start(): Promise<void> {
   const radioDoCarro = new RadioDoCarro({ audio, hud, radio });
   salvo.parte('noticias', radio);
   salvo.parte('radiodocarro', radioDoCarro);
+  const promocao = new Promocao(clock, servicos.lista);
+  panel.promocao = (id) => promocao.em(id);
+  radio.promo = () => promocao.anuncio();
+  const aRua = {
+    ctx, city, transito: traffic, camera, marca: marcaNoMapa,
+    livre: () => !testando && !anyPanel() && !escolhendo() && !ocupado() && !crime!.bonde.missao && !crime!.preso && !trabalhando(),
+  };
+  const ambulantes = new Ambulantes(aRua);
+  const carroDeSom = new CarroDeSom(aRua, promocao);
+  const acontecimentos = new Acontecimentos(aRua);
+  salvo.parte('surpresas', acontecimentos);
   household.semMulta = () => amizade.amigo('socorro');
   celular.contatos = () => [...familia(clock), ...amizade.contatos()];
   celular.respostas = (m) => amizade.respostas(m);
@@ -1570,6 +1585,11 @@ async function start(): Promise<void> {
       radio.update(dt);
       radioDoCarro.update(anyPanel() ? 0 : dt, garage.driving, touch);
       document.querySelector('.tbtn-radio')?.classList.toggle('hidden', !radioDoCarro.tem(garage.driving));
+      const naCalcada = !interiores.dentro && !player.emCena && !player.flying && !crime!.preso;
+      const passo = anyPanel() ? 0 : dt;
+      if (!testando) (ambulantes.update(passo, naCalcada), carroDeSom.update(passo, naCalcada), acontecimentos.update(passo, naCalcada));
+      const amb = ambulantes.atual;
+      moradores.outros = amb && (amb.modo !== 'passa' || cityData.onCarriageway(amb.f.x, amb.f.z)) ? [amb.f] : [];
       baloes.update(anyPanel() ? 0 : dt, !anyPanel() && !player.emCena && !interiores.dentro);
       abertura.update(dt, !semAbertura && !anyPanel() && !escolhendo() && !ocupado() && !player.anchor && inHouse(player.feet()));
       guia(anyPanel() ? 0 : dt);
@@ -1708,7 +1728,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { amizade, radio, radioDoCarro, baloes, celular, aparelho, recados, naMao, ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, bichos, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
+  (window as unknown as { __game: unknown }).__game = { promocao, ambulantes, carroDeSom, acontecimentos, amizade, radio, radioDoCarro, baloes, celular, aparelho, recados, naMao, ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, bichos, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
 }
 
 start().catch((err) => {

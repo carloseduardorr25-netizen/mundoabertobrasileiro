@@ -430,7 +430,7 @@ export class Transito {
   }
 
   /** Deixa um veículo parado na rua (com duas rodas na calçada, se for o caso). */
-  poeParado(nome: NomeFeito, cor: string, x: number, z: number, rumo: number): Parado | null {
+  poeParado(nome: NomeFeito, cor: string, x: number, z: number, rumo: number, estado: Partial<Estado> = {}): Parado | null {
     const vaga = this.frota.pega(nome, cor);
     if (vaga === null) return null;
     const { half } = MODELOS[nome].spec;
@@ -439,7 +439,7 @@ export class Transito {
     const { y, pitch, roll } = assentado(r, x, z, rumo);
     const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-pitch, rumo, roll, 'YXZ')).setPosition(x, y, z);
     this.frota.poe(vaga, m);
-    this.frota.mexe(vaga, { ...FECHADO, parado: 1 }, (pecas) => molejo(r, m, pecas));
+    this.frota.mexe(vaga, { ...FECHADO, parado: 1, ...estado }, (pecas) => molejo(r, m, pecas));
     const { world, R: Ra } = this.ctx.b.physics;
     const solido = world.createRigidBody(Ra.RigidBodyDesc.fixed().setTranslation(x, y, z).setRotation(new THREE.Quaternion().setFromRotationMatrix(m)));
     world.createCollider(Ra.ColliderDesc.cuboid(...half).setTranslation(0, half[1] + 0.06, 0).setCollisionGroups(GRUPO_FINO), solido);

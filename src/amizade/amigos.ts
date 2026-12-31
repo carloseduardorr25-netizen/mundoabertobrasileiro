@@ -43,7 +43,7 @@ interface FichaDoAmigo {
 
 export const AMIGO: Record<IdAmigo, FichaDoAmigo> = {
   cadim: {
-    nome: 'Cadim', cor: '#d8a21b', onde: 'na calçada, do lado da sua casa, das 6:30 às 21:30', adora: ['pizza', 'refri', 'refri_lata'], gosta: ['salgadinho', 'salgado', 'pastel', 'espetinho', 'gibi'], dica: 'vive com sede e adora pizza',
+    nome: 'Cadim', cor: '#d8a21b', onde: 'na calçada, do lado da sua casa, das 6:30 às 21:30', adora: ['pizza', 'refri', 'refri_lata'], gosta: ['salgadinho', 'rede', 'salgado', 'pastel', 'espetinho', 'gibi'], dica: 'vive com sede e adora pizza',
     obrigado: 'Eita, pra mim? Tu é parceiro demais!', alo: ['Fala, vizinho! Tá me ligando da casa do lado, é?', 'Alô, quem tá falando? Ah, é tu, doido!'], empresta: 2000, favor: 'traz o seu veículo até você e dá uma força nas missões',
     saidas: [
       { lugar: 'praia', chama: 'E aí, vizinho! Bora dar um rolê na praia?', linhas: [
@@ -68,7 +68,7 @@ export const AMIGO: Record<IdAmigo, FichaDoAmigo> = {
     ],
   },
   socorro: {
-    nome: 'Dona Socorro', cor: '#8a4fa8', onde: 'na calçada da casa ao lado, de manhã e no fim da tarde', adora: ['bolo', 'cruzadinha', 'cafe'], gosta: ['rapadura', 'beiju', 'pudim', 'manga', 'caju', 'pao', 'paodoce', 'bolo_choc'], dica: 'gosta de café, bolo de milho e palavras cruzadas',
+    nome: 'Dona Socorro', cor: '#8a4fa8', onde: 'na calçada da casa ao lado, de manhã e no fim da tarde', adora: ['bolo', 'cruzadinha', 'cafe', 'panela'], gosta: ['rapadura', 'pamonha', 'rede', 'beiju', 'pudim', 'manga', 'caju', 'pao', 'paodoce', 'bolo_choc'], dica: 'gosta de café, bolo de milho e palavras cruzadas',
     obrigado: 'Ô, meu filho, não precisava! Deus te abençoe.', alo: ['Alô? ALÔ? Ah, é tu! Eu falo alto porque esse negócio é pequeno.', 'Diga, meu filho. Aconteceu alguma coisa com a casa?'], empresta: 2000, favor: 'guarda um prato de comida por dia e perdoa a multa do aluguel',
     saidas: [
       { lugar: 'praca', chama: 'Meu filho, me acompanha até a praça? Quero rezar na capela e minhas pernas não ajudam sozinhas.', linhas: [
@@ -93,7 +93,7 @@ export const AMIGO: Record<IdAmigo, FichaDoAmigo> = {
     ],
   },
   ze: {
-    nome: 'Seu Zé', cor: '#2f7a4a', onde: 'no balcão da bodega', adora: ['radinho', 'cafe_leite', 'tapioca'], gosta: ['queijo', 'castanha', 'pastel', 'caldo', 'cruzadinha', 'bolo', 'sorvete'], dica: 'escuta jogo no rádio, mas o radinho dele quebrou; café com leite também serve',
+    nome: 'Seu Zé', cor: '#2f7a4a', onde: 'no balcão da bodega', adora: ['radinho', 'cafe_leite', 'tapioca'], gosta: ['queijo', 'rede', 'pamonha', 'castanha', 'pastel', 'caldo', 'cruzadinha', 'bolo', 'sorvete'], dica: 'escuta jogo no rádio, mas o radinho dele quebrou; café com leite também serve',
     obrigado: 'Mas olha! Freguês que dá presente eu nunca tinha visto!', alo: ['Bodega do Seu Zé, boa! Ah, é tu? Vai querer o quê?', 'Fala rápido que tem freguês no balcão.'], empresta: 3000, favor: 'dá 10% de desconto na bodega e aumenta o fiado',
     saidas: [
       { lugar: 'praca', chama: 'Domingo eu fecho meio-dia. Bora na praça jogar conversa fora?', linhas: [
@@ -157,7 +157,7 @@ export const AMIGO: Record<IdAmigo, FichaDoAmigo> = {
     ],
   },
   catraca: {
-    nome: 'Catraca', cor: '#c2281f', onde: 'na barraca dele, na Vila do Morro', adora: ['cafe', 'caldo', 'pacoca'], gosta: ['cafe_leite', 'espetinho', 'tiragosto', 'carne', 'linguica', 'refri', 'gibi'], dica: 'bebe café o dia inteiro e gosta de um caldo forte',
+    nome: 'Catraca', cor: '#c2281f', onde: 'na barraca dele, na Vila do Morro', adora: ['cafe', 'caldo', 'pacoca'], gosta: ['cafe_leite', 'panela', 'espetinho', 'tiragosto', 'carne', 'linguica', 'refri', 'gibi'], dica: 'bebe café o dia inteiro e gosta de um caldo forte',
     obrigado: 'Êta! Tu sabe agradar um velho rabugento!', alo: ['Barraca. Quem é? Ah. Diz.', 'Fala, menino. Trouxe café?'], empresta: 2000, favor: 'faz 15% de desconto na munição',
     saidas: [
       { lugar: 'lagoa', chama: 'Vou botar uma linha na lagoa. Vem comigo? Só não pode fazer barulho.', linhas: [

@@ -12,7 +12,7 @@ export function junta(l: Peca[], fosco = true): THREE.Mesh {
     q.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: q.attributes.position.count }, () => [c.r, c.g, c.b]).flat(), 3));
     return q;
   });
-  const m = new THREE.Mesh(mergeGeometries(gs), fosco ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 }));
+  const m = new THREE.Mesh(mergeGeometries(gs), fosco ? new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 }));
   m.castShadow = m.receiveShadow = true;
   return m;
 }

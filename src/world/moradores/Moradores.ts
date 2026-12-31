@@ -675,6 +675,8 @@ export class Moradores {
     if (p.conversou++ < 3) needs?.add('diversao', 2.5);
   }
 
+  /** Quem mais está na rua a pé (vendedor que você chamou, quem joga na pelada): os carros esperam. */
+  outros: { x: number; z: number }[] = [];
   private reparo = 3;
   /** Quem passa cumprimenta quem tem fama boa e olha torto para quem apronta. */
   private repara(dt: number, eu: THREE.Vector3): void {
@@ -802,7 +804,7 @@ export class Moradores {
     this.racha.update(dt, c, eu.x, eu.z, !this.ctx.player.anchor && !this.ctx.player.flying, this.longe);
     this.multidao.termina();
     if (mexeu) this.cadeiras.instanceMatrix.needsUpdate = true;
-    this.m.transito.pedestres = atravessando;
+    this.m.transito.pedestres = [...atravessando, ...this.outros];
     this.perto = perto;
     const q = perto as Pessoa | null;
     if (q) this.item.pos.set(q.x, q.y + 1.25, q.z);
