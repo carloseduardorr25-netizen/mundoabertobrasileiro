@@ -17,8 +17,8 @@ const PLACA: Record<IdCasa, [number, number, number, number]> = { quitinete: [0.
 const CERCA: Partial<Record<IdCasa, number>> = { quintal: 3.42, praia: 4.24, luxo: 7.66 };
 const LONGE = 130;
 
-/** O alto da casa do morro. */
-const LAJE = { x: 244, z: -288, ang: 1.43, y: 23.13, u: 4, v: 3.15 };
+/** O alto da casa do morro: o meio dela, com a frente (u) para a rua. */
+const LAJE = { x: 243.5, z: -292, ang: 1.43, y: 23.13, u: 4, v: 3.15 };
 
 /** O que as casas à venda têm na rua: placa de "vende-se", a porta da quitinete, o letreiro da corretora e a laje do morro. */
 export class NaRua {

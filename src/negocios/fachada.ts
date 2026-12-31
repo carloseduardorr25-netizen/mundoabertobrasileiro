@@ -13,7 +13,7 @@ export function LOJAS_DE_FORA(s: Servico): { o: THREE.Object3D; x: number; z: nu
   const caixa = new THREE.Mesh(new THREE.BoxGeometry(5.8, 1.42, 0.12), new THREE.MeshLambertMaterial({ color: '#e8f4f8' }));
   caixa.position.z = -0.07;
   g.add(placa, caixa);
-  g.position.set(meio.x + c * 0.45, p.y + p.altura + 1.15, meio.z + n * 0.45);
+  g.position.set(meio.x + c * 0.45, p.y + p.altura + 0.85, meio.z + n * 0.45);
   g.rotation.y = Math.PI / 2 - p.ang;
   return [{ o: g, x: meio.x, z: meio.z }];
 }

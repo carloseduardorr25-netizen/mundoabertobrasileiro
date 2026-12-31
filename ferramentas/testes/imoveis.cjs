@@ -376,8 +376,19 @@ const { FOTOS, CELULAR, ESCALA } = process.env;
       const r = await E(() => { const p = T.g.player.position; return { alto: T.g.imoveis.naRua.noAlto(p), y: p.y, chao: T.g.player.grounded }; });
       confere('em pé na laje', r.alto && r.chao, r);
       await foto('laje');
-      await foto('laje-toda', [250, 27.5, -281], [243.5, 23.6, -288.5], 60);
-      await foto('laje-da-rua', [262, 21, -276], [244, 21, -288], 50);
+      // (o chão tem de ser firme na laje inteira, também nas cadeiras e na beira de olhar a cidade)
+      const fura = await E(() => {
+        const F = T.g.physics, R = F.R, p = T.g.player, fora = [];
+        const [c, n] = [Math.cos(1.43), Math.sin(1.43)];
+        for (let u = -3.6; u <= 3.6; u += 0.6) for (let v = -2.7; v <= 2.7; v += 0.6) {
+          const h = F.world.castRay(new R.Ray({ x: 243.5 + c * u - n * v, y: 26, z: -292 + n * u + c * v }, { x: 0, y: -1, z: 0 }), 30, true, undefined, undefined, p.collider);
+          if (!h || 26 - h.timeOfImpact < 23) fora.push([u.toFixed(1), v.toFixed(1)]);
+        }
+        return fora;
+      });
+      confere('chão firme na laje inteira', !fura.length, fura.slice(0, 5));
+      await foto('laje-toda', [249.5, 27.5, -285], [243, 23.6, -292.5], 60);
+      await foto('laje-da-rua', [261.5, 21, -277], [243.5, 21, -290], 50);
       await E(() => { T.g.wallet.addItem('carne'); T.g.needs.fome = 20; T.acao('Churrasqueira', 'churrasco'); }); await page.waitForTimeout(2500); await E(() => T.quadros(10));
       confere('churrasco mata a fome', (await E(() => T.g.needs.fome)) > 60, await E(() => T.aviso()));
       await E(() => T.acao('Alçapão da laje', 'Descer')); await page.waitForTimeout(1100); await E(() => T.quadros(30));

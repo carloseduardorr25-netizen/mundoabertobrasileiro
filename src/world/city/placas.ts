@@ -51,9 +51,12 @@ const ESCADA = 6;
 const PINTURA = 7;
 const SACADAS = 8;
 
+/** Muros que abriram depois do mapa: a frente do lava-jato da Vila Nova. */
+const ABRIU: Record<string, Record<string, number[][]>> = { '2,3': { '1539,1963,1710,1958': [[1539, 1963, 1553, 1963]] } };
+
 /** Os muros do bloco sem os trechos que tapariam a frente de uma loja ou o caminho de uma escada (`rec` números por trecho). */
 export function murosAbertos(key: string, ms: number[], rec: number): number[] {
-  const corte = D.muros[key];
+  const corte = ABRIU[key] ? { ...D.muros[key], ...ABRIU[key] } : D.muros[key];
   if (!corte) return ms;
   const r: number[] = [];
   for (let i = 0; i + rec <= ms.length; i += rec) {

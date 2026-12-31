@@ -1464,7 +1464,8 @@ async function start(): Promise<void> {
   function passo(now: number): void {
     const passou = (now - last) / 1000;
     last = now;
-    const real = Math.min(0.1, passou);
+    // (o relógio nunca anda para trás: um passo negativo jogaria a câmera para o infinito)
+    const real = Math.min(0.1, Math.max(0, passou));
     tenta('controle', () => controle.update(real));
     // tela de começo ou de pausa: o jogo fica parado (só o desenho continua)
     if (!parado) {
