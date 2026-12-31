@@ -113,6 +113,10 @@ import { Moradores } from './world/moradores/Moradores';
 import { AoAr } from './world/servicos/AoAr';
 import { noMapaGrande } from './world/servicos/noMapa';
 import { Servicos } from './world/servicos/Servicos';
+import { Interiores } from './world/servicos/Interiores';
+import { Imoveis } from './imoveis/Imoveis';
+import { Garagens } from './imoveis/Garagens';
+import { NaRua } from './imoveis/naRua';
 import { LUZ, acendeAsDePerto, fechaOsDePerto, lugarFechado, luzNosObjetos } from './world/city/luz';
 import { Minimap } from './ui/Minimap';
 import { BigMap, type MapMark, type MapPoi } from './ui/BigMap';
@@ -323,6 +327,7 @@ async function start(): Promise<void> {
   const fita = new Locacao();
   salvo.parte('locadora', fita, { importante: true });
   let crime: Crime | undefined;
+  let imoveis: Imoveis | undefined;
   let dev: Dev | undefined;
   const anyPanel = () => panel.isOpen || bag.isOpen || escolha.isOpen || bigMap.isOpen || visual.escolhendo || caderno.isOpen || papel.isOpen || aparelho.isOpen || !!dev?.isOpen || !!crime?.lendo;
   const comer: Comer = new Comer(() => ctx);
@@ -352,6 +357,9 @@ async function start(): Promise<void> {
     /** (só existe depois que a cidade está montada) */
     get crime() {
       return crime;
+    },
+    get imoveis() {
+      return imoveis;
     },
     get player() {
       return player;
@@ -400,7 +408,9 @@ async function start(): Promise<void> {
         needs.sede = Math.max(needs.sede, 35);
         needs.starving = 0;
         const paid = wallet.pay(500);
-        if (!household.evicted) player.teleport(house.bed);
+        const casa = imoveis!.acordaEm();
+        if (casa) interiores.poe(casa, casa.portas[0]);
+        else if (!household.evicted) player.teleport(house.bed);
         hud.toast(`Um vizinho te achou desmaiado e te levou pra casa${paid ? ' (e comprou soro na farmácia: R$ 5,00)' : ''}. Coma e beba água!`, 7);
       });
     }
@@ -584,8 +594,44 @@ async function start(): Promise<void> {
   const oficinas = new Oficinas(ctx, mundoDaRua);
   const meus = new Meus(ctx, garage, (m) => LOJAS.some((l) => l.vendas.some((q) => q.modelo === m)));
   const lojasDeVeiculos = new Lojas(ctx, { data: cityData, scene, garage, lista: servicos.lista }, meus);
+  // as casas à venda, com o corretor, e as que já são do jogador
+  imoveis = new Imoveis(ctx, {
+    household, interiores, lista: servicos.lista, celular, papel,
+    roupas: () => house.roupas,
+    salvaAgora: () => salva(true),
+    marca: (x, z) => {
+      bigMap.mark = { x, z };
+      bigMap.onMark?.(bigMap.mark);
+    },
+    meio: (bloco, indice) => {
+      const [bx, bz] = bloco.split(',').map(Number);
+      const [ox, oz] = cityData.blockOrigin(bx, bz);
+      const cs = cityData.blocks.get(bloco)!.props!.casas!;
+      return { x: ox + cs[indice * 18] / 10, z: oz + cs[indice * 18 + 1] / 10 };
+    },
+    chega: (p) => {
+      city.prime(p.x, p.z);
+      physics.step();
+    },
+    olha: (rumo) => {
+      cam.yaw = rumo + Math.PI;
+      cam.pitch = -0.15;
+      cam.snap();
+    },
+  });
+  const casas = imoveis;
+  casas.naRua = new NaRua(ctx, casas, builder, city);
   const marcos = new Marcos(ctx, { data: cityData, scene, ficha: servicos.ficha });
   bigMap.servicos = [...noMapaGrande(servicos.lista, clock), ...marcos.noMapa];
+  const noMapaSemCasas = [...bigMap.servicos];
+  casas.mudou = () => {
+    casas.naRua!.refaz();
+    const extras = bigMap.servicos.filter((q) => !noMapaSemCasas.includes(q) && q.nome !== 'Sua casa');
+    bigMap.servicos = [...noMapaSemCasas, ...extras, ...[...casas.minhas.values()].map((q) => {
+      const p = casas.servico(q.c.id).portas[0];
+      return { x: p.x, z: p.z, nome: 'Sua casa', cor: '#2b8a3e', aberto: () => true, hora: () => q.c.nome };
+    })];
+  };
   const mundoDosMoradores = {
     campos: aoAr.campos,
     city, garage, transito: traffic, camera, celular: touch, servicos: servicos.lista,
@@ -736,6 +782,7 @@ async function start(): Promise<void> {
       const dia = clock.day;
       clock.minutes = min;
       household.pula(clock.day - dia);
+      casas.pula(clock.day - dia);
       // (o corpo não passa fome pelos dias pulados)
       lastNeedMin = min;
     },
@@ -818,9 +865,9 @@ async function start(): Promise<void> {
     eu: () => garage.driving?.position ?? interiores.porta ?? player.position,
     marca: marcaNoMapa,
     contas: () => contasDeAgora(),
-    papel: () => papel.abre(household.contas.filter((c) => c.bill?.pego)),
+    papel: () => papel.abre([...household.contas, ...casas.contas()].filter((c) => c.bill?.pego)),
     loterica: () => vaiNaLoterica(),
-    veiculos: () => garage.list.filter((v) => v === bike || meus.todos.has(v) || crime!.roubados.has(v)).map((v) => ({ nome: v.name, detalhe: v.driven ? 'Com você agora' : crime!.roubados.has(v) ? `Roubado · ${lugarDe(v.position.x, v.position.z)}` : lugarDe(v.position.x, v.position.z), x: v.position.x, z: v.position.z })),
+    veiculos: () => garage.list.filter((v) => v === bike || meus.todos.has(v) || crime!.roubados.has(v)).map((v) => ({ nome: v.name, detalhe: v.driven ? 'Com você agora' : v.guardado ? `Na garagem · ${lugarDe(v.position.x, v.position.z)}` : crime!.roubados.has(v) ? `Roubado · ${lugarDe(v.position.x, v.position.z)}` : lugarDe(v.position.x, v.position.z), x: v.position.x, z: v.position.z })),
     tarefas: () => tarefas.linhas(marcaNoMapa),
     amigos: () => amizade.linhas(),
     premio: (n) => tarefas.premio(n),
@@ -863,7 +910,7 @@ async function start(): Promise<void> {
   const safeCar = new Map<Vehicle, { pos: THREE.Vector3; heading: number }>();
   const CALCADA = new THREE.Vector3(-5.2, 1.65, 14);
   /** Onde aparecer quando o lugar salvo não serve: no trabalho, em casa ou na calçada (despejo). */
-  const abrigo = () => (job.onDuty ? new THREE.Vector3(info.lojas.padaria + 1.5, 1.2, -11) : household.evicted ? CALCADA : house.spawn).clone();
+  const abrigo = () => (job.onDuty ? new THREE.Vector3(info.lojas.padaria + 1.5, 1.2, -11) : casas.acordaEm() ? Interiores.soleira(casas.acordaEm()!.portas[0]).pos.add(new THREE.Vector3(0, FOOT_OFFSET + 0.05, 0)) : household.evicted ? CALCADA : house.spawn).clone();
   const medidor = new Medidor(renderer);
   // mira: com ela ligada, o ponto do meio da tela é o que vale para usar as coisas (sem os nomes)
   let miraLigada = false;
@@ -925,6 +972,14 @@ async function start(): Promise<void> {
     return Math.atan2(x[i + 1] - x[i], z[i + 1] - z[i]);
   };
   const minhas = () => garage.list.filter((v) => v === bike || meus.todos.has(v));
+  casas.garagens = new Garagens(ctx, casas, {
+    garage, naRua, rumo: rumoDaRua,
+    meus: () => minhas(),
+    prepara: (p) => {
+      city.prime(p.x, p.z);
+      physics.step();
+    },
+  });
   const mesaDeFora = servicos.lista.filter((s) => (s.tipo === 'pizzaria' || s.tipo === 'restaurante') && s.portas.length && s.id !== 0 && !s.nome.includes('Ilha')).sort((a, b) => Math.hypot(a.portas[0].x, a.portas[0].z) - Math.hypot(b.portas[0].x, b.portas[0].z))[0];
   const amizade = new Amizade({
     ctx, celular, palco,
@@ -959,6 +1014,7 @@ async function start(): Promise<void> {
       setTimeout(() => {
         if (v.driven) return;
         const p = naRua(player.position) ?? alvo;
+        casas.garagens!.esquece(v);
         v.place(p, rumoDaRua(p));
         audio.oneShot('horn', p);
         hud.toast(`Cadim deixou o veículo na rua, do seu lado: ${v.name}.`, 5);
@@ -994,6 +1050,7 @@ async function start(): Promise<void> {
   salvo.parte('amizade', amizade, { importante: true });
   crime!.loja.demite = () => void (job.hired = cozinha.carreiras.padaria.contratado = false);
   salvo.parte('veiculos', garage, { lugar: true });
+  salvo.parte('imoveis', casas, { importante: true });
   salvo.parte('combustivel', garage.tanques);
   salvo.parte('desgaste', garage.desgaste);
   salvo.parte('pintura', garage.cores);
@@ -1081,8 +1138,9 @@ async function start(): Promise<void> {
     const aluguel = household.rentText(clock);
     const fiado = wallet.totalDebt();
     return [
-      { texto: maiuscula(aluguel.text), grave: aluguel.late },
-      ...household.contas.flatMap((c) => household.billText(clock, c) ?? []).map((q) => ({ texto: maiuscula(q.text), grave: q.late })),
+      ...(household.pausado ? [] : [{ texto: maiuscula(aluguel.text), grave: aluguel.late }]),
+      ...(household.pausado ? [] : household.contas).flatMap((c) => household.billText(clock, c) ?? []).map((q) => ({ texto: maiuscula(q.text), grave: q.late })),
+      ...casas.deve(clock),
       ...(fiado > 0 ? [{ texto: `Fiado: ${brl(fiado)}`, grave: false }] : []),
       ...(job.hired ? [{ texto: `Padaria: ${job.nextShiftText(clock).toLowerCase()}`, grave: false }] : []),
       ...crime!.contas(),
@@ -1560,6 +1618,7 @@ async function start(): Promise<void> {
     meter.update(hours);
     hidrometro.update(hours);
     household.update(clock);
+    tenta('imóveis', () => (casas.update(hours), casas.naRua!.update(camera.position)));
     player.speedMul = needs.speedFactor() * escola.folego * (interiores.dentro ? 1 : terrainAt(p.x, p.z).walk);
     tenta('serviços', () => servicos.update(dt, hours));
     tenta('mercado', () => mercado.update(anyPanel() ? 0 : dt, camera));
@@ -1615,7 +1674,7 @@ async function start(): Promise<void> {
     hud.setClock(clock.timeText(), clock.speed > 1);
     job.update(clock);
     const turno = job.turnoPerto(clock);
-    hud.setAvisos([...(turno ? [turno] : []), ...amizade.avisos(), ...escola.avisos(), ...household.avisos(clock)]);
+    hud.setAvisos([...(turno ? [turno] : []), ...amizade.avisos(), ...escola.avisos(), ...household.avisos(clock), ...casas.avisos(clock)]);
 
     // onde estou: lugar com nome no começo do jogo, ou a rua e o bairro da cidade
     zoneT -= real;
@@ -1728,7 +1787,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { promocao, ambulantes, carroDeSom, acontecimentos, amizade, radio, radioDoCarro, baloes, celular, aparelho, recados, naMao, ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, bichos, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
+  (window as unknown as { __game: unknown }).__game = { imoveis, promocao, ambulantes, carroDeSom, acontecimentos, amizade, radio, radioDoCarro, baloes, celular, aparelho, recados, naMao, ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, bichos, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
 }
 
 start().catch((err) => {

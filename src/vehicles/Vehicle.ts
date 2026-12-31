@@ -81,6 +81,8 @@ export class Vehicle {
   readonly collider: RAPIER.Collider;
   protected controller: RAPIER.KinematicCharacterController;
   readonly group = new THREE.Group();
+  /** Está na garagem de uma casa: não existe na rua (ver imoveis/Garagens.ts). */
+  guardado = false;
   readonly feito: Feito;
   /** Onde os pneus encostam (null na água e no ar). */
   readonly rodado: Rodado | null;
@@ -230,7 +232,7 @@ export class Vehicle {
       pos: new THREE.Vector3(),
       radius: twoWheels(kind) ? 1.3 : 1.6,
       actions: () => {
-        if (this.cena) return [];
+        if (this.cena || this.guardado) return [];
         if (this.driven) return this.acoesDirigindo(sai);
         if (ctx.player.anchor) return [];
         const preso = this.tranca?.();
@@ -255,7 +257,7 @@ export class Vehicle {
         pos: new THREE.Vector3(),
         radius: l[0].lugar[0] ? 0.95 : 1.25,
         actions: () => {
-          if (this.driven || this.cena || ctx.player.anchor || Math.abs(this.speed) > 0.1) return [];
+          if (this.driven || this.cena || this.guardado || ctx.player.anchor || Math.abs(this.speed) > 0.1) return [];
           return l.map((q) => {
             const abre = !this.tampas[q.qual].alvo;
             return { label: `${abre ? 'Abrir' : 'Fechar'} ${q.artigo}`, run: () => this.mexeTampa(q.qual, abre) };
@@ -268,6 +270,21 @@ export class Vehicle {
   /** Já no mundo: tudo no lugar. (Fora do construtor, porque barcos e helicóptero ainda completam o deles.) */
   pronto(): void {
     this.syncVisual(0);
+  }
+
+  /** Some da rua: fica no lugar da casa onde está guardado. */
+  guarda(s: { x: number; z: number }): void {
+    this.guardado = true;
+    this.speed = 0;
+    this.group.visible = false;
+    this.body.setTranslation({ x: s.x, y: -200, z: s.z }, false);
+    this.body.setEnabled(false);
+  }
+  /** Volta a existir (quem chama põe no lugar). */
+  solta(): void {
+    this.guardado = false;
+    this.group.visible = true;
+    this.body.setEnabled(true);
   }
 
   /** Deixa de existir (foi vendido, apreendido): sai da rua, do som e da lista do que se usa. */
@@ -1488,13 +1505,14 @@ export class Garage {
 
   step(dt: number, input: Input, strength: number): void {
     for (const v of this.list) {
+      if (v.guardado) continue;
       v.marca();
       v.step(dt, v === this.driving ? input : null, strength);
     }
   }
 
   syncVisual(dt: number): void {
-    for (const v of this.list) v.syncVisual(dt);
+    for (const v of this.list) if (!v.guardado) v.syncVisual(dt);
     if (this.driving) this.driving.farol();
     else LUZ.farolP.value.w = 0;
   }

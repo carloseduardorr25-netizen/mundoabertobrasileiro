@@ -55,9 +55,11 @@ export const NOTICIAS = [
   'Prefeitura promete tapar buraco. O buraco agradece a atenção.', 'Pescador garante que viu peixe do tamanho de uma Kombosa. A Kombosa não comentou.',
 ];
 
-export type Feito = 'assalto' | 'roubo' | 'fuga' | 'prisao' | 'atropelou' | 'ajudou' | 'batida' | 'tiro' | 'diploma' | 'tarefa' | 'carteira' | 'conserto' | 'briga';
+export type Feito = 'assalto' | 'roubo' | 'fuga' | 'prisao' | 'atropelou' | 'ajudou' | 'batida' | 'tiro' | 'diploma' | 'tarefa' | 'carteira' | 'conserto' | 'briga' | 'casa' | 'negocio';
 /** `{q}` = "um rapaz de camisa verde"; `{o}` = o lugar; `{e}` = um detalhe (o nome da loja). */
 export const MANCHETE: Record<Feito, { bom: boolean; vira: string[]; povo: string[] }> = {
+  casa: { bom: true, vira: ['Tem morador novo {o}: {q} comprou {e}! A Rádio manda um pano de prato de presente.', 'Vendida! {e} tem dono novo: {q}. Diz que chorou quando pegou a chave.'], povo: ['Soube que tu comprou casa! Quando é o almoço?', 'Olha o dono de casa própria passando!'] },
+  negocio: { bom: true, vira: ['Novidade no comércio: {e} tem dono novo, {q}. Boa sorte e bons troco!', 'De empregado a patrão: {q} comprou {e} e já pegou no batente.'], povo: ['Agora é patrão, é? Faz um desconto pra mim!', 'Vi que tu comprou um negócio. Tá de parabéns!'] },
   assalto: { bom: false, vira: ['Assalto n{e}! Segundo a testemunha, foi {q}. O dono passa bem, o caixa nem tanto.', 'Levaram o dinheiro d{e}. A polícia procura {q}. Se você é ele, abaixe o rádio e se entregue.'], povo: ['Tu soube? Assaltaram {e}. Disseram que foi {q}...', 'Tô com medo de andar na rua depois daquele assalto.'] },
   roubo: { bom: false, vira: ['Levaram mais um veículo, desta vez {o}. Quem viu fala em {q}. O dono foi embora a pé e de cara feia.', 'Atenção, motorista: tranque a porta! {o}, {q} anda pegando carona sem o dono.'], povo: ['Roubaram um carro {o}. Tranca o teu, viu?', 'Dizem que quem anda roubando carro é {q}.'] },
   fuga: { bom: false, vira: ['Perseguição {o}! {q} deu um baile na polícia e sumiu. As viaturas voltaram pra tomar café.', 'A polícia perdeu de vista {q}. O delegado disse que foi "estratégia".'], povo: ['Tu viu a correria da polícia ontem? O cara sumiu no mundo!'] },

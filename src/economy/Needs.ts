@@ -1,3 +1,4 @@
+import { saiDepois } from '../core/coleta';
 import * as THREE from 'three';
 import { num, type Dados } from '../core/Salvo';
 
@@ -68,7 +69,9 @@ export class Needs {
    * (ventilador, sombra); com `direct`, muda o calor direto (água do chuveiro).
    */
   addSource(need: NeedId, pos: THREE.Vector3, radius: number, perHour: number, active: () => boolean, direct = false): void {
-    this.sources.push({ need, pos, radius, perHour, active, direct });
+    const s = { need, pos, radius, perHour, active, direct };
+    this.sources.push(s);
+    saiDepois(this.sources, s);
   }
 
   onEvent(fn: (ev: NeedEvent) => void): void {

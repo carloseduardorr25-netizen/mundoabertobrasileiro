@@ -5,7 +5,7 @@ import { ladoDaPlanta } from './Planta';
 import { atende, type PortaDaRua, type Servico } from './dados';
 
 /** Ordem das fotos em `mapa/portas.webp` (6 por linha), feitas por `ferramentas/portas/fotografa.cjs`. */
-export const FOTOS = Object.keys(PLANTAS);
+export const FOTOS = Object.keys(PLANTAS).filter((t) => t !== 'moradia');
 export const FOTO = { colunas: 6, lado: 320, abre: 1.15, recuo: 0.5, olho: 1.6 };
 const LINHAS = Math.ceil(FOTOS.length / FOTO.colunas);
 /** Até onde uma porta aberta aparece (m), e quantas de uma vez. */

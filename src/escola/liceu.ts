@@ -8,8 +8,8 @@ import type { Tipo } from '../world/servicos/plantas';
 import type { Planta } from '../world/servicos/Planta';
 import { letreiros, type Letreiro } from './letreiros';
 import { dono, fala } from '../world/servicos/usos';
-import { ALAS, FRENTE, FUNDO, LARGO, PASSAGENS, TANQUE, type Id } from './planta';
-import { Predio } from './Predio';
+import { ALAS, FRENTE, FUNDO, LARGO, PASSAGENS, PLANO, TANQUE, type Id } from './planta';
+import { Predio } from '../world/servicos/Predio';
 import { DIAS, GRADE, MANHA, MATERIAS, hora } from './horario';
 import {
   arco, arquibancada, arvore, bancadaDeLab, bancoDePatio, bandejaDaMerenda, bebedouroComprido, beiral, blocoDeSaida, cavalete, cesta, estanteDeLivros, globo, grade, linha, mastro, mesaDeRefeitorio, microscopio, saco,
@@ -49,7 +49,7 @@ export const mobiliaDe = (p: Planta | null): Mobilia | null => (p && mobilias.ge
 export const liceu: Tipo = {
   medida: () => ({ W: LARGO, D: FUNDO, frente: FRENTE, H: 9, predio: true, piso: ['granilite', '#ffffff'], paredes: [], teto: ['forro', '#ffffff'], luzes: [], lampada: '#f6faff', fresco: true }),
   monta: (p) => {
-    const predio = new Predio(p);
+    const predio = new Predio<Id>(p, PLANO);
     const placas: Letreiro[] = [];
     const M: Mobilia = { predio, lugares: Object.fromEntries(Object.keys(ALAS).map((k) => [k, []])) as unknown as Mobilia['lugares'], rodas: [], mestre: {} };
     mobilias.set(p, M);

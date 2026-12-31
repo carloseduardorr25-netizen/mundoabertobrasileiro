@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Household, ContaDaCasa } from '../../economy/Household';
+import type { ContaDaCasa } from '../../economy/Household';
 import type { PropCtx } from '../../interaction/props';
 import type { Papel } from '../../ui/Papel';
 
@@ -27,7 +27,7 @@ function folha(cor: string): THREE.MeshLambertMaterial {
  * As contas de papel: chegam debaixo da porta da rua; depois de pegas ficam no prego da parede da cozinha.
  * `chao` é o meio do capacho, `prego` o lugar na parede (que olha para +z).
  */
-export function contasDePapel(ctx: PropCtx, casa: Household, papel: Papel, chao: THREE.Vector3, prego: THREE.Vector3): void {
+export function contasDePapel(ctx: PropCtx, casa: { contas: ContaDaCasa[] }, papel: Papel, chao: THREE.Vector3, prego: THREE.Vector3): void {
   const uma = new THREE.PlaneGeometry(0.15, 0.225);
   const folhas = casa.contas.map((c, i) => {
     const m = folha(c.qual === 'luz' ? '#c77a00' : '#1766a6');

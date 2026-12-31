@@ -1,4 +1,5 @@
 import type { Cor } from '../world/dentro/molde';
+import { salaDoPonto, type Ala, type Janela, type Passagem as Passa, type Plano } from '../world/servicos/Predio';
 import type { Material } from '../world/dentro/texturas';
 
 /**
@@ -9,23 +10,6 @@ import type { Material } from '../world/dentro/texturas';
 export type Id =
   | 'hall' | 'corS' | 'corN' | 'corO' | 'corL' | 'patio' | 'diretoria' | 'professores' | 'sala1' | 'sala2' | 'sala3' | 'sala4'
   | 'lab' | 'biblioteca' | 'banheiro' | 'banheiroF' | 'frente' | 'quintal' | 'cantina' | 'quadra' | 'luta' | 'piscina';
-
-export interface Ala {
-  nome: string;
-  /** Faces de dentro das paredes: x0, z0 (fundo), x1, z1 (frente). */
-  r: [number, number, number, number];
-  H: number;
-  piso: [Material, Cor];
-  paredes: { ate?: number; mat: Material; cor: Cor }[];
-  /** Sem teto: a céu aberto. */
-  teto: [Material, Cor] | null;
-  /** Lâmpadas: quantas no x e no z. */
-  luzes: [number, number];
-  forca?: number;
-  /** Tamanho dos pedaços do piso (m): menor deixa a sombra dos móveis mais fina. */
-  passo?: number;
-  rodape?: Cor;
-}
 
 const VERDE = '#3f8f76';
 const CREME = '#f4efdc';
@@ -64,18 +48,7 @@ export const LARGO = 72;
 export const FUNDO = 62.4;
 export const FRENTE = 16;
 
-/** Passagem entre duas salas. No plano z = p vai de a0 a a1 no x; no plano x = p, de a0 a a1 no z. */
-export interface Passagem {
-  a: Id;
-  b: Id;
-  eixo: 'x' | 'z';
-  p: number;
-  a0: number;
-  a1: number;
-  h: number;
-  /** Tem batente e folha de porta; sem isso é vão livre. */
-  porta?: boolean;
-}
+export type Passagem = Passa<Id>;
 
 const P = (a: Id, b: Id, eixo: 'x' | 'z', p: number, a0: number, a1: number, h = 2.15, porta = true): Passagem => ({ a, b, eixo, p, a0, a1, h, porta });
 /** Os vãos entre o corredor e o pátio, com um pilar entre cada dois. */
@@ -114,7 +87,7 @@ export const PASSAGENS: Passagem[] = [
 ];
 
 /** Janelas para fora: [sala, parede, de, até, altura de baixo, de cima]. */
-export const JANELAS: [Id, 'oeste' | 'leste' | 'norte' | 'sul', number, number, number, number][] = [
+export const JANELAS: Janela<Id>[] = [
   ['sala1', 'oeste', -7.4, -4.7, 1.15, 2.55], ['sala1', 'oeste', -4.1, -1.4, 1.15, 2.55],
   ['sala2', 'oeste', -15.9, -13.2, 1.15, 2.55], ['sala2', 'oeste', -12.5, -9.8, 1.15, 2.55],
   ['sala3', 'oeste', -18.7, -17.5, 1.15, 2.55],
@@ -131,13 +104,10 @@ export const JANELAS: [Id, 'oeste' | 'leste' | 'norte' | 'sul', number, number, 
 export const TANQUE = { r: [13, -43.4, 31, -33] as [number, number, number, number], fundo: 1.5, agua: 0.16, raias: 5 };
 
 /** Em que sala está o ponto (na passagem, vale a primeira das duas). */
-export function alaEm(x: number, z: number, folga = 0.12): Id | null {
-  for (const id in ALAS) {
-    const [x0, z0, x1, z1] = ALAS[id as Id].r;
-    if (x > x0 - folga && x < x1 + folga && z > z0 - folga && z < z1 + folga) return id as Id;
-  }
-  return null;
-}
+export const alaEm = (x: number, z: number, folga = 0.12): Id | null => salaDoPonto(ALAS, x, z, folga);
+
+/** O prédio do Liceu inteiro. */
+export const PLANO: Plano<Id> = { alas: ALAS, passagens: PASSAGENS, janelas: JANELAS, tanque: { ala: 'piscina', r: TANQUE.r }, entrada: 'frente', ja: ['frente', 'hall', 'corS', 'patio'], padrao: 'hall', clareia: ['patio'] };
 
 /** O nome curto da sala ("Sala 2"). */
 export const nomeDaSala = (id: Id): string => ALAS[id].nome.split(' · ')[0];

@@ -1,4 +1,5 @@
 import type { Crime } from '../../crime/Crime';
+import type { Imoveis } from '../../imoveis/Imoveis';
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Cena, type Action, type Interactable, type Interactions } from '../../interaction/Interaction';
@@ -36,6 +37,10 @@ export interface CtxServico extends LojaCtx {
   cozinha?: EmpregoCozinha;
   /** Os trabalhos de rua e de mão na massa. */
   oficios?: EmpregoOficios;
+  /** A rua vista pela porta e pelas janelas da frente. */
+  vistaDaRua?: THREE.Material;
+  /** Casas à venda e compradas. */
+  imoveis?: Imoveis;
   /** Sai do prédio com este texto na tela escura. */
   sair?: (texto: string) => void;
   /** A vida de estudante no Liceu. */
@@ -55,6 +60,8 @@ export interface MedidaDaPlanta {
   H: number;
   /** Vão da porta da rua: largura e altura; o meio fica em x = 0. */
   porta: [number, number];
+  /** Altura do olho e distância do fundo na foto da rua (o normal é 1,6 e 9 m). */
+  vista?: { olho: number; longe: number };
   piso: [Material, Cor];
   paredes: Faixas;
   teto: [Material, Cor];
@@ -94,8 +101,10 @@ const E = 0.3;
  * medidas são da planta: x = 0 no meio da porta da rua, z = 0 na parede da frente (o fundo fica em
  * z = -D) e a altura contada do piso. A frente dos móveis (+z) olha para a rua.
  */
+/** Prédios de várias salas nunca saem espelhados. */
+const SEM_ESPELHO = new Set(['corretora', 'moradia']);
 /** Para que lado a planta deste serviço fica (1 normal, −1 espelhada). */
-export const ladoDaPlanta = (s: Servico): 1 | -1 => (s.id === LICEU || sorteio(s.semente)() < 0.5 ? 1 : -1);
+export const ladoDaPlanta = (s: Servico): 1 | -1 => (s.id === LICEU || SEM_ESPELHO.has(s.tipo) || sorteio(s.semente)() < 0.5 ? 1 : -1);
 
 export class Planta {
   readonly raiz = new THREE.Group();
@@ -113,6 +122,14 @@ export class Planta {
   readonly e: 1 | -1;
   /** As pessoas só aparecem com o lugar em uso. */
   open = true;
+  /** Onde vão as peças soltas de agora (numa casa, o grupo do cômodo). */
+  alvo: THREE.Object3D = this.raiz;
+  /** Altura do piso que vale agora (andar de cima). */
+  base = 0;
+  /** Como desligar do jogo o que este interior ligou (sons, luzes, aparelhos). */
+  readonly aoSair: (() => void)[] = [];
+  /** Mudou por dentro (móvel novo, parede pintada): na próxima vez monta de novo. */
+  velha = false;
   readonly pessoas: Pessoa[] = [];
   predio: CuidaDoPredio | null = null;
   /** Lugares por onde dá para andar, para os bicos: pegar e entregar. */
@@ -145,7 +162,7 @@ export class Planta {
     this.raiz.name = 'interior';
 
     // o que os móveis e as pessoas criam vai para a cena daqui, e não para a da rua
-    const { cena, raiz } = this;
+    const { cena } = this;
     const ix = {
       add: <T extends Interactable>(i: T): T => (cena.itens.push(i), i),
       onUpdate: (fn: (dt: number) => void) => void cena.cada.push(fn),
@@ -156,7 +173,7 @@ export class Planta {
         base.ix.locked = i;
       },
     } as unknown as Interactions;
-    const b = Object.create(base.b, { scene: { value: raiz }, salaEm: { value: () => this.sala } }) as Builder;
+    const b = Object.create(base.b, { scene: { get: () => this.alvo }, salaEm: { value: () => this.sala } }) as Builder;
     this.ctx = Object.create(base, { ix: { value: ix }, b: { value: b } }) as CtxServico;
 
     if (o.predio) return;
@@ -208,7 +225,7 @@ export class Planta {
 
   /** Um ponto da planta nas medidas do jogo (já espelhado). */
   em(x: number, y: number, z: number): THREE.Vector3 {
-    return new THREE.Vector3(this.origem.x + this.e * x, this.origem.y + y, this.origem.z + z);
+    return new THREE.Vector3(this.origem.x + this.e * x, this.origem.y + this.base + y, this.origem.z + z);
   }
 
   /** Põe um móvel no lugar. `ry` 0 olha para a rua; PI/2 olha para +x. */
@@ -241,10 +258,10 @@ export class Planta {
   /** Ventilador de teto girando. */
   ventilador(x: number, z: number): void {
     const { m, sala } = this;
-    const p = this.em(x, sala.o.y1 - this.origem.y - 0.42, z);
+    const p = this.em(x, sala.o.y1 - this.origem.y - this.base - 0.42, z);
     m.em(p.x, p.y, p.z, 0, () => hasteDeVentilador(m, 0.42));
     const pas = sala.movel([p.x, p.y, p.z], (t) => pasDeVentilador(t, '#a87b4e'));
-    this.raiz.add(pas);
+    this.alvo.add(pas);
     this.predio?.solto(pas, x, z);
     this.cena.cada.push((dt) => void (pas.rotation.y += 9 * dt));
   }
@@ -286,7 +303,17 @@ export class Planta {
     const malha = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: plaqueTexture(linhas, fundo, letra) }));
     malha.position.copy(p);
     malha.rotation.y = this.e * ry;
-    this.raiz.add(malha);
+    this.alvo.add(malha);
+  }
+
+  /** Janela da parede da frente: mostra a rua de verdade (ver `Interiores.vista`). */
+  janelaDaRua(x: number, z: number, w: number, y0: number, y1: number): void {
+    if (!this.ctx.vistaDaRua) return;
+    const malha = new THREE.Mesh(new THREE.PlaneGeometry(w, y1 - y0), this.ctx.vistaDaRua);
+    malha.position.copy(this.em(x, (y0 + y1) / 2, z + 0.09));
+    malha.rotation.y = Math.PI;
+    malha.name = 'janela da rua';
+    this.alvo.add(malha);
   }
 
   /** Acabou de montar: calcula a luz e entrega as malhas. */
@@ -301,6 +328,7 @@ export class Planta {
 
   /** Joga fora o que só este lugar usa. */
   descarta(): void {
+    for (const fn of this.aoSair) fn();
     this.predio?.descarta();
     for (const c of this.colisores) this.ctx.b.physics.world.removeCollider(c, false);
     for (const malha of this.sala.malhas) malha.geometry.dispose();

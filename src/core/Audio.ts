@@ -1,3 +1,4 @@
+import { saiDepois } from './coleta';
 import * as THREE from 'three';
 
 /**
@@ -228,6 +229,11 @@ export class AudioManager {
   loop(kind: LoopKind, pos: THREE.Vector3, volume = 0.5, range = 10): LoopSound {
     const l = new LoopSound(kind, pos.clone(), volume, range);
     this.loops.push(l);
+    saiDepois(this.loops, l, () => {
+      l.gain = 0;
+      l.fonte?.stop();
+      l.node?.disconnect();
+    });
     if (this.ctx) this.startLoop(l);
     return l;
   }

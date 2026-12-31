@@ -31,6 +31,8 @@ import { cantoDosDrinques, chapa, chopeira, cubas, tabuaDePizza } from '../../tr
 import { DIVISA, LOJA } from '../../trabalhos/mercado/dados';
 import { Loja } from '../../trabalhos/mercado/Loja';
 import { LICEU, type MedidaDaPlanta, type Planta } from './Planta';
+import { moradia } from '../../imoveis/casas';
+import { corretora } from '../../imoveis/corretora';
 import { liceu } from '../../escola/liceu';
 import { atende, type Servico } from './dados';
 import { AVENTAL, FARDA, JALECO, Mesas, PRATOS, atividade, cadeira, deGraca, dono, fala, vende } from './usos';
@@ -685,8 +687,9 @@ const loterica: Tipo = {
     p.fregues(-1.5, -5.05, 0, 'olha');
     const pagaContas = () => {
       const { household } = j;
-      const abertas = household.contas.filter((c) => c.bill);
-      if (!abertas.length) return ctx.hud.toast(`${p.s.dono}: "Não tem conta em aberto no teu nome não. Próximo!"`);
+      const abertas = [...household.contas, ...(ctx.imoveis?.contas() ?? [])].filter((c) => c.bill);
+      const parcelas = (ctx.imoveis?.dividas() ?? []).map((q) => ctx.imoveis!.linhaDaParcela(q));
+      if (!abertas.length && !parcelas.length) return ctx.hud.toast(`${p.s.dono}: "Não tem conta em aberto no teu nome não. Próximo!"`);
       const paga = (quais: ContaDaCasa[]) => {
         const recado = household.payBills(quais, ctx.wallet);
         if (!recado) return ctx.hud.toast(`${p.s.dono}: "Dá ${brl(household.naLoterica(quais))}, e tu só tem ${brl(ctx.wallet.cents)}."`, 5);
@@ -696,11 +699,12 @@ const loterica: Tipo = {
       const linha = (c: ContaDaCasa): Opcao => {
         const { sigla, conta } = COMPANHIA[c.qual];
         const mais = [c.religacao ? `com a taxa de religar (${brl(c.religacao)})` : `vence ${ctx.clock.dateOf(c.bill!.due)}`, ...(c.bill!.pego ? [] : [`segunda via do papel: ${brl(household.naLoterica([c]) - c.owed())}`])];
-        return { nome: `Conta de ${conta}: ${brl(household.naLoterica([c]))}`, detalhe: `${sigla} · ${mais.join(' · ')}`, cor: c.qual === 'luz' ? '#c77a00' : '#1766a6', botao: 'Pagar', faz: () => paga([c]) };
+        return { nome: `Conta de ${conta}: ${brl(household.naLoterica([c]))}`, detalhe: `${c.casa ? `${c.casa} · ` : ''}${sigla} · ${mais.join(' · ')}`, cor: c.qual === 'luz' ? '#c77a00' : '#1766a6', botao: 'Pagar', faz: () => paga([c]) };
       };
       ctx.escolha!.open('CONTAS DA CASA', `${p.s.dono}: "Traz o papel que eu carimbo." Você tem ${brl(ctx.wallet.cents)}.`, [
-        ...(abertas.length > 1 ? [{ nome: `Todas: ${brl(household.naLoterica(abertas))}`, detalhe: 'Luz e água de uma vez', cor: '#2b8a3e', botao: 'Pagar', faz: () => paga(abertas) }] : []),
+        ...(abertas.length > 1 ? [{ nome: `Todas: ${brl(household.naLoterica(abertas))}`, detalhe: 'Todas as de luz e água de uma vez', cor: '#2b8a3e', botao: 'Pagar', faz: () => paga(abertas) }] : []),
         ...abertas.map(linha),
+        ...parcelas,
       ]);
     };
     fala(p, 0, -3.8, () => (quem.aqui ? [{ label: 'Pagar as contas', run: pagaContas }] : []), 1.6);
@@ -1316,7 +1320,7 @@ const casa_farinha: Tipo = {
 
 export const PLANTAS: Record<string, Tipo> = {
   bodega, supermercado, padaria, bar, salao, farmacia, restaurante, pizzaria, lanhouse, hotel, roupas, calcados, variedades, papelaria, eletronicos, loterica, sorveteria, acougue, material, locadora, shows,
-  hospital: saude(true), ubs: saude(false), delegacia, bombeiros, escola, igreja, evangelica, borracharia, oficina, deposito, fabrica, casa_farinha,
+  hospital: saude(true), ubs: saude(false), delegacia, bombeiros, escola, igreja, evangelica, borracharia, oficina, deposito, fabrica, casa_farinha, corretora, moradia,
 };
 
 /** A planta de um serviço (o Liceu tem a dele, que é um prédio inteiro). */

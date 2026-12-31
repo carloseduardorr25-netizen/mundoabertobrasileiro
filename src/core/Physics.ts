@@ -68,6 +68,13 @@ export class Physics {
     return c;
   }
 
+  /** Rampa sólida (escada): os 8 cantos, em metros do jogo. */
+  addRampa(cantos: Float32Array): RAPIER.Collider {
+    const c = this.world.createCollider(this.R.ColliderDesc.convexHull(cantos)!);
+    this.coleta?.push(c);
+    return c;
+  }
+
   /**
    * Vale para bater? O que está desligado ainda aparece nas consultas do Rapier (e, com o corpo desligado, o
    * colisor diz que está ligado), e um corpo mudado de lugar deixa a caixa no lugar antigo até o próximo

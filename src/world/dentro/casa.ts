@@ -11,21 +11,22 @@ const LOUCA = '#f7f6f1';
 // ------------------------------------------------------------------ sala
 
 /** Sofá de três lugares com capa, almofadas e um pano de crochê no encosto. */
-export function sofa(m: M, w: number, d: number): void {
+export function sofa(m: M, w: number, d: number, [c1, c2, c3]: [Cor, Cor, Cor] = ['#7a4b36', '#8f5a42', '#85523b'], enfeite = true): void {
   const z = d / 2;
   m.mat('liso');
   for (const x of [-1, 1]) for (const s of [-1, 1]) m.bloco([0.05, 0.08, 0.05], [x * (w / 2 - 0.12), 0, s * (z - 0.1)], '#3a2618', { faces: 'ftde', tapa: false });
   m.mat('tecido', 0, { brilho: 0.05 });
-  m.bloco([w - 0.04, 0.26, d - 0.06], [0, 0.07, 0], '#7a4b36', { faces: 'fdec' });
+  m.bloco([w - 0.04, 0.26, d - 0.06], [0, 0.07, 0], c1, { faces: 'fdec' });
   const n = 3;
   const lw = (w - 0.4) / n;
   for (let i = 0; i < n; i++) {
     const x = -w / 2 + 0.2 + lw * (i + 0.5);
-    m.fofo([lw - 0.012, 0.17, d - 0.24], [x, 0.31, 0.1], '#8f5a42', { m: 4, quina: 5 });
-    m.em(x, 0.44, -z + 0.2, 0, () => m.fofo([lw - 0.014, 0.44, 0.2], [0, 0, 0], '#85523b', { m: 4, quina: 4 }), -0.16);
+    m.fofo([lw - 0.012, 0.17, d - 0.24], [x, 0.31, 0.1], c2, { m: 4, quina: 5 });
+    m.em(x, 0.44, -z + 0.2, 0, () => m.fofo([lw - 0.014, 0.44, 0.2], [0, 0, 0], c3, { m: 4, quina: 4 }), -0.16);
   }
-  for (const s of [-1, 1]) m.fofo([0.23, 0.36, d - 0.02], [s * (w / 2 - 0.115), 0.27, 0], '#85523b', { m: 4, quina: 3.6 });
-  m.bloco([w - 0.1, 0.72, 0.1], [0, 0.07, -z + 0.06], '#7a4b36', { faces: 'tdec' });
+  for (const s of [-1, 1]) m.fofo([0.23, 0.36, d - 0.02], [s * (w / 2 - 0.115), 0.27, 0], c3, { m: 4, quina: 3.6 });
+  m.bloco([w - 0.1, 0.72, 0.1], [0, 0.07, -z + 0.06], c1, { faces: 'tdec' });
+  if (!enfeite) return;
   // paninho de crochê no encosto e uma almofada de retalho
   m.mat('panos', PANO.croche, { brilho: 0 });
   m.quad([-0.34, 0.63, -z + 0.322], [0.34, 0.63, -z + 0.322], [0.34, 0.885, -z + 0.245], [-0.34, 0.885, -z + 0.245], '#ffffff');
@@ -107,6 +108,41 @@ export function tvDeTubo(m: M): void {
   m.quad([0.1, 0.583, 0.17], [0.34, 0.583, 0.17], [0.34, 0.583, 0.02], [0.1, 0.583, 0.02], '#ffffff');
   m.mat('azulejo', 0, { brilho: 0.6 });
   m.torno([[0.035, 0], [0.04, 0.03], [0.018, 0.08], [0.026, 0.11], [0.02, 0.14], [0.001, 0.15]], [0.22, 0.584, 0.1], '#f6e3da', 8);
+}
+
+/** Telona de tubo de 34 polegadas, no móvel dela. A tela fica em z = 0,31, com o meio a 0,86 m do chão. */
+export function telona(m: M): void {
+  const cor = '#9aa0a6';
+  m.mat('liso', 0, { brilho: 0.45 });
+  m.bloco([1.16, 0.34, 0.6], [0, 0, 0], '#5d6267', { faces: 'ftdec' });
+  for (const s of [-1, 1]) m.bloco([0.5, 0.26, 0.02], [s * 0.28, 0.04, 0.305], '#23262a', { faces: 'fdec', tapa: false });
+  for (const [a, b, c, d] of [[-0.55, 0.55, 0.36, 0.46], [-0.55, 0.55, 1.26, 1.32], [-0.55, -0.46, 0.46, 1.26], [0.46, 0.55, 0.46, 1.26]]) m.quad([a, c, 0.31], [b, c, 0.31], [b, d, 0.31], [a, d, 0.31], cor);
+  m.bloco([1.1, 0.96, 0.2], [0, 0.36, 0.2], cor, { faces: 'dec' });
+  m.bloco([0.8, 0.8, 0.4], [0, 0.4, -0.1], '#6f757b', { faces: 'dec' });
+  m.mat('telas', TELA.apagada, { brilho: 0.7 });
+  m.quad([-0.46, 0.46, 0.295], [0.46, 0.46, 0.295], [0.46, 1.26, 0.295], [-0.46, 1.26, 0.295], '#9fb0a8');
+  for (const s of [-1, 1]) {
+    m.mat('liso', 0, { brilho: 0.4 });
+    m.bloco([0.16, 1.05, 0.22], [s * 0.72, 0, 0.12], '#6f757b');
+    m.mat('paineis', PAINEL.caixaDeSom);
+    m.quad([s * 0.72 - 0.07, 0.5, 0.232], [s * 0.72 + 0.07, 0.5, 0.232], [s * 0.72 + 0.07, 1.0, 0.232], [s * 0.72 - 0.07, 1.0, 0.232], '#ffffff');
+  }
+}
+
+/** Torre de som: módulos empilhados e duas caixas altas. */
+export function torreDeSom(m: M): void {
+  m.mat('liso', 0, { brilho: 0.45 });
+  m.bloco([0.44, 0.7, 0.34], [0, 0, 0], '#1d1f24');
+  for (let i = 0; i < 4; i++) {
+    m.bloco([0.4, 0.13, 0.01], [0, 0.05 + i * 0.16, 0.172], i % 2 ? '#8f959b' : '#3a3e45', { faces: 'fdec', tapa: false });
+    m.cilindro(0.022, 0.022, 0.012, [0.14, 0.11 + i * 0.16, 0.18], '#d5d8da', { lados: 8, tapa: false });
+  }
+  for (const s of [-1, 1]) {
+    m.mat('compensado');
+    m.bloco([0.3, 1.05, 0.32], [s * 0.42, 0, 0], '#24262b');
+    m.mat('paineis', PAINEL.caixaDeSom);
+    for (const y of [0.05, 0.55]) m.quad([s * 0.42 - 0.13, y, 0.163], [s * 0.42 + 0.13, y, 0.163], [s * 0.42 + 0.13, y + 0.45, 0.163], [s * 0.42 - 0.13, y + 0.45, 0.163], '#ffffff');
+  }
 }
 
 /** Aparelho de som: corpo com toca-fitas e duas caixas. */
@@ -256,7 +292,7 @@ export function molduraDeVao(m: M, w: number, h: number, cor: Cor, porta = false
 // ------------------------------------------------------------------ quarto
 
 /** Cama de casal com cabeceira (em -z), colchão, lençol e colcha caindo dos lados. Colchão a 0,51 m. */
-export function cama(m: M, w: number, l: number, cor: Cor): void {
+export function cama(m: M, w: number, l: number, cor: Cor, colcha: number = PANO.colcha): void {
   const z = l / 2;
   m.mat('madeira', 0, { gira: true });
   for (const s of [-1, 1]) m.bloco([0.03, 0.16, l - 0.06], [s * (w / 2 - 0.02), 0.17, 0.02], cor, { faces: 'deftcb', tapa: false });
@@ -273,7 +309,7 @@ export function cama(m: M, w: number, l: number, cor: Cor): void {
   m.mat('panos', PANO.lencol, { brilho: 0 });
   m.fofo([w - 0.07, 0.19, l - 0.12], [0, 0.32, 0.03], '#ffffff', { m: 5, quina: 9 });
   // colcha cobrindo os pés da cama
-  m.mat('panos', PANO.colcha, { brilho: 0 });
+  m.mat('panos', colcha, { brilho: 0 });
   const [a, b] = [-l * 0.16, z - 0.01];
   const x = w / 2 - 0.02;
   m.quad([-x, 0.518, b], [x, 0.518, b], [x, 0.518, a], [-x, 0.518, a], '#ffffff');
@@ -436,9 +472,8 @@ export function botijao(m: M, cor: Cor): void {
 }
 
 /** Corpo da geladeira branca, com o que tem dentro (a porta se mexe). */
-export function geladeira(m: M): void {
+export function geladeira(m: M, cor: Cor = '#f4f3ee'): void {
   const [w, h, z0, z1] = [0.7, 1.7, -0.35, 0.31];
-  const cor = '#f4f3ee';
   m.mat('liso', 0, { brilho: 0.4 });
   const d = z1 - z0;
   const zc = (z0 + z1) / 2;
@@ -470,9 +505,9 @@ export function geladeira(m: M): void {
 }
 
 /** Porta da geladeira com puxador, ímãs e um recado. A dobradiça fica na origem e a folha vai para +x. */
-export function portaDaGeladeira(m: M): void {
+export function portaDaGeladeira(m: M, cor: Cor = '#f4f3ee'): void {
   m.mat('liso', 0, { brilho: 0.45 });
-  m.bloco([0.7, 1.6, 0.05], [0.35, 0.07, 0.027], '#f4f3ee', { faces: 'ftdecb', tapa: false });
+  m.bloco([0.7, 1.6, 0.05], [0.35, 0.07, 0.027], cor, { faces: 'ftdecb', tapa: false });
   m.bloco([0.62, 0.03, 0.09], [0.35, 0.4, -0.04], '#dbe9ee', { faces: 'ftdecb', tapa: false });
   m.bloco([0.62, 0.03, 0.09], [0.35, 0.85, -0.04], '#dbe9ee', { faces: 'ftdecb', tapa: false });
   m.mat('inox');

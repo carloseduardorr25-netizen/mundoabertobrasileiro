@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PORTOES_ABERTOS } from '../../imoveis/dados';
 import { RECORTE, type FacName } from './fachadas';
 import { COL, Frame, LF, PB, cor, rng, xz, type HeightFn, type PropColliders, type V3 } from './malha';
 
@@ -194,7 +195,8 @@ function portao(m: MurosDoBloco, d: Destino, f: Frame, len: number, alt: number,
   const col = enrolar ? COL.branco : tinta;
   const y0 = Math.max(gA, gB) + 0.04;
   const y1 = Math.min(gA, gB) + alt;
-  const aberto = !garagem && rnd() < ABERTO;
+  const naPorta = f.P(0, len / 2, 0);
+  const aberto = !garagem && (rnd() < ABERTO || PORTOES_ABERTOS.some(([x, z]) => Math.hypot(x - naPorta[0], z - naPorta[2]) < 0.8));
   if (!aberto) {
     for (const s of [1, -1]) b.quad(f.P(s * 0.025, R, y0), f.P(s * 0.025, len - R, y0), f.P(s * 0.025, len - R, y1), f.P(s * 0.025, R, y1), col, 0, f.D(s, 0, 0), s > 0 ? 1 : 0.92);
     const p = f.P(0, len / 2, 0);

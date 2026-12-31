@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { saiDepois } from '../core/coleta';
 import type { GameClock } from '../core/GameClock';
 import { dados, inteiro, lista, num, type Dados } from '../core/Salvo';
 import { brl, type Wallet } from './Wallet';
@@ -22,6 +23,10 @@ export class Relogio {
   private consumers: { porHora: number; on: () => boolean; off?: () => void }[] = [];
 
   constructor(private area: Area) {}
+  /** Outro lugar (a casa comprada só existe por dentro quando alguém chega perto). */
+  muda(area: Area): void {
+    this.area = area;
+  }
 
   inside(p: THREE.Vector3): boolean {
     return p.x >= this.area.x0 && p.x <= this.area.x1 && p.z >= this.area.z0 && p.z <= this.area.z1;
@@ -29,7 +34,10 @@ export class Relogio {
 
   /** Registra uma coisa que gasta (ignorada se estiver fora da casa). */
   add(porHora: number, pos: THREE.Vector3, on: () => boolean, off?: () => void): void {
-    if (this.inside(pos)) this.consumers.push({ porHora, on, off });
+    if (!this.inside(pos)) return;
+    const c = { porHora, on, off };
+    this.consumers.push(c);
+    saiDepois(this.consumers, c);
   }
   /** Gastou de uma vez (encher o filtro, lavar roupa). */
   gasta(n: number): void {
@@ -95,6 +103,8 @@ export const COMPANHIA: Record<QualConta, { nome: string; sigla: string; conta: 
 export class ContaDaCasa {
   bill: Bill | null = null;
   nextReading: number;
+  /** De que casa é (nulo: a de aluguel). */
+  casa: string | null = null;
   private last = 0;
   /** Os últimos gastos, do mais velho ao mais novo (o gráfico do papel). */
   historico: number[] = [];
@@ -179,6 +189,9 @@ export class Household {
   rentDue = contas.aluguel.primeiroVencimento;
   rentPaidCount = 0;
   evicted = false;
+  /** Morando em casa própria: aluguel, luz e água daqui não correm. */
+  pausado = false;
+  private diaPausado = -1;
   readonly luz: ContaDaCasa;
   readonly agua: ContaDaCasa;
   private listeners: ((msg: string) => void)[] = [];
@@ -248,6 +261,12 @@ export class Household {
   }
 
   update(clock: GameClock): void {
+    if (this.pausado) {
+      if (this.diaPausado >= 0 && clock.day > this.diaPausado) this.pula(clock.day - this.diaPausado);
+      this.diaPausado = clock.day;
+      return;
+    }
+    this.diaPausado = -1;
     if (this.antigo) {
       this.antigo = false;
       if (!this.evicted) this.rentDue = Math.max(Math.min(this.rentDue, clock.day + contas.aluguel.cicloDias), clock.day - 1);
@@ -321,6 +340,7 @@ export class Household {
 
   /** O que está para vencer (faltando até 2 dias) ou atrasado: só isso aparece durante o jogo. */
   avisos(clock: GameClock): { texto: string; grave: boolean }[] {
+    if (this.pausado) return [];
     const lista: { texto: string; grave: boolean }[] = [];
     const quando = (d: number) => (d < 0 ? `atrasado há ${-d} ${d === -1 ? 'dia' : 'dias'}` : d === 0 ? 'vence hoje' : d === 1 ? 'vence amanhã' : `vence em ${d} dias`);
     const aluguel = this.rentDue - clock.day;

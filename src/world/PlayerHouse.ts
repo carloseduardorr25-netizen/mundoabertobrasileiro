@@ -95,7 +95,7 @@ interface Opening {
   top?: number;
 }
 
-export function buildPlayerHouse(b: Builder, ctx: PropCtx, casaDasContas: Household, papel: Papel): { spawn: THREE.Vector3; frontDoor: Door; bed: THREE.Vector3 } {
+export function buildPlayerHouse(b: Builder, ctx: PropCtx, casaDasContas: Household, papel: Papel): { spawn: THREE.Vector3; frontDoor: Door; bed: THREE.Vector3; roupas: Roupas } {
   const { x0, x1, z0, z1, midX, midZ, floor: F, wallH: H } = HOUSE;
 
   /** Parede só de física e de sombra (o que se vê é da sala de cada lado). A sombra entra um pouco no teto, para não sobrar fresta. */
@@ -599,7 +599,7 @@ export function buildPlayerHouse(b: Builder, ctx: PropCtx, casaDasContas: Househ
   poe(sQuarto, xr, 1.45, 24.3, L, (m) => cortina(m, 1.4, 1.1, PANO.chita, 0.4));
   hammock(sQuarto, ctx, midX + t2, xr, 22.4, F);
 
-  return { spawn: v(-9.2, F + 1.0, 15.6), frontDoor, bed: v(-8.6, F + 1.0, 25.9) };
+  return { spawn: v(-9.2, F + 1.0, 15.6), frontDoor, bed: v(-8.6, F + 1.0, 25.9), roupas };
 }
 
 /** Rede de dormir listrada, presa nos armadores das paredes. Balança. */

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { saiDepois } from '../../core/coleta';
 import type { CityData } from './CityData';
 import { LAMPADA, casasComLuz } from './Buildings';
 import { noiteEm, sorte } from './noite';
@@ -75,6 +76,7 @@ export class LuzDeDentro {
   ) {
     this.color = new THREE.Color(cor);
     luzes.push(this);
+    saiDepois(luzes, this);
   }
 }
 

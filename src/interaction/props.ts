@@ -35,6 +35,8 @@ import {
   portaDaGeladeira,
   roupaNoCabide,
   som,
+  telona,
+  torreDeSom,
   tvDeTubo,
 } from '../world/dentro/casa';
 import { torneira } from '../world/dentro/cozinha';
@@ -203,6 +205,8 @@ export function bedLike(
   exit: THREE.Vector3,
   sway?: () => THREE.Vector3,
   onLie?: (lying: boolean) => void,
+  /** Cama boa: o que ela dá a mais numa noite de sono. */
+  acordou?: () => string,
 ): void {
   const it = ctx.ix.add({
     name,
@@ -237,7 +241,7 @@ export function bedLike(
         {
           // de noite dorme até as 6h; de dia é só um cochilo de 2 horas
           label: sleepLabel(ctx),
-          run: () => sleep(ctx),
+          run: () => sleep(ctx, acordou),
         },
       ];
     },
@@ -256,7 +260,7 @@ function sleepLabel(ctx: PropCtx): string {
 /** Até quando um toque a mais em "Dormir" não vale (ele pularia mais um dia). */
 let descansouAte = 0;
 
-function sleep(ctx: PropCtx): void {
+function sleep(ctx: PropCtx, acordou?: () => string): void {
   if (performance.now() < descansouAte) return;
   descansouAte = performance.now() + 8000;
   const night = isNight(ctx.clock);
@@ -264,10 +268,11 @@ function sleep(ctx: PropCtx): void {
     descansouAte = performance.now() + 1500;
     if (night) ctx.clock.advanceTo(ctx.wakeHour?.() ?? 6);
     else ctx.clock.advance(120);
+    const mais = acordou?.() ?? '';
     ctx.hud.toast(
       night
-        ? `Bom dia! Você acordou ${ctx.clock.weekdayName()}, às ${ctx.clock.timeText()}.`
-        : `Você cochilou e acordou às ${ctx.clock.timeText()}.`,
+        ? `Bom dia! Você acordou ${ctx.clock.weekdayName()}, às ${ctx.clock.timeText()}.${mais}`
+        : `Você cochilou e acordou às ${ctx.clock.timeText()}.${mais}`,
     );
   });
 }
@@ -454,6 +459,8 @@ export class TubeTV {
     private ctx: PropCtx,
     pos: THREE.Vector3,
     yaw: number,
+    /** Telona: diverte quase o dobro. */
+    grande = false,
   ) {
     this.canvas.width = 160;
     this.canvas.height = 120;
@@ -463,10 +470,14 @@ export class TubeTV {
     this.screenMat = new THREE.MeshBasicMaterial({ map: this.tex });
 
     const sala = ctx.b.salaEm(pos)!;
-    sala.m.em(pos.x, pos.y, pos.z, yaw, () => tvDeTubo(sala.m));
+    sala.m.em(pos.x, pos.y, pos.z, yaw, () => (grande ? telona(sala.m) : tvDeTubo(sala.m)));
     // a imagem fica na frente do tubo apagado e só aparece ligada
     this.screen = new THREE.Mesh(new THREE.PlaneGeometry(0.53, 0.4), this.screenMat);
     this.screen.position.set(pos.x - 0.04 * Math.cos(yaw) + 0.226 * Math.sin(yaw), pos.y + 0.31, pos.z + 0.04 * Math.sin(yaw) + 0.226 * Math.cos(yaw));
+    if (grande) {
+      this.screen.scale.set(0.92 / 0.53, 2, 1);
+      this.screen.position.set(pos.x + 0.302 * Math.sin(yaw), pos.y + 0.86, pos.z + 0.302 * Math.cos(yaw));
+    }
     this.screen.rotation.y = yaw;
     this.screen.visible = false;
     ctx.b.scene.add(this.screen);
@@ -482,8 +493,8 @@ export class TubeTV {
       actions: () => this.actions(),
     });
     ctx.ix.onUpdate((dt) => this.update(dt));
-    ctx.meter?.add(80, pos, () => this.on, () => this.toggle());
-    ctx.needs?.addSource('diversao', pos, 5, 20, () => this.on);
+    ctx.meter?.add(grande ? 170 : 80, pos, () => this.on, () => this.toggle());
+    ctx.needs?.addSource('diversao', pos, 5, grande ? 36 : 20, () => this.on);
   }
 
   /** Ações (também usadas pelo sofá, para mexer na TV sentado). */
@@ -749,10 +760,10 @@ export class StandFan {
 }
 
 /** Aparelho de som 3 em 1 com rádio FM. */
-export function radio(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
+export function radio(ctx: PropCtx, pos: THREE.Vector3, yaw: number, torre = false): void {
   const sala = ctx.b.salaEm(pos)!;
-  sala.m.em(pos.x, pos.y, pos.z, yaw, () => som(sala.m));
-  const display = sala.movel([pos.x, pos.y, pos.z], (m) =>
+  sala.m.em(pos.x, pos.y, pos.z, yaw, () => (torre ? torreDeSom(sala.m) : som(sala.m)));
+  const display = sala.movel(torre ? [pos.x + Math.sin(yaw) * 0.045, pos.y + 0.32, pos.z + Math.cos(yaw) * 0.045] : [pos.x, pos.y, pos.z], (m) =>
     m.aceso(TELA_ACESA, () => {
       m.mat('liso');
       m.quad([-0.1, 0.17, 0.1385], [0.1, 0.17, 0.1385], [0.1, 0.23, 0.1385], [-0.1, 0.23, 0.1385], '#1f7a2c');
@@ -782,7 +793,7 @@ export function radio(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
     display.visible = false;
   };
   ctx.meter?.add(20, pos, () => on, turnOff);
-  ctx.needs?.addSource('diversao', pos, 7, 10, () => on);
+  ctx.needs?.addSource('diversao', pos, 7, torre ? 18 : 10, () => on);
   ctx.ix.add({
     name: 'Som',
     pos: pos.clone().add(v(Math.sin(yaw) * 0.45, 0.1, Math.cos(yaw) * 0.45)),
@@ -1102,12 +1113,12 @@ export function stove(ctx: PropCtx, pos: THREE.Vector3, yaw: number): { lit: () 
 }
 
 /** Geladeira: abre a porta, luz acende dentro, dá para beber água gelada. */
-export function fridge(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
+export function fridge(ctx: PropCtx, pos: THREE.Vector3, yaw: number, { cor, watts = 120, frutas = 4 }: { cor?: string; watts?: number; frutas?: number } = {}): void {
   const f = { x: pos.x, z: pos.z, rotY: yaw };
   const sala = ctx.b.salaEm(pos)!;
   sala.m.em(pos.x, pos.y, pos.z, yaw, () => {
     const m = sala.m;
-    geladeira(m);
+    geladeira(m, cor);
     // garrafas de água de vidro, reaproveitadas
     m.mat('liso', 0, { brilho: 0.8 });
     for (const [x, z] of [[-0.02, 0.1], [0.08, 0.02]]) m.torno([[0.04, 0], [0.042, 0.16], [0.018, 0.21], [0.018, 0.26]], [x, 0.75, z], '#a9d8ea', 9);
@@ -1129,7 +1140,7 @@ export function fridge(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
 
   // porta com dobradiça do lado esquerdo (visto de frente)
   const [hx, hz] = ctx.b.toWorld(f, -0.35, 0.31);
-  const pivot = sala.movel([hx, pos.y, hz], portaDaGeladeira);
+  const pivot = sala.movel([hx, pos.y, hz], (m) => portaDaGeladeira(m, cor));
   pivot.rotation.y = yaw;
   ctx.b.scene.add(pivot);
   const light = new LuzDeDentro('#eaf6ff', 0, 1.6, 2);
@@ -1138,8 +1149,8 @@ export function fridge(ctx: PropCtx, pos: THREE.Vector3, yaw: number): void {
 
   let open = false;
   let angle = 0;
-  let melancia = 4;
-  ctx.meter?.add(120, pos, () => true); // geladeira fica sempre ligada
+  let melancia = frutas;
+  ctx.meter?.add(watts, pos, () => true); // geladeira fica sempre ligada
   const setOpen = (o: boolean) => {
     open = o;
     light.intensity = open ? 1.5 : 0;

@@ -52,7 +52,7 @@ export class Papel {
     const aviso = c.relogio.cut ? 'CORTADA' : late ? 'AVISO DE CORTE' : '';
     return `<article class="folha" style="--cor:${COR[c.qual]}">
       <header><b>${sigla}</b><span>${nome}</span></header>
-      <p class="folha-casa">Casa 47 · Bairro Real · Leitura: ${this.clock.dateOf(b.issued)}</p>
+      <p class="folha-casa">${c.casa ?? 'Casa 47'} · Bairro Real · Leitura: ${this.clock.dateOf(b.issued)}</p>
       <div class="folha-gasto"><div><small>Gasto do mês</small><strong>${n(b.gasto)} ${unidade}</strong></div><div class="folha-barras" aria-hidden="true">${barras}</div></div>
       <dl><div><dt>Conta de ${conta}</dt><dd>${brl(b.amount)}</dd></div>${c.religacao ? `<div><dt>Taxa para religar</dt><dd>${brl(c.religacao)}</dd></div>` : ''}
       <div class="folha-vence${late ? ' ruim' : ''}"><dt>${late ? 'Venceu' : 'Vence'}</dt><dd>${this.clock.dateOf(b.due)}</dd></div>

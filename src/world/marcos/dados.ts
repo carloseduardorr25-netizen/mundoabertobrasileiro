@@ -1,3 +1,5 @@
+import { CORRETORA } from '../../imoveis/dados';
+
 /**
  * Marcos da cidade (entrega 8): a igreja no alto do morro, o shopping em obra, o ferro-velho e o
  * píer. São feitos à mão e entram por cima do mapa: o arquivo da cidade continua o mesmo (o jogo
@@ -43,7 +45,7 @@ export function servicoNoMarco(id: number, ox: number, oz: number): { x: number;
 
 /** Placas do gerador que ficaram em prédio que mudou (o marco põe a dele). */
 export function placaSai(bloco: string, casa: number): boolean {
-  return (bloco === '5,1' && casa === 534) || (bloco === SHOPPING.bloco && casa === SHOPPING.casa) || !!SAEM[bloco]?.includes(casa);
+  return (bloco === '5,1' && casa === 534) || (bloco === CORRETORA.bloco && casa === CORRETORA.indice) || (bloco === SHOPPING.bloco && casa === SHOPPING.casa) || !!SAEM[bloco]?.includes(casa);
 }
 
 /** O marco que fica no lugar desta casa? */

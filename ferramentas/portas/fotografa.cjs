@@ -7,7 +7,7 @@ const abre = async () => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await (await b.newContext({ viewport: { width: 340, height: 340 }, deviceScaleFactor: 1 })).newPage();
   p.on('pageerror', (e) => console.log('ERRO', e.message));
-  await p.goto('http://localhost:4173/');
+  await p.goto(process.env.URL_JOGO || 'http://localhost:4173/');
   await p.waitForFunction(() => window.__game && document.getElementById('hud-overlay'), null, { timeout: 90000 });
   await p.click('#hud-overlay');
   const info = await p.evaluate(async () => {

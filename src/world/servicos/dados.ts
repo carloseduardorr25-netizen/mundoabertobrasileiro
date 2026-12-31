@@ -1,3 +1,4 @@
+import { CASAS, CORRETORA, casaDoServico } from '../../imoveis/dados';
 import { LOJAS } from '../lojas/dados';
 import { PINTURA } from '../oficinas/dados';
 import type { GameClock } from '../../core/GameClock';
@@ -68,12 +69,13 @@ const T = textos as unknown as {
 const JEITO: Record<string, JeitoDeGente[]> = {
   bodega: ['senhor', 'senhora'], supermercado: ['moça'], padaria: ['senhora', 'moça'], bar: ['senhor', 'moço'], salao: ['moça', 'moço'], farmacia: ['moça', 'senhora'],
   restaurante: ['senhora'], pizzaria: ['moço'], lanhouse: ['moço'], hotel: ['moça'], roupas: ['moça'], calcados: ['moça', 'moço'], variedades: ['moça'], papelaria: ['senhora'],
-  eletronicos: ['moço'], loterica: ['moça'], sorveteria: ['moça'], acougue: ['senhor', 'moço'], material: ['senhor'], locadora: ['moço'], shows: ['moço'], hospital: ['moça'], ubs: ['moça', 'senhora'],
+  eletronicos: ['moço'], corretora: ['senhor'], loterica: ['moça'], sorveteria: ['moça'], acougue: ['senhor', 'moço'], material: ['senhor'], locadora: ['moço'], shows: ['moço'], hospital: ['moça'], ubs: ['moça', 'senhora'],
   delegacia: ['senhor'], bombeiros: ['moço'], escola: ['senhora'], igreja: ['senhor'], evangelica: ['senhor'], borracharia: ['senhor', 'moço'], oficina: ['senhor'], posto: ['moço'],
   deposito: ['moço'], fabrica: ['senhor'], casa_farinha: ['senhor'], feira: ['senhora'],
 };
 /** Nome de quem atende onde o costume é chamar pelo cargo. */
 const CARGO: Record<string, string> = {
+  corretora: CORRETORA.corretor,
   hospital: 'Recepcionista', ubs: 'Enfermeira', delegacia: 'Plantonista', bombeiros: 'Sargento Lima', escola: 'Professora Graça', igreja: 'Padre Alberto', evangelica: 'Pastor Elias', shows: 'Porteiro', fabrica: 'Encarregado', posto: 'Frentista',
 };
 
@@ -133,9 +135,11 @@ export const ILHA = 140;
 
 /** Os 147 serviços da cidade (dois postos, a oficina de pintura e as três lojas de veículos entraram depois do mapa), com a porta de cada um. */
 export function servicosDaCidade(data: CityData): Servico[] {
-  const novos = POSTOS.filter((p) => p.id > ILHA).map((p): [number, string, string, string, number, number] => [p.id, 'posto', p.nome, p.regiao, 0, 0]);
+  const novos = POSTOS.filter((p) => p.id > ILHA).map((p): [number, string, string, string, number, number, string?, number?] => [p.id, 'posto', p.nome, p.regiao, 0, 0]);
   novos.push([PINTURA.id, 'pintura', PINTURA.nome, PINTURA.regiao, PINTURA.x + PINTURA.piso[1] + data.ox, PINTURA.z + data.oz]);
   for (const l of LOJAS) novos.push([l.id, l.tipo, l.nome, l.regiao, l.x + Math.cos(l.ang) * 4 + data.ox, l.z + Math.sin(l.ang) * 4 + data.oz]);
+  novos.push([CORRETORA.servico, 'corretora', CORRETORA.nome, 'centro', 0, 0, CORRETORA.bloco, CORRETORA.indice]);
+  for (const c of CASAS) novos.push([c.servico, 'moradia', c.nome, c.regiao, 0, 0, c.bloco, c.indice]);
   return [...(casas as [number, string, string, string, number, number, string?, number?][]), ...novos].map(([id, tipo, nome, regiao, X0, Z0, bloco0, indice0]) => {
     // (a igreja do morro subiu para o alto: ver marcos/dados.ts)
     const marco = servicoNoMarco(id, data.ox, data.oz);
@@ -152,7 +156,8 @@ export function servicosDaCidade(data: CityData): Servico[] {
       const na = fachadasDoBloco(bloco).get(indice);
       predio = { largura: w, fundo: d, andares: Math.max(1, cs[k + 15]) };
       const [c, s] = [Math.cos(ang), Math.sin(ang)];
-      for (const [v, largura, altura, vao] of vaos(cs, k, na?.placas ?? [], !!na?.vira)) {
+      const minha = casaDoServico(id)?.porta;
+      for (const [v, largura, altura, vao] of minha ? [[minha.v, minha.largura, minha.altura, 'folha'] as [number, number, number, 'folha']] : vaos(cs, k, na?.placas ?? [], !!na?.vira)) {
         // (a entrada de vidro do shopping sai para a frente do prédio)
         const f = d / 2 + (tipo === 'shopping' ? SAI_DA_ENTRADA : 0);
         portas.push({ x: x + c * f - s * v, y: cs[k + 5] / 100 - data.y0, z: z + s * f + c * v, ang, largura, altura, vao });
@@ -169,8 +174,8 @@ export function servicosDaCidade(data: CityData): Servico[] {
     const jeito = muda.jeito ?? (muda.dono ? (/^Dona/.test(muda.dono) ? 'senhora' : /^Seu/.test(muda.dono) ? 'senhor' : 'moço') : jeitos[Math.floor(r() * jeitos.length)]);
     return {
       id, tipo, nome, regiao,
-      x: postoDoServico(id)?.x ?? X - data.ox,
-      z: postoDoServico(id)?.z ?? Z - data.oz,
+      x: postoDoServico(id)?.x ?? (X || !portas[0] ? X - data.ox : portas[0].x),
+      z: postoDoServico(id)?.z ?? (X || !portas[0] ? Z - data.oz : portas[0].z),
       portas,
       predio,
       horario: dados ? { nome, horarios: muda.horarios ?? dados.horarios } : null,

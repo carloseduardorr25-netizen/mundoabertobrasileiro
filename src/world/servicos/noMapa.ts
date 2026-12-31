@@ -15,7 +15,7 @@ const COR: Record<string, string> = {
   bodega: COMPRAS, supermercado: COMPRAS, roupas: COMPRAS, calcados: COMPRAS, variedades: COMPRAS, papelaria: COMPRAS, eletronicos: COMPRAS, acougue: COMPRAS, material: COMPRAS, shopping: COMPRAS,
   farmacia: SAUDE, hospital: SAUDE, ubs: SAUDE,
   lanhouse: LAZER, locadora: LAZER, shows: LAZER, campo: LAZER, quadra: LAZER, praca: LAZER, mirante: LAZER, pedalinho: LAZER, salao: LAZER, hotel: LAZER,
-  terminal: PUBLICO, delegacia: PUBLICO, bombeiros: PUBLICO, escola: PUBLICO, igreja: PUBLICO, evangelica: PUBLICO, loterica: PUBLICO, cemiterio: PUBLICO,
+  terminal: PUBLICO, delegacia: PUBLICO, bombeiros: PUBLICO, escola: PUBLICO, igreja: PUBLICO, evangelica: PUBLICO, loterica: PUBLICO, corretora: PUBLICO, cemiterio: PUBLICO,
   posto: OFICIO, borracharia: OFICIO, oficina: OFICIO, pintura: OFICIO, deposito: OFICIO, fabrica: OFICIO, casa_farinha: OFICIO,
   bicicletas: COMPRAS, motos: COMPRAS, carros: COMPRAS,
 };
