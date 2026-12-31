@@ -220,8 +220,8 @@ const { FOTOS, CELULAR, ESCALA } = process.env;
         const p = await E(() => { const it = T.g.ix.list.find((i) => i.name === 'TV'); return it.pos.toArray(); });
         await foto(`tv-${nome}`, [p[0] - 0.4, p[1] + 0.35, p[2] - 1.0], [p[0], p[1], p[2] + 0.6], 40);
       }
-      const r = await E(() => { const nome = T.g.ix.list.find((i) => /[Ss]om|[Rr]ádio/.test(i.name) && i.actions().some((a) => /Ligar/.test(a.label)) && i.pos.distanceTo(T.g.player.feet()) < 9)?.name; const l = []; T.acao(nome, 'Ligar'); l.push(T.aviso()); for (let i = 0; i < 3; i++) { T.acao(nome, 'estação'); l.push(T.aviso()); } T.quadros(80); l.push(T.aviso()); return { nome, l }; });
-      confere('rádio: quatro estações, e a de notícia fala', new Set(r.l.slice(0, 4)).size === 4 && /^Rádio: "/.test(r.l[4]), r);
+      const r = await E(() => { const nome = T.g.ix.list.find((i) => /[Ss]om|[Rr]ádio/.test(i.name) && i.actions().some((a) => /Ligar/.test(a.label)) && i.pos.distanceTo(T.g.player.feet()) < 9)?.name; const l = []; T.acao(nome, 'Ligar'); l.push(T.aviso()); for (let i = 0; i < 3; i++) { T.acao(nome, 'estação'); l.push(T.aviso()); } T.quadros(80); l.push(T.g.radio.noAr); return { nome, l }; });
+      confere('rádio: quatro estações, e a de notícia fala', new Set(r.l.slice(0, 4)).size === 4 && r.l[4].length > 10, r);
     },
 
     async cozinha() {

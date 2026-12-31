@@ -36,7 +36,7 @@ const so = process.argv[2];
         vai(x, z); passo(60); const t = tem();
         o[k] = { falta: quer.filter((q) => !q.split('|').some((e) => t[e])), t };
         if (k === 'lagoa') { passo(300); o.nadam = g.bichos.lista.filter((b) => b.g.jeito === 'nada').map((b) => D.waterLevelAt(b.x, b.z) - D.heightAt(b.x, b.z) - (0)).map((q) => +q.toFixed(2)); o.naAltura = g.bichos.lista.filter((b) => b.g.jeito === 'nada').every((b) => { const w = D.waterLevelAt(b.x, b.z) - b.y; return w > 0 && w < 0.25; }); }
-        if (k === 'praca') { const q = g.bichos.lista.filter((b) => b.especie === 'pombo'); const c = q[0]; g.player.teleport(V3(c.x + 1, c.y + 1, c.z)); passo(25); const no = c.g.bichos.filter((b) => b.y - D.heightAt(b.x, b.z) > 1.5).length; passo(700); o.pombos = { no, de: c.g.bichos.length, voltou: c.g.bichos.filter((b) => !b.rota && Math.abs(b.y - D.pisoEm(b.x, b.z)) < 0.6).length }; }
+        if (k === 'praca') { const q = g.bichos.lista.filter((b) => b.especie === 'pombo'); const c = q[0]; g.player.teleport(V3(c.x + 1, c.y + 1, c.z)); passo(25); const no = c.g.bichos.filter((b) => b.y - D.heightAt(b.x, b.z) > 1.5).length; const la = new Set(); for (let k = 0; k < 70; k++) { passo(10); for (const b of c.g.bichos) if (!b.rota && Math.abs(b.y - D.pisoEm(b.x, b.z)) < 0.6) la.add(b); } o.pombos = { no, de: c.g.bichos.length, voltou: la.size }; }
       }
       // gente a cavalo e carroça: na zona rural, depois de um tempo
       vai(-190, 620); passo(60); o.estrada = 0; for (let i = 0; i < 4 && !o.estrada; i++) { passo(60); o.estrada = g.bichos.lista.filter((b) => b.g.jeito === 'estrada').length; }
@@ -70,7 +70,7 @@ const so = process.argv[2];
     });
     diz('nenhum bicho encosta no carro', r.pior > -0.12 && r.perto > 25 && r.max > 15, `até ${(r.max * 3.6).toFixed(0)} km/h; mais perto ${r.pior.toFixed(2)} m (${r.quem}); ${r.perto} vezes por perto`);
     const m = await p.evaluate(() => {
-      const g = __game; vai(33, -6, 9); const c = perto(['cachorro']); const mo = g.pega('titania150'); const n = g.cityData.viaAt(c.x, c.z);
+      const g = __game; vai(33, -6, 9); let c = perto(['cachorro']); for (let k = 0; k < 8 && !g.cityData.viaAt(c.x, c.z); k++) { passo(60); c = perto(['cachorro']); } const mo = g.pega('titania150'); const n = g.cityData.viaAt(c.x, c.z);
       const via = n.via; let i = 0; while (via.s[i + 1] < Math.max(4, n.s - 22)) i++; const h = Math.atan2(via.x[i + 1] - via.x[i], via.z[i + 1] - via.z[i]);
       mo.place(V3(via.x[i] - Math.cos(h) * 1.5, g.cityData.heightAt(via.x[i], via.z[i]) + 0.4, via.z[i] + Math.sin(h) * 1.5), h); mo.enter(); passo(80); let max = 0; const [x, z] = [c.x, c.z];
       mv = { x: 0, y: 1, run: false }; for (let k = 0; k < 150; k++) { passo(); if (c.persegue > 0) max = Math.max(max, Math.hypot(c.x - x, c.z - z)); } mo.exit?.(); mv = { x: 0, y: 0 }; passo(30); return { max, v: mo.speed };

@@ -1368,7 +1368,7 @@ body.no-visual :is(.hud, .minimap, .touch-ui, .comandas, .missao, .mira-arma, .m
 .aj-linha output { text-align: right; font-weight: 700; }
 @media (max-height: 500px) {
   .overlay-box h2 { font-size: 21px; margin-bottom: 4px; }
-  .ov-teclas { font-size: 14px; gap: 3px 14px; }
+  .ov-teclas { font-size: 14px; line-height: 1.15; gap: 1px 14px; margin: 3px 0 5px; }
   .aj-lista { gap: 4px; margin-bottom: 8px; }
   .aj-linha { font-size: 16px; }
   .aj-linha input { height: 30px; }
