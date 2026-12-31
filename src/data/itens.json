@@ -97,6 +97,10 @@
       "tipo": "outro",
       "dica": "Para quando cortarem a luz de casa."
     },
+    "celular": {"nome": "Celular Acauã", "tipo": "outro", "dica": "Abre pelo botão do celular (ou tecla L)."},
+    "credito5": {"nome": "Crédito de celular R$ 5,00", "tipo": "outro", "dica": "Entra sozinho no celular."},
+    "credito10": {"nome": "Crédito de celular R$ 10,00", "tipo": "outro", "dica": "Entra sozinho no celular."},
+    "credito20": {"nome": "Crédito de celular R$ 20,00", "tipo": "outro", "dica": "Entra sozinho no celular."},
     "cartao": {
       "nome": "Cartão de orelhão",
       "tipo": "outro",

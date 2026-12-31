@@ -123,6 +123,14 @@ export function paginas(m: MundoDoCaderno): PaginaDoCaderno[] {
       botao: 'Ver vagas', faz: () => mostraVagas(m),
     },
     {
+      titulo: 'Comprar um celular', feito: !!ctx.wallet.count('celular'),
+      detalhe: ctx.wallet.count('celular') ? 'Você já tem. O carregador fica no criado-mudo do quarto.' : 'R$ 120,00 na loja de eletrônicos. Com ele os amigos ligam, chamam para sair, e tem joguinho.',
+      botao: 'Me leva lá', faz: () => {
+        const s = m.lista.filter((q) => q.tipo === 'eletronicos' && q.portas.length).sort((a, b) => Math.hypot(a.x - eu.x, a.z - eu.z) - Math.hypot(b.x - eu.x, b.z - eu.z))[0];
+        if (s) m.marca(s.portas[0], `${s.nome} está no mapa. Abre de segunda a sexta das 8 às 18, e sábado até as 13.`);
+      },
+    },
+    {
       titulo: 'Voltar a estudar no Liceu', feito: !!ctx.escola?.matriculado,
       detalhe: ctx.escola?.matriculado ? `Matrícula feita. Dias completos: ${ctx.escola.diasCompletos}. O ônibus passa em casa às 7:55.` : 'Matrícula de graça com a Dona Lúcia, de segunda a sexta. A escola paga por dia de aula.',
       botao: 'Me leva lá', faz: () => liceu && m.marca(liceu.portas[0] ?? liceu, 'O Liceu está no mapa. A matrícula é na entrada, com a Dona Lúcia.'),

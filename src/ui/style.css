@@ -1424,3 +1424,56 @@ body.em-conversa .touch-ui { visibility: hidden; }
 
 /* o botão em que o controle está */
 .no-controle { outline: 3px solid #ffd21f !important; outline-offset: 2px; }
+
+/* ---------- celular de 2004: aparelho com antena, visor verde de pontinhos e teclas de borracha ---------- */
+.panel.cel { background: rgba(8,12,16,.34); --e: min(4.4px, .5vh, 1vw); align-items: center; }
+@media (min-width: 900px) and (min-height: 461px) { .panel.cel { justify-content: flex-end; padding-right: 7vw; background: linear-gradient(90deg, rgba(8,12,16,0) 40%, rgba(8,12,16,.4)); } }
+.cel-corpo { position: relative; width: calc(var(--e) * 82); padding-top: calc(var(--e) * 14); font-family: var(--letra); user-select: none; -webkit-user-select: none; }
+.cel-antena { position: absolute; right: calc(var(--e) * 9); top: 0; width: calc(var(--e) * 7); height: calc(var(--e) * 22); border-radius: calc(var(--e) * 3) calc(var(--e) * 3) 0 0; background: linear-gradient(90deg, #11161c, #48535f 45%, #1a2027); }
+.cel-frente { position: relative; display: flex; flex-direction: column; gap: calc(var(--e) * 4); padding: calc(var(--e) * 6) calc(var(--e) * 7) calc(var(--e) * 9); border-radius: calc(var(--e) * 17) calc(var(--e) * 17) calc(var(--e) * 24) calc(var(--e) * 24) / calc(var(--e) * 14) calc(var(--e) * 14) calc(var(--e) * 34) calc(var(--e) * 34);
+  background: radial-gradient(120% 60% at 30% 0, #7790a8 0, #3d5872 34%, #24384c 74%, #18283a); box-shadow: inset 0 0 0 calc(var(--e) * .8) rgba(255,255,255,.16), inset 0 calc(var(--e) * -3) calc(var(--e) * 5) rgba(0,0,0,.45), 0 calc(var(--e) * 5) calc(var(--e) * 14) rgba(0,0,0,.55); }
+.cel-topo { display: flex; flex-direction: column; align-items: center; gap: calc(var(--e) * 1.5); }
+.cel-topo i { width: calc(var(--e) * 20); height: calc(var(--e) * 2.4); border-radius: 9px; background: repeating-linear-gradient(90deg, #0b1118 0 calc(var(--e) * 1.2), #2c3f52 calc(var(--e) * 1.2) calc(var(--e) * 2)); }
+.cel-topo b { font-size: calc(var(--e) * 6.4); line-height: 1; letter-spacing: .12em; color: #dfe9f2; text-shadow: 0 1px 0 #0a121a; }
+.cel-vidro { padding: calc(var(--e) * 3); border-radius: calc(var(--e) * 5); background: #0d1319; box-shadow: inset 0 0 calc(var(--e) * 2) #000; }
+.cel-vidro canvas { display: block; width: 100%; aspect-ratio: 128 / 112; border-radius: calc(var(--e) * 1.5); image-rendering: pixelated; touch-action: none; cursor: pointer; background: radial-gradient(130% 120% at 50% 30%, #b4cc5c, #93ae3f 70%, #7c9733); box-shadow: inset 0 calc(var(--e) * 1) calc(var(--e) * 3) rgba(20,36,8,.5); }
+.cel-teclas { display: flex; flex-direction: column; gap: calc(var(--e) * 3); }
+.cel-nav { display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: calc(var(--e) * 1.6) calc(var(--e) * 2); align-items: center; }
+.cel-meio { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--e) * .8); }
+.panel.cel button { min-height: 0; height: calc(var(--e) * 9.4); padding: 0; border: 0; border-radius: calc(var(--e) * 4.4); color: #20303f; background: linear-gradient(#f3f7fa, #b8c6d2); box-shadow: 0 calc(var(--e) * .9) 0 #0d1822; font-size: calc(var(--e) * 5.4); line-height: 1; touch-action: manipulation; }
+.panel.cel button:active { transform: translateY(calc(var(--e) * .7)); box-shadow: 0 calc(var(--e) * .2) 0 #0d1822; }
+.panel.cel .cel-seta { font-size: calc(var(--e) * 3.4); background: linear-gradient(#cfdbe5, #8fa2b3); }
+.panel.cel .cel-soft { display: grid; place-items: center; }
+.cel-soft i { width: 44%; height: calc(var(--e) * 1.5); border-radius: 9px; background: #2b3f52; }
+.panel.cel .cel-liga { color: #fff; background: linear-gradient(#4fb35a, #26803a); }
+.panel.cel .cel-desliga { color: #fff; background: linear-gradient(#e0584a, #a82a22); }
+.panel.cel .cel-desliga { transform: none; }
+.cel-num { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--e) * 1.9) calc(var(--e) * 3); }
+.cel-num small { margin-left: calc(var(--e) * 1); font-size: calc(var(--e) * 2.9); font-weight: 500; }
+/* (celular deitado: o aparelho abre de lado, com o visor grande e as teclas do lado direito) */
+@media (max-height: 460px) and (orientation: landscape) {
+  .panel.cel { --e: min(2.9px, .94vh); }
+  .cel-corpo { width: auto; padding-top: 0; padding-right: calc(var(--e) * 10); }
+  .cel-antena { right: 0; top: calc(var(--e) * 9); width: calc(var(--e) * 16); height: calc(var(--e) * 7); border-radius: 0 calc(var(--e) * 3) calc(var(--e) * 3) 0; background: linear-gradient(#11161c, #48535f 45%, #1a2027); }
+  .cel-frente { flex-direction: row; align-items: center; gap: calc(var(--e) * 5); padding: calc(var(--e) * 4) calc(var(--e) * 9) calc(var(--e) * 4) calc(var(--e) * 5); border-radius: calc(var(--e) * 14); }
+  .cel-topo { flex-direction: column-reverse; gap: calc(var(--e) * 5); width: calc(var(--e) * 6); }
+  .cel-topo b { writing-mode: vertical-rl; transform: rotate(180deg); }
+  .cel-topo i { width: calc(var(--e) * 2.6); height: calc(var(--e) * 16); background: repeating-linear-gradient(#0b1118 0 calc(var(--e) * 1.2), #2c3f52 calc(var(--e) * 1.2) calc(var(--e) * 2)); }
+  .cel-vidro { width: calc(var(--e) * 105); }
+  .cel-teclas { width: calc(var(--e) * 88); gap: calc(var(--e) * 5); }
+  .panel.cel button { height: calc(var(--e) * 13); font-size: calc(var(--e) * 6.4); }
+  .panel.cel .cel-num button { height: calc(var(--e) * 9.5); font-size: calc(var(--e) * 5.6); }
+  .panel.cel .cel-nav { grid-template-columns: 1fr 1.7fr 1fr; }
+}
+.tbtn-cel { left: calc(var(--borda-e) + 196px); top: 58px; }
+.tbtn-cel[data-n]:not([data-n="0"])::before { content: attr(data-n); position: absolute; right: -5px; top: -5px; min-width: 17px; height: 17px; border-radius: 9px; background: #d8362a; color: #fff; font: 700 12px/17px var(--letra); text-align: center; }
+.tbtn-cel.tocando { background: var(--amarelo); color: #1d1a0c; animation: cel-treme .5s infinite; }
+@keyframes cel-treme { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+@media (prefers-reduced-motion: reduce) { .tbtn-cel.tocando { animation: none; } }
+/* recado de alguém ligando, no alto da tela */
+.cel-ligando { position: fixed; z-index: 45; left: 50%; top: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 9px 12px 9px 16px; border-radius: 12px; background: rgba(16,24,32,.9); color: #fff; font: 700 18px var(--letra); }
+.cel-ligando[hidden] { display: none; }
+.cel-ligando button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 9px; font: inherit; color: #fff; background: #2b8a3e; }
+.cel-ligando .nao { background: #a82a22; }
+body.touch .cel-ligando { left: 58%; }
+body.parado .cel-ligando, body.no-cinema .cel-ligando { visibility: hidden; }

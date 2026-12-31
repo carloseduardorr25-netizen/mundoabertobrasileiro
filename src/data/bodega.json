@@ -76,6 +76,21 @@
       "id": "cartao",
       "nome": "Cartão de orelhão (20 unid.)",
       "preco": 350
+    },
+    {
+      "id": "credito5",
+      "nome": "Crédito de celular R$ 5,00",
+      "preco": 500
+    },
+    {
+      "id": "credito10",
+      "nome": "Crédito de celular R$ 10,00",
+      "preco": 1000
+    },
+    {
+      "id": "credito20",
+      "nome": "Crédito de celular R$ 20,00",
+      "preco": 2000
     }
   ],
   "falas": [

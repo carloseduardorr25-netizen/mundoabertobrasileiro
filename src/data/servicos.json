@@ -4,7 +4,7 @@
     "bodega": {
       "horarios": [{ "dias": [1, 2, 3, 4, 5, 6], "faixas": [[6, 20.5]] }, { "dias": [0], "faixas": [[7, 12]] }],
       "falas": ["Pode olhar à vontade, viu?", "O pão chega cedinho. Depois das oito já era!", "Aqui o fiado é só pra quem eu conheço a mãe.", "Leva um picolé, que hoje o sol tá de rachar.", "Tão dizendo que vão asfaltar a rua. Só acredito vendo."],
-      "produtos": [["pao", 75], ["arroz", 195], ["feijao", 235], ["flocao", 85], ["ovos", 95], ["cafe", 245], ["acucar", 115], ["bolacha", 90], ["rapadura", 50], ["picole", 50], ["agua", 100], ["refri", 199]]
+      "produtos": [["pao", 75], ["arroz", 195], ["feijao", 235], ["flocao", 85], ["ovos", 95], ["cafe", 245], ["acucar", 115], ["bolacha", 90], ["rapadura", 50], ["picole", 50], ["agua", 100], ["refri", 199], ["credito5", 500], ["credito10", 1000]]
     },
     "supermercado": {
       "horarios": [{ "dias": [1, 2, 3, 4, 5, 6], "faixas": [[7, 21]] }, { "dias": [0], "faixas": [[7, 14]] }],
@@ -73,8 +73,8 @@
     },
     "eletronicos": {
       "horarios": [{ "dias": [1, 2, 3, 4, 5], "faixas": [[8, 18]] }, { "dias": [6], "faixas": [[8, 13]] }],
-      "falas": ["Conserto TV, som, videocassete e controle de portão.", "Esse aparelho aqui toca DVD, CD e MP3!", "Celular com câmera? Isso é coisa de rico."],
-      "produtos": [["radinho", 1490], ["cartao", 350]]
+      "falas": ["Conserto TV, som, videocassete e controle de portão.", "Esse aparelho aqui toca DVD, CD e MP3!", "Celular com câmera? Isso é coisa de rico. Mas esse Acauã aqui cabe no bolso!", "O Acauã sai por cento e vinte, com antena e joguinho."],
+      "produtos": [["celular", 12000], ["credito5", 500], ["credito10", 1000], ["credito20", 2000], ["radinho", 1490], ["cartao", 350]]
     },
     "loterica": {
       "horarios": [{ "dias": [1, 2, 3, 4, 5], "faixas": [[8, 18]] }, { "dias": [6], "faixas": [[8, 13]] }],

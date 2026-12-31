@@ -76,9 +76,13 @@ export class Wallet {
     return amount;
   }
 
+  /** Entrou uma coisa na sacola (o celular usa para pôr o crédito). */
+  ganhou: ((id: string) => void) | null = null;
+
   addItem(id: string, n = 1): void {
     this.items.set(id, (this.items.get(id) ?? 0) + n);
     this.changed();
+    this.ganhou?.(id);
   }
 
   /** Tira um item da sacola. Devolve false se não tinha. */

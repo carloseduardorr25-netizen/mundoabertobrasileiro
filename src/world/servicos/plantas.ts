@@ -704,7 +704,7 @@ const loterica: Tipo = {
       ]);
     };
     fala(p, 0, -3.8, () => (quem.aqui ? [{ label: 'Pagar as contas', run: pagaContas }] : []), 1.6);
-    p.ponto('Guichê 3', 1.5, 1.3, -3.8, 1.0, () => [{ label: 'Comprar cartão de orelhão (R$ 3,50)', run: () => { if (paga(ctx, p.s.dono, 350)) { ctx.wallet.addItem('cartao'); ctx.hud.toast('Cartão de orelhão na sacola.'); } } }]);
+    p.ponto('Guichê 3', 1.5, 1.3, -3.8, 1.0, () => [{ label: 'Comprar cartão de orelhão (R$ 3,50)', run: () => { if (paga(ctx, p.s.dono, 350)) { ctx.wallet.addItem('cartao'); ctx.hud.toast('Cartão de orelhão na sacola.'); } } }, { label: 'Crédito de celular', run: () => ctx.escolha!.open('CRÉDITO DE CELULAR', `Alô Verde, na hora. Você tem ${brl(ctx.wallet.cents)}.${ctx.wallet.count('celular') ? '' : ' Sem celular, o cartão fica guardado na sacola.'}`, [5, 10, 20].map((n) => ({ nome: `Crédito de ${brl(n * 100)}`, detalhe: `Dá umas ${Math.floor((n * 100) / 80)} ligações`, cor: '#2b8a3e', botao: 'Comprar', faz: () => { if (paga(ctx, p.s.dono, n * 100)) ctx.wallet.addItem(`credito${n}`); } }))) }]);
     for (let i = 0; i < 4; i++) { const x = -1.1 + (i % 2) * 2.2; const z = i < 2 ? -3.0 : -1.8; p.poe(x, z, 0, () => { m.mat('inox'); m.cilindro(0.15, 0.13, 0.03, [0, 0, 0], INOX, { lados: 12, tapa: false }); m.cano([[0, 0, 0], [0, 0.95, 0]], 0.022, INOX, 6); }); p.coluna(0.08, 0.95, x, z); }
     p.poe(0, 0, 0, () => { m.mat('tecido'); for (const x of [-1.1, 1.1]) m.bloco([0.008, 0.05, 1.2], [x, 0.86, -2.4], '#c62828', { tapa: false }); });
     p.fregues(-0.1, -2.6, PI, 'olha');

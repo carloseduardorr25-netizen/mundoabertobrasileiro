@@ -27,9 +27,11 @@ export const FARDA = (camisa: string, detalhe: string): Partial<Outfit> => ({ sh
 
 /** Atende no balcão: abre a lista do que vende. */
 export function vende(p: Planta, onde: THREE.Vector3): () => void {
-  const produtos = (p.s.dados?.produtos ?? []).map(([id, preco]) => ({ id, nome: itemName(id), preco }));
-  const names = Object.fromEntries(produtos.map((q) => [q.id, q.nome]));
-  return () =>
+  const todos = (p.s.dados?.produtos ?? []).map(([id, preco]) => ({ id, nome: itemName(id), preco }));
+  const names = Object.fromEntries(todos.map((q) => [q.id, q.nome]));
+  return () => {
+    // (um celular só; quem já tem não vê outro à venda)
+    const produtos = todos.filter((q) => q.id !== 'celular' || !p.ctx.wallet.count('celular'));
     p.ctx.panel.open({
       title: p.s.nome.toUpperCase(),
       seller: p.s.dono,
@@ -42,6 +44,7 @@ export function vende(p: Planta, onde: THREE.Vector3): () => void {
       mesa: mesaDaCasa(p),
       onBuy: () => p.ctx.audio.oneShot('click', onde),
     });
+  };
 }
 
 /** O ponto de falar com quem atende: a ação principal e a conversa. */

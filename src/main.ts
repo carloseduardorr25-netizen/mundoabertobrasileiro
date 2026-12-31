@@ -45,7 +45,14 @@ import { payphone } from './interaction/payphone';
 import { Needs, NEED_LABELS, type NeedId } from './economy/Needs';
 import { Household, PowerMeter, Relogio } from './economy/Household';
 import { Papel } from './ui/Papel';
-import { ligaVibra } from './core/Vibra';
+import { ligaVibra, vibra } from './core/Vibra';
+import { Celular } from './celular/Celular';
+import { Aparelho } from './celular/Aparelho';
+import { CelularNaMao } from './celular/naMao';
+import { Recados } from './celular/recados';
+import { familia } from './celular/agenda';
+import { tomada } from './celular/tomada';
+import { SONS, TOQUES } from './celular/toques';
 import { Controle } from './core/Controle';
 import { buildSocorro } from './world/Neighbors';
 import { seat } from './interaction/props';
@@ -242,6 +249,56 @@ async function start(): Promise<void> {
   const household = new Household(meter, hidrometro);
   const papel = new Papel(clock, () => vaiNaLoterica());
   const bag = new BagPanel(wallet, needs);
+  const celular = new Celular({
+    clock, wallet,
+    temLuz: () => !meter.cut,
+    som: (q) => audio.canta(SONS[q] ?? [], q === 'tecla' ? 0.6 : 1),
+    toca: (n) => {
+      audio.canta(TOQUES[n]?.notas ?? []);
+      vibra(0.5, 500);
+    },
+    aviso: (t, seg) => hud.toast(t, seg),
+  });
+  celular.contatos = () => familia(clock);
+  const aparelho = new Aparelho(celular);
+  const naMao = new CelularNaMao(() => player.look);
+  /** Comprou: abre sozinho com a explicação assim que a loja fechar o painel. */
+  let abreCelular = false;
+  wallet.ganhou = (id) => {
+    celular.ganhou(id);
+    if (id === 'celular') abreCelular = true;
+  };
+  const pegaCelular = () => {
+    if (!celular.tem) return hud.toast('Você ainda não tem celular. Vende na loja de eletrônicos, por R$ 120,00.', 5);
+    if (celular.naTomada) return hud.toast('O celular ficou no carregador, no criado-mudo do quarto.', 4);
+    if (!celular.ligado) return hud.toast('O celular está sem bateria. Carregue no criado-mudo do quarto.', 4);
+    if (player.emCena || crime?.preso) return hud.toast('Agora não dá para usar o celular.', 3);
+    if (crime?.arsenal.sacada) crime.arsenal.guardaNaCintura();
+    if (document.pointerLockElement) document.exitPointerLock();
+    aparelho.abre();
+  };
+  // quem está ligando, no alto da tela
+  const ligando = document.createElement('div');
+  ligando.className = 'cel-ligando';
+  ligando.hidden = true;
+  ligando.innerHTML = `<span></span><button class="sim">Atender</button><button class="nao">Recusar</button>`;
+  document.body.appendChild(ligando);
+  for (const ev of ['pointerdown', 'touchstart']) ligando.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+  ligando.querySelector('.sim')!.addEventListener('click', () => pegaCelular());
+  ligando.querySelector('.nao')!.addEventListener('click', () => celular.recusa());
+  let telaDoCelular = '';
+  const mostraCelular = () => {
+    const c = celular.chamada;
+    const agora = `${c?.nome ?? ''}|${celular.tem}|${celular.novas}|${aparelho.isOpen}`;
+    if (agora === telaDoCelular) return;
+    telaDoCelular = agora;
+    ligando.hidden = !c || aparelho.isOpen;
+    if (c) ligando.querySelector('span')!.textContent = `${c.nome} está ligando${isTouchDevice() ? '' : ' (L atende)'}`;
+    const b = document.querySelector<HTMLElement>('.tbtn-cel');
+    b?.classList.toggle('hidden', !celular.tem);
+    b?.classList.toggle('tocando', !!c);
+    if (b) b.dataset.n = String(celular.novas);
+  };
   const openBag = () => bag.open((_id, msg) => hud.toast(msg));
   const job = new Job('padaria');
   // o que o jogo salva sozinho; na volta, as partes são chamadas nesta ordem (os objetos da casa e
@@ -258,7 +315,7 @@ async function start(): Promise<void> {
   salvo.parte('locadora', fita, { importante: true });
   let crime: Crime | undefined;
   let dev: Dev | undefined;
-  const anyPanel = () => panel.isOpen || bag.isOpen || escolha.isOpen || bigMap.isOpen || visual.escolhendo || caderno.isOpen || papel.isOpen || !!dev?.isOpen || !!crime?.lendo;
+  const anyPanel = () => panel.isOpen || bag.isOpen || escolha.isOpen || bigMap.isOpen || visual.escolhendo || caderno.isOpen || papel.isOpen || aparelho.isOpen || !!dev?.isOpen || !!crime?.lendo;
   const comer: Comer = new Comer(() => ctx);
   const visual: Visual = new Visual(() => ctx);
   const caderno = new Caderno();
@@ -305,6 +362,10 @@ async function start(): Promise<void> {
     buildLocadora(ctx, lojas.locadora),
   ];
   payphone(ctx, new THREE.Vector3(30.5, 1.45, 7.95));
+  const carregador = tomada(ctx, celular, new THREE.Vector3(-10.78, HOUSE.floor + 0.52, 24.86));
+  const recados = new Recados(celular, { clock, casa: household, job });
+  salvo.parte('celular', celular, { importante: true });
+  salvo.parte('recados', recados, { importante: true });
   job.onEvent((msg) => hud.toast(msg, 6));
   const socorro = buildSocorro(ctx, household, info.vizinha);
   household.onEvent((msg) => hud.toast(msg, 7));
@@ -1022,6 +1083,7 @@ async function start(): Promise<void> {
     bag.close();
     bigMap.close();
     caderno.close();
+    aparelho.close();
     salvo.aplica(j);
     ultimoImportante = salvo.importante(j);
     assenta();
@@ -1259,6 +1321,7 @@ async function start(): Promise<void> {
         hud.toast(!miraLigada ? 'Mira desligada.' : touch ? 'Mira ligada: ponha o ponto no que quer usar e toque.' : 'Mira ligada: ponha o ponto no que quer usar e clique (ou E).', 3.5);
       }
       if (input.justPressed('KeyI')) openBag();
+      if (input.justPressed('KeyL')) pegaCelular();
       if (dev!.ligado && input.justPressed('KeyV')) toggleFly();
       if (dev!.ligado && input.justPressed('F2')) dev!.abre();
       if (input.justPressed('KeyM')) openMap();
@@ -1266,9 +1329,10 @@ async function start(): Promise<void> {
       if (wasPanel && !touch && !anyPanel()) input.lockPointer(renderer.domElement);
     } else if (crime!.lendo) {
       if (['Escape', 'Enter', 'Space', 'KeyE'].some((k) => input.justPressed(k))) crime!.placar.tecla();
-    } else if (input.justPressed('Escape') || (bag.isOpen && input.justPressed('KeyI')) || (caderno.isOpen && input.justPressed('KeyN')) || (bigMap.isOpen && input.justPressed('KeyM'))) {
+    } else if (input.justPressed('Escape') || (bag.isOpen && input.justPressed('KeyI')) || (caderno.isOpen && input.justPressed('KeyN')) || (aparelho.isOpen && input.justPressed('KeyL')) || (bigMap.isOpen && input.justPressed('KeyM'))) {
       panel.close();
       bag.close();
+      aparelho.close();
       bigMap.close();
       caderno.close();
       papel.close();
@@ -1297,6 +1361,15 @@ async function start(): Promise<void> {
     garage.syncVisual(dt);
     tenta('trânsito', () => traffic.update(anyPanel() || interiores.dentro ? 0 : dt));
     player.syncVisual(Math.min(1, dt * 20));
+    tenta('celular', () => {
+      celular.update(anyPanel() ? 0 : dt);
+      recados.update();
+      carregador.update();
+      aparelho.update(parado ? 0 : real);
+      if (abreCelular && !anyPanel() && !escolhendo() && !ocupado()) (abreCelular = false), pegaCelular();
+      naMao.update(real, aparelho.isOpen && !garage.driving && !player.anchor && !player.flying && !player.montaria, aparelho.falando);
+      mostraCelular();
+    });
     // dirigindo: câmera atrás do veículo, mais longe no carro
     const drv = garage.driving;
     const alt = drv ? drv.altura : player.flying ? player.altitude() : 0;
@@ -1551,7 +1624,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, bichos, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
+  (window as unknown as { __game: unknown }).__game = { celular, aparelho, recados, naMao, ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, bichos, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
 }
 
 start().catch((err) => {

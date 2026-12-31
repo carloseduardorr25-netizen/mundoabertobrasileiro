@@ -43,6 +43,7 @@ export class TouchControls {
       <button class="tbtn tbtn-a2 hidden"></button>
       <button class="tbtn mini tbtn-menu"></button>
       <button class="tbtn mini tbtn-bag"></button>
+      <button class="tbtn mini tbtn-cel hidden" data-n="0"></button>
       <button class="tbtn mini tbtn-mira" aria-pressed="false"></button>
       <button class="tbtn mini tbtn-fly"></button>
       <button class="tbtn tbtn-down hidden"></button>
@@ -65,6 +66,7 @@ export class TouchControls {
     poe('.tbtn-jump', 'pular', 'Pular');
     poe('.tbtn-menu', 'menu', 'Menu');
     poe('.tbtn-bag', 'sacola', 'Sacola');
+    poe('.tbtn-cel', 'celular', 'Celular');
     poe('.tbtn-mira', 'mira', 'Mira');
     poe('.tbtn-fly', 'voar', 'Voar');
     poe('.tbtn-down', 'descer', 'Descer');
@@ -75,6 +77,7 @@ export class TouchControls {
     this.button(this.action1, 'KeyE');
     this.button(this.action2, 'KeyR');
     this.button(root.querySelector('.tbtn-bag')!, 'KeyI');
+    this.button(root.querySelector('.tbtn-cel')!, 'KeyL');
     this.button(root.querySelector('.tbtn-fly')!, 'KeyV');
     this.button(root.querySelector('.tbtn-menu')!, 'Menu');
     this.button(root.querySelector('.tbtn-down')!, 'FlyDown');

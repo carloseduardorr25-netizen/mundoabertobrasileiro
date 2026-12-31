@@ -52,7 +52,8 @@ export class SomDeSirene {
 const VOLUME = 0.8;
 
 /** Sons de trabalho feitos de notas: [frequência, começo, duração, volume, timbre]. */
-const NOTAS: Record<string, [number, number, number, number, OscillatorType][]> = {
+export type Nota = [freq: number, quando: number, dura: number, volume: number, tipo: OscillatorType];
+const NOTAS: Record<string, Nota[]> = {
   bip: [[1760, 0, 0.09, 0.13, 'square']],
   moeda: [[2300, 0, 0.12, 0.1, 'triangle'], [3100, 0.03, 0.16, 0.07, 'triangle']],
   gaveta: [[1320, 0, 0.35, 0.12, 'triangle'], [1980, 0.07, 0.5, 0.12, 'triangle'], [120, 0, 0.12, 0.2, 'sine']],
@@ -390,6 +391,25 @@ export class AudioManager {
   }
 
   /** Som curto. */
+  /** Toca umas notas agora (campainha do celular, jingle do carro de som). `v`: de 0 a 1. */
+  canta(notas: Nota[], v = 1): void {
+    if (!this.ctx || v <= 0) return;
+    const { ctx } = this;
+    const t = ctx.currentTime;
+    for (const [f, quando, dura, vol, tipo] of notas) {
+      const o = ctx.createOscillator();
+      const gg = ctx.createGain();
+      o.type = tipo;
+      o.frequency.value = f;
+      gg.gain.setValueAtTime(0.0001, t + quando);
+      gg.gain.linearRampToValueAtTime(vol * v, t + quando + 0.005);
+      gg.gain.exponentialRampToValueAtTime(0.0008, t + quando + dura);
+      o.connect(gg).connect(this.master);
+      o.start(t + quando);
+      o.stop(t + quando + dura + 0.03);
+    }
+  }
+
   oneShot(kind: 'click' | 'flush' | 'door' | 'ignite' | 'drink' | 'horn' | 'horn2' | 'horn3' | 'bell' | 'sirene' | 'bump' | 'sino' | 'bip' | 'moeda' | 'gaveta' | 'erro' | 'estrela' | 'vidro' | 'pancada' | 'alarme' | 'apito', pos: THREE.Vector3): void {
     if (!this.ctx) return;
     const ctx = this.ctx;
@@ -421,21 +441,7 @@ export class AudioManager {
       return;
     }
     const notas = NOTAS[kind];
-    if (notas) {
-      for (const [f, quando, dura, v, tipo] of notas) {
-        const o = ctx.createOscillator();
-        const gg = ctx.createGain();
-        o.type = tipo;
-        o.frequency.value = f;
-        gg.gain.setValueAtTime(0.0001, t + quando);
-        gg.gain.linearRampToValueAtTime(v * att, t + quando + 0.005);
-        gg.gain.exponentialRampToValueAtTime(0.0008, t + quando + dura);
-        o.connect(gg).connect(this.master);
-        o.start(t + quando);
-        o.stop(t + quando + dura + 0.03);
-      }
-      return;
-    }
+    if (notas) return this.canta(notas, att);
     if (kind === 'sino') {
       // sino de igreja: a batida e as notas que ficam soando
       for (const [f, v, d] of [[262, 0.2, 4.2], [524, 0.16, 3.2], [628, 0.12, 2.4], [786, 0.1, 1.8], [1056, 0.08, 1.2], [1570, 0.05, 0.5]]) {
