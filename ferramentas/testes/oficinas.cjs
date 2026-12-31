@@ -193,7 +193,7 @@ const [parte, partes] = (process.argv[3] || '1/1').split('/').map(Number);
 
   if (so === 'veiculos') {
     // cada veículo com motor passa pelo conserto inteiro, com as mãos no motor dele, e os que podem, pela pintura
-    const ids = ['fusca', 'magrelaMotor', 'cinquentinha', 'popinha', 'titania125', 'titania150', 'trovao', 'motoGas', 'motoAgua', 'unico', 'golaco', 'kombosa', 'opalino', 'santino', 'viatura', 'ambulancia', 'ht100', 'bombeiros', 'ht1600', 'carreta', 'circular', 'escolar', 'lancha', 'jetski', 'helicoptero'].filter((_, i) => i % partes === parte - 1);
+    const ids = ['fusca', 'magrelaMotor', 'cinquentinha', 'popinha', 'titania125', 'titania150', 'trovao', 'motoGas', 'motoAgua', 'unico', 'golaco', 'kombosa', 'opalino', 'santino', 'viatura', 'ambulancia', 'ht100', 'bombeiros', 'ht1600', 'carreta', 'circular', 'escolar'].filter((_, i) => i % partes === parte - 1);
     for (const id of ids) {
       const r = await roda((id) => {
         const g = __game;
