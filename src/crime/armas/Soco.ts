@@ -2,27 +2,17 @@ import { vibra } from '../../core/Vibra';
 import * as THREE from 'three';
 import type { CharacterModel } from '../../player/CharacterModel';
 import type { Arsenal, Corpo } from './Arsenal';
+import { CHEGA, GOLPES, poseDeBriga } from './golpes';
 
-type V3 = [number, number, number];
-/** Quanto dura cada golpe (s), quanto tira de vida (de 100) e em que parte dele a mão chega. */
-const GOLPES = [
-  { nome: 'direto', dura: 0.34, dano: 13 },
-  { nome: 'cruzado', dura: 0.4, dano: 16 },
-  { nome: 'gancho', dura: 0.46, dano: 22 },
-] as const;
-const CHEGA = 0.42;
-/** Até onde a mão alcança e até onde o corpo se vira sozinho para quem está perto (m). */
-const ALCANCE = 1.5;
+/** Até onde o corpo se vira sozinho para quem está perto (m). */
 const PERTO = 2.4;
 /** Quanto tempo as mãos ficam levantadas depois do último golpe (s). */
 const GUARDA = 1.3;
 
-const { clamp, lerp, smoothstep } = THREE.MathUtils;
-const suave = (t: number) => smoothstep(t, 0, 1);
-const mix = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
+const { clamp } = THREE.MathUtils;
 const giro = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** Brigar com as mãos: três golpes que se emendam, um a cada toque. */
+/** Brigar com as mãos: os golpes se emendam, um a cada toque (três de começo e três que a academia ensina). */
 export class Soco {
   /** Golpe de agora (−1 = nenhum) e em que parte dele está (0 a 1). */
   private g = -1;
@@ -34,6 +24,7 @@ export class Soco {
   /** 0 = braços soltos, 1 = guarda levantada. */
   private guarda = 0;
   private alvo: Corpo | null = null;
+  private fechou = false;
 
   constructor(private a: Arsenal) {}
 
@@ -57,7 +48,7 @@ export class Soco {
 
   private comeca(): void {
     const { player, audio } = this.a.c.ctx;
-    this.g = this.parado < 0.7 ? (this.ultimo + 1) % GOLPES.length : 0;
+    this.g = this.parado < 0.7 ? (this.ultimo + 1) % (3 + (this.a.c.ctx.corpo?.golpes ?? 0)) : 0;
     this.ultimo = this.g;
     this.k = 0;
     this.bateu = this.pediu = false;
@@ -110,10 +101,10 @@ export class Soco {
   private acerta(): void {
     this.bateu = true;
     const { c } = this.a;
-    const q = this.procura(ALCANCE, 1);
+    const q = this.procura(GOLPES[this.g].alcance, 1);
     if (!q) return;
     const de = c.ctx.player.feet();
-    const { dano } = GOLPES[this.g];
+    const dano = GOLPES[this.g].dano * (c.ctx.corpo?.forca ?? 1);
     c.ctx.audio.arma('soco', new THREE.Vector3(q.x, q.y + 1.4, q.z));
     this.a.tremor = Math.max(this.a.tremor, 0.22 + this.g * 0.06);
     vibra(0.45, 60);
@@ -132,42 +123,10 @@ export class Soco {
 
   /** Depois da pose de andar: mãos na altura do queixo, e o golpe que está saindo. */
   noCorpo(m: CharacterModel, veloz: number): void {
-    const w = this.guarda;
-    if (w <= 0) return;
-    let e: V3 = [0.13, 1.37, 0.31];
-    let d: V3 = [-0.13, 1.35, 0.22];
-    let tronco = -0.18;
-    let frente = 0.08;
-    if (this.batendo) {
-      const { k } = this;
-      // arma, estica depressa e recolhe
-      const arma = suave(clamp(k / 0.18, 0, 1)) * (1 - suave(clamp((k - 0.18) / 0.2, 0, 1)));
-      const vai = suave(clamp((k - 0.16) / 0.26, 0, 1)) * (1 - suave(clamp((k - 0.52) / 0.48, 0, 1)));
-      if (this.g === 0) {
-        e = mix(mix(e, [0.17, 1.34, 0.16], arma), [0.0, 1.46, 0.7], vai);
-        tronco += 0.2 * arma - 0.42 * vai;
-      } else if (this.g === 1) {
-        d = mix(mix(d, [-0.2, 1.33, 0.08], arma), [0.02, 1.46, 0.72], vai);
-        tronco += -0.3 * arma + 0.85 * vai;
-      } else {
-        // o gancho vem de baixo e de lado
-        const lado: V3 = [0.42, 1.24, 0.28];
-        e = mix(mix(e, [0.32, 1.12, 0.06], arma), vai < 0.5 ? lado : mix(lado, [-0.05, 1.5, 0.56], (vai - 0.5) * 2), Math.min(1, vai * 2));
-        tronco += 0.42 * arma - 0.75 * vai;
-      }
-      frente += 0.12 * vai;
-    }
-    m.hips.rotation.y += tronco * 0.4 * w;
-    m.spine.rotation.y += tronco * 0.6 * w;
-    m.spine.rotation.x += frente * w;
-    m.head.rotation.y -= tronco * 0.9 * w;
-    // parado, um pé fica na frente do outro e os joelhos dobram um pouco
-    const p = w * clamp(1 - veloz / 1.2, 0, 1);
-    m.legR.rotation.x -= 0.3 * p;
-    m.kneeR.rotation.x += 0.3 * p;
-    m.legL.rotation.x += 0.16 * p;
-    m.kneeL.rotation.x += 0.24 * p;
-    m.hips.position.y -= 0.035 * p;
-    m.pega(e, d, w);
+    // (punho fechado enquanto a guarda está levantada)
+    if (this.guarda > 0.05) m.aperta = [1, 1];
+    else if (this.fechou) m.aperta = null;
+    this.fechou = this.guarda > 0.05;
+    if (this.guarda > 0) poseDeBriga(m, this.g, this.k, this.guarda, veloz);
   }
 }

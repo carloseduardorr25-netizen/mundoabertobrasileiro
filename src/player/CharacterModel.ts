@@ -68,6 +68,8 @@ export interface Look {
   calcado?: string;
   /** O corpo de quem joga, com dedos, rosto que mexe e sombra pintada (ver classico.ts). */
   fino?: number;
+  /** Músculo e gordura de quem joga (ver corpo/Corpo.ts). */
+  massa?: [number, number];
   /** Risquinho na sobrancelha. */
   risco?: boolean;
   /** O jeito do corpo (sem isso: gordo com `belly`, senão sai da pessoa). */
@@ -316,6 +318,14 @@ export class CharacterModel {
   mudaAparencia(p: Partial<Aparencia>): void {
     Object.assign(this.look, p);
     this.setOutfit(this.outfit);
+  }
+
+  /** O corpo encheu ou secou: a mesma roupa por cima. */
+  encorpa(massa: [number, number]): void {
+    const { massa: m } = this.look;
+    if (m?.[0] === massa[0] && m[1] === massa[1]) return;
+    this.look.massa = massa;
+    this.mesh.geometry = corpo(formaDe({ ...this.look, outfit: this.outfit }), this.simples);
   }
 
   /** Mexe a boca por alguns segundos, como quem fala. */

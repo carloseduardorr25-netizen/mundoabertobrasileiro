@@ -29,6 +29,7 @@ export function formaDe(look: Look): Forma {
   return {
     mulher,
     fino: look.fino,
+    massa: look.fino && look.massa ? [...look.massa] : undefined,
     gente,
     nu: !!o.shirtless,
     rente: look.corte === 'raspado' || look.corte === 'trancas' || look.corte === 'careca',

@@ -179,6 +179,7 @@ body.touch { touch-action: none; -webkit-user-select: none; user-select: none; -
 .stick.active.ajustado { translate: none; }
 .tbtn, .minimap { opacity: var(--forca, 1); }
 .stick.run { border-color: #ffd21f; }
+body:has(.esporte.jogo-treino) .stick, body:has(.esporte.jogo-ritmo) .stick { display: none; }
 .stick-knob { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; border-radius: 50%;
   background: rgba(255,255,255,.55); transform: translate(-50%, -50%); }
 .tbtn { position: fixed; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; pointer-events: auto; padding: 4px; border: 0;
@@ -271,6 +272,11 @@ body.touch .aviso { font-size: 13px; }
 }
 
 /* emprego */
+.hud-folego { left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(180px, 34vw); font: 700 14px/1 var(--letra); color: #fff; text-align: center; text-shadow: 0 1px 3px #000; }
+.hud-folego[hidden] { display: none; }
+.hud-folego i { display: block; height: 9px; margin-top: 3px; border-radius: 6px; background: rgba(12,14,16,.62); overflow: hidden; }
+.hud-folego u { display: block; height: 100%; border-radius: 6px; background: #57c3ea; transition: width .12s linear; }
+.hud-folego.sem-ar u { background: #ff6a4a; }
 .hud-work { left: 50%; top: 10px; transform: translateX(-50%); width: min(92vw, 520px); padding: 8px 14px; border-radius: 10px;
   background: rgba(12,14,16,.66); display: none; font-size: 17px; line-height: 1.25; }
 .hud-work.show { display: block; }
@@ -1068,11 +1074,16 @@ body.no-jogo .hud, body.no-jogo .minimap, body.no-jogo .turno, body.no-jogo .lic
 body.touch .jogo-natacao .esp-botoes { left: max(18px, env(safe-area-inset-left)); right: max(18px, env(safe-area-inset-right)); justify-content: space-between; }
 body.touch .jogo-natacao .esp-dica { left: calc(max(18px, env(safe-area-inset-left)) + 116px); transform: none; max-width: 25vw; }
 body.no-jogo .touch-zone { bottom: 0; }
+/* academia: um pé de cada lado da tela, e os recados longe do corpo */
+body.touch .jogo-ritmo .esp-botoes { left: max(18px, env(safe-area-inset-left)); right: max(18px, env(safe-area-inset-right)); justify-content: space-between; }
+.jogo-ritmo .esp-grito, .jogo-treino .esp-grito { top: 13%; font-size: clamp(28px, 5vw, 52px); }
+.jogo-ritmo .esp-regua, .jogo-treino .esp-regua { bottom: 15%; }
 .jogo-luta .esp-dica { max-width: 34vw; left: max(18px, env(safe-area-inset-left)); transform: none; }
 .jogo-natacao .esp-regua { bottom: auto; top: calc(max(10px, env(safe-area-inset-top)) + 40px); }
 .jogo-luta .esp-grito { right: 62%; top: 34%; font-size: clamp(30px, 5vw, 56px); }
 .cad-tarde { list-style: none; margin: 0; padding: 0; }
 @media (orientation: portrait) {
+  .esporte.jogo-ritmo .esp-regua, .esporte.jogo-treino .esp-regua { bottom: 29%; }
   .esp-dica, .jogo-luta .esp-dica { left: 14px; right: 14px; transform: none; max-width: none; bottom: calc(max(18px, env(safe-area-inset-bottom)) + 128px); }
   .jogo-luta .esp-dica { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 200px); }
   body.touch .jogo-natacao .esp-dica { left: 14px; max-width: none; bottom: calc(max(18px, env(safe-area-inset-bottom)) + 128px); }
@@ -1088,6 +1099,8 @@ body.no-jogo .touch-zone { bottom: 0; }
   .esp-dica { font-size: 15px; padding: 5px 10px; max-width: 38vw; }
   .esp-regua { bottom: 27%; width: 44vw; }
   .jogo-natacao .esp-regua { bottom: auto; }
+  .esporte.jogo-ritmo .esp-regua, .esporte.jogo-treino .esp-regua { bottom: 24%; }
+  .esporte.jogo-treino .esp-dica { max-width: 30vw; }
   .esporte .esp-botoes button { width: 70px; height: 70px; font-size: 14px; }
   .esporte .esp-botoes .grande { width: 90px; height: 90px; font-size: 16px; }
   .jogo-luta .esp-botoes { gap: 8px; }

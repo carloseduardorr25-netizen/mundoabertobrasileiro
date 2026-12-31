@@ -78,6 +78,8 @@ export interface Forma {
   gente?: Porte;
   /** O corpo de quem joga, com dedos e rosto que mexe (ver classico.ts). */
   fino?: number;
+  /** Músculo e gordura de quem joga, em décimos a mais que o corpo de começo (ver massa.ts). */
+  massa?: [number, number];
 }
 
 /** Um anel de um tubo: altura (ou posição ao longo do eixo), raios, centro e os ossos que o levam. */

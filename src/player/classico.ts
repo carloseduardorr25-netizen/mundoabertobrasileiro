@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { FAIXA, JUNTA as J, OSSO as O, PESCOCO_FINO, cabeleira, chapeu, montaCom, sobreA, Malha, type Forma, type Regiao } from './corpo';
 import { X, dedos, eixos, junta, ossoDoDedo } from './esqueleto';
 import { bone } from './bone';
+import { encorpa } from './massa';
 import { VOLTA, montaCabeca, peleVirada, remapa, uvDaCabeca, vDaAltura } from './rosto';
 import { G, Modelo, V, clamp, entre, lerp, smoothstep, sup, type Pesos, type UV } from './quadros';
 
@@ -565,6 +566,7 @@ function monta(f: Forma): THREE.BufferGeometry {
   quadril(m, !!f.calca, !!f.nu);
   if (f.gola) dobrada(m);
   enfeites(m, colar, camisa);
+  if (f.massa) encorpa(m, f.massa);
   ajuda(m);
   if (f.cabeca === 'bone' || f.cabeca === 'tras') bone(m, f.cabeca === 'tras');
   const malha = new Malha();

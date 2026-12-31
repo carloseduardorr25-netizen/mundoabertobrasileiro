@@ -1,3 +1,4 @@
+import { ACADEMIA } from '../../corpo/dados';
 import { BANCA, LAVAJATO } from '../../negocios/dados';
 import { CASAS, CORRETORA, casaDoServico } from '../../imoveis/dados';
 import { LOJAS } from '../lojas/dados';
@@ -70,13 +71,13 @@ const T = textos as unknown as {
 const JEITO: Record<string, JeitoDeGente[]> = {
   bodega: ['senhor', 'senhora'], supermercado: ['moça'], padaria: ['senhora', 'moça'], bar: ['senhor', 'moço'], salao: ['moça', 'moço'], farmacia: ['moça', 'senhora'],
   restaurante: ['senhora'], pizzaria: ['moço'], lanhouse: ['moço'], hotel: ['moça'], roupas: ['moça'], calcados: ['moça', 'moço'], variedades: ['moça'], papelaria: ['senhora'],
-  eletronicos: ['moço'], corretora: ['senhor'], banca: ['senhor'], lavajato: ['moço'], loterica: ['moça'], sorveteria: ['moça'], acougue: ['senhor', 'moço'], material: ['senhor'], locadora: ['moço'], shows: ['moço'], hospital: ['moça'], ubs: ['moça', 'senhora'],
+  eletronicos: ['moço'], corretora: ['senhor'], banca: ['senhor'], lavajato: ['moço'], academia: ['senhor'], loterica: ['moça'], sorveteria: ['moça'], acougue: ['senhor', 'moço'], material: ['senhor'], locadora: ['moço'], shows: ['moço'], hospital: ['moça'], ubs: ['moça', 'senhora'],
   delegacia: ['senhor'], bombeiros: ['moço'], escola: ['senhora'], igreja: ['senhor'], evangelica: ['senhor'], borracharia: ['senhor', 'moço'], oficina: ['senhor'], posto: ['moço'],
   deposito: ['moço'], fabrica: ['senhor'], casa_farinha: ['senhor'], feira: ['senhora'],
 };
 /** Nome de quem atende onde o costume é chamar pelo cargo. */
 const CARGO: Record<string, string> = {
-  corretora: CORRETORA.corretor, banca: BANCA.dono, lavajato: 'Biu',
+  corretora: CORRETORA.corretor, banca: BANCA.dono, lavajato: 'Biu', academia: ACADEMIA.dono,
   hospital: 'Recepcionista', ubs: 'Enfermeira', delegacia: 'Plantonista', bombeiros: 'Sargento Lima', escola: 'Professora Graça', igreja: 'Padre Alberto', evangelica: 'Pastor Elias', shows: 'Porteiro', fabrica: 'Encarregado', posto: 'Frentista',
 };
 
@@ -94,8 +95,8 @@ const F_POSTO = 9;
 const T_DUAS = 1;
 const T_MEIA = 4;
 
-/** Os vãos da fachada de uma casa por onde se entra no serviço: [lado do meio, largura, altura, tipo] (a conta de Buildings.ts). */
-function vaos(r: number[], k: number, placas: number[], vira: boolean): [number, number, number, PortaDaRua['vao']][] {
+/** Os vãos da fachada de uma casa por onde se entra no serviço (`inteira`: a loja toma o prédio todo, com todas as portas): [lado do meio, largura, altura, tipo] (a conta de Buildings.ts). */
+function vaos(r: number[], k: number, placas: number[], vira: boolean, inteira = false): [number, number, number, PortaDaRua['vao']][] {
   const w = r[k + 3] / 10;
   const alt = r[k + 7] / 100;
   const telhado = r[k + 8];
@@ -109,6 +110,7 @@ function vaos(r: number[], k: number, placas: number[], vira: boolean): [number,
   const minha = (-0.5 + ((n >> 1) + 0.5) / Math.max(1, n)) * w;
   if (fach === F_COMERCIO) {
     const h = n && andares === 1 && alt < 3.6 && !grande(placas[0]) && (telhado === T_DUAS || (telhado === T_MEIA && rh < 0.5)) ? 2.15 : 2.7;
+    if (n > 1 && inteira) return placas.map((_, i) => [(-0.5 + (i + 0.5) / n) * w, Math.min(3.6, w / n - 0.9), h, 'enrolar'] as [number, number, number, 'enrolar']);
     if (n > 1) return [[minha, Math.min(3.6, w / n - 0.9), h, 'enrolar']];
     if (w >= 8) return [lado, -lado].map((s) => [(s * w) / 4, Math.min(3.2, w / 2 - 0.6), h, 'enrolar'] as [number, number, number, 'enrolar']);
     return [[0, Math.min(3.6, w - 1), h, 'enrolar']];
@@ -141,6 +143,7 @@ export function servicosDaCidade(data: CityData): Servico[] {
   for (const l of LOJAS) novos.push([l.id, l.tipo, l.nome, l.regiao, l.x + Math.cos(l.ang) * 4 + data.ox, l.z + Math.sin(l.ang) * 4 + data.oz]);
   novos.push([CORRETORA.servico, 'corretora', CORRETORA.nome, 'centro', 0, 0, CORRETORA.bloco, CORRETORA.indice]);
   novos.push([LAVAJATO.servico, 'lavajato', LAVAJATO.nome, 'vilanova', 0, 0, LAVAJATO.bloco, LAVAJATO.indice], [BANCA.servico, 'banca', BANCA.nome, 'centro', BANCA.x + data.ox, BANCA.z + data.oz]);
+  novos.push([ACADEMIA.servico, 'academia', ACADEMIA.nome, 'vilanova', 0, 0, ACADEMIA.bloco, ACADEMIA.indice]);
   for (const c of CASAS) novos.push([c.servico, 'moradia', c.nome, c.regiao, 0, 0, c.bloco, c.indice]);
   return [...(casas as [number, string, string, string, number, number, string?, number?][]), ...novos].map(([id, tipo, nome, regiao, X0, Z0, bloco0, indice0]) => {
     // (a igreja do morro subiu para o alto: ver marcos/dados.ts)
@@ -159,7 +162,7 @@ export function servicosDaCidade(data: CityData): Servico[] {
       predio = { largura: w, fundo: d, andares: Math.max(1, cs[k + 15]) };
       const [c, s] = [Math.cos(ang), Math.sin(ang)];
       const minha = casaDoServico(id)?.porta;
-      for (const [v, largura, altura, vao] of minha ? [[minha.v, minha.largura, minha.altura, 'folha'] as [number, number, number, 'folha']] : vaos(cs, k, na?.placas ?? [], !!na?.vira)) {
+      for (const [v, largura, altura, vao] of minha ? [[minha.v, minha.largura, minha.altura, 'folha'] as [number, number, number, 'folha']] : vaos(cs, k, na?.placas ?? [], !!na?.vira, tipo === 'academia')) {
         // (a entrada de vidro do shopping sai para a frente do prédio)
         const f = d / 2 + (tipo === 'shopping' ? SAI_DA_ENTRADA : 0);
         portas.push({ x: x + c * f - s * v, y: cs[k + 5] / 100 - data.y0, z: z + s * f + c * v, ang, largura, altura, vao });

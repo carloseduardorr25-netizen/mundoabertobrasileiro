@@ -107,6 +107,8 @@ import { Longe } from './world/natureza/Longe';
 import { Mar } from './world/natureza/Mar';
 import { Praia } from './world/natureza/Praia';
 import { Crime } from './crime/Crime';
+import { Corpo } from './corpo/Corpo';
+import { Treino } from './corpo/Treino';
 import { BOCA } from './crime/armas/dados';
 import { Bichos } from './world/bichos/Bichos';
 import { Moradores } from './world/moradores/Moradores';
@@ -815,7 +817,7 @@ async function start(): Promise<void> {
     veiculo: (modelo) => trazVeiculo(modelo),
     trapacas: (infinito, imortal) => {
       wallet.poeInfinito(infinito);
-      needs.imortal = imortal;
+      needs.imortal = corpo.imortal = imortal;
       if (imortal) (needs.enche(), crime!.arsenal.vida.enche());
     },
     missoes: [
@@ -1046,6 +1048,11 @@ async function start(): Promise<void> {
     roubouBodega: () => crime!.loja.roubadas.has('bodega'),
   });
   (ctx as PropCtx).amizade = amizade;
+  const corpo = new Corpo({ player: () => player, needs, clock });
+  const treino = new Treino(() => ctx, corpo, touch);
+  Object.assign(ctx as PropCtx, { corpo, treino });
+  salvo.parte('corpo', corpo, { importante: true });
+  salvo.parte('academia', treino, { importante: true });
   const radio = new Radio({ audio, clock, player: () => player, lugar: (x, z) => {
     const n = cityData.regionAt(x, z)?.nome ?? 'Bairro Real';
     return `${/^(Vila|Praia|Lagoa|Serra|Cohab|Orla|Ilha|Área|Zona|Beira)/.test(n) ? 'na' : /^(Centro|Distrito|Conjunto|Alto|Morro|Bairro|Parque|Jardim|Residencial)/.test(n) ? 'no' : 'em'} ${n}`;
@@ -1345,7 +1352,7 @@ async function start(): Promise<void> {
     hud.toast('A imagem voltou. O jogo ficou pausado enquanto isso.', 4);
   });
   /** Numa tela em que se escolhe com o mouse solto (tinta, caixa do supermercado). */
-  const escolhendo = () => oficinas.escolhendo || mercado.escolhendo || entregas.escolhendo || cozinha.escolhendo || oficios.escolhendo || escola.escolhendo || crime!.escolhendo || palco.aberto;
+  const escolhendo = () => oficinas.escolhendo || mercado.escolhendo || entregas.escolhendo || cozinha.escolhendo || oficios.escolhendo || escola.escolhendo || crime!.escolhendo || palco.aberto || treino.ativo;
   let wasLocked = false;
   document.addEventListener('pointerlockchange', () => {
     if (input.pointerLocked) {
@@ -1475,7 +1482,7 @@ async function start(): Promise<void> {
     } else if (now - pausouEm > 400 && (input.justPressed('Escape') || (input.justPressed('Enter') && document.activeElement === document.body))) menu.confirma();
     const dt = parado ? 0 : real;
     // (numa cena de cinema os botões e o andar não valem)
-    input.mudo = comer.filmando || visual.filmando || postos.filmando || oficinas.filmando || crime!.filmando || mercado.escolhendo || entregas.escolhendo || cozinha.escolhendo || oficios.escolhendo || escola.escolhendo || crime!.escolhendo || palco.aberto;
+    input.mudo = comer.filmando || visual.filmando || postos.filmando || oficinas.filmando || crime!.filmando || mercado.escolhendo || entregas.escolhendo || cozinha.escolhendo || oficios.escolhendo || escola.escolhendo || crime!.escolhendo || palco.aberto || treino.ativo;
 
     // ações (E / R ou botões de toque)
     // (com o painel de compra aberto o jogo não anda)
@@ -1527,7 +1534,7 @@ async function start(): Promise<void> {
     while (acc >= Physics.STEP) {
       if (!anyPanel()) {
         player.update(Physics.STEP, input, cam.yaw);
-        garage.step(Physics.STEP, input, needs.speedFactor());
+        garage.step(Physics.STEP, input, needs.speedFactor() * (corpo?.rapidez ?? 1));
       }
       physics.step();
       acc -= Physics.STEP;
@@ -1574,6 +1581,7 @@ async function start(): Promise<void> {
     if (mercado.camera(camera) && !mercado.escolhendo) cam.snap();
     if (escola.camera(camera, dt)) cam.snap();
     if (palco.camera(dt)) cam.snap();
+    if (treino.camera(camera, dt)) cam.snap();
     if (crime!.arsenal.tremor > 0 && !crime!.filmando) {
       const f = crime!.arsenal.tremor ** 2 * 0.16;
       camera.position.x += (Math.random() - 0.5) * f;
@@ -1584,7 +1592,7 @@ async function start(): Promise<void> {
     city.mostra(alvo, !drv ? 1.3 : drv.kind === 'car' ? 2.4 : drv.kind === 'heli' ? 3 : 1.6);
     nivelaFeitos(camera.position, touch);
     // câmera colada no personagem (parede atrás): esconde o boneco para não tapar a visão
-    player.root.visible = comer.filmando || visual.filmando || camera.position.distanceTo(player.cameraTarget()) > 0.9 && !crime!.arsenal.luneta;
+    player.root.visible = treino.ativo || comer.filmando || visual.filmando || camera.position.distanceTo(player.cameraTarget()) > 0.9 && !crime!.arsenal.luneta;
     audio.update(camera.position.clone().lerp(player.cameraTarget(), 0.6));
 
     const actions = ix.current ? ix.current.actions().slice(0, 2) : [];
@@ -1657,6 +1665,14 @@ async function start(): Promise<void> {
     tenta('postos', () => postos.update(anyPanel() ? 0 : dt, input));
     tenta('comer', () => comer.update(anyPanel() ? 0 : dt, input));
     tenta('visual', () => visual.update(dt, input));
+    tenta('academia', () => {
+      // correndo a pé gasta fôlego; pedalando na rua, a metade
+      const pedala = !!drv?.pedala && Math.abs(drv.speed) > 2.5;
+      corpo.update(anyPanel() ? 0 : dt, hours, player.flying || player.anchor ? 0 : pedala ? 0.45 : !drv && player.running && player.speed > 3 && !player.montaria ? 1 : 0);
+      player.corridaMul = corpo.rapidez;
+      hud.folego(corpo.barra, corpo.semAr);
+      treino.update(anyPanel() ? 0 : dt);
+    });
     tenta('oficinas', () => oficinas.update(anyPanel() ? 0 : dt, input, dayNight.daylight));
     tenta('lojas', () => lojasDeVeiculos.update(anyPanel() ? 0 : dt));
     tenta('moradores', () => moradores.update(anyPanel() ? 0 : dt, !interiores.dentro));
@@ -1813,7 +1829,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { negocios, hotel, imoveis, promocao, ambulantes, carroDeSom, acontecimentos, amizade, radio, radioDoCarro, baloes, celular, aparelho, recados, naMao, ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, bichos, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
+  (window as unknown as { __game: unknown }).__game = { corpo, treino, negocios, hotel, imoveis, promocao, ambulantes, carroDeSom, acontecimentos, amizade, radio, radioDoCarro, baloes, celular, aparelho, recados, naMao, ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, bichos, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
 }
 
 start().catch((err) => {

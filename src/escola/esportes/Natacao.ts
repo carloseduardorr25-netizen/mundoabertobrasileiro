@@ -143,7 +143,8 @@ export class Natacao extends Jogo {
     }
     this.cadencia = Math.max(0.12, this.cadencia - dt * 0.085);
     this.descanso -= dt;
-    this.folego = Math.max(0, this.folego - dt * (0.085 + this.cadencia * 0.05));
+    // (o fôlego treinado na academia rende mais braçadas)
+    this.folego = Math.max(0, this.folego - dt * (0.085 + this.cadencia * 0.05) * (1.1 - (this.c.p.ctx.corpo?.folego ?? 20) / 200));
     if (tela.apertou('c')) {
       if (parede) {
         if (falta < 1.1) (this.virou = r.volta), (this.impulso = 1.3), tela.grita('Boa virada!', '#9af0a0');

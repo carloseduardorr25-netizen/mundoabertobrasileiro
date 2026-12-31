@@ -93,6 +93,8 @@ export class Player {
   speed = 0;
   /** Fraqueza (fome, sede, sono) deixa mais lento. */
   speedMul = 1;
+  /** Correndo: o fôlego e o peso do corpo mudam a velocidade. */
+  corridaMul = 1;
   running = false;
   /** Direção para onde o corpo olha (rad). */
   facing = 0;
@@ -171,7 +173,7 @@ export class Player {
     const side = mv.x;
     const amount = Math.min(1, Math.hypot(fwd, side));
     this.running = mv.run && !this.carregando && !this.apontando && !this.batendo;
-    const target = (this.running ? (montaria?.corre ?? RUN_SPEED) : (montaria?.anda ?? WALK_SPEED)) * this.speedMul * (this.batendo ? 0.45 : 1) * (amount < 0.95 ? Math.max(0.35, amount) : 1);
+    const target = (this.running ? (montaria?.corre ?? RUN_SPEED * this.corridaMul) : (montaria?.anda ?? WALK_SPEED)) * this.speedMul * (this.batendo ? 0.45 : 1) * (amount < 0.95 ? Math.max(0.35, amount) : 1);
 
     // direção relativa à câmera
     const dir = new THREE.Vector3();

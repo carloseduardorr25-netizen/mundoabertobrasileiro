@@ -85,8 +85,12 @@ export class Needs {
     return this[id];
   }
 
+  /** Comeu: quanto de fome matou, mesmo de barriga cheia (engorda, ver corpo/Corpo.ts). */
+  comeu: ((n: number) => void) | null = null;
+
   /** Soma (ou tira) pontos, limitando entre 0 e 100. */
   add(id: NeedId, amount: number): void {
+    if (id === 'fome' && amount > 0) this.comeu?.(amount);
     this[id] = THREE.MathUtils.clamp(this[id] + amount, 0, 100);
   }
 

@@ -1,4 +1,6 @@
 import { ESTACOES } from '../radio/programa';
+import type { Corpo } from '../corpo/Corpo';
+import type { Treino } from '../corpo/Treino';
 import type { Radio } from '../radio/Radio';
 import type { Baloes } from '../rua/Baloes';
 import type { Amizade } from '../amizade/Amizade';
@@ -75,6 +77,9 @@ export interface PropCtx {
   /** As rádios do bairro e as falas em cima da cabeça do povo. */
   radio?: Radio;
   baloes?: Baloes;
+  /** Músculo, gordura e fôlego de quem joga, e o treino na academia. */
+  corpo?: Corpo;
+  treino?: Treino;
 }
 
 /** Tem energia elétrica aqui? Se não, avisa. */

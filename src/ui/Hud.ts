@@ -48,6 +48,7 @@ export class Hud {
         <div class="procurado" id="hud-procurado" hidden></div>
         <div class="avisos" id="hud-avisos"></div>
       </div>
+      <div class="hud hud-folego" id="hud-folego" hidden><span>Fôlego</span><i><u></u></i></div>
       <div class="hud hud-ponto" id="hud-ponto"><i></i><span></span></div>
       <div class="hud hud-prompt" id="hud-prompt"></div>
       <div class="hud hud-toast" id="hud-toast"></div>
@@ -116,6 +117,16 @@ export class Hud {
   }
 
   /** O ponto da mira: desligado, ligado ou em cima de alguma coisa que dá para usar. */
+  /** A barrinha de fôlego: só aparece enquanto gasta ou recupera. */
+  folego(f: number | null, semAr: boolean): void {
+    const q = (this.barraDeAr ??= document.getElementById('hud-folego')!);
+    if (q.hidden !== (f === null)) q.hidden = f === null;
+    if (f === null) return;
+    q.classList.toggle('sem-ar', semAr);
+    q.querySelector('u')!.style.width = `${Math.round(f * 100)}%`;
+  }
+  private barraDeAr: HTMLElement | null = null;
+
   setPonto(estado: 'nao' | 'livre' | 'alvo', acao = ''): void {
     const { ponto } = this.el;
     if (ponto.dataset.estado !== estado) ponto.dataset.estado = estado;
