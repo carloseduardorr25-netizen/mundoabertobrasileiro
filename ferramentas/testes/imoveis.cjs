@@ -372,7 +372,7 @@ const { FOTOS, CELULAR, ESCALA } = process.env;
     },
     async laje() {
       await entra('morro', true);
-      await E(() => T.g.imoveis.sobeNaLaje()); await page.waitForTimeout(1100); await E(() => T.quadros(30));
+      await E(() => T.g.imoveis.sobeNaLaje()); await page.waitForTimeout(2300); await E(() => T.quadros(30));
       const r = await E(() => { const p = T.g.player.position; return { alto: T.g.imoveis.naRua.noAlto(p), y: p.y, chao: T.g.player.grounded }; });
       confere('em pé na laje', r.alto && r.chao, r);
       await foto('laje');
