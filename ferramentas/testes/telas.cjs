@@ -265,7 +265,7 @@ const NO_MAPA = ['.bm-title', '.bm-hint', '.so-serv', '.bm-close', '.bm-tools bu
         await fecha();
         await espera(300);
       } else if (id !== 33) diz(`${nome}-painel`, ['não achou a ação']);
-      if (await usa('bicos$')) {
+      if (await usa('bicos$|trabalho$')) {
         await espera(400);
         await cabe(`${nome}-bicos`, '.panel-box', []);
         if (id === 23) {

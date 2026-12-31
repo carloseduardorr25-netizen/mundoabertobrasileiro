@@ -1384,3 +1384,11 @@ body.no-visual :is(.hud, .minimap, .touch-ui, .comandas, .missao, .mira-arma, .m
 body.em-conversa .touch-ui { visibility: hidden; }
 .panel-msg, .panel-status, .panel-head, .panel-foot { flex: none; }
 .caderno .panel-close { background: none; border: 0; }
+
+/* tela baixa: o cardápio e as compras ganham o espaço que sobrava em volta */
+@media (max-height: 430px) {
+  .panel-status { padding: 3px 12px; }
+  .panel-msg { padding: 2px 12px; font-size: 12px; min-height: 0; }
+  .panel-bag { padding: 3px 12px; }
+  .panel-foot { padding: 4px 10px 6px; }
+}
