@@ -1,3 +1,4 @@
+import { chave } from '../../visual/nivel';
 import * as THREE from 'three';
 import dados from './letreiros.json';
 import type { DaCena } from './Buildings';
@@ -281,6 +282,6 @@ export function materialDasPlacas(uniforms: DaCena, leve: boolean): THREE.MeshLa
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (1.0 - vColor.a) * uWin * 0.95;');
     comLuz(sh, 'folha');
   };
-  m.customProgramCacheKey = () => 'cidade-placas';
+  m.customProgramCacheKey = () => chave('cidade-placas');
   return m;
 }

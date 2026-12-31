@@ -1,3 +1,4 @@
+import { chave } from '../../visual/nivel';
 import * as THREE from 'three';
 import { pedra } from '../natureza/pedra';
 import { ESPECIES, arvore, type Copa } from './arvores';
@@ -1131,7 +1132,7 @@ if (vGlow > 0.5) {
       );
     comLuz(sh, 'parede');
   };
-  m.customProgramCacheKey = () => 'cidade-casas';
+  m.customProgramCacheKey = () => chave('cidade-casas');
   return m;
 }
 
@@ -1159,6 +1160,6 @@ if (fk > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.005837
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
     comLuz(sh, 'folha');
   };
-  m.customProgramCacheKey = () => 'cidade-folhas';
+  m.customProgramCacheKey = () => chave('cidade-folhas');
   return m;
 }

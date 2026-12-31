@@ -1,3 +1,4 @@
+import { chave } from '../../visual/nivel';
 import * as THREE from 'three';
 import { comLuz } from './luz';
 import { LE_COR } from './malha';
@@ -387,6 +388,6 @@ if (vLayer < 3.5 || (vLayer > 6.5 && vLayer < 10.5)) {
 }`);
     comLuz(sh, 'chao');
   };
-  m.customProgramCacheKey = () => 'cidade-camadas';
+  m.customProgramCacheKey = () => chave('cidade-camadas');
   return m;
 }

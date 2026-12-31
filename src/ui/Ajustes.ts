@@ -1,6 +1,7 @@
 import type { Dados } from '../core/Salvo';
 
-export type Qualidade = 'leve' | 'normal' | 'alta';
+/** `leve` é a imagem de sempre; `economica`, a mesma com menos nitidez, para aparelho fraco. */
+export type Qualidade = 'economica' | 'leve' | 'media' | 'alta';
 export type Letra = 'normal' | 'grande' | 'maior';
 export interface Escolhas {
   /** 0 a 10. */
@@ -10,8 +11,8 @@ export interface Escolhas {
   qualidade: Qualidade;
   letra: Letra;
 }
-const PADRAO: Escolhas = { volume: 8, camera: 5, qualidade: 'normal', letra: 'normal' };
-export const QUALIDADES: [Qualidade, string][] = [['leve', 'Leve'], ['normal', 'Normal'], ['alta', 'Alta']];
+const PADRAO: Escolhas = { volume: 8, camera: 5, qualidade: 'leve', letra: 'normal' };
+export const QUALIDADES: [Qualidade, string][] = [['economica', 'Econômica'], ['leve', 'Leve'], ['media', 'Média'], ['alta', 'Alta']];
 export const LETRAS: [Letra, string][] = [['normal', 'Normal'], ['grande', 'Grande'], ['maior', 'Maior']];
 const TAMANHO: Record<Letra, number> = { normal: 1, grande: 1.14, maior: 1.28 };
 
@@ -32,13 +33,15 @@ export class Ajustes {
   }
 
   guarda(): Dados {
-    return { ...this.agora };
+    const { qualidade, ...resto } = this.agora;
+    return { ...resto, imagem: qualidade };
   }
   volta(d: Dados): void {
     const n = (v: unknown, padrao: number, de: number) => (typeof v === 'number' && v >= de && v <= 10 ? Math.round(v) : padrao);
     this.poe({
       volume: n(d.volume, PADRAO.volume, 0), camera: n(d.camera, PADRAO.camera, 1),
-      qualidade: QUALIDADES.find(([q]) => q === d.qualidade)?.[0] ?? PADRAO.qualidade, letra: LETRAS.find(([q]) => q === d.letra)?.[0] ?? PADRAO.letra,
+      // (jogo salvo antes da Média e da Alta: o "leve" de lá é a Econômica, e o resto é a Leve de agora)
+      qualidade: QUALIDADES.find(([q]) => q === d.imagem)?.[0] ?? (d.qualidade === 'leve' ? 'economica' : PADRAO.qualidade), letra: LETRAS.find(([q]) => q === d.letra)?.[0] ?? PADRAO.letra,
     });
   }
 }

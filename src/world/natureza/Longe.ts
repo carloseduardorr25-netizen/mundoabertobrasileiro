@@ -1,3 +1,4 @@
+import { chave } from '../../visual/nivel';
 import * as THREE from 'three';
 import { torresAoLonge } from '../marcos';
 import type { CityData } from '../city/CityData';
@@ -317,7 +318,7 @@ export class Longe {
   private materiais() {
     const chao = new THREE.MeshLambertMaterial({ map: this.pintura() });
     chao.onBeforeCompile = (sh) => comLuz(sh, 'chao');
-    chao.customProgramCacheKey = () => 'longe-chao';
+    chao.customProgramCacheKey = () => chave('longe-chao');
 
     const casa = new THREE.MeshLambertMaterial({ flatShading: true });
     casa.onBeforeCompile = (sh) => {
@@ -364,7 +365,7 @@ if (vDados.x < 0.5) {
 }`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += tomJ * acesa * uWin * 0.8;');
     };
-    casa.customProgramCacheKey = () => 'longe-casa';
+    casa.customProgramCacheKey = () => chave('longe-casa');
 
     const copa = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     copa.onBeforeCompile = (sh) => {
@@ -373,7 +374,7 @@ if (vDados.x < 0.5) {
         .replace('#include <begin_vertex>', 'vec3 transformed = iLugar + position * vec3(iMedida.x, iMedida.y, iMedida.x);\nvCorP = iCor * (0.3 + 0.42 * position.y);');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCorP;').replace('#include <color_fragment>', 'diffuseColor.rgb = vCorP;').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
     };
-    copa.customProgramCacheKey = () => 'longe-copa';
+    copa.customProgramCacheKey = () => chave('longe-copa');
     return { chao, casa, copa };
   }
 

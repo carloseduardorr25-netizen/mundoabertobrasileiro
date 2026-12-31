@@ -1,3 +1,5 @@
+import { ImagemAlta } from './visual/ImagemAlta';
+import { CEU_DE_AGORA, CEU_FINO, NIVEL } from './visual/nivel';
 import * as THREE from 'three';
 import { Sujeira } from './world/city/Sujeira';
 import { DetalhesDaRua } from './world/city/DetalhesDaRua';
@@ -179,6 +181,7 @@ async function start(): Promise<void> {
   luzNosObjetos();
   const ceu = new Ceu();
   reflexoDoCeu(ceu.cores);
+  Object.assign(CEU_DE_AGORA, { gTopo: ceu.cores.uTopo, gHor: ceu.cores.uHor, gSol: ceu.cores.uSol, gDir: ceu.cores.uDir, gDia: ceu.cores.uDia });
   const alcanceSombra = touch ? 34 : 48;
   const city = new City(
     cityData,
@@ -785,14 +788,29 @@ async function start(): Promise<void> {
   };
   salvo.parte('mira', { guarda: () => ({ ligada: miraLigada }), volta: (d) => ligaMira(d.ligada === true) });
   const ajusta = new AjustaHud(touch);
+  /** Capricho da imagem: 0 Leve (o de sempre), 1 Média, 2 Alta. */
+  const poeNivel = (n: number): void => {
+    if (NIVEL.agora === n) return;
+    NIVEL.agora = n;
+    CEU_FINO.value = n ? 1 : 0;
+    // (trocar a curva de cor faz a placa de vídeo preparar tudo de novo com o capricho certo)
+    renderer.toneMapping = n ? THREE.CustomToneMapping : THREE.ACESFilmicToneMapping;
+    const alcance = n === 2 ? (touch ? 50 : 72) : alcanceSombra;
+    dayNight.sombra([touch ? 1024 : 2048, touch ? 2048 : 3072, 4096][n], alcance, n ? 1.8 : 1);
+    city.sombras.alcanca(alcance * 1.4);
+    if (n === 2) imagemAlta ??= new ImagemAlta(renderer, cityData);
+    else (imagemAlta?.solta(), (imagemAlta = null));
+  };
+  let imagemAlta: ImagemAlta | null = null;
   const ajustes = new Ajustes((e) => {
     audio.poeVolume((e.volume / 8) ** 1.6);
     cam.giro = Ajustes.giro(e.camera);
     // imagem: nitidez e de quão longe aparecem os objetos pequenos
-    const nitidez = { leve: 1, normal: touch ? 1.5 : 2, alta: touch ? 2 : 2.5 }[e.qualidade];
+    const nitidez = { economica: 1, leve: touch ? 1.5 : 2, media: touch ? 1.75 : 2, alta: 2 }[e.qualidade];
     const razao = Math.min(window.devicePixelRatio, nitidez);
     if (renderer.getPixelRatio() !== razao) (renderer.setPixelRatio(razao), renderer.setSize(window.innerWidth, window.innerHeight));
-    tetoDosDetalhes = e.qualidade === 'leve' ? 0.7 : 1;
+    tetoDosDetalhes = e.qualidade === 'economica' ? 0.7 : 1;
+    poeNivel(e.qualidade === 'alta' ? 2 : e.qualidade === 'media' ? 1 : 0);
     if (!touch) detail.aperto = city.aperto = tetoDosDetalhes;
   });
   salvo.parte('tela', { guarda: () => ajusta.guarda(), volta: (d) => ajusta.volta(d) });
@@ -1167,6 +1185,10 @@ async function start(): Promise<void> {
       falhou(onde, erro);
     }
   }
+  function desenhaRua(): void {
+    if (imagemAlta) imagemAlta.desenha(scene, camera, false);
+    else renderer.render(scene, camera);
+  }
   function frame(now: number): void {
     requestAnimationFrame(frame);
     try {
@@ -1445,7 +1467,7 @@ async function start(): Promise<void> {
       }
       detail.update(real, camera.position, player.cameraTarget());
       if (touch) alivia(real);
-      if (!interiores.desenha()) renderer.render(scene, camera);
+      if (!interiores.desenha(imagemAlta)) desenhaRua();
       medidor.quadro(passou, () => ({ lugar: zoneName, x: p.x, y: p.y, z: p.z, hora: clock.timeText() }));
     }
     if (!parado && (salvaT -= real) <= 0) {

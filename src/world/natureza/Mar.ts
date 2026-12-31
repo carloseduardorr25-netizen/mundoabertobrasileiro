@@ -1,3 +1,4 @@
+import { AGUAS, ESPELHO, REFLETE } from '../../visual/nivel';
 import * as THREE from 'three';
 import type { AudioManager, LoopSound } from '../../core/Audio';
 import type { CityData } from '../city/CityData';
@@ -180,6 +181,7 @@ uniform float uDia, uPoste, uNivel;
 varying vec3 vWp;
 varying vec3 vN;
 varying vec3 vM;
+${REFLETE}
 void main() {
   vec3 V = cameraPosition - vWp;
   float dist = length(V);
@@ -196,6 +198,7 @@ void main() {
   vec3 R = reflect(-V, N);
   R.y = abs(R.y);
   vec3 ceu = mix(uHor, uTopo, 1.0 - exp(-3.0 * R.y * R.y / (R.y + 0.06)));
+  ceu = espelhado(ceu, vWp, N.xz * 0.12, uNivel);
   float sl = max(dot(R, uDir), 0.0);
   ceu += uSol * uDia * (pow(sl, 260.0) * 2.2 + pow(sl, 22.0) * 0.14);
   vec4 L = texture2D(tLuz, (p + uLuz.xy) * uLuz.zw);
@@ -230,7 +233,7 @@ void main() {
   float g = vWp.y - uNivel;
   float molha = (1.0 - smoothstep(0.24, 0.44, g + (r1 - 0.5) * 0.16)) * (1.0 - smoothstep(0.0, 0.03, prof));
   float fm = 0.03 + 0.6 * pow(1.0 - max(V.y, 0.0), 4.0);
-  vec3 cm = mix(vec3(0.17, 0.125, 0.075) * dia, mix(uHor, uTopo, 0.35), fm) + poste * 0.12;
+  vec3 cm = mix(vec3(0.17, 0.125, 0.075) * dia, espelhado(mix(uHor, uTopo, 0.35), vWp, vec2(0.0), uNivel), fm) + poste * 0.12;
   float am = molha * clamp(0.42 + fm * 0.7, 0.0, 0.9);
   gl_FragColor = vec4(mix(cm, c, smoothstep(0.0, 0.02, prof)), prof > 0.0 ? max(alfa, am) : am);
   if (gl_FragColor.a < 0.004) discard;
@@ -257,9 +260,10 @@ export class Mar {
     agua: Record<string, THREE.IUniform>,
     private audio: AudioManager,
   ) {
-    const u: Record<string, THREE.IUniform> = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uNivel: { value: c.nivel }, tLuz: LUZ.tex, tCorLuz: LUZ.cor, uLuz: LUZ.ref, uPoste: LUZ.lamp };
+    const u: Record<string, THREE.IUniform> = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uNivel: { value: c.nivel }, tLuz: LUZ.tex, tCorLuz: LUZ.cor, uLuz: LUZ.ref, uPoste: LUZ.lamp, ...ESPELHO };
     for (const n of ['tOnda', 'uT', 'uTopo', 'uHor', 'uSol', 'uDir', 'uDia']) u[n] = agua[n];
     const mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: PONTO, transparent: true, fog: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    AGUAS.push(mat);
     const F = FILAS.length;
     const indice = (salto: number): number[] => {
       const idx: number[] = [];

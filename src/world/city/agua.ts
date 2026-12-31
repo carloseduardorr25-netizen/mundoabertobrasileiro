@@ -1,5 +1,6 @@
 import { costaDoMar, marLiso, type CostaDoMar } from '../natureza/Mar';
 import * as THREE from 'three';
+import { AGUAS, ESPELHO, REFLETE } from '../../visual/nivel';
 import type { CityData } from './CityData';
 import { FUNDO_MAX, LUZ, corDaLuz } from './luz';
 import type { CoresDoCeu } from '../Ceu';
@@ -80,6 +81,7 @@ uniform float uPoste;
 varying vec3 vWp;
 varying vec3 vAg;
 #include <fog_pars_fragment>
+${REFLETE}
 void main() {
   vec3 V = cameraPosition - vWp;
   float dist = length(V);
@@ -95,6 +97,7 @@ void main() {
   vec3 R = reflect(-V, N);
   R.y = abs(R.y);
   vec3 ceu = mix(uHor, uTopo, 1.0 - exp(-3.0 * R.y * R.y / (R.y + 0.06)));
+  if (vAg.x < 1.5) ceu = espelhado(ceu, vWp, n * mix(0.02, 0.05, mar), vWp.y);
   float s = max(dot(R, uDir), 0.0);
   ceu += uSol * uDia * (pow(s, 260.0) * 2.2 + pow(s, 22.0) * 0.14);
   vec4 L = texture2D(tLuz, (p + uLuz.xy) * uLuz.zw);
@@ -188,9 +191,11 @@ export class Agua {
         tCorLuz: LUZ.cor,
         uLuz: LUZ.ref,
         uPoste: LUZ.lamp,
+        ...ESPELHO,
         uT: { value: 0 },
       },
     });
+    AGUAS.push(this.mat);
     const pos: number[] = [];
     const tipo: number[] = [];
     const idx: number[] = [];

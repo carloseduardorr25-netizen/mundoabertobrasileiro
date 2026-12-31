@@ -730,7 +730,7 @@ export class Bichos {
         const a = Math.random() * TAU;
         const r = Math.sqrt(Math.random()) * b.g.r;
         const [x, z] = [b.g.x + Math.sin(a) * r, b.g.z + Math.cos(a) * r];
-        if (!this.seco(x, z) || Math.hypot(eu.x - x, eu.z - z) < 7) continue;
+        if (!this.seco(x, z) || Math.hypot(eu.x - x, eu.z - z) < 7 || this.alguemEm(x, z, 2)) continue;
         rota.push(new THREE.Vector3(x, this.m.city.data.pisoEm(x, z), z));
         return;
       }
@@ -745,12 +745,19 @@ export class Bichos {
     b.t = entre(0.5, 2);
   }
 
+  private alguemEm(x: number, z: number, raio: number): { x: number; z: number } | undefined {
+    return this.m.moradores.lista.find((p) => Math.abs(p.x - x) < raio && Math.abs(p.z - z) < raio);
+  }
+
   private noChao(b: Bicho, dt: number): void {
     const eu = this.ctx.player.feet();
     const v = this.m.garage.driving;
     const de = Math.hypot(eu.x - b.x, eu.z - b.z);
     const medo = b.especie === 'gaivota' ? 4.5 : b.g.jeito === 'passarinho' ? 4 : 2.4;
     if (!this.ctx.player.flying && (v ? Math.abs(v.speed) > 1.5 && Math.hypot(v.position.x - b.x, v.position.z - b.z) < 9 + Math.abs(v.speed) * 0.7 : de < medo + (this.ctx.player.running ? 1.6 : 0))) return this.revoa(b.g, v?.position.x ?? eu.x, v?.position.z ?? eu.z);
+    // morador passando no meio delas também espanta
+    const p = this.alguemEm(b.x, b.z, 0.95);
+    if (p) return this.revoa(b.g, p.x, p.z);
     if (b.alvo && this.caminha(b, this.andar(b), dt, 7)) return;
     b.v = 0;
     b.t -= dt;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CLARO_DENTRO, NIVEL } from '../visual/nivel';
 import type { Ceu } from './Ceu';
 import type { GameClock } from '../core/GameClock';
 import type { AudioManager, LoopSound } from '../core/Audio';
@@ -112,7 +113,7 @@ export class DayNight {
     const dia = sunUp > 0.01;
     if (dia) {
       light.color.copy(COLORS.sunDay).lerp(COLORS.sunDusk, warm);
-      light.intensity = 3.3 * sunUp;
+      light.intensity = (NIVEL.agora ? 3.95 : 3.3) * sunUp;
     } else {
       light.color.copy(COLORS.moon);
       light.intensity = 0.6 * (1 - this.daylight);
@@ -128,6 +129,9 @@ export class DayNight {
     this.quadro++;
 
     this.hemi.color.copy(COLORS.hemiSkyNight).lerp(COLORS.hemiSkyDay, this.daylight);
+    // (Média e Alta: sol mais forte e sombra mais funda)
+    this.hemi.intensity = NIVEL.agora ? THREE.MathUtils.lerp(2.3, 1.75, this.daylight) : 2.3;
+    CLARO_DENTRO.value = 2.3 / this.hemi.intensity;
     this.hemi.groundColor.copy(COLORS.hemiGroundNight).lerp(COLORS.hemiGroundDay, this.daylight);
 
     const fog = this.scene.fog as THREE.Fog;
@@ -144,6 +148,23 @@ export class DayNight {
     // grilos à noite
     this.crickets.pos.copy(listener);
     this.audio.setOn(this.crickets, true, 0.18 * (1 - this.daylight));
+  }
+
+  /** Nitidez da sombra (pontos), até onde ela vai (m) e quanto a beira é macia. */
+  sombra(pontos: number, alcance: number, macia: number): void {
+    const { shadow } = this.sun;
+    pontos = Math.min(pontos, this.renderer.capabilities.maxTextureSize);
+    if (shadow.mapSize.x !== pontos) {
+      shadow.mapSize.set(pontos, pontos);
+      shadow.map?.dispose();
+      shadow.map = null;
+    }
+    const c = shadow.camera;
+    [c.left, c.right, c.top, c.bottom] = [-alcance, alcance, alcance, -alcance];
+    c.updateProjectionMatrix();
+    shadow.radius = macia;
+    this.ponto = (2 * alcance) / pontos;
+    this.quadro = 0;
   }
 
   /** Centra a sombra no jogador andando de ponto em ponto dela: a borda das sombras não treme. */

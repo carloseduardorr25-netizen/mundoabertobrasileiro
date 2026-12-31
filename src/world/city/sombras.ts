@@ -4,8 +4,8 @@ import type { Sombra } from './Buildings';
 /** Camada que só a câmera da sombra enxerga. */
 export const CAMADA_SOMBRA = 2;
 
-const MAX_CAIXAS = 900;
-const MAX_COPAS = 160;
+const MAX_CAIXAS = 1600;
+const MAX_COPAS = 320;
 /** A lista é refeita quando o jogador anda tantos metros. */
 const PASSO = 5;
 
@@ -32,7 +32,7 @@ export class Sombras {
   constructor(
     scene: THREE.Scene,
     /** Até quantos metros do jogador. */
-    readonly raio: number,
+    public raio: number,
   ) {
     const mat = new THREE.MeshBasicMaterial();
     this.caixas = new THREE.InstancedMesh(new THREE.BoxGeometry(2, 2, 2), mat, MAX_CAIXAS);
@@ -48,6 +48,12 @@ export class Sombras {
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       scene.add(m);
     }
+  }
+
+  /** Muda até onde a sombra vai. */
+  alcanca(raio: number): void {
+    this.raio = raio;
+    this.x = Infinity;
   }
 
   /** `versao` muda quando entram ou saem blocos da cidade. */

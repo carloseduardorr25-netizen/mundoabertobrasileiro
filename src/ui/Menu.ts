@@ -125,7 +125,7 @@ export class Menu {
             <h2>Ajustes</h2>
             <div class="aj-lista">
               ${barra('volume', 'Volume', 0)}${barra('camera', 'Velocidade da câmera', 1)}
-              ${opcoes('qualidade', 'Qualidade da imagem', QUALIDADES)}${opcoes('letra', 'Tamanho do texto', LETRAS)}
+              ${opcoes('qualidade', 'Qualidade da imagem', QUALIDADES)}<p class="ov-nota" style="margin:-4px 0;line-height:1.1">Média e Alta pedem aparelho forte. Se travar, volte para a Leve.</p>${opcoes('letra', 'Tamanho do texto', LETRAS)}
             </div>
             <div class="ov-opcoes"><button class="ov-ajeita">Ajeitar a tela</button><button class="ov-mira"></button><button class="ov-medidor"></button></div>
           </div>

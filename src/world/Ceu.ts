@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CEU_FINO } from '../visual/nivel';
 
 /** Cores do céu agora, para o céu e para o reflexo na água (as mesmas caixinhas de valor nos dois). */
 export interface CoresDoCeu {
@@ -77,7 +78,7 @@ export class Ceu extends THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> 
         depthWrite: false,
         fog: false,
         toneMapped: false,
-        uniforms: { ...cores, uN: { value: nuvens() }, uT: { value: 0 } },
+        uniforms: { ...cores, uN: { value: nuvens() }, uT: { value: 0 }, uFino: CEU_FINO },
         vertexShader: `
 varying vec3 vD;
 void main() {
@@ -90,13 +91,21 @@ void main() {
 varying vec3 vD;
 uniform vec3 uTopo, uHor, uSol, uDir;
 uniform sampler2D uN;
-uniform float uT, uDia;
+uniform float uT, uDia, uFino;
 void main() {
   vec3 d = normalize(vD);
   float h = max(d.y, 0.0);
   // começa bem devagar no horizonte, para não marcar um risco onde o céu encontra a neblina
   vec3 c = mix(uHor, uTopo, 1.0 - exp(-3.0 * h * h / (h + 0.06)));
   float s = max(dot(d, uDir), 0.0);
+  float ouro = smoothstep(0.42, 0.06, uDir.y) * smoothstep(-0.16, 0.02, uDir.y);
+  if (uFino > 0.5) {
+    // o ar fica mais fundo no alto, claro e quente em volta do sol
+    c = mix(c, c * vec3(0.8, 0.9, 1.04), smoothstep(0.25, 0.9, d.y) * uDia);
+    c += uSol * uDia * (pow(s, 3.0) * 0.05 + pow(s, 220.0) * 0.4);
+    // nascer e pôr do sol dourados
+    c = mix(c, vec3(1.0, 0.5, 0.2), ouro * (0.55 * pow(s, 5.0) + 0.22 * pow(s, 1.5) * exp(-h * 5.0)));
+  }
   c += uSol * uDia * (pow(s, 1200.0) * 4.0 + pow(s, 40.0) * 0.25 + pow(s, 6.0) * 0.08);
   // lua cheia do lado oposto ao sol
   float l = dot(d, normalize(vec3(-uDir.x, abs(uDir.y) + 0.25, 0.3)));
@@ -112,10 +121,26 @@ void main() {
   float a = smoothstep(0.015, 0.2, d.y);
   if (a > 0.0) {
     vec2 u = d.xz / (d.y + 0.22) * 0.23 + vec2(uT, uT * 0.4);
+    if (uFino > 0.5) {
+      // nuvem com volume: mais fechada de um lado, clara do lado do sol, com a beira acesa contra ele
+      vec2 ds = (uDir.xz - d.xz * 0.6) * 0.035;
+      float g = texture2D(uN, u * 0.45 + 0.2).r;
+      float lim = mix(0.62, 0.44, smoothstep(0.35, 0.65, g));
+      float n0 = texture2D(uN, u).r * 0.6 + texture2D(uN, u * 2.7 + 0.37).r * 0.26 + texture2D(uN, u * 7.1 + 0.11).r * 0.14;
+      float n1 = texture2D(uN, u + ds).r * 0.6 + texture2D(uN, u * 2.7 + 0.37 + ds * 2.7).r * 0.26 + 0.07;
+      float corpo = smoothstep(lim, lim + 0.16, n0);
+      float luz = clamp(0.62 + (n0 - n1) * 3.6 - smoothstep(lim + 0.1, lim + 0.36, n0) * 0.22, 0.0, 1.0);
+      vec3 k = mix(vec3(0.5, 0.56, 0.67), vec3(1.04, 1.02, 0.99), luz);
+      k = mix(vec3(0.045, 0.06, 0.1) * (0.6 + 0.8 * luz), k * mix(uHor * 0.95 + 0.08, vec3(1.0), 0.62), uDia);
+      k *= mix(vec3(1.0), vec3(1.0, 0.72, 0.5), ouro * (0.35 + 0.65 * s * s));
+      k += mix(uSol, vec3(1.0, 0.5, 0.2), ouro) * uDia * pow(s, 9.0) * (1.0 - corpo * 0.75) * 0.4;
+      c = mix(c, k, corpo * a * 0.95 * (1.0 - 0.7 * smoothstep(0.9985, 0.9997, s)));
+    } else {
     float n = texture2D(uN, u).r * 0.72 + texture2D(uN, u * 3.1 + 0.37).r * 0.28;
     float m = smoothstep(0.53, 0.72, n);
     vec3 k = mix(vec3(1.0), vec3(0.74, 0.79, 0.86), smoothstep(0.62, 0.86, n));
     c = mix(c, k * mix(vec3(0.05, 0.07, 0.11), mix(uHor, vec3(1.0), 0.8), uDia), m * a * 0.92);
+    }
   }
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>

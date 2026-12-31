@@ -1,3 +1,4 @@
+import { chave } from '../../visual/nivel';
 import * as THREE from 'three';
 import { comLuz } from '../city/luz';
 import { CAMADA_SOMBRA } from '../city/sombras';
@@ -199,7 +200,7 @@ export class Bando {
   if (tipo < 1.5) diffuseColor.rgb *= 0.62 + 0.76 * (tipo > 0.5 ? q.g : q.r);
 }`);
     };
-    mat.customProgramCacheKey = () => 'bichos';
+    mat.customProgramCacheKey = () => chave('bichos');
     // a malha de cada bicho só é feita quando ele aparece pela primeira vez; aqui fica o lugar guardado
     this.corpos = new THREE.BatchedMesh(max, 120_000, 420_000, mat);
     this.corpos.name = 'bichos';

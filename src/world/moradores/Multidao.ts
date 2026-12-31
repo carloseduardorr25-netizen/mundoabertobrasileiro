@@ -1,3 +1,4 @@
+import { chave } from '../../visual/nivel';
 import * as THREE from 'three';
 import { CharacterModel, type Look } from '../../player/CharacterModel';
 import { corpo, IMAGEM, OSSO } from '../../player/corpo';
@@ -219,7 +220,7 @@ export class Multidao {
         .replace('#include <common>', '#include <common>\nuniform mediump sampler2DArray tRoupas;\nvarying vec3 vRoupa;')
         .replace('#include <map_fragment>', 'diffuseColor *= texture(tRoupas, vec3(vRoupa.xy, floor(vRoupa.z + 0.5)));');
     };
-    mat.customProgramCacheKey = () => 'gente-da-rua';
+    mat.customProgramCacheKey = () => chave('gente-da-rua');
     const [v, i] = conta(geos.flat());
     this.corpos = new THREE.BatchedMesh(max, v, i, mat);
     this.corpos.name = 'moradores';

@@ -1,3 +1,4 @@
+import { chave } from '../../visual/nivel';
 import * as THREE from 'three';
 import type { City } from './City';
 import type { Via } from './CityData';
@@ -131,7 +132,7 @@ export class Sujeira {
         .replace('#include <common>', '#include <common>\nuniform sampler2D tSuj;\nuniform float uRaio;\nvarying vec2 vSuj;\nvarying float vK;')
         .replace('#include <map_fragment>', 'vec4 sj = texture2D(tSuj, vSuj);\ndiffuseColor.rgb *= sj.rgb * vK;\ndiffuseColor.a *= sj.a * (1.0 - smoothstep(uRaio * 0.72, uRaio * 0.96, distance(vWp.xz, cameraPosition.xz)));\nif (diffuseColor.a < 0.02) discard;');
     };
-    m.customProgramCacheKey = () => 'cidade-sujeira';
+    m.customProgramCacheKey = () => chave('cidade-sujeira');
     return m;
   }
 

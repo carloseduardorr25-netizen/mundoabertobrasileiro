@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CLARO_DENTRO } from '../../visual/nivel';
 import { LE_COR } from '../city/malha';
 import { DENTRO_MAX, LUZ } from '../city/luz';
 import { UV_DENTRO } from './molde';
@@ -44,6 +45,7 @@ export function materialDeDentro(l: LuzDaSala, vidro = false): THREE.MeshLambert
       uLampada: l.lamp,
       uVao: l.vao,
       uVaoE: l.vaoE,
+      uClaro: CLARO_DENTRO,
       uSol: LUZ.sol,
       uNoite: LUZ.lamp,
       uT: LUZ.tempo,
@@ -84,6 +86,7 @@ uniform float uAcesa;
 uniform float uLigado;
 uniform float uAberta;
 uniform float uSol;
+uniform float uClaro;
 uniform float uNoite;
 uniform float uT;
 uniform vec3 uLampCor;
@@ -152,7 +155,7 @@ ${vidro ? '  diffuseColor.a = vPc.y > 3.5 ? 1.0 : clamp(opacity + fr * 0.45 + ma
         '#include <lights_fragment_end>',
         // o sol só entra onde chega claridade da rua (e o luar não entra)
         `#include <lights_fragment_end>
-reflectedLight.indirectDiffuse *= vLz.y * (0.12 + 0.88 * uAberta);
+reflectedLight.indirectDiffuse *= vLz.y * (0.12 + 0.88 * uAberta) * uClaro;
 reflectedLight.directDiffuse *= uSol * min(1.0, vLz.y * 5.0);`,
       );
   };

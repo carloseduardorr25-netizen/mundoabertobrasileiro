@@ -55,6 +55,7 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
   - **praia** com ondas que quebram e molham a areia, jangadas e guarda-sóis; **duas cachoeiras** boas para banho no meio da mata;
   - **estrada da serra** com mureta, placas e um **mirante** de onde se vê a cidade inteira, de dia e acesa à noite;
   - cada região com a cor da própria luz: laranja, branca ou amarela, e janelas com lâmpada ou TV ligada;
+  - quatro qualidades de imagem em Ajustes: Econômica, Leve (a de sempre), Média (relevo no chão e nas paredes, brilho do sol, sombra mais fina, nuvens com volume e pôr do sol dourado) e Alta (mais reflexo de verdade na água, sombra nos cantos, brilho nas luzes e raios de sol);
   - **mapa grande** com os nomes das ruas e dos bairros, minimapa e **voo** para ver tudo de cima.
 - **O jogo salva sozinho**, no aparelho e, quando a página está aberta no Claude, também na internet.
 - **Medidor de velocidade** (liga na tela de pausa): mostra os quadros por segundo e o peso da cena no seu aparelho.
@@ -175,6 +176,7 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
 ```
 src/core         loop, física (Rapier), teclado e mouse, relógio, som e jogo salvo
 src/world        casa do jogador, bodega, padaria, lojas, céu, dia e noite, texturas desenhadas em código
+src/visual/nivel.ts, ImagemAlta.ts   as qualidades Média e Alta: o capricho dos materiais, o reflexo da água e o acabamento do quadro
 src/world/dentro    como os interiores são feitos: móveis, produtos, texturas e a luz calculada em cada cômodo
 src/world/comercio  as sete lojas da avenida e quem fica dentro delas
 src/world/servicos  os serviços da cidade: plantas, portas, horários, bicos, ilha, feira e quadras

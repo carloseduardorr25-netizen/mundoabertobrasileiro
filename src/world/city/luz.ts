@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { CityData } from './CityData';
 import { LAMPADA, casasComLuz } from './Buildings';
 import { noiteEm, sorte } from './noite';
+import { capricha, chave } from '../../visual/nivel';
 
 /**
  * Mapa de luz da cidade: uma imagem vista de cima com a luz de todos os postes. Parede, chão,
@@ -314,6 +315,7 @@ ${objeto ? dentro : ''}`,
   if (modo === 'folha') sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= 1.0 - 0.5 * uPoste;');
   // debaixo do teto entra só metade da claridade do céu (de dia)
   if (objeto) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= 1.0 - coberto * 0.5 * (1.0 - uPoste);');
+  capricha(sh, modo);
 }
 
 /**
@@ -323,6 +325,9 @@ ${objeto ? dentro : ''}`,
 export function luzNosObjetos(): void {
   THREE.Material.prototype.onBeforeCompile = function (sh) {
     if (sh.fragmentShader.includes('#include <emissivemap_fragment>') && sh.vertexShader.includes('#include <defaultnormal_vertex>')) comLuz(sh, 'objeto');
+  };
+  THREE.Material.prototype.customProgramCacheKey = function () {
+    return chave(this.onBeforeCompile.toString());
   };
 }
 

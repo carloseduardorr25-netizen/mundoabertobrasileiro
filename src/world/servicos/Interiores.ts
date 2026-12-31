@@ -1,3 +1,4 @@
+import type { ImagemAlta } from '../../visual/ImagemAlta';
 import * as THREE from 'three';
 import type { City } from '../city/City';
 import type { DayNight } from '../DayNight';
@@ -474,7 +475,7 @@ void main() {
   }
 
   /** Desenha só o interior: a rua inteira fica de fora. */
-  desenha(): boolean {
+  desenha(alta: ImagemAlta | null): boolean {
     const p = this.dentro;
     if (!p) return false;
     const { scene, renderer, camera, player, dayNight } = this.c;
@@ -489,7 +490,8 @@ void main() {
     dayNight.sun.intensity = 0;
     const farol = LUZ.farolP.value.w;
     LUZ.farolP.value.w = 0;
-    renderer.render(scene, camera);
+    if (alta) alta.desenha(scene, camera, true);
+    else renderer.render(scene, camera);
     dayNight.sun.intensity = sol;
     LUZ.farolP.value.w = farol;
     for (const o of escondidos) o.visible = true;

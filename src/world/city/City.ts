@@ -561,7 +561,7 @@ export class City {
     return m;
   })();
   private propCols: THREE.Color[];
-  private sombras: Sombras;
+  readonly sombras: Sombras;
   /** Bloco sendo montado aos poucos. */
   private obra: { key: string; it: Generator<void, Block> } | null = null;
   /** Muda quando entra ou sai um bloco. */
