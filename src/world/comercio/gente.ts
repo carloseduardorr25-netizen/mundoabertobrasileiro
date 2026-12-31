@@ -1,6 +1,20 @@
 import * as THREE from 'three';
 import type { PropCtx } from '../../interaction/props';
+import { isTouchDevice } from '../../ui/TouchControls';
 import { CharacterModel, SENTADO, type Look, type Outfit } from '../../player/CharacterModel';
+
+/** No celular, só quem está bem perto faz sombra (a sombra é outro desenho inteiro da pessoa), e quem está longe nem aparece. */
+const celular = isTouchDevice();
+const alcanceDaSombra = celular ? 5.5 : 30;
+/** Quanto de detalhe e de sombra a pessoa tem a esta distância de quem joga (com folga, para não ficar trocando). */
+export function alivia(m: CharacterModel, d: number): void {
+  m.fazSombra(d < alcanceDaSombra);
+  const [a, b] = celular ? [6, 14] : [14, 32];
+  if (d < a) m.detalhe(0);
+  else if (d > a + 0.8 && d < b) m.detalhe(1);
+  else if (d > b + 0.8) m.detalhe(2);
+}
+const alcanceDaVista = celular ? 38 : 90;
 
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
@@ -104,7 +118,8 @@ export class Pessoa {
       this.prepara();
     }
     const m = this.modelo!;
-    m.group.visible = aqui;
+    m.group.visible = aqui && d < alcanceDaVista;
+    alivia(m, d);
     if (!aqui || d > 26) return;
     const t = (this.t += dt);
     if (this.manda) return this.manda(m, dt);

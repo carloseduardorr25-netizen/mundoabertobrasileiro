@@ -199,7 +199,7 @@ const { FOTOS, CELULAR, ESCALA } = process.env;
       confere('as três entram na agenda', c.pode.every(Boolean) && ['Lívia', 'Beatriz', 'Rita'].every((n) => c.nomes.some((q) => q.includes(n))), c);
       await E(() => { T.g.meus.nasce('titania125', '#a01818', T.g.player.position.clone().set(-20, 0.6, 1), 0); T.dia(6, 13); T.g.amizade.chama('livia'); T.tel.abre(); T.tel.tecla('ok'); T.tel.vai('Mensagens'); T.tel.tecla('ok'); });
       await foto('convite'); await E(() => T.tel.fecha());
-      const m = await E(() => { const a = T.g.amizade; const m = T.g.celular.mensagens.find((q) => q.pede?.startsWith('sair')); const r = T.g.celular.respostas(m); const t = r[0].faz(); return { t, n: r.length, e: a.marcado('livia') }; });
+      const m = await E(() => { const a = T.g.amizade; const m = T.g.celular.mensagens.find((q) => q.pede?.startsWith('sair') && /livia/.test(JSON.stringify(q))); const r = T.g.celular.respostas(m); const t = r[0].faz(); return { t, n: r.length, e: a.marcado('livia') }; });
       confere('responde o convite e fica marcado', m.n === 2 && !!m.e, m);
       await E(() => { T.g.amizade.encontros = []; });
       let d = 7;

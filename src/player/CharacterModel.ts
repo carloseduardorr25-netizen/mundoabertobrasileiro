@@ -268,12 +268,25 @@ export class CharacterModel {
   setOutfit(o: Outfit): void {
     this.outfit = o;
     const look = { ...this.look, outfit: o };
-    this.mesh.geometry = corpo(formaDe(look));
+    this.mesh.geometry = corpo(formaDe(look), this.simples);
     const c = this.tela.getContext('2d')!;
     c.setTransform(this.nitidez, 0, 0, this.nitidez, 0, 0);
     pinta(c, pinturaDe(look));
     this.mesh.material.map!.needsUpdate = true;
     this.mostra();
+  }
+
+  private simples: 0 | 1 | 2 = 0;
+  /** Corpo inteiro (0) ou mais simples (1, 2), para quem está longe. */
+  detalhe(n: 0 | 1 | 2): void {
+    if (n === this.simples) return;
+    this.simples = n;
+    this.mesh.geometry = corpo(formaDe({ ...this.look, outfit: this.outfit }), n);
+  }
+
+  /** Liga ou desliga a sombra desta pessoa. */
+  fazSombra(sim: boolean): void {
+    this.mesh.castShadow = sim;
   }
 
   /** Liga (ou desliga) o corpo novo em teste. */

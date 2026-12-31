@@ -3,7 +3,7 @@ import { Atleta } from '../escola/esportes/Atleta';
 import { CharacterModel, type Outfit } from '../player/CharacterModel';
 import type { Via } from '../world/city/CityData';
 import type { City } from '../world/city/City';
-import { freguesLook } from '../world/comercio/gente';
+import { alivia, freguesLook } from '../world/comercio/gente';
 import type { CtxServico } from '../world/servicos/Planta';
 import type { Transito } from '../vehicles/Transito';
 
@@ -85,6 +85,8 @@ export class Figurante {
     this.m.group.position.set(a.u, a.y, a.w);
     this.m.group.rotation.y = a.yaw;
     a.posa(this.m, dt);
+    const p = this.w.ctx.player.position;
+    alivia(this.m, Math.hypot(p.x - a.u, p.z - a.w));
   }
   some(): void {
     this.m.group.removeFromParent();
