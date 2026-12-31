@@ -56,7 +56,7 @@ export function fala(p: Planta, x: number, z: number, principal: () => Action[],
     if (!bicos.length) return papo();
     p.ctx.escolha.open(p.s.nome, `${p.s.dono}: "${comenta(p.ctx, 'loja', 0.55) ?? sorteia(p.s.dados?.falas ?? ['Opa!'])}"`, [...bicos, { nome: 'Jogar conversa fora', detalhe: 'Uns minutos de prosa', cor: '#8a5a8a', botao: 'Prosear', faz: papo }]);
   };
-  p.ponto(p.s.dono, x, 1.3, z, raio, () => (ocupado() ? [] : [...principal(), { label: p.ctx.entregas?.tem(p.s) || p.ctx.oficios?.tem(p.s) || p.ctx.cozinha?.tem(p) ? 'Conversar / trabalho' : p.ctx.bicos?.tem(p.s) ? 'Conversar / bicos' : 'Conversar', run: converso }].slice(0, 2)));
+  p.ponto(p.s.dono, x, 1.3, z, raio, () => (ocupado() || p.ctx.negocios?.faltou(p.s.id) ? [] : [...principal(), { label: p.ctx.entregas?.tem(p.s) || p.ctx.oficios?.tem(p.s) || p.ctx.cozinha?.tem(p) ? 'Conversar / trabalho' : p.ctx.bicos?.tem(p.s) ? 'Conversar / bicos' : 'Conversar', run: converso }].slice(0, 2)));
 }
 
 /** As mesas de dentro de um serviço: a mesma casa para o painel, as cadeiras e quem serve. */
@@ -143,5 +143,5 @@ export function atividade(p: Planta, label: string, preco: number, texto: string
 
 /** Quem atende, já no lugar. */
 export function dono(p: Planta, x: number, z: number, roupa?: Partial<Outfit>, ry = 0): Pessoa {
-  return p.pessoa(lookDoDono(p, roupa), x, z, ry, 'atende');
+  return p.pessoa(lookDoDono(p, roupa), x, z, ry, 'atende', 0, () => !p.ctx.negocios?.faltou(p.s.id));
 }

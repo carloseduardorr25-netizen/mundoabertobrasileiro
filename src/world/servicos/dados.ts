@@ -1,3 +1,4 @@
+import { BANCA, LAVAJATO } from '../../negocios/dados';
 import { CASAS, CORRETORA, casaDoServico } from '../../imoveis/dados';
 import { LOJAS } from '../lojas/dados';
 import { PINTURA } from '../oficinas/dados';
@@ -69,13 +70,13 @@ const T = textos as unknown as {
 const JEITO: Record<string, JeitoDeGente[]> = {
   bodega: ['senhor', 'senhora'], supermercado: ['moça'], padaria: ['senhora', 'moça'], bar: ['senhor', 'moço'], salao: ['moça', 'moço'], farmacia: ['moça', 'senhora'],
   restaurante: ['senhora'], pizzaria: ['moço'], lanhouse: ['moço'], hotel: ['moça'], roupas: ['moça'], calcados: ['moça', 'moço'], variedades: ['moça'], papelaria: ['senhora'],
-  eletronicos: ['moço'], corretora: ['senhor'], loterica: ['moça'], sorveteria: ['moça'], acougue: ['senhor', 'moço'], material: ['senhor'], locadora: ['moço'], shows: ['moço'], hospital: ['moça'], ubs: ['moça', 'senhora'],
+  eletronicos: ['moço'], corretora: ['senhor'], banca: ['senhor'], lavajato: ['moço'], loterica: ['moça'], sorveteria: ['moça'], acougue: ['senhor', 'moço'], material: ['senhor'], locadora: ['moço'], shows: ['moço'], hospital: ['moça'], ubs: ['moça', 'senhora'],
   delegacia: ['senhor'], bombeiros: ['moço'], escola: ['senhora'], igreja: ['senhor'], evangelica: ['senhor'], borracharia: ['senhor', 'moço'], oficina: ['senhor'], posto: ['moço'],
   deposito: ['moço'], fabrica: ['senhor'], casa_farinha: ['senhor'], feira: ['senhora'],
 };
 /** Nome de quem atende onde o costume é chamar pelo cargo. */
 const CARGO: Record<string, string> = {
-  corretora: CORRETORA.corretor,
+  corretora: CORRETORA.corretor, banca: BANCA.dono, lavajato: 'Biu',
   hospital: 'Recepcionista', ubs: 'Enfermeira', delegacia: 'Plantonista', bombeiros: 'Sargento Lima', escola: 'Professora Graça', igreja: 'Padre Alberto', evangelica: 'Pastor Elias', shows: 'Porteiro', fabrica: 'Encarregado', posto: 'Frentista',
 };
 
@@ -139,6 +140,7 @@ export function servicosDaCidade(data: CityData): Servico[] {
   novos.push([PINTURA.id, 'pintura', PINTURA.nome, PINTURA.regiao, PINTURA.x + PINTURA.piso[1] + data.ox, PINTURA.z + data.oz]);
   for (const l of LOJAS) novos.push([l.id, l.tipo, l.nome, l.regiao, l.x + Math.cos(l.ang) * 4 + data.ox, l.z + Math.sin(l.ang) * 4 + data.oz]);
   novos.push([CORRETORA.servico, 'corretora', CORRETORA.nome, 'centro', 0, 0, CORRETORA.bloco, CORRETORA.indice]);
+  novos.push([LAVAJATO.servico, 'lavajato', LAVAJATO.nome, 'vilanova', 0, 0, LAVAJATO.bloco, LAVAJATO.indice], [BANCA.servico, 'banca', BANCA.nome, 'centro', BANCA.x + data.ox, BANCA.z + data.oz]);
   for (const c of CASAS) novos.push([c.servico, 'moradia', c.nome, c.regiao, 0, 0, c.bloco, c.indice]);
   return [...(casas as [number, string, string, string, number, number, string?, number?][]), ...novos].map(([id, tipo, nome, regiao, X0, Z0, bloco0, indice0]) => {
     // (a igreja do morro subiu para o alto: ver marcos/dados.ts)

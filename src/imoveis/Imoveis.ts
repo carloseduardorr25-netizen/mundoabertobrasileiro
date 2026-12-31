@@ -153,6 +153,7 @@ export class Imoveis implements Parte {
         const q = this.minhas.get(c.id);
         return { nome: `${c.nome}: ${q ? 'é sua' : brl(c.preco)}`, detalhe: q ? (q.divida ? `Faltam ${q.divida.faltam} parcelas de ${brl(q.divida.valor)}` : 'Quitada') : `${c.bairro} · ${c.propaganda}`, cor: q ? '#2b8a3e' : '#c2703f', botao: 'Ver', faz: () => this.uma(c) };
       }),
+      { nome: 'Negócios à venda', detalhe: 'Banca, lava-jato, sorveteria e pousada', cor: '#7a3a8a', botao: 'Ver', faz: () => ctx.negocios?.mostra() },
     ]);
   }
   uma(c: CasaAVenda): void {

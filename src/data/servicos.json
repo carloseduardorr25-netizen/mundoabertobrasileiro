@@ -76,6 +76,15 @@
       "falas": ["Conserto TV, som, videocassete e controle de portão.", "Esse aparelho aqui toca DVD, CD e MP3!", "Celular com câmera? Isso é coisa de rico. Mas esse Acauã aqui cabe no bolso!", "O Acauã sai por cento e vinte, com antena e joguinho."],
       "produtos": [["celular", 12000], ["credito5", 500], ["credito10", 1000], ["credito20", 2000], ["radinho", 1490], ["cartao", 350]]
     },
+    "banca": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5, 6], "faixas": [[6, 19]] }, { "dias": [0], "faixas": [[6, 13]] }],
+      "falas": ["Jornal de ontem é papel de peixe!", "Gibi novo chega toda terça.", "Se só vai folhear, folheia com carinho."],
+      "produtos": [["gibi", 250], ["cruzadinha", 180], ["livro", 990], ["cartao", 350], ["credito5", 500], ["credito10", 1000], ["biscoito", 120], ["refri_lata", 150]]
+    },
+    "lavajato": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5, 6], "faixas": [[7, 18]] }],
+      "falas": ["Lavei um ontem que descobri que era branco!", "Cera boa segura até a chuva.", "Barro da serra é o pior. Mas sai!"]
+    },
     "corretora": {
       "horarios": [{ "dias": [1, 2, 3, 4, 5], "faixas": [[8, 18]] }, { "dias": [6], "faixas": [[8, 13]] }],
       "falas": ["Casa própria é outra vida!", "Aluguel é dinheiro que não volta, meu amigo.", "A do morro tem a melhor vista da cidade. Vá por mim."]

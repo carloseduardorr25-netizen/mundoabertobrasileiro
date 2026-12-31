@@ -137,7 +137,7 @@ const { FOTOS, CELULAR, ESCALA } = process.env;
       await foto('corretora-fotos', a, b, 60);
       await E(() => { const v = T.g.servicos.interiores.dentro.em(1.6, 0.95, -4.3); T.g.player.teleport(v); T.quadros(4); T.acao('Atendente', 'casas') || T.acao('Seu Valdir', 'casas'); T.quadros(2); });
       const o = await opcoes();
-      confere('o corretor mostra as cinco casas', o.length === 5, o);
+      confere('o corretor mostra as cinco casas', o.length === 6, o);
       await foto('lista');
       await escolhe('Quitinete'); await foto('uma-casa');
       confere('visitar, à vista, em parcelas e mapa', (await opcoes()).length === 4, await opcoes());
@@ -296,6 +296,79 @@ const { FOTOS, CELULAR, ESCALA } = process.env;
         const j = await E(() => { const j = JSON.parse(JSON.stringify(T.g.salvo.foto())); const id = T.g.servicos.interiores.dentro.s.id; T.g.hotel.atual = null; T.g.salvo.aplica(j); T.quadros(3); const volta = T.g.hotel.atual?.quarto; T.dia(4, 13); T.quadros(3); return { volta, depois: T.g.hotel.em(id) }; });
         confere(`${nome}: jogo salvo guarda a chave, e ela vence ao meio-dia`, j.volta === 'suite' && !j.depois, j);
       }
+    },
+    async negocios() {
+      const vai = (id, x, z, h = 11) => E(([id, x, z, h]) => { const { servicos, imoveis: im } = T.g; im.m.interiores.larga(); T.dia(3, h); const s = servicos.lista.find((q) => q.id === id); T.g.city.prime(s.portas[0].x, s.portas[0].z); im.m.interiores.poe(s, s.portas[0]); T.g.player.teleport(servicos.interiores.dentro.em(x, 0.95, z)); T.quadros(30); }, [id, x, z, h]);
+      const q = (a) => E((a) => a.map(([x, y, z]) => { const v = T.g.servicos.interiores.dentro.em(x, y, z); return [v.x, v.y, v.z]; }), a);
+      // banca na praça
+      await E(() => { T.dia(3, 10); T.poe(653.6, T.g.cityData.pisoEm(653.6, -20), -20, Math.PI / 2); T.quadros(90); });
+      const y0 = await E(() => T.g.cityData.pisoEm(657, -20));
+      await foto('banca', [650.8, y0 + 2.1, -15.6], [657, y0 + 1.3, -20.4], 50);
+      await foto('banca-perto', [653.4, y0 + 1.7, -20.6], [657.2, y0 + 1.35, -20], 60);
+      const b = await E(() => ({ v: T.de('Seu Hélio').map((a) => a.label), c: T.de('Caixa do negócio').map((a) => a.label) }));
+      confere('a banca atende e está à venda', b.v[0] === 'Comprar' && b.c[0] === 'Comprar este negócio', b);
+      await E(() => { T.g.wallet.cents = 1000; T.acao('Caixa do negócio', 'Comprar'); T.quadros(2); });
+      confere('oferta com preço', (await opcoes())[0].includes('2.500'), await opcoes());
+      await escolhe('Comprar:');
+      confere('sem dinheiro não compra', !(await E(() => T.g.negocios.meus.size)), await E(() => T.aviso()));
+      await E(() => { T.g.wallet.cents = 9e6; T.acao('Caixa do negócio', 'Comprar'); T.quadros(2); }); await escolhe('Comprar:');
+      confere('com dinheiro, a banca é sua', await E(() => T.g.negocios.tem(154) && T.g.wallet.cents === 8750000), await E(() => T.aviso()));
+      // lava-jato por dentro e por fora
+      const p = await E(() => T.g.servicos.lista.find((q) => q.id === 153).portas[0]);
+      await E((p) => { T.poe(p.x + Math.cos(p.ang) * 5, p.y, p.z + Math.sin(p.ang) * 5, 0); T.quadros(60); }, p);
+      await foto('lavajato-rua', [p.x + 3, p.y + 3, p.z + 14], [p.x, p.y + 2.2, p.z], 55);
+      await vai(153, 0, -4.2);
+      await foto('lavajato', ...(await q([[5.6, 2.6, -0.8], [-1.6, 0.9, -5.4]])), 66);
+      await foto('lavajato-2', ...(await q([[-5.8, 2.3, -1.0], [1, 0.9, -6]])), 66);
+      const lv = await E(() => { const pt = T.g.servicos.interiores.dentro.s.portas[0]; const v = T.g.bike; v.body.setTranslation({ x: pt.x + 1, y: pt.y + 0.6, z: pt.z + 6 }, true); T.quadros(4); const a = T.acao('Biu', 'Lavar'); return a; });
+      await page.waitForTimeout(2300); await E(() => T.quadros(10));
+      confere('lava o veículo parado na porta', !!lv && /capô|loja|passarinho/.test(await E(() => T.aviso())), [lv, await E(() => T.aviso())]);
+      // sorveteria: comprar e cuidar
+      await vai(25, 2.4, -3.8);
+      await foto('sorveteria', ...(await q([[-2.6, 2.1, -1.2], [2.2, 1.1, -5.6]])), 66);
+      await E(() => { T.acao('Caixa do negócio', 'Comprar'); T.quadros(2); }); await escolhe('Comprar:');
+      confere('sorveteria comprada por dentro', await E(() => T.g.negocios.tem(25)));
+      await foto('sorveteria-minha', ...(await q([[-0.4, 1.9, -3.2], [2.6, 1.5, -6.6]])), 60);
+      // os dias passam
+      const d = await E(() => {
+        const n = T.g.negocios.meus.get('sorveteria'); const r = Math.random; Math.random = () => 0.5;
+        const { clock } = T.g; const cx = [];
+        for (let i = 0; i < 3; i++) { T.dia(clock.day + 1, 11); T.quadros(3); cx.push(n.caixa); }
+        const cuidado = n.fama; n.fama = 0; const a0 = n.caixa; T.dia(clock.day + 1, 11); T.quadros(3); const ruim = n.caixa - a0;
+        n.fama = 1; const a1 = n.caixa; T.dia(clock.day + 1, 11); T.quadros(3); const bom = n.caixa - a1;
+        T.dia(clock.day + 4, 11); T.quadros(3); const seco = n.estoque; const a2 = n.dias.at(-1);
+        Math.random = r;
+        return { cx, cuidado, ruim, bom, seco, a2, av: T.g.negocios.avisos().map((q) => q.texto) };
+      });
+      confere('o lucro cai no caixa todo dia', d.cx[0] > 0 && d.cx[1] > d.cx[0] && d.cx[2] > d.cx[1], d.cx);
+      confere('com fama boa rende muito mais que abandonado', d.bom > d.ruim * 2, [d.bom, d.ruim]);
+      confere('sem mercadoria quase não vende', d.seco === 0 && d.a2.entrou < 15000 && d.av.some((t) => t.startsWith('Sem mercadoria')), d);
+      await vai(25, 2.4, -3.8);
+      await E(() => { const n = T.g.negocios.meus.get('sorveteria'); n.problema = null; T.g.negocios.complica(n, 'quebrou'); T.acao('Caixa do negócio', 'Cuidar'); T.quadros(2); });
+      const o = await opcoes();
+      confere('o caixa mostra dinheiro, problema, mercadoria e contas', o.some((t) => t.startsWith('Buscar')) && o.some((t) => t.startsWith('Chamar o técnico')) && o.some((t) => t.startsWith('Repor')), o);
+      await foto('cuidar');
+      const antes = await E(() => [T.g.wallet.cents, T.g.negocios.meus.get('sorveteria').caixa]);
+      await escolhe('Buscar');
+      confere('o dinheiro vai para o bolso', await E((a) => T.g.wallet.cents === a[0] + a[1] && !T.g.negocios.meus.get('sorveteria').caixa, antes));
+      await E(() => { T.acao('Caixa do negócio', 'Cuidar'); T.quadros(2); }); await escolhe('Chamar o técnico');
+      await E(() => { T.acao('Caixa do negócio', 'Cuidar'); T.quadros(2); }); await escolhe('Repor');
+      const c = await E(() => { const n = T.g.negocios.meus.get('sorveteria'); return { p: n.problema, e: n.estoque }; });
+      confere('técnico conserta e a mercadoria volta', !c.p && c.e === 7, c);
+      const f = await E(() => { const { negocios: g, clock } = T.g; const n = g.meus.get('sorveteria'); g.complica(n, 'faltou'); T.quadros(4); const some = !T.g.servicos.interiores.dentro.pessoas.find((q) => q.o.jeito === 'atende').aqui; const m = Math.random; Math.random = () => 0.9; T.dia(clock.day + 1, 11); T.quadros(3); const passou = !n.problema; g.complica(n, 'fiscal'); T.dia(clock.day + 3, 11); T.quadros(3); Math.random = m; return { some, passou, fechou: n.fechado }; });
+      confere('funcionário que falta some do balcão e volta no outro dia; fiscal fecha depois de três dias', f.some && f.passou && f.fechou, f);
+      await vai(25, 2.4, -3.8); await E(() => { T.acao('Caixa do negócio', 'Cuidar'); T.quadros(2); }); await escolhe('Pagar a multa');
+      confere('multa paga abre de novo', !(await E(() => T.g.negocios.meus.get('sorveteria').fechado)));
+      const j = await E(() => { const j = JSON.parse(JSON.stringify(T.g.salvo.foto())); T.g.negocios.meus.clear(); T.g.salvo.aplica(j); T.quadros(3); const n = T.g.negocios.meus; return { n: [...n.keys()], dias: n.get('sorveteria')?.dias.length, mapa: T.g.bigMap.servicos.filter((q) => q.nome === 'Seu negócio').length }; });
+      confere('jogo salvo e mapa guardam os negócios', j.n.join() === 'banca,sorveteria' && j.dias === 7 && j.mapa === 2, j);
+      // a pousada: dono dorme de graça
+      await E(() => { T.g.wallet.cents = 2e6; const g = T.g.negocios; g.mostra(); T.quadros(2); });
+      await escolhe('Pousada'); await escolhe('Comprar:');
+      await vai(74, -2.4, -4.9);
+      const h = await E(() => { const pl = T.g.servicos.interiores.dentro; T.acao(pl.s.dono, 'quarto'); T.quadros(2); return T.g.negocios.tem(74); });
+      const oh = await opcoes();
+      confere('dono da pousada dorme de graça', h && oh[2]?.includes('é da casa'), oh);
+      await foto('pousada-minha');
     },
     async laje() {
       await entra('morro', true);

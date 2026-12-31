@@ -115,6 +115,8 @@ import { noMapaGrande } from './world/servicos/noMapa';
 import { Servicos } from './world/servicos/Servicos';
 import { Interiores } from './world/servicos/Interiores';
 import { Imoveis } from './imoveis/Imoveis';
+import { Negocios } from './negocios/Negocios';
+import { NaRuaDosNegocios } from './negocios/banca';
 import { Estadia } from './hotel/Estadia';
 import { Garagens } from './imoveis/Garagens';
 import { NaRua } from './imoveis/naRua';
@@ -330,6 +332,7 @@ async function start(): Promise<void> {
   let crime: Crime | undefined;
   let imoveis: Imoveis | undefined;
   const hotel = new Estadia(clock);
+  let negocios: Negocios | undefined;
   let dev: Dev | undefined;
   const anyPanel = () => panel.isOpen || bag.isOpen || escolha.isOpen || bigMap.isOpen || visual.escolhendo || caderno.isOpen || papel.isOpen || aparelho.isOpen || !!dev?.isOpen || !!crime?.lendo;
   const comer: Comer = new Comer(() => ctx);
@@ -364,6 +367,9 @@ async function start(): Promise<void> {
       return imoveis;
     },
     hotel,
+    get negocios() {
+      return negocios;
+    },
     get player() {
       return player;
     },
@@ -624,16 +630,28 @@ async function start(): Promise<void> {
   });
   const casas = imoveis;
   casas.naRua = new NaRua(ctx, casas, builder, city);
+  // os negócios que dá para comprar
+  negocios = new Negocios(ctx, {
+    interiores, lista: servicos.lista, celular,
+    salvaAgora: () => salva(true),
+    marca: (x, z) => {
+      bigMap.mark = { x, z };
+      bigMap.onMark?.(bigMap.mark);
+    },
+  });
+  const meusNegocios = negocios;
+  const ruaDosNegocios = new NaRuaDosNegocios(meusNegocios, builder, city);
   const marcos = new Marcos(ctx, { data: cityData, scene, ficha: servicos.ficha });
   bigMap.servicos = [...noMapaGrande(servicos.lista, clock), ...marcos.noMapa];
   const noMapaSemCasas = [...bigMap.servicos];
-  casas.mudou = () => {
+  casas.mudou = meusNegocios.mudou = () => {
     casas.naRua!.refaz();
-    const extras = bigMap.servicos.filter((q) => !noMapaSemCasas.includes(q) && q.nome !== 'Sua casa');
+    ruaDosNegocios.refaz();
+    const extras = bigMap.servicos.filter((q) => !noMapaSemCasas.includes(q) && q.nome !== 'Sua casa' && q.nome !== 'Seu negócio');
     bigMap.servicos = [...noMapaSemCasas, ...extras, ...[...casas.minhas.values()].map((q) => {
       const p = casas.servico(q.c.id).portas[0];
       return { x: p.x, z: p.z, nome: 'Sua casa', cor: '#2b8a3e', aberto: () => true, hora: () => q.c.nome };
-    })];
+    }), ...[...meusNegocios.meus.values()].map((q) => ({ ...meusNegocios.onde(q.r), nome: 'Seu negócio', cor: '#c77a00', aberto: () => !q.fechado, hora: () => q.r.nome }))];
   };
   const mundoDosMoradores = {
     campos: aoAr.campos,
@@ -786,6 +804,7 @@ async function start(): Promise<void> {
       clock.minutes = min;
       household.pula(clock.day - dia);
       casas.pula(clock.day - dia);
+      meusNegocios.pula(clock.day - dia);
       // (o corpo não passa fome pelos dias pulados)
       lastNeedMin = min;
     },
@@ -1054,6 +1073,7 @@ async function start(): Promise<void> {
   crime!.loja.demite = () => void (job.hired = cozinha.carreiras.padaria.contratado = false);
   salvo.parte('veiculos', garage, { lugar: true });
   salvo.parte('imoveis', casas, { importante: true });
+  salvo.parte('negocios', meusNegocios, { importante: true });
   salvo.parte('hotel', hotel, { importante: true });
   salvo.parte('combustivel', garage.tanques);
   salvo.parte('desgaste', garage.desgaste);
@@ -1622,6 +1642,7 @@ async function start(): Promise<void> {
     meter.update(hours);
     hidrometro.update(hours);
     household.update(clock);
+    tenta('negócios', () => (meusNegocios.update(), ruaDosNegocios.update(camera.position)));
     tenta('imóveis', () => (casas.update(hours), casas.naRua!.update(camera.position)));
     player.speedMul = needs.speedFactor() * escola.folego * (interiores.dentro ? 1 : terrainAt(p.x, p.z).walk);
     tenta('serviços', () => servicos.update(dt, hours));
@@ -1678,7 +1699,7 @@ async function start(): Promise<void> {
     hud.setClock(clock.timeText(), clock.speed > 1);
     job.update(clock);
     const turno = job.turnoPerto(clock);
-    hud.setAvisos([...(turno ? [turno] : []), ...amizade.avisos(), ...escola.avisos(), ...household.avisos(clock), ...casas.avisos(clock)]);
+    hud.setAvisos([...(turno ? [turno] : []), ...amizade.avisos(), ...escola.avisos(), ...household.avisos(clock), ...casas.avisos(clock), ...meusNegocios.avisos()]);
 
     // onde estou: lugar com nome no começo do jogo, ou a rua e o bairro da cidade
     zoneT -= real;
@@ -1791,7 +1812,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { hotel, imoveis, promocao, ambulantes, carroDeSom, acontecimentos, amizade, radio, radioDoCarro, baloes, celular, aparelho, recados, naMao, ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, bichos, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
+  (window as unknown as { __game: unknown }).__game = { negocios, hotel, imoveis, promocao, ambulantes, carroDeSom, acontecimentos, amizade, radio, radioDoCarro, baloes, celular, aparelho, recados, naMao, ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, bichos, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
 }
 
 start().catch((err) => {

@@ -1,5 +1,6 @@
 import type { Crime } from '../../crime/Crime';
 import type { Imoveis } from '../../imoveis/Imoveis';
+import type { Negocios } from '../../negocios/Negocios';
 import type { Estadia } from '../../hotel/Estadia';
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
@@ -42,6 +43,8 @@ export interface CtxServico extends LojaCtx {
   vistaDaRua?: THREE.Material;
   /** Casas à venda e compradas. */
   imoveis?: Imoveis;
+  /** Os negócios do jogador. */
+  negocios?: Negocios;
   /** O quarto de hotel onde o jogador está hospedado. */
   hotel?: Estadia;
   /** Sai do prédio com este texto na tela escura. */

@@ -3,6 +3,7 @@ import type { Dados } from '../core/Salvo';
 import type { Action } from '../interaction/Interaction';
 import type { Garage, Vehicle } from '../vehicles/Vehicle';
 import { ocupa, ocupado } from '../world/comercio/util';
+import type { Servico } from '../world/servicos/dados';
 import type { CtxServico } from '../world/servicos/Planta';
 import { CASAS, PORTAO_DA_GARAGEM, casaDe, type IdCasa } from './dados';
 import type { Imoveis } from './Imoveis';
@@ -36,6 +37,11 @@ export class Garagens {
   }
   da(id: IdCasa): Vehicle[] {
     return [...this.nela].filter(([, c]) => c === id).map(([v]) => v);
+  }
+  /** O veículo do jogador parado na frente deste lugar. */
+  naPorta(s: Servico): Vehicle | null {
+    const d = (v: Vehicle) => Math.min(...s.portas.map((p) => Math.hypot(p.x - v.position.x, p.z - v.position.z)));
+    return this.rua.meus().filter((v) => !v.guardado && d(v) < 16).sort((a, b) => d(a) - d(b))[0] ?? null;
   }
   private portao(id: IdCasa): THREE.Vector3 {
     const [x, z] = PORTAO_DA_GARAGEM[id]!;

@@ -32,6 +32,7 @@ import { Loja } from '../../trabalhos/mercado/Loja';
 import { LICEU, type MedidaDaPlanta, type Planta } from './Planta';
 import { hotel } from '../../hotel/hotel';
 import { moradia } from '../../imoveis/casas';
+import { lavajato } from '../../negocios/lavajato';
 import { corretora } from '../../imoveis/corretora';
 import { liceu } from '../../escola/liceu';
 import { atende, type Servico } from './dados';
@@ -688,6 +689,7 @@ const sorveteria: Tipo = {
     p.movel(W / 2 - 0.4, -3.2, -PI / 2, [1.2, 0.9, 0.7], () => { freezer(m, 1.2, 0.7, 0.88, '#f4f6f4', PAINEL.picole); m.mat('liso', 0, { brilho: 0.5 }); m.bloco([1.16, 0.04, 0.66], [0, 0.88, 0], '#dfe8ee', { faces: 'ftdec', tapa: false }); });
     quadros(p, [[QUADRO.jangada, -W / 2 + 0.01, 1.9, -2.4, PI / 2, 0.9, 0.7]]);
     p.ventilador(0, -2.2);
+    p.ctx.negocios?.ponto(p, 2.9, 1.1, -4.9, [2.6, 1.7, -D + 0.02, 0]);
     p.pega.push(p.em(2.9, 0, -6.2));
     p.entrega.push(p.em(-1.1, 0, -2.4));
   },
@@ -1272,7 +1274,7 @@ const casa_farinha: Tipo = {
 
 export const PLANTAS: Record<string, Tipo> = {
   bodega, supermercado, padaria, bar, salao, farmacia, restaurante, pizzaria, lanhouse, hotel, roupas, calcados, variedades, papelaria, eletronicos, loterica, sorveteria, acougue, material, locadora, shows,
-  hospital: saude(true), ubs: saude(false), delegacia, bombeiros, escola, igreja, evangelica, borracharia, oficina, deposito, fabrica, casa_farinha, corretora, moradia,
+  hospital: saude(true), ubs: saude(false), delegacia, bombeiros, escola, igreja, evangelica, borracharia, oficina, deposito, fabrica, casa_farinha, corretora, moradia, lavajato,
 };
 
 /** A planta de um serviço (o Liceu tem a dele, que é um prédio inteiro). */

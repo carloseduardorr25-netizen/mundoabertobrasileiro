@@ -12,18 +12,18 @@ const PUBLICO = '#2c63b8';
 const OFICIO = '#7a5a2a';
 const COR: Record<string, string> = {
   restaurante: COMIDA, pizzaria: COMIDA, padaria: COMIDA, sorveteria: COMIDA, bar: COMIDA, feira: COMIDA,
-  bodega: COMPRAS, supermercado: COMPRAS, roupas: COMPRAS, calcados: COMPRAS, variedades: COMPRAS, papelaria: COMPRAS, eletronicos: COMPRAS, acougue: COMPRAS, material: COMPRAS, shopping: COMPRAS,
+  bodega: COMPRAS, supermercado: COMPRAS, roupas: COMPRAS, calcados: COMPRAS, variedades: COMPRAS, papelaria: COMPRAS, banca: COMPRAS, eletronicos: COMPRAS, acougue: COMPRAS, material: COMPRAS, shopping: COMPRAS,
   farmacia: SAUDE, hospital: SAUDE, ubs: SAUDE,
   lanhouse: LAZER, locadora: LAZER, shows: LAZER, campo: LAZER, quadra: LAZER, praca: LAZER, mirante: LAZER, pedalinho: LAZER, salao: LAZER, hotel: LAZER,
   terminal: PUBLICO, delegacia: PUBLICO, bombeiros: PUBLICO, escola: PUBLICO, igreja: PUBLICO, evangelica: PUBLICO, loterica: PUBLICO, corretora: PUBLICO, cemiterio: PUBLICO,
-  posto: OFICIO, borracharia: OFICIO, oficina: OFICIO, pintura: OFICIO, deposito: OFICIO, fabrica: OFICIO, casa_farinha: OFICIO,
+  posto: OFICIO, borracharia: OFICIO, oficina: OFICIO, pintura: OFICIO, lavajato: OFICIO, deposito: OFICIO, fabrica: OFICIO, casa_farinha: OFICIO,
   bicicletas: COMPRAS, motos: COMPRAS, carros: COMPRAS,
 };
 
 /** Os serviços para o botão SERVIÇOS do mapa grande (os que já funcionam). */
 export function noMapaGrande(lista: Servico[], clock: GameClock): MapServico[] {
   return lista
-    .filter((s) => COR[s.tipo] && (s.portas.length || !s.dados || s.tipo === 'posto' || s.tipo === 'pintura' || LOJAS.some((l) => l.id === s.id) || s.tipo === 'feira'))
+    .filter((s) => COR[s.tipo] && (s.portas.length || !s.dados || s.tipo === 'posto' || s.tipo === 'pintura' || s.tipo === 'banca' || LOJAS.some((l) => l.id === s.id) || s.tipo === 'feira'))
     .map((s) => ({
       x: s.portas[0]?.x ?? s.x,
       z: s.portas[0]?.z ?? s.z,

@@ -202,11 +202,13 @@ function recepcaoDoHotel(M: DoHotel, e: Estilo, n: (q: IdQuarto) => string): voi
     ctx.audio.oneShot('gaveta', p.em(-1.4, 1, -6));
     ctx.hud.toast(`${p.s.dono}: "Aqui a chave ${n(q)}, ${e.andar}º andar. O elevador é ali do lado, e a diária vale até ${estadia.ate}. O café é das 6h às 10h!"`, 8);
   };
+  const meuHotel = !!ctx.negocios?.tem(p.s.id);
+  ctx.negocios?.ponto(p, -3.5, 1.1, -5.6, [-3.5, 1.35, -7.98, 0]);
   const abre = () => {
     const meu = estadia.em(p.s.id);
-    const quartos = (p.s.dados?.quartos ?? []).filter(([id]) => ehQuarto(id) && id !== meu);
+    const quartos = (p.s.dados?.quartos ?? []).filter(([id]) => ehQuarto(id) && id !== meu).map(([id, nome, preco]): [string, string, number] => [id, nome, meuHotel ? 0 : preco]);
     ctx.escolha.open(p.s.nome, meu ? `Você está no quarto ${n(meu)} até ${estadia.ate}. Quer trocar?` : `${p.s.dono}: "${greeting(ctx.clock.hour)}! Tem quarto livre, com café da manhã incluso." Você tem ${brl(ctx.wallet.cents)}.`, [
-      ...quartos.map(([id, , preco]) => { const q = QUARTOS[id as IdQuarto]; return { nome: `${q.nome}: ${brl(preco)}`, detalhe: `Quarto ${n(id as IdQuarto)} · ${q.detalhe}`, cor: q.cor, botao: meu ? 'Trocar' : 'Pegar a chave', faz: () => hospeda(id as IdQuarto, preco) }; }),
+      ...quartos.map(([id, , preco]) => { const q = QUARTOS[id as IdQuarto]; return { nome: `${q.nome}: ${preco ? brl(preco) : 'é da casa'}`, detalhe: `Quarto ${n(id as IdQuarto)} · ${q.detalhe}`, cor: q.cor, botao: meu ? 'Trocar' : 'Pegar a chave', faz: () => hospeda(id as IdQuarto, preco) }; }),
       ...(meu ? [{ nome: 'Devolver a chave', detalhe: 'Fecha a conta agora', cor: '#7a5a2a', botao: 'Devolver', faz: () => { estadia.atual = null; ctx.hud.toast(`${p.s.dono}: "Volte sempre!"`, 4); } }] : []),
     ]);
   };
