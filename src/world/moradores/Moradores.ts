@@ -677,6 +677,13 @@ export class Moradores {
 
   /** Quem mais está na rua a pé (vendedor que você chamou, quem joga na pelada): os carros esperam. */
   outros: { x: number; z: number }[] = [];
+  /** Cena de conversa na rua: quem passa na frente da câmera não aparece. */
+  filmando = false;
+  private tampa(p: { x: number; z: number }, c: { x: number; z: number }, eu: { x: number; z: number }): boolean {
+    const [dx, dz] = [eu.x - c.x, eu.z - c.z];
+    const k = Math.max(0, Math.min(1, ((p.x - c.x) * dx + (p.z - c.z) * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(p.x - c.x - dx * k, p.z - c.z - dz * k) < 1.7;
+  }
   private reparo = 3;
   /** Quem passa cumprimenta quem tem fama boa e olha torto para quem apronta. */
   private repara(dt: number, eu: THREE.Vector3): void {
@@ -798,8 +805,8 @@ export class Moradores {
         dPerto = de;
         perto = p;
       }
-      const nivel = d < 9 && i < 4 ? 0 : d < (this.m.celular ? 22 : 34) && i < 12 ? 1 : 2;
-      this.multidao.poe(p.vaga, p.x, p.y + (p.modo === 'sentado' ? SENTA * visual.tamanho : 0), p.z, p.rumo, visual.tamanho, mov, p.fase, nivel, d < 32);
+      const nivel = this.filmando && this.tampa(p, c, eu) ? -1 : d < 9 && i < 4 ? 0 : d < (this.m.celular ? 22 : 34) && i < 12 ? 1 : 2;
+      this.multidao.poe(p.vaga, p.x, p.y + (p.modo === 'sentado' ? SENTA * visual.tamanho : 0), p.z, p.rumo, visual.tamanho, mov, p.fase, nivel, nivel >= 0 && d < 32);
     });
     this.racha.update(dt, c, eu.x, eu.z, !this.ctx.player.anchor && !this.ctx.player.flying, this.longe);
     this.multidao.termina();

@@ -173,6 +173,11 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
 - **Armas e hospital**: sete armas com som e animação próprios, munição com o Catraca na Vila do Morro, treino, polícia que atira, vida, e a cena da ambulância quando a vida acaba. Detalhes em [docs/PROPOSTA-CRIME.md](docs/PROPOSTA-CRIME.md).
 - **Bonde do Mirante**: o vizinho Cadim, o chefe Corisco, a turma rival na Praça do Conjunto, nove missões (uma por dia, de dia ou de noite, com pontos de volta nas maiores), cargos, respeito e assalto às lojas por conta própria.
 - **Restaurante da ilha** e **barcos** para alugar ou comprar com o Seu Zequinha, no cais da lagoa.
+- **Academia Ferro Bruto**: aparelhos com ritmo para acertar, plano do dia ou do mês, corpo que muda (força, gordura, pernas e fôlego) conforme o treino e a comida, e golpes novos no soco.
+- **Bichos de casa**: adote no Lar dos Bichos ou ganhe a confiança de um bicho de rua. Ração, água, banho, carinho, passeio na coleira. Nenhum bicho se machuca nem morre.
+- **Pesca** com o Seu Raimundo: lagoa, píer e barco, 12 peixes, troféu em casa e campeonato de domingo.
+- **Lazer de dia**: duas barracas na praia, a Lagoa da Floresta e o campeonato de pelada no campinho.
+- **Jade e Renata**, paqueras de fora da escola: a Jade atende na barraca Caju de Ouro e a Renata treina na academia. Três conversas (uma por dia), telefone, presentes e três encontros da história com cada uma. O ciúme vale para todo mundo.
 - **Moradores** na cidade inteira, com a rotina de cada região e hora. Dá para conversar e pedir informação, que fica marcada no mapa.
 - **Dinheiro**: começa com R$ 37,50; fica sempre na tela, e o fiado aparece na pausa e na sacola.
 - Sons gerados no próprio código (água, ventilador, TV, rádio, descarga, portas).
@@ -190,6 +195,12 @@ src/world/comercio  as sete lojas da avenida e quem fica dentro delas
 src/world/servicos  os serviços da cidade: plantas, portas, horários, bicos, ilha, feira e quadras
 src/imoveis          corretora, casas compradas, garagens, móveis, pintura e visitas
 src/hotel            estadia, recepção, corredor, quartos e vista
+src/corpo            academia, treino, corpo que muda e fôlego
+src/pets             bichos de casa: adoção, lojas, cuidados e passeio
+src/pesca            vara, peixes, píer, barco e campeonato
+src/lazer            barracas da praia, Lagoa da Floresta e campeonato de pelada
+src/trofeus          a estante de troféus de casa
+src/amizade          amigos, encontros marcados e as paqueras de fora da escola
 src/negocios         banca, lava-jato e a administração dos quatro negócios
 src/world/bichos    os bichos: formas e movimentos, onde cada um vive, carinho e cavalo de montar
 src/world/moradores quem anda pela rua, a rotina de cada região e o racha

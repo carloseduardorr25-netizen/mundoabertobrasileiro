@@ -1719,6 +1719,7 @@ async function start(): Promise<void> {
     });
     tenta('oficinas', () => oficinas.update(anyPanel() ? 0 : dt, input, dayNight.daylight));
     tenta('lojas', () => lojasDeVeiculos.update(anyPanel() ? 0 : dt));
+    moradores.filmando = !!escola.historia.cena;
     tenta('moradores', () => moradores.update(anyPanel() ? 0 : dt, !interiores.dentro));
     tenta('bichos', () => bichos.update(anyPanel() ? 0 : dt, !interiores.dentro));
     tenta('bichos de casa', () => pets.update(anyPanel() ? 0 : dt, hours));
