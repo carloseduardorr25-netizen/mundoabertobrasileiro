@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Fase } from '../horario';
 import type { Cena, Fala, Linha, Posto, Roteiro } from './Cena';
 import type { Historia } from './Historia';
+import { daRua, type DaEscola } from './namoro';
 
 export type H = Historia;
 export type RoteiroH = Roteiro<H>;
@@ -392,7 +393,7 @@ export const CAPITULOS: Capitulo[] = [
         titulo: 'Capítulo 12 · A formatura', monta: festa('FORMATURA 2004', 'LICEU DO BAIRRO · TERCEIRO ANO'),
         gente: [],
         linhas: (h) => {
-          const n = h.namoradas;
+          const n = h.namoradas.filter((q): q is DaEscola => !daRua(q));
           const l: Linha<H>[] = [
             ['marta', 'Boa noite, Vila! Este ano quiseram me vender um estacionamento. Eu preferi entregar diplomas.', '=fala', 'geral'],
             ['marta', 'Dudu! Quer dizer... Eduardo.', 'aponta'],
@@ -425,7 +426,7 @@ CAPITULOS[11].passos.forEach((p) => {
   p.roteiro.gente = [eu(-0.6, 0.5, { roupa: beca }), de('marta', 0.8, 0.1), de('dudu', -1.7, -0.3, { roupa: beca }), de('livia', -2.6, -0.7, { roupa: beca }), de('beatriz', -3.4, -0.2, { roupa: beca }), de('tonhao', 2.1, 0.3, { roupa: beca }), de('rita', 2.4, -0.9, { roupa: beca }), de('osvaldo', 3.2, -0.3), de('wesley', -1.2, -1.3, { roupa: beca }), de('patricia', 1.3, -1.3, { roupa: beca })];
 });
 
-const DEPOIS_DA_FORMATURA: Record<'livia' | 'beatriz' | 'rita', Linha<H>[]> = {
+const DEPOIS_DA_FORMATURA: Record<DaEscola, Linha<H>[]> = {
   livia: [['livia', 'Quem chegar por último na porta paga o suco! ...Vem cá. Obrigada por correr do meu lado o ano todo.', '=parado', 'perto'], N('A Lívia segurou a sua mão e não soltou até o fim da festa.')],
   beatriz: [['beatriz', 'Escrevi um final para a gente. Mas rasguei. Prefiro que continue.', '=parado', 'perto'], N('A Beatriz encostou a cabeça no seu ombro. Na mão dela, um caderno novo, em branco.')],
   rita: [['rita', 'Eu entrei aqui olhando para o chão. Hoje eu quero dançar no meio da quadra. Vem?', '=parado', 'perto'], N('A Rita dançou de óculos, sem olhar para os lados. A quadra abriu a roda.')],

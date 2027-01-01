@@ -5,7 +5,7 @@ import { brl } from '../economy/Wallet';
 import { itemName } from '../economy/Items';
 import { lookDe } from '../escola/elenco';
 import { quemE, type Chao } from '../escola/historia/Cena';
-import { AMORES, COR_DO_AMOR, NOME, type Amor } from '../escola/historia/namoro';
+import { AMORES, BOLO, COR_DO_AMOR, ENCONTROS, NOME, daRua, type Amor } from '../escola/historia/namoro';
 import type { Palco } from '../historia/Palco';
 import type { Interactable } from '../interaction/Interaction';
 import { CharacterModel } from '../player/CharacterModel';
@@ -252,7 +252,7 @@ export class Amizade {
   marcado(id: Quem): Encontro | undefined {
     return this.encontros.find((e) => e.id === id);
   }
-  private quando(e: Encontro): string {
+  quando(e: Encontro): string {
     const h = Math.floor(e.hora);
     const m = Math.round((e.hora - h) * 60);
     return `${e.dia === this.m.ctx.clock.day ? 'Hoje' : 'Amanhã'} às ${h}h${m ? m : ''}, ${LUGAR[e.lugar].nome}, ${LUGAR[e.lugar].onde}`;
@@ -280,7 +280,7 @@ export class Amizade {
     const h = `${Math.floor(hora)}h${hora % 1 ? '30' : ''}`;
     return eAmor(id) ? sorteia([`Às ${h}, então. Não me deixa esperando!`, `Combinado! ${h}. Vou me arrumar.`]) : sorteia([`Fechado! ${h} eu tô lá.`, `Demorou! Te espero às ${h}.`]);
   }
-  private opcaoDeSair(id: Quem, l: Lugar, diz: (t: string) => void): Opcao {
+  opcaoDeSair(id: Quem, l: Lugar, diz: (t: string) => void): Opcao {
     const h = this.horaDe(l);
     const falta = l === 'moto' && !this.m.moto() ? 'Precisa ter uma moto (loja de motos ou presente)' : h === null ? 'Hoje já ficou tarde' : '';
     const custo = l === 'jantar' ? (eAmor(id) ? CUSTO.jantar : 900) : eAmor(id) ? CUSTO[l as LugarDoCasal] : 0;
@@ -299,13 +299,14 @@ export class Amizade {
       liga: () => this.ligaPara(id),
     }));
     for (const id of AMORES) if (this.podeSair(id)) l.push({
-      id, nome: NOME[id], naoAtende: () => (dorme ? `O pai atendeu: "Isso são horas?!" Melhor ligar para ${NOME[id]} de dia.` : clock.weekday > 0 && clock.weekday < 6 && h >= 7.9 && h < 12 ? `Caixa postal. ${NOME[id]} está na aula.` : ''),
+      id, nome: NOME[id], naoAtende: () => (daRua(id) ? (dorme ? `Chamou, chamou... ${NOME[id]} deve estar dormindo.` : id === 'jade' && this.m.ctx.escola?.historia.rua?.viajando ? 'Fora de área. Jade está na estrada!' : '') : dorme ? `O pai atendeu: "Isso são horas?!" Melhor ligar para ${NOME[id]} de dia.` : clock.weekday > 0 && clock.weekday < 6 && h >= 7.9 && h < 12 ? `Caixa postal. ${NOME[id]} está na aula.` : ''),
       liga: () => this.ligaPara(id),
     });
     return l;
   }
   private lugares(id: Quem): Lugar[] {
-    return eAmor(id) ? DO_CASAL : AMIGO[id].saidas.map((s) => s.lugar);
+    const q = eAmor(id) ? this.m.ctx.escola?.historia.rua?.daVez(id) : null;
+    return eAmor(id) ? [...(q ? [q.lugar as Lugar] : []), ...DO_CASAL.filter((l) => l !== q?.lugar)] : AMIGO[id].saidas.map((s) => s.lugar);
   }
   private ligaPara(id: Quem): Ligacao {
     const { ctx } = this.m;
@@ -323,14 +324,14 @@ export class Amizade {
       const hist = ctx.escola!.historia;
       const namora = hist.lacos[id].estado === 'namoro';
       ops.push({ nome: namora ? 'Saudade de ti' : 'Só liguei pra conversar', faz: () => {
-        if (hist.lacos[id].junto === day) return 'De novo? Tá bom, eu gosto. Mas minha mãe quer o telefone!';
+        if (hist.lacos[id].junto === day) return daRua(id) ? 'De novo? Tá bom, eu gosto. Mas eu tenho que trabalhar!' : 'De novo? Tá bom, eu gosto. Mas minha mãe quer o telefone!';
         hist.lacos[id].junto = day;
         hist.vale(id, 3);
-        return namora ? sorteia(['Eu também. Desliga tu primeiro. Não, tu!', 'Para, que eu tô perto do meu pai!']) : sorteia(['Que bom que tu ligou! Tava um tédio aqui.', 'Me conta: como foi teu dia?']);
+        return namora ? sorteia(['Eu também. Desliga tu primeiro. Não, tu!', daRua(id) ? 'Para, que tá todo mundo me olhando rir!' : 'Para, que eu tô perto do meu pai!']) : sorteia(['Que bom que tu ligou! Tava um tédio aqui.', 'Me conta: como foi teu dia?']);
       } });
       if (this.marcado(id)) ops.push({ nome: 'Desmarcar o encontro', faz: () => (this.desmarca(id), hist.vale(id, -4), 'Poxa... Tá bom. Obrigada por avisar.') });
       else if (hist.lacos[id].saiu !== day) ops.push({ nome: 'Bora sair hoje?', faz: () => ({ falas: ['Bora! Aonde?'], opcoes: de(this.lugares(id).map((l) => this.opcaoDeSair(id, l, diz)), () => disse) }) });
-      return { falas: [namora ? sorteia([`Oi, amor! Eu sabia que era tu.`, 'Alô? Oi! Peraí, deixa eu ir pro quarto.']) : `Alô? Ah, oi! Aqui é ${NOME[id]}.`], opcoes: ops };
+      return { falas: [namora ? sorteia([`Oi, amor! Eu sabia que era tu.`, daRua(id) ? 'Alô? Oi! Peraí, deixa eu sair do barulho.' : 'Alô? Oi! Peraí, deixa eu ir pro quarto.']) : `Alô? Ah, oi! Aqui é ${NOME[id]}.`], opcoes: ops };
     }
     const l = this.lacos[id];
     ops.push({ nome: 'Só liguei pra conversar', faz: () => {
@@ -371,7 +372,7 @@ export class Amizade {
     this.convidou = clock.day;
     const fim = clock.weekday === 0 || clock.weekday > 4;
     if (Math.random() > (fim ? 0.95 : 0.6)) return;
-    const l: Quem[] = [...AMIGOS.filter((id) => this.conhece(id) && this.lacos[id].v >= 25 && clock.day - this.lacos[id].saiu > 2 && (id !== 'ze' || clock.weekday === 0)), ...AMORES.filter((id) => this.podeSair(id) && clock.day - ctx.escola!.historia.lacos[id].saiu > 1)].filter((id) => !this.marcado(id));
+    const l: Quem[] = [...AMIGOS.filter((id) => this.conhece(id) && this.lacos[id].v >= 25 && clock.day - this.lacos[id].saiu > 2 && (id !== 'ze' || clock.weekday === 0)), ...AMORES.filter((id) => this.podeSair(id) && !(id === 'jade' && ctx.escola!.historia.rua?.viajando) && clock.day - ctx.escola!.historia.lacos[id].saiu > 1)].filter((id) => !this.marcado(id));
     if (l.length) this.chama(sorteia(l));
   }
   chama(id: Quem): void {
@@ -395,6 +396,8 @@ export class Amizade {
     const { ctx, palco } = this.m;
     const { hud, wallet, clock } = ctx;
     if (this.cena || ocupado()) return;
+    const daVez = eAmor(e.id) ? ctx.escola!.historia.rua?.daVez(e.id) : null;
+    const historia = daVez?.lugar === e.lugar ? daVez : null;
     const custo = e.lugar === 'jantar' ? (eAmor(e.id) ? CUSTO.jantar : 900) : eAmor(e.id) ? CUSTO[e.lugar as LugarDoCasal] : 0;
     if (custo && !wallet.pay(custo)) return hud.toast(`Você precisa de ${brl(custo)} para ${e.lugar === 'jantar' ? 'pagar o jantar' : 'as águas de coco'}.`, 5);
     const devolve = () => custo && wallet.earn(custo);
@@ -426,8 +429,8 @@ export class Amizade {
         devolve();
         return hist.flagraFora([id, outra.id as Amor], chao);
       }
-      const r = encontroFora(id, l, hist.lacos[id].estado === 'namoro', enfeita);
-      const faz = (c: Chao, depois: () => void) => hist.encontraFora(id, r, c, () => (acaba(l === 'moto' ? 80 : 55), depois()), () => (larga(), depois()));
+      const r = historia ? { ...historia.roteiro, monta: (c: Parameters<NonNullable<typeof historia.roteiro.monta>>[0]) => enfeita(e.lugar, (o, u, y, w, ry) => c.coisa(o, u, y, w, ry)) } : encontroFora(id, l, hist.lacos[id].estado === 'namoro', enfeita);
+      const faz = (c: Chao, depois: () => void) => hist.encontraFora(id, r, c, () => (historia && hist.rua!.saiu(id as 'jade'), acaba(l === 'moto' ? 80 : 55), depois()), () => (larga(), depois()));
       if (l !== 'moto') return faz(chao, () => undefined);
       const moto = this.m.moto();
       if (!moto) return larga(), hud.toast('Cadê a moto? Ela precisa estar por perto.', 5);
@@ -475,7 +478,7 @@ export class Amizade {
       const h = ctx.escola!.historia;
       h.vale(e.id, -15);
       if (com && eAmor(com) && h.lacos[e.id].estado === 'namoro') h.lacos[e.id].susp = Math.min(100, h.lacos[e.id].susp + 30);
-      const t = com && eAmor(com) ? 'Fiquei esperando feito boba. E me disseram que te viram acompanhado...' : 'Esperei, esperei... e nada. Da próxima vez, avisa.';
+      const t = com && eAmor(com) ? 'Fiquei esperando feito boba. E me disseram que te viram acompanhado...' : daRua(e.id) ? BOLO[e.id] : 'Esperei, esperei... e nada. Da próxima vez, avisa.';
       if (!celular.recebe(e.id, NOME[e.id], t)) ctx.hud.toast(`${NOME[e.id]} ficou esperando e foi embora triste.`, 6);
       return;
     }
@@ -489,7 +492,11 @@ export class Amizade {
     const chao = this.m.chao(e.lugar, e.id, false);
     const g = quemE(e.id)!;
     const look = lookDe(g);
-    if (eAmor(e.id)) look.outfit = { ...look.outfit, ...roupaDeSair(e.id) };
+    if (eAmor(e.id)) {
+      const q = this.m.ctx.escola?.historia.rua?.daVez(e.id);
+      const dela = q?.lugar === e.lugar ? q.roteiro.gente.find((p) => p.id === e.id)?.roupa : null;
+      look.outfit = { ...look.outfit, ...(dela ?? roupaDeSair(e.id)) };
+    }
     else if (e.id === 'tonhao') look.outfit = { ...look.outfit, shirt: '#2f3640', stripe: '#d8d8d0', shorts: '#4a5568', estampa: 'regata' };
     const m = new CharacterModel(look);
     const [s, c] = [Math.sin(chao.ry), Math.cos(chao.ry)];
@@ -587,6 +594,7 @@ export class Amizade {
       const prox = [...FASES].reverse().find(([n]) => n > q.v);
       l.push({ titulo: `${f.nome} · ${fase(q.v)} ${'♥'.repeat(Math.round(q.v / 20))}`, grave: q.deve > 0, detalhe: `Fica ${f.onde}. ${q.v >= 55 ? `Amigo: ${f.favor}.` : `Quem é amigo ${f.favor}.`}${q.deve ? ` Você deve ${brl(q.deve)}.` : ''}${prox && q.v < 55 ? ` Dica: ${f.dica}.` : ''}` });
     }
+    l.push(...(this.m.ctx.escola?.historia.rua?.linhas() ?? []));
     return l;
   }
 
@@ -604,7 +612,7 @@ export class Amizade {
       this.lacos[id] = { v: num(q.v, z.v, 0, 100), conhece: q.conhece === true, falou: dia(q.falou), deu: dia(q.deu), saiu: dia(q.saiu), favor: dia(q.favor), sabe: lista(q.sabe).filter((k): k is string => typeof k === 'string').slice(0, 80), deve: inteiro(q.deve, 0, 0, 1e6), desde: inteiro(q.desde, 0, 0) };
     }
     const sabe = (id: unknown): id is Quem => [...AMIGOS, ...AMORES].includes(id as never);
-    this.encontros = lista(d.encontros).slice(0, 9).map(objetoDe).filter((e) => sabe(e.id) && typeof e.lugar === 'string' && e.lugar in LUGAR && this.lugares(e.id).includes(e.lugar as Lugar)).map((e) => ({ id: e.id as Quem, lugar: e.lugar as Lugar, dia: inteiro(e.dia, 0, 0), hora: num(e.hora, 17, 6, 22), avisou: e.avisou === true }));
+    this.encontros = lista(d.encontros).slice(0, 9).map(objetoDe).filter((e) => sabe(e.id) && typeof e.lugar === 'string' && e.lugar in LUGAR && (eAmor(e.id) ? (DO_CASAL as string[]).includes(e.lugar) || ENCONTROS[e.id].some((q) => daRua(e.id as Amor) && q.lugar === e.lugar) : this.lugares(e.id).includes(e.lugar as Lugar))).map((e) => ({ id: e.id as Quem, lugar: e.lugar as Lugar, dia: inteiro(e.dia, 0, 0), hora: num(e.hora, 17, 6, 22), avisou: e.avisou === true }));
     this.dia = inteiro(d.dia, -1, -1);
     this.convidou = inteiro(d.convidou, -1, -1);
     this.roubou = d.roubou === true;

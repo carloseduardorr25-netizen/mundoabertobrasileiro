@@ -15,7 +15,9 @@ import type { Id } from '../planta';
 import type { Figura } from '../Turma';
 import { Cena, type Chao, type Linha } from './Cena';
 import { CAPITULOS, LIVRES, MOTIVOS, NAO_ASSINOU, NO_ONIBUS, PATIO, type Passo, type RoteiroH } from './capitulos';
-import { AMORES, BOLO, CANTINHO, COMO_NAMORAR, COR_DO_AMOR, DESCONFIA, DESCULPA, ENCONTROS, FLAGRA, JUNTINHOS, NOME, PRESENTES, TERMINO, de3, type Amor, type LugarDeSair } from './namoro';
+import { AGRADOS } from '../../amizade/jadeRenata';
+import type { Paqueras } from '../../amizade/Paqueras';
+import { AMORES, BOLO, CANTINHO, COMO_NAMORAR, COR_DO_AMOR, DESCONFIA, DA_ESCOLA, DESCULPA, ENCONTROS, FLAGRA, JUNTINHOS, NOME, PRESENTES, TERMINO, daRua, de3, type Amor, type DaEscola, type LugarDeSair } from './namoro';
 
 type Estado = 'nada' | 'amiga' | 'namoro' | 'magoada';
 interface Laco {
@@ -73,9 +75,13 @@ export class Historia {
   /** O próximo capítulo só começa depois deste minuto. */
   private depoisDe = 0;
   private onibus = { n: 0, dia: -1 };
-  lacos: Record<Amor, Laco> = { livia: novo(), beatriz: novo(), rita: novo() };
+  lacos: Record<Amor, Laco> = { livia: novo(), beatriz: novo(), rita: novo(), jade: novo(), renata: novo() };
+  /** Quem cuida da Jade e da Renata, que não são da escola. */
+  rua: Paqueras | null = null;
+  /** Quais agrados cada uma já mostrou se gosta. */
+  private sabe = new Set<string>();
   /** Quem vai esperar no portão, e em que dia. */
-  combinado: { dia: number; ids: Amor[] } = { dia: -1, ids: [] };
+  combinado: { dia: number; ids: DaEscola[] } = { dia: -1, ids: [] };
   private viuComo = false;
   private diaVisto = -1;
 
@@ -100,7 +106,7 @@ export class Historia {
   // ------------------------------------------------------------------ guardar
 
   guarda(): Dados {
-    return { cap: this.cap, passo: this.passo, marcas: [...this.marcas], assinou: [...this.assinou], pontos: [...this.pontos], depoisDe: Math.floor(this.depoisDe), onibus: { ...this.onibus }, lacos: structuredClone(this.lacos), combinado: { dia: this.combinado.dia, ids: [...this.combinado.ids] }, viu: this.viuComo };
+    return { cap: this.cap, passo: this.passo, marcas: [...this.marcas], assinou: [...this.assinou], pontos: [...this.pontos], depoisDe: Math.floor(this.depoisDe), onibus: { ...this.onibus }, lacos: structuredClone(this.lacos), combinado: { dia: this.combinado.dia, ids: [...this.combinado.ids] }, viu: this.viuComo, sabe: [...this.sabe] };
   }
   volta(d: Dados): void {
     this.fora = false;
@@ -124,7 +130,8 @@ export class Historia {
       };
     }
     const c = objetoDe(d.combinado);
-    this.combinado = { dia: inteiro(c.dia, -1, -1), ids: AMORES.filter((q) => lista(c.ids).includes(q)) };
+    this.combinado = { dia: inteiro(c.dia, -1, -1), ids: DA_ESCOLA.filter((q) => lista(c.ids).includes(q)) };
+    troca(this.sabe, nomes(d.sabe, 20));
     this.viuComo = d.viu === true;
     this.recusou.clear();
     this.sossego = 0;
@@ -261,10 +268,27 @@ export class Historia {
     for (const id of ids) if (this.lacos[id].estado === 'namoro') this.lacos[id].susp = 100;
     this.ctx.hud.toast('Você saiu sem responder. Essa conversa ainda vai voltar.', 5);
   }
+  /** O chão da Jade e da Renata: a barraca e a academia. */
+  private la(id: string): Chao | undefined {
+    return daRua(id as Amor) ? this.rua!.chao(id as 'jade' | 'renata') : undefined;
+  }
+  toca(s: 'estrela' | 'erro'): void {
+    this.e.som(s);
+  }
+  /** Uma explicação na lousa, em qualquer lugar da cidade. */
+  ensina(o: Parameters<Escola['lousa']['explica']>[0], faz: () => void): void {
+    this.ocupada = true;
+    this.e.abreMouse();
+    this.e.lousa.explica(o, () => {
+      this.ocupada = false;
+      this.e.fechaMouse();
+      faz();
+    });
+  }
   /** Conversa de perto com uma pessoa, na sala em que se está. */
   conversa(id: string, linhas: Linha<Historia>[], fim: () => void = () => undefined, sai?: () => void): void {
     const [x, z, ry, longe] = LOCAL[this.e.ala ?? 'patio'] ?? LOCAL.patio!;
-    this.abre({ gente: [{ id: 'eu', u: -0.52, w: 0 }, { id, u: 0.52, w: 0 }], linhas }, this.aqui(x, z, ry, longe), fim, sai);
+    this.abre({ gente: [{ id: 'eu', u: -0.52, w: 0 }, { id, u: 0.52, w: 0 }], linhas }, this.la(id) ?? this.aqui(x, z, ry, longe), fim, sai);
   }
   /** Uma fala com respostas, como as da amizade do time, do clube e do almoço. */
   papo(id: string, fala: string, opcoes: { diz: string; volta: string; faz: () => void }[], fim?: () => void, sai?: () => void): void {
@@ -456,10 +480,11 @@ export class Historia {
 
   /** As três conversas do time, do clube ou do almoço já aconteceram? */
   private pronta(id: Amor): boolean {
+    if (daRua(id)) return !!this.rua?.pronta(id);
     return id === 'rita' ? this.e.encrenca.rita.cena >= 3 : this.e.daTarde.cenas[id] >= 3;
   }
   /** Quem está esperando no portão agora. */
-  private get noPortao(): Amor[] {
+  private get noPortao(): DaEscola[] {
     return this.combinado.dia === this.ctx.clock.day && this.e.agora.fase === 'saida' && !!this.e.planta ? this.combinado.ids : [];
   }
   /** Lugares marcados no portão, para a rotina da turma. */
@@ -469,7 +494,7 @@ export class Historia {
   /** O que dá para fazer com esta pessoa, além de conversar. `antes`: vem na frente da conversa. */
   acoesCom(f: Figura): { antes: boolean; l: Action[] } {
     if (!this.livre) return { antes: false, l: [] };
-    const id = AMORES.find((q) => q === f.g.id);
+    const id = DA_ESCOLA.find((q) => q === f.g.id);
     if (id && this.noPortao.includes(id)) return { antes: true, l: [{ label: `Sair com a ${NOME[id]}`, run: () => this.saem(id) }] };
     const a = this.assinatura(f);
     if (a.length || !id || !this.pronta(id)) return { antes: false, l: a };
@@ -486,8 +511,13 @@ export class Historia {
       faz();
     });
   }
-  private menu(id: Amor, f: Figura): void {
+  menu(id: Amor, f: Figura | null): void {
     const l = this.lacos[id];
+    const la = this.la(id);
+    if (la && l.estado === 'namoro' && this.namoradas.length > 1 && this.ctx.clock.minutes >= this.sossego) {
+      if (l.susp >= 100) return this.flagraFora([id, ...this.namoradas.filter((q) => q !== id)], la);
+      if (l.susp >= 60) return this.desconfia(id);
+    }
     const { clock, escolha, hud } = this.ctx;
     const nome = NOME[id];
     if (l.estado === 'nada') Object.assign(l, { estado: 'amiga', v: Math.max(l.v, 30) });
@@ -495,13 +525,14 @@ export class Historia {
     const cor = COR_DO_AMOR[id];
     const op: Opcao[] = [];
     const prox = ENCONTROS[id][l.enc];
-    const jaMarcou = this.combinado.dia === clock.day && this.combinado.ids.includes(id);
+    const jaMarcou = !daRua(id) && this.combinado.dia === clock.day && this.combinado.ids.includes(id);
     if (l.enc && l.estado === 'amiga') op.push({ nome: '"Mudei de ideia. Quer namorar comigo?"', detalhe: l.v >= 45 ? undefined : 'Ela ainda está pensando: mais carinho antes', cor, botao: 'Dizer', faz: () => {
       if (l.v < 45) return this.e.diz(nome, 'Deixa a gente ser amigo mais um pouco, tá?', 5);
       this.namorar(id);
       this.e.diz(nome, 'Demorou, hein? Quero!', 5);
     } });
-    if (!jaMarcou && l.saiu !== clock.day && (l.estado === 'namoro' || !l.enc)) {
+    if (daRua(id)) op.push(...this.rua!.convites(id));
+    else if (!jaMarcou && l.saiu !== clock.day && (l.estado === 'namoro' || !l.enc)) {
       const agora = this.e.agora.fase === 'saida';
       op.push({ nome: agora ? 'Sair juntos agora' : 'Convidar para sair hoje, às 16:00', detalhe: `Para ${prox ? prox.aonde : 'passear'}. ${agora ? '' : 'Encontro no portão'}`, cor, botao: agora ? 'Ir' : 'Convidar', faz: () => {
         if (agora) return this.saem(id);
@@ -511,8 +542,9 @@ export class Historia {
         if (this.combinado.ids.length > 1) hud.toast('Cuidado: você marcou com duas no mesmo portão, na mesma hora!', 8);
       } });
     }
-    if (l.estado === 'namoro' && l.junto !== clock.day) op.push({ nome: 'Ficar um pouco juntos', detalhe: this.e.ala === CANTINHO[id].ala ? 'O cantinho dela: vale o dobro' : `Ela prefere ficar ${CANTINHO[id].nome}`, cor: '#c0506a', botao: 'Ficar', faz: () => this.juntos(id, f) });
-    if (l.deu !== clock.day) op.push({ nome: 'Dar um presente', detalhe: 'Bombom, flor ou uma coisa que é a cara dela', cor: '#e0a030', botao: 'Escolher', faz: () => this.presente(id) });
+    if (l.estado === 'namoro' && l.junto !== clock.day) op.push({ nome: 'Ficar um pouco juntos', detalhe: daRua(id) ? 'Uns minutos só de vocês' : this.e.ala === CANTINHO[id].ala ? 'O cantinho dela: vale o dobro' : `Ela prefere ficar ${CANTINHO[id].nome}`, cor: '#c0506a', botao: 'Ficar', faz: () => this.juntos(id, f) });
+    if (daRua(id)) op.push(...this.rua!.extra(id));
+    if (l.deu !== clock.day) op.push({ nome: 'Dar um presente', detalhe: daRua(id) ? 'Lembra do que ela contou?' : 'Bombom, flor ou uma coisa que é a cara dela', cor: '#e0a030', botao: 'Escolher', faz: () => this.presente(id) });
     if (l.estado === 'namoro' && this.namoradas.length > 1) op.push({ nome: 'Contar a verdade para ela', detalhe: 'O namoro acaba, mas a amizade fica', cor: '#4a7fb0', botao: 'Contar', faz: () => this.verdade(id) });
     else if (l.estado === 'namoro') op.push({ nome: 'Terminar o namoro', detalhe: 'Olho no olho', cor: '#8a8f96', botao: 'Terminar', faz: () => this.acaba(id) });
     escolha.open(nome.toUpperCase(), jaMarcou ? 'Vocês já marcaram: às 16:00, no portão.' : this.resumo(id), op);
@@ -526,17 +558,20 @@ export class Historia {
     const l = this.lacos[id];
     const { clock, escolha, hud } = this.ctx;
     const q = PRESENTES[id];
-    const da = (nome: string, preco: number, vale: number, fala: string, especial = false): Opcao => ({ nome, detalhe: `R$ ${(preco / 100).toFixed(2).replace('.', ',')}`, cor: '#e0a030', botao: 'Dar', faz: () => {
+    const gosto = (n: string, v: number) => (!daRua(id) ? '' : !this.sabe.has(`${id}|${n}`) ? ' · Será que ela gosta?' : v > 5 ? ' · Ela adora' : v > 3 ? ' · Ela gosta' : ' · Ela não liga');
+    const da = (nome: string, preco: number, vale: number, fala: string, especial = false): Opcao => ({ nome, detalhe: `R$ ${(preco / 100).toFixed(2).replace('.', ',')}${gosto(nome, vale)}`, cor: '#e0a030', botao: 'Dar', faz: () => {
       if (!this.paga(preco)) return hud.toast('Você não tem esse dinheiro agora.', 4);
       l.deu = clock.day;
       if (especial) l.especial = true;
+      this.sabe.add(`${id}|${nome}`);
       this.vale(id, vale);
       this.e.som('moeda');
       this.e.diz(NOME[id], fala, 6);
     } });
     escolha.open(`PRESENTE PARA A ${NOME[id].toUpperCase()}`, 'Um por dia. Não é o preço que conta: é acertar.', [
+      ...(daRua(id) ? AGRADOS[id].map((a) => da(a.nome, a.preco, a.vale, a.fala)) : [
       da('Um bombom da cantina', 100, 4, sorteia(['Metade minha, metade tua. ...Tá bom, a metade maior é minha.', 'Meu preferido! Como tu adivinhou?'])),
-      da('Uma flor do jardim da Dona Célia', 300, 6, sorteia(['Que linda! Vou guardar dentro do caderno.', 'Ninguém nunca tinha me dado flor.'])),
+      da('Uma flor do jardim da Dona Célia', 300, 6, sorteia(['Que linda! Vou guardar dentro do caderno.', 'Ninguém nunca tinha me dado flor.']))]),
       ...(l.especial ? [] : [da(q.nome, q.preco, q.vale, q.fala, true)]),
     ]);
   }
@@ -545,7 +580,12 @@ export class Historia {
   private vista(id: Amor, f: Figura | null): Amor[] | null {
     const outras = this.namoradas.filter((q) => q !== id);
     const { turma, ala } = this.e;
-    if (!outras.length || !turma || !ala) return null;
+    if (outras.length && daRua(id) && Math.random() < 0.6) {
+      for (const q of outras) this.lacos[q].susp = Math.min(100, this.lacos[q].susp + 10);
+      this.ctx.hud.toast('Um conhecido passou e viu vocês juntos. A fofoca vai correr...', 5);
+      return null;
+    }
+    if (!outras.length || daRua(id) || !turma || !ala) return null;
     const x = f?.x ?? 0;
     const z = f?.z ?? 0;
     const ali = turma.na(ala).filter((q) => q.g.turma && q.g.id !== id && Math.hypot(q.x - x, q.z - z) < 14);
@@ -558,7 +598,7 @@ export class Historia {
     }
     return null;
   }
-  private juntos(id: Amor, f: Figura): void {
+  private juntos(id: Amor, f: Figura | null): void {
     const l = this.lacos[id];
     const [fala, fim] = JUNTINHOS[id][(l.enc + this.ctx.clock.day) % 3];
     const antes = l.junto;
@@ -570,7 +610,7 @@ export class Historia {
       ...(pego ? [] : [{ faz: (_: Historia, c: Cena<Historia>) => (c.move('eu', { u: -0.22, base: 'abraca' }), c.move(id, { u: 0.2, base: 'abraca' })) }, ['', fim] as [string, string]]),
     ], () => {
       if (pego) return this.flagra(pego);
-      this.vale(id, ala === CANTINHO[id].ala ? 10 : 5);
+      this.vale(id, daRua(id) ? 7 : ala === CANTINHO[id].ala ? 10 : 5);
       this.ctx.needs?.add('diversao', 8);
     }, () => {
       if (pego) this.adia(pego);
@@ -580,7 +620,7 @@ export class Historia {
 
   // ------------------------------------------------------------------ sair juntos
 
-  private saem(id: Amor): void {
+  private saem(id: DaEscola): void {
     const l = this.lacos[id];
     const { ctx } = this;
     const outros = this.noPortao.filter((q) => q !== id);
@@ -633,7 +673,7 @@ export class Historia {
 
   /** Já trocaram telefone? */
   podeLigar(id: Amor): boolean {
-    return this.e.matriculado && this.pronta(id) && (this.lacos[id].estado === 'amiga' || this.lacos[id].estado === 'namoro');
+    return (daRua(id) || this.e.matriculado) && this.pronta(id) && (this.lacos[id].estado === 'amiga' || this.lacos[id].estado === 'namoro');
   }
   /** O encontro acontece onde vocês combinaram, fora da escola. */
   encontraFora(id: Amor, r: RoteiroH, chao: Chao, fim: () => void, sai: () => void): void {
@@ -656,7 +696,9 @@ export class Historia {
 
   // ------------------------------------------------------------------ segredo, briga e fim
 
-  private flagra(ids: Amor[], la?: Chao): void {
+  private flagra(todas: Amor[], la?: Chao): void {
+    // (na briga cabem três)
+    const ids = todas.slice(0, 3);
     const { e, ctx } = this;
     const [x, z, ry, longe] = LOCAL[e.ala ?? 'frente'] ?? LOCAL.patio!;
     this.combinado.ids = [];
@@ -687,7 +729,7 @@ export class Historia {
     Object.assign(this.lacos[id], { estado: 'magoada', v, susp: 0, desde: this.ctx.clock.day });
   }
   private verdade(id: Amor): void {
-    this.conversa(id, [['eu', 'Preciso te contar uma coisa. Eu não estou só contigo.', '=cabisbaixo', 'dois'], [id, TERMINO[id], '=cabisbaixo'], [id, 'Prefiro ter sabido por ti do que pelo corredor.', '=parado']], () => {
+    this.conversa(id, [['eu', 'Preciso te contar uma coisa. Eu não estou só contigo.', '=cabisbaixo', 'dois'], [id, TERMINO[id], '=cabisbaixo'], [id, daRua(id) ? 'Prefiro ter sabido por ti do que pela boca do povo.' : 'Prefiro ter sabido por ti do que pelo corredor.', '=parado']], () => {
       this.amigo(id);
       this.lacos[id].v = Math.min(this.lacos[id].v, 40);
     });
@@ -714,7 +756,7 @@ export class Historia {
     const o = this.namoradas.filter((q) => q !== id)[0];
     const longe = l.mentiras > 0;
     this.conversa(id, [[id, DESCONFIA[id].replace('{o}', `a ${NOME[o]}`).replace('{de}', de3(o)), '=cruza'], { escolha: [
-      { diz: '"A gente só estuda junto."', detalhe: 'Mentir', faz: () => (l.mentiras++, (l.susp = longe ? 100 : 30)), linhas: [[id, longe ? 'Foi o que tu disse da outra vez. Igualzinho.' : 'Hum. Tá. Vou acreditar em ti.', longe ? '=cruza' : '=parado']] },
+      { diz: daRua(id) || daRua(o) ? '"A gente é só amigo."' : '"A gente só estuda junto."', detalhe: 'Mentir', faz: () => (l.mentiras++, (l.susp = longe ? 100 : 30)), linhas: [[id, longe ? 'Foi o que tu disse da outra vez. Igualzinho.' : 'Hum. Tá. Vou acreditar em ti.', longe ? '=cruza' : '=parado']] },
       { diz: '"É verdade. Eu devia ter te contado."', detalhe: 'O namoro acaba, a amizade fica', faz: () => (this.amigo(id), (l.v = 40)), linhas: [[id, TERMINO[id], '=cabisbaixo']] },
       { diz: '(Mudar de assunto)', detalhe: 'Ganha um tempo, mas ela percebe', faz: () => ((l.susp = 52), this.vale(id, -10)), linhas: [[id, 'Tu mudou de assunto. Eu reparei, viu?']] },
     ] }], undefined, () => this.adia());
@@ -744,7 +786,7 @@ export class Historia {
       titulo: this.formado ? 'Formado!' : `Capítulo ${this.cap + 1} · ${CAPITULOS[this.cap].nome}`,
       agora: this.objetivo,
       feitos: CAPITULOS.slice(0, this.cap).map((c, i) => ({ nome: `${i + 1}. ${c.nome}`, resumo: c.resumo(this) })),
-      amores: AMORES.map((id) => {
+      amores: DA_ESCOLA.map((id) => {
         const l = this.lacos[id];
         const k = id === 'rita' ? this.e.encrenca.rita.cena : this.e.daTarde.cenas[id];
         const como = { livia: 'treine no time com ela', beatriz: 'vá aos encontros do clube com ela', rita: 'ajude ela no almoço' }[id];

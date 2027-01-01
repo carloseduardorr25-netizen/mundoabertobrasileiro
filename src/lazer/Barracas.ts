@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { Casa } from '../comer/Comer';
 import type { LoopSound } from '../core/Audio';
 import { itemName } from '../economy/Items';
+import { GENTE_DA_RUA } from '../amizade/jadeRenata';
+import { lookDe } from '../escola/elenco';
 import { seat, type PropCtx } from '../interaction/props';
 import type { CharacterModel, Outfit } from '../player/CharacterModel';
 import type { PoseAnchor } from '../player/Player';
@@ -100,6 +102,7 @@ export class Barraca {
   /** Outra parte do jogo pode cuidar da conversa de quem serve as mesas. */
   acoesDoGarcom: (() => { label: string; run: () => void }[]) | null = null;
   lookDoGarcom() {
+    if (this.l.id === 'caju') return lookDe(GENTE_DA_RUA[0]);
     const { garcom } = this.j;
     const q = freguesLook(garcom);
     return { ...q, outfit: { ...q.outfit, cap: null, ...garcom.roupa } };

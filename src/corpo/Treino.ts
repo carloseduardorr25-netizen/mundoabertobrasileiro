@@ -349,6 +349,7 @@ export class Treino {
     const n = ctx.needs;
     if (n) (n.add('energia', -7), n.add('sede', -11), n.add('fome', -5), n.add('higiene', -11), n.add('calor', 8), n.add('diversao', 5));
     ctx.clock.advance(15);
+    ctx.paqueras?.treinou(e.aparelho, bem);
     this.som(bem >= 0.7 ? 'estrela' : 'bip');
     tela.grita(golpe ? `Golpe novo: ${golpe}!` : bem >= 0.9 ? 'Perfeito!' : bem >= 0.6 ? 'Muito bom!' : bem >= 0.3 ? 'Boa!' : 'Valeu o esforço');
     ctx.hud.toast(golpe ? `${ACADEMIA.dono}: "Aprendeu ${golpe}! Na rua, continue apertando o soco que ele sai no fim." ${texto}.` : `${texto}. ${corpo.cansado ? 'Cansou: agora só amanhã.' : `Série ${corpo.series} de ${SERIES} hoje.`}`, 7);

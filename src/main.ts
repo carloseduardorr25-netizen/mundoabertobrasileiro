@@ -74,6 +74,7 @@ import { CarroDeSom } from './rua/CarroDeSom';
 import { Promocao } from './rua/Promocao';
 import { Baloes } from './rua/Baloes';
 import { Amizade } from './amizade/Amizade';
+import { Paqueras } from './amizade/Paqueras';
 import { emPier } from './world/marcos/pier';
 import { LICEU } from './world/servicos/Planta';
 import { Escolha } from './ui/Escolha';
@@ -1024,6 +1025,7 @@ async function start(): Promise<void> {
     },
   });
   const mesaDeFora = servicos.lista.filter((s) => (s.tipo === 'pizzaria' || s.tipo === 'restaurante') && s.portas.length && s.id !== 0 && !s.nome.includes('Ilha')).sort((a, b) => Math.hypot(a.portas[0].x, a.portas[0].z) - Math.hypot(b.portas[0].x, b.portas[0].z))[0];
+  const CAMPINHO = [16, 2, Math.PI / 2];
   const amizade = new Amizade({
     ctx, celular, palco,
     chao: (l, id, prepara) => {
@@ -1042,6 +1044,22 @@ async function start(): Promise<void> {
         return em(p.x + p.dx * p.comp * 0.5, p.z + p.dz * p.comp * 0.5, p.y, Math.atan2(-p.dx, -p.dz));
       }
       if (l === 'moto') return em(VIZINHO.x, VIZINHO.z - 5, null, Math.PI / 2);
+      if (l === 'campinho') return em(-69.5 + CAMPINHO[0], 54.5 + CAMPINHO[1], null, CAMPINHO[2]);
+      if (l === 'terminal') {
+        const s = servicos.lista.find((q) => q.tipo === 'terminal')!;
+        return em(s.x + 1, s.z + 1, null, 0);
+      }
+      if (l === 'cachoeira') {
+        const c = cityData.cachoeiras[0];
+        const p = c.chegada;
+        const ry = Math.atan2(p.x - c.x, p.z - c.z);
+        // (do lado de cá da placa de aviso)
+        return em(p.x - Math.cos(ry) * 2.2 + Math.sin(ry), p.z + Math.sin(ry) * 2.2 + Math.cos(ry), null, ry);
+      }
+      if (l === 'chegada') {
+        const s = servicos.lista.find((q) => q.id === 12)!;
+        return em(s.x + 3, s.z - 8.5, null, 0);
+      }
       const c = mundo.vai(l, id, prepara);
       // (na praça, longe das pernas da placa)
       if (l === 'praca') (c.meio.z += 6), (c.meio.y = cityData.heightAt(c.meio.x, c.meio.z) + 0.02);
@@ -1067,6 +1085,9 @@ async function start(): Promise<void> {
     roubouBodega: () => crime!.loja.roubadas.has('bodega'),
   });
   (ctx as PropCtx).amizade = amizade;
+  const paqueras = new Paqueras(() => ctx, amizade, escola.historia, lazer.barracas.lista[0]);
+  (ctx as PropCtx).paqueras = paqueras;
+  salvo.parte('paqueras', paqueras, { importante: true });
   const corpo = new Corpo({ player: () => player, needs, clock });
   const treino = new Treino(() => ctx, corpo, touch);
   Object.assign(ctx as PropCtx, { corpo, treino });
@@ -1707,6 +1728,7 @@ async function start(): Promise<void> {
       palco.update(anyPanel() ? 0 : dt);
       tarefas.update(anyPanel() ? 0 : dt);
       amizade.update(anyPanel() ? 0 : dt);
+      if (!anyPanel()) paqueras.update();
       radio.update(dt);
       radioDoCarro.update(anyPanel() ? 0 : dt, garage.driving, touch);
       document.querySelector('.tbtn-radio')?.classList.toggle('hidden', !radioDoCarro.tem(garage.driving));
@@ -1853,7 +1875,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { lazer, pesca, trofeus, pets, corpo, treino, negocios, hotel, imoveis, promocao, ambulantes, carroDeSom, acontecimentos, amizade, radio, radioDoCarro, baloes, celular, aparelho, recados, naMao, ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, bichos, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
+  (window as unknown as { __game: unknown }).__game = { paqueras, lazer, pesca, trofeus, pets, corpo, treino, negocios, hotel, imoveis, promocao, ambulantes, carroDeSom, acontecimentos, amizade, radio, radioDoCarro, baloes, celular, aparelho, recados, naMao, ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, bichos, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
 }
 
 start().catch((err) => {

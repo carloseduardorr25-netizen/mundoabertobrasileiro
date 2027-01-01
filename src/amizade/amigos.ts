@@ -4,11 +4,13 @@ import type { Amizade } from './Amizade';
 export type IdAmigo = 'cadim' | 'corisco' | 'catraca' | 'tonhao' | 'socorro' | 'ze';
 export const AMIGOS: IdAmigo[] = ['cadim', 'socorro', 'ze', 'tonhao', 'corisco', 'catraca'];
 /** Onde dá para se encontrar na cidade. */
-export type Lugar = 'praia' | 'pier' | 'praca' | 'lagoa' | 'mirante' | 'jantar' | 'moto';
+export type Lugar = 'praia' | 'pier' | 'praca' | 'lagoa' | 'mirante' | 'jantar' | 'moto' | 'terminal' | 'campinho' | 'cachoeira' | 'chegada';
 export const LUGAR: Record<Lugar, { nome: string; onde: string; hora: number }> = {
   praia: { nome: 'Praia do Sol', onde: 'na areia, perto do píer', hora: 17 }, pier: { nome: 'Píer da Praia do Sol', onde: 'na ponta do píer', hora: 17 }, praca: { nome: 'Praça da Vila Nova', onde: 'no meio da praça', hora: 17 },
   lagoa: { nome: 'Lagoa da Messejana', onde: 'na beira da água, no cais', hora: 16 }, mirante: { nome: 'Mirante da serra', onde: 'na varanda do mirante', hora: 17.5 },
   jantar: { nome: 'Jantar', onde: 'na mesa da calçada', hora: 19 }, moto: { nome: 'Passeio de moto', onde: 'na rua da sua casa, com a moto', hora: 17 },
+  terminal: { nome: 'Terminal de ônibus', onde: 'debaixo da cobertura, entre as plataformas', hora: 16 }, campinho: { nome: 'Campinho', onde: 'na beira do campo', hora: 16.5 },
+  cachoeira: { nome: 'Cachoeira da serra', onde: 'na beira do poço', hora: 15 }, chegada: { nome: 'Chegada da Corrida da Serra', onde: 'na praça do Centro', hora: 16 },
 };
 
 DE_FORA.push(

@@ -4,6 +4,7 @@ import type { Historia } from '../escola/historia/Historia';
 import type { Amor } from '../escola/historia/namoro';
 import type { RoteiroH } from '../escola/historia/capitulos';
 import type { Lugar } from './amigos';
+import { SAIR_DA_RUA } from './jadeRenata';
 
 export type LugarDoCasal = 'praia' | 'lagoa' | 'jantar' | 'moto';
 export const DO_CASAL: LugarDoCasal[] = ['praia', 'lagoa', 'jantar', 'moto'];
@@ -30,11 +31,24 @@ const TEXTO: Record<Amor, Record<LugarDoCasal, L>> = {
     jantar: ['Pedi sem falar "desculpa" pro garçom. Tu viu? Nem uma vez!', 'Minha mãe perguntou se tu é bom pra mim. Eu disse: "Ele me escuta." Ela chorou no arroz.', ['"E eu vou continuar escutando."', 'Eu sei. É por isso que eu falo mais agora.'], ['"Tomara que o arroz não tenha ficado salgado."', 'Bobo! Ficou sim. A gente comeu rindo.'], 'Ela deixou um desenho do garçom embaixo do prato. De gorjeta.'],
     moto: ['Eu gritei na descida. Pela primeira vez, sem vergonha! Tu ouviu?', 'De longe, tudo que me dava medo fica desse tamaninho. Até o Liceu.', ['"Tu que cresceu."', 'Acho que foi. E nem doeu tanto.'], ['"Quer gritar de novo?"', 'AAAAAH! ...Pronto. Agora tu.'], 'O eco dos dois voltou lá de baixo, um depois do outro.'],
   },
+  jade: {
+    praia: ['Hoje eu estou do lado de cá. Se alguém me pedir um coco, eu finjo que não ouvi.', 'Está vendo aquele navio? Aposto que tem gente nele olhando para cá e pensando: "quem será?"', ['"Somos nós. Dá tchau."', 'TCHAAAU! ...Ele apitou! Tu ouviu? Ele apitou!'], ['"Deve ser navio de carga."', 'Então é um saco de cimento pensando em mim. Aceito.'], 'Ela enterrou os pés na areia e disse que era para não sair voando.'],
+    lagoa: ['Sabia que o cisne atravessa o mundo? Este aqui, não. Este gostou do pão.', 'Às vezes eu acho que sou igual a ele. Falo em voar e fico no pão.', ['"Ele só está esperando a hora."', 'Tomara. Vou torcer por nós dois, então.'], ['"O pão daqui é bom mesmo."', 'É! Ninguém fala disso. Ficar também tem gosto bom.'], 'Ela contou os patos em três línguas. Inventou duas.'],
+    jantar: ['Não repara: eu já empilhei os pratos da mesa do lado. É mais forte que eu.', 'Que coisa boa é ser servida! Dá vontade de errar o pedido só para alguém voltar.', ['"Hoje tu não levanta para nada."', 'Nem para buscar guardanapo? ...Olha que eu choro.'], ['"A bandeja daqui é mais reta."', 'É! Eu reparei! Vou contar para a Dona Zenaide.'], 'Ela deixou a maior gorjeta da noite. "Hoje eu sei o que é", disse.'],
+    moto: ['Vai mais devagar na descida, que eu quero decorar o caminho.', 'Se a gente seguisse essa estrada sem parar, ia dar onde?', ['"Em Teresina, e a gente jantava lá."', 'Com fome e sem roupa limpa! É assim que começa história boa.'], ['"Na garagem, que a gasolina acaba."', 'Estraga-prazer! ...Mas tu tem razão. Por enquanto.'], 'Na volta, ela abriu os braços no vento, igual avião.'],
+  },
+  renata: {
+    praia: ['Areia fofa é o melhor treino que existe. Brincadeira. Eu prometi sentar. Estou sentada.', 'Quanto tempo a gente já está parado? Não responde. Não responde!', ['"Três ondas."', 'Três ondas? ...Gostei desse relógio. Vamos até vinte.'], ['"Dois minutos."', 'SÓ?! Ai, meu Deus. Conta uma história, rápido.'], 'Vocês contaram vinte e três ondas. Ela quis bater o recorde.'],
+    lagoa: ['Aquele pato ganhou de todos até o pão. Respeito.', 'Meu pai me ensinou a andar de bicicleta aqui. Ele soltou e não avisou. Eu só descobri lá na frente.', ['"E tu caiu?"', 'Não! Fiquei tão brava que dei mais duas voltas. Sozinha.'], ['"Por isso tu não para nunca."', 'Olha... acho que é isso mesmo. Ninguém me avisou que podia.'], 'Ela deu o último pedaço de pão para o pato que chegou atrasado.'],
+    jantar: ['Estou há dez minutos mastigando devagar. Tu está vendo? É um esforço.', 'Lá em casa, quem conversava na mesa ficava sem carne. Aqui a carne espera!', ['"Então conversa. Eu guardo o teu prato."', 'Tu GUARDA? ...Isso é a coisa mais bonita que já me disseram.'], ['"Aposto que termino primeiro."', 'Não faz isso comigo! ...Valendo!'], 'Ela pediu sobremesa e dividiu no meio. Com régua, quase.'],
+    moto: ['De bicicleta eu subo essa serra em quarenta minutos. De moto não tem graça. ...Tá, tem um pouco.', 'Ali embaixo é a curva em que eu quase desisti, ano passado. De longe ela é tão pequena.', ['"E tu não desistiu."', 'Não. Mas agora eu sei que podia. E isso tirou um peso.'], ['"Quer descer e correr?"', 'Não me tenta! ...Hoje não. Hoje eu sou garupa.'], 'Ela dormiu dois minutos encostada nas suas costas. Nunca vai admitir.'],
+  },
 };
 
 const ROUPA: Record<Amor, Posto['roupa']> = {
   livia: { shirt: '#f2c12e', stripe: '#1f8f5a', shorts: '#3b5d8a', estampa: 'faixa', tenis: true, sandal: '#f4f4f0' },
   beatriz: { shirt: '#5aa08a', stripe: '#f3ead0', shorts: '#5aa08a', saia: true, estampa: 'flores', sandal: '#8a5a34' },
+  ...SAIR_DA_RUA,
   rita: { shirt: '#8a5aa0', stripe: '#f2e4f4', shorts: '#39415a', estampa: 'lisa', sandal: '#2a2a2a' },
 };
 export const roupaDeSair = (id: Amor): Posto['roupa'] => ROUPA[id];

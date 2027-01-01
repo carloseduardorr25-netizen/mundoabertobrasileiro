@@ -5,6 +5,7 @@ import type { TelaDaConversa } from '../../ui/Conversa';
 import { Atleta, vira, type Gesto } from '../esportes/Atleta';
 import { LuzDeDentro } from '../../world/city/luz';
 import { ALUNOS, FUNCIONARIOS, lookDe, type Gente } from '../elenco';
+import { GENTE_DA_RUA } from '../../amizade/jadeRenata';
 import { oculos, type Figura, type Turma } from '../Turma';
 
 /** Luz macia do lado da câmera: ninguém conversa com o rosto na sombra. (Só pega em gente: o cenário já tem a luz dele.) */
@@ -57,11 +58,12 @@ export interface Roteiro<H> {
 
 /** Quem só aparece na história. */
 export const DE_FORA: Gente[] = [
+  ...GENTE_DA_RUA,
   { id: 'raimundo', nome: 'Seu Raimundo', jeito: 'senhor', turma: 0, look: { skin: '#8f5c3a', rosto: 2, corte: 'raspado', mustache: true, belly: true }, roupa: { shirt: '#d9e4ea', stripe: '#3f6f8a', estampa: 'botoes', shorts: '#3a3a34', calca: true, cap: null, sandal: '#2a1a10' } },
   { id: 'socorro', nome: 'Dona Socorro', jeito: 'senhora', turma: 0, look: { skin: '#c48c62', hair: '#e8e8e8', belly: true, mulher: true, idosa: true, cabelo: 'coque', rosto: 1 }, roupa: { shirt: '#7a3fa0', stripe: '#f28ab0', estampa: 'flores', saia: true, shorts: '#7a3fa0', cap: null, sandal: '#e8d9a6' } },
   { id: 'secretario', nome: 'Doutor Peixoto', jeito: 'senhor', turma: 0, oculos: true, look: { mustache: false, rosto: 3, corte: 'social', belly: true }, roupa: { shirt: '#3a4252', stripe: '#c9a13a', estampa: 'botoes', shorts: '#2b2f3a', calca: true, cap: null, sandal: '#1d1510' } },
 ];
-const COR: Record<string, string> = { eu: '#1f5f9a', livia: '#1f8f5a', beatriz: '#a0553a', rita: '#8a4a8a', tonhao: '#a8322a', dudu: '#c06a1f', keila: '#7a45a0', wesley: '#2f7a4a', patricia: '#3f6f9f', osvaldo: '#4a5a62', marta: '#7a1f2a', socorro: '#7a3fa0', cadim: '#b3261e', corisco: '#1f4f8f' };
+const COR: Record<string, string> = { eu: '#1f5f9a', jade: '#a8660f', renata: '#b0302a', rogerio: '#3f6f8a', livia: '#1f8f5a', beatriz: '#a0553a', rita: '#8a4a8a', tonhao: '#a8322a', dudu: '#c06a1f', keila: '#7a45a0', wesley: '#2f7a4a', patricia: '#3f6f9f', osvaldo: '#4a5a62', marta: '#7a1f2a', socorro: '#7a3fa0', cadim: '#b3261e', corisco: '#1f4f8f' };
 export const quemE = (id: string): Gente | undefined => ALUNOS.find((g) => g.id === id) ?? FUNCIONARIOS.find((g) => g.id === id) ?? DE_FORA.find((g) => g.id === id);
 
 interface Corpo {

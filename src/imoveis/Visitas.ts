@@ -25,6 +25,8 @@ const CHEGA: Record<Quem, string> = {
   catraca: 'Rapaz, isso aqui cabe umas três motos! Tô só dizendo.',
   livia: 'Então é aqui que tu te esconde? Gostei. Dá até para treinar no corredor.',
   beatriz: 'Que casa gostosa! Só estou sentindo falta de uma estante de livros.',
+  jade: 'Com licença! Deixa que eu pego a água. ...Desculpa, é costume. Que casa boa!',
+  renata: 'Quantos passos da porta até a cozinha? Dá para treinar! Gostei.',
   rita: 'Uau! A luz daqui daria uma pintura linda.',
 };
 const eAmor = (id: Quem): id is Amor => (AMORES as string[]).includes(id);

@@ -11,6 +11,9 @@ import { armarios, pneus } from '../world/dentro/servicos';
 import type { Planta } from '../world/servicos/Planta';
 import type { Tipo } from '../world/servicos/plantas';
 import { dono, fala } from '../world/servicos/usos';
+import { corda } from '../amizade/Paqueras';
+import { GENTE_DA_RUA } from '../amizade/jadeRenata';
+import { lookDe } from '../escola/elenco';
 import type { Aparelho } from './dados';
 import type { Estacao } from './Treino';
 
@@ -366,6 +369,7 @@ export const academia: Tipo = {
     const mestre = dono(p, 5.5, -1.9, { estampa: 'regata', shirt: '#f2f2ee', stripe: VERMELHO, shorts: '#2a2f38', cap: VERMELHO, sandal: '#1d1d1d', calca: false, saia: false }, -PI / 2);
     fala(p, 4.1, -1.9, () => (mestre.aqui ? [{ label: treino.gratis ? 'Falar do treino' : 'Quero treinar!', run: () => treino.mestre() }] : []), 1.8);
     turma(p, b2);
+    renata(p);
     p.pega.push(p.em(5.4, 0, -2.9));
     p.entrega.push(p.em(0.5, 0, -3.4), p.em(3.6, 0, -4.4));
   },
@@ -431,4 +435,49 @@ function turma(p: Planta, bar: THREE.Object3D): void {
     h1.rotation.y = h2.rotation.y = m.group.rotation.y;
   };
   p.pessoa(regata('Jeferson', '#2c63b8', { cap: '#1d1d1d' }), 1.6, -6.0, 2.6, 'atende', 0, () => horas() > 15);
+}
+
+/** Renata: pula corda sem parar, descansa (pouco) e topa conversa. */
+function renata(p: Planta): void {
+  const { paqueras } = p.ctx;
+  if (!paqueras) return;
+  paqueras.naAcademia(p);
+  const q = p.pessoa(() => lookDe(GENTE_DA_RUA[1]), 1.7, -3.1, 0.35, 'atende', 0, () => paqueras.aqui('renata'));
+  const fio = corda();
+  fio.visible = false;
+  p.alvo.add(fio);
+  let t = 4;
+  q.manda = (m, dt) => {
+    t += dt;
+    const pe = p.ctx.player.feet();
+    const perto = Math.hypot(pe.x - q.o.pos.x, pe.z - q.o.pos.z) < 2.4;
+    // parou para conversar, ou está tomando fôlego
+    const f = t % 20;
+    const pula = !perto && f < 14;
+    fio.visible = pula;
+    m.solta();
+    m.group.position.copy(q.o.pos);
+    if (!pula) {
+      m.idle(t);
+      const a = perto ? Math.atan2(pe.x - q.o.pos.x, pe.z - q.o.pos.z) : q.o.yaw;
+      m.group.rotation.y += Math.atan2(Math.sin(a - m.group.rotation.y), Math.cos(a - m.group.rotation.y)) * Math.min(1, dt * 5);
+      return;
+    }
+    m.group.rotation.y = q.o.yaw;
+    const giro = t * PI * 2 * 1.9;
+    // a corda passa embaixo quando o pé está no alto
+    const alto = Math.max(0, Math.cos(giro)) * 0.085;
+    m.idle(0);
+    m.group.position.y += alto;
+    for (const [perna, joelho] of [[m.legL, m.kneeL], [m.legR, m.kneeR]] as const) (perna.rotation.x = -0.12 - (0.085 - alto) * 1.6, joelho.rotation.x = 0.24 + (0.085 - alto) * 3.2);
+    m.head.rotation.set(0, 0, 0);
+    const [s, c] = [Math.sin(giro) * 0.05, Math.cos(giro) * 0.05];
+    m.pega([0.4, 0.98 - c, 0.12 + s], [-0.4, 0.98 - c, 0.12 + s]);
+    m.group.updateMatrixWorld(true);
+    const [a, b] = [m.palma('esquerda'), m.palma('direita')];
+    fio.position.copy(a).lerp(b, 0.5);
+    fio.rotation.set(giro, q.o.yaw, 0, 'YXZ');
+  };
+  p.aoSair.push(() => (fio.geometry.dispose(), (fio.material as THREE.Material).dispose()));
+  p.ponto('Renata', 1.7, 1.3, -3.1, 1.7, () => (paqueras.aqui('renata') ? paqueras.acoes('renata') : []));
 }

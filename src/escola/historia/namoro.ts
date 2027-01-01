@@ -1,24 +1,25 @@
 import type { Atividade } from '../horario';
 import { GIZ, escreve, seta } from '../lousa';
 import type { Folha } from '../aulas';
-import type { Fala, Linha, Posto } from './Cena';
+import { N, ela, eu, pedido } from './falas';
+import { BOLO_DA_RUA, DA_RUA, DESCONFIA_DA_RUA, DESCULPA_DA_RUA, ENCONTROS_DA_RUA, FLAGRA_DA_RUA, JUNTINHOS_DA_RUA, PRESENTES_DA_RUA, TERMINO_DA_RUA, type Rua } from '../../amizade/jadeRenata';
 import type { H, RoteiroH } from './capitulos';
 
-export type Amor = 'livia' | 'beatriz' | 'rita';
-export const AMORES: Amor[] = ['livia', 'beatriz', 'rita'];
-export const NOME: Record<Amor, string> = { livia: 'Lívia', beatriz: 'Beatriz', rita: 'Rita' };
-export const COR_DO_AMOR: Record<Amor, string> = { livia: '#1f8f5a', beatriz: '#a0553a', rita: '#a0629a' };
+export type DaEscola = 'livia' | 'beatriz' | 'rita';
+export type Amor = DaEscola | Rua;
+export const DA_ESCOLA: DaEscola[] = ['livia', 'beatriz', 'rita'];
+export const AMORES: Amor[] = [...DA_ESCOLA, ...DA_RUA];
+export const daRua = (id: Amor): id is Rua => (DA_RUA as Amor[]).includes(id);
+export const NOME: Record<Amor, string> = { livia: 'Lívia', beatriz: 'Beatriz', rita: 'Rita', jade: 'Jade', renata: 'Renata' };
+export const COR_DO_AMOR: Record<Amor, string> = { livia: '#1f8f5a', beatriz: '#a0553a', rita: '#a0629a', jade: '#c9841a', renata: '#c23a34' };
 /** Onde cada uma gosta de ficar, longe dos olhares. */
-export const CANTINHO: Record<Amor, { ala: 'quintal' | 'quadra' | 'biblioteca'; nome: string }> = {
+export const CANTINHO: Record<DaEscola, { ala: 'quintal' | 'quadra' | 'biblioteca'; nome: string }> = {
   livia: { ala: 'quadra', nome: 'na quadra' }, beatriz: { ala: 'biblioteca', nome: 'na biblioteca' }, rita: { ala: 'quintal', nome: 'no pátio de trás' },
 };
 
-const N = (t: string): Fala => ['', t];
-const eu = (q: Partial<Posto> = {}): Posto => ({ id: 'eu', u: -0.55, w: 0, ...q });
-const ela = (id: string, q: Partial<Posto> = {}): Posto => ({ id, u: 0.55, w: 0, ...q });
 const por = (_: H, l: Partial<Record<Atividade, string>>, a: Atividade | null): string => (a && l[a]) || Object.values(l)[0]!;
 
-export type LugarDeSair = 'pier' | 'mirante' | 'praca' | 'praia' | 'quadra' | 'biblioteca' | 'quintal';
+export type LugarDeSair = 'pier' | 'mirante' | 'praca' | 'praia' | 'quadra' | 'biblioteca' | 'quintal' | 'terminal' | 'campinho' | 'cachoeira' | 'chegada';
 export interface Encontro {
   /** Para onde vão (escrito no convite). */
   aonde: string;
@@ -27,14 +28,6 @@ export interface Encontro {
   hora: number;
   roteiro: RoteiroH;
 }
-
-/** O pedido de namoro, no fim do primeiro encontro. */
-const pedido = (id: Amor, sim: string, nao: string): Linha<H> => ({
-  escolha: [
-    { diz: '"Quer namorar comigo?"', faz: (h) => h.namorar(id), linhas: [[id, sim, '=maos'], { faz: (_, c) => (c.move('eu', { u: -0.42, base: 'maos' }), c.move(id, { u: 0.42 })) }, N('Vocês ficaram de mãos dadas até a hora de ir embora.')] },
-    { diz: '"Gosto muito de ti. Como amigo."', faz: (h) => h.amigo(id), linhas: [[id, nao]] },
-  ],
-});
 
 export const ENCONTROS: Record<Amor, Encontro[]> = {
   livia: [
@@ -223,6 +216,7 @@ export const ENCONTROS: Record<Amor, Encontro[]> = {
       },
     },
   ],
+  ...ENCONTROS_DA_RUA,
 };
 
 /** Um minuto a dois na escola: conversa curta, de mãos dadas. */
@@ -230,6 +224,7 @@ export const JUNTINHOS: Record<Amor, [string, string][]> = {
   livia: [['Bora apostar? Quem piscar primeiro perde. ...Tu piscou!', 'Ela riu e segurou a sua mão.'], ['Hoje acordei com câimbra nas duas pernas. Mas vim. Adivinha por quê.', 'Um beijo rápido no rosto, e ela saiu correndo.'], ['Se alguém perguntar, a gente tá alongando.', 'Vocês dividiram um suco de caju, com um canudo só.']],
   beatriz: [['Marquei a página em que pensei em ti. Marquei tantas que o livro não fecha mais.', 'Ela encostou a cabeça no seu ombro.'], ['Fala baixo, que aqui é lugar de silêncio. ...Mais perto, então.', 'Um beijo de leve no rosto, atrás de um livro aberto.'], ['Tu tem cheiro de chuva. É o maior elogio que eu sei fazer.', 'Vocês ficaram de mãos dadas até a página acabar.']],
   rita: [['Trouxe tapioca. Fiz duas, e as duas saíram tortas. Escolhe a menos feia.', 'Ela riu alto, sem tapar a boca.'], ['Fica parado. Tô te desenhando. ...Pronto, pode respirar.', 'Ela pegou a sua mão, e foi ela quem não soltou.'], ['Hoje falei na frente da sala inteira. Minha voz tremeu, mas foi até o fim.', 'Um abraço apertado, no meio do pátio.']],
+  ...JUNTINHOS_DA_RUA,
 };
 
 /** Ela desconfiou de alguma coisa. */
@@ -237,6 +232,7 @@ export const DESCONFIA: Record<Amor, string> = {
   livia: 'Me disseram que tu anda de conversa com {o}. Eu sou rápida, mas não sou boba. É verdade?',
   beatriz: 'Tem uma parte desta história que tu pulou. Vi teu bilhete para {o}. O que é que eu não estou lendo?',
   rita: 'Eu passei anos olhando sapato. O teu estava do lado do sapato {de}. Tem alguma coisa que eu deva saber?',
+  ...DESCONFIA_DA_RUA,
 };
 export const de3 = (id: Amor): string => `da ${NOME[id]}`;
 
@@ -245,29 +241,34 @@ export const FLAGRA: Record<Amor, { chega: string; briga: string; fica: string; 
   livia: { chega: 'Que palhaçada é essa?! Eu te esperando feito besta, e tu AQUI?', briga: 'E tu, sabia de mim? Sabia?! Então sai da minha frente!', fica: 'Tá. Mas eu corro na frente agora. Tu que me alcance.', sai: 'Perdeu. E eu não dou revanche.', empurra: true },
   beatriz: { chega: 'Então eu era a nota de rodapé. Bom saber.', briga: 'Eu não brigo por homem. Mas brigo por respeito, e tu está pisando no meu pé.', fica: 'Vou ficar. Mas esta página eu não arranco: ela fica no livro.', sai: 'Fim do capítulo. E sem continuação.' },
   rita: { chega: 'Eu levantei a cabeça... pra ver isso?', briga: 'Eu passei a vida abaixando a cabeça. Hoje, não. Fala baixo comigo!', fica: 'Eu fico. Porque eu quero, não porque tu escolheu. Entendeu a diferença?', sai: 'Obrigada pelo que tu fez por mim. E adeus pelo que tu fez comigo.' },
+  ...FLAGRA_DA_RUA,
 };
 /** Terminou por bem. */
 export const TERMINO: Record<Amor, string> = {
   livia: 'Tá. Obrigada por falar na minha cara. Hoje eu vou correr até o píer duas vezes.',
   beatriz: 'Tem livro bom que é curto. Eu vou ficar triste, e depois vou escrever sobre isso.',
   rita: 'Dói. Mas eu não vou olhar para o chão. Olha aqui: tô olhando pra ti.',
+  ...TERMINO_DA_RUA,
 };
 /** Pedido de desculpa, dias depois. */
 export const DESCULPA: Record<Amor, { fala: string; volta: string }> = {
   livia: { fala: 'Tu tem trinta segundos. Já tô contando.', volta: 'Vinte e nove. ...Tá. Amigos. O resto tu vai ter que correr atrás.' },
   beatriz: { fala: 'Se for desculpa decorada, eu percebo.', volta: 'Essa tu não decorou. Podemos recomeçar do prefácio. Do PREFÁCIO, ouviu?' },
   rita: { fala: 'Pode falar. Eu escuto. Escutar eu sempre soube.', volta: 'Eu acredito em segunda chance. Eu mesma fui uma. Mas é a última.' },
+  ...DESCULPA_DA_RUA,
 };
 /** Levou um bolo. */
 export const BOLO: Record<Amor, string> = {
   livia: 'Te esperei no portão até fechar! Eu não espero nem o ônibus, e esperei por ti!',
   beatriz: 'Li quarenta páginas te esperando no portão. Nenhuma tinha a tua cara.',
   rita: 'Fiquei no portão até as cinco. O Seu Osvaldo me deu um copo d\'água. Ele achou que eu ia chorar.',
+  ...BOLO_DA_RUA,
 };
 export const PRESENTES: Record<Amor, { nome: string; preco: number; vale: number; fala: string }> = {
   livia: { nome: 'Uma munhequeira nova', preco: 900, vale: 12, fala: 'Verde! Minha cor! Não vou tirar nem pra tomar banho. Brincadeira. Mais ou menos.' },
   beatriz: { nome: 'Um caderno de capa dura', preco: 1000, vale: 12, fala: 'Folha sem pauta... Como é que tu sabia? A primeira página vai ser tua.' },
   rita: { nome: 'Uma caixa de lápis de cor', preco: 1200, vale: 12, fala: 'Trinta e seis cores! Eu nem sabia que existia tanto azul no mundo.' },
+  ...PRESENTES_DA_RUA,
 };
 
 export const COMO_NAMORAR: Folha[] = [

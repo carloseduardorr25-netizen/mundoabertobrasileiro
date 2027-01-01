@@ -78,6 +78,7 @@ export interface PropCtx {
   salvo: Salvo;
   /** Amizades: conversa, presente, favor (só existe depois que a cidade está montada). */
   amizade?: Amizade;
+  paqueras?: import('../amizade/Paqueras').Paqueras;
   /** As rádios do bairro e as falas em cima da cabeça do povo. */
   radio?: Radio;
   baloes?: Baloes;
