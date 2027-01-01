@@ -226,6 +226,7 @@ const { FOTOS, CELULAR, ESCALA } = process.env;
       const j = await E(() => { const j = JSON.parse(JSON.stringify(T.g.salvo.foto())); T.g.imoveis.garagens.limpa(); T.g.salvo.aplica(j); T.quadros(5); return { g: T.g.bike.guardado }; });
       confere('guardada também no jogo salvo', j.g, j);
       await entra('quintal', true);
+      await page.waitForTimeout(1500);
       const s = await E(() => { T.acao(T.g.bike.name, 'Sair'); return T.g.servicos.interiores.dentro.cena.itens.map((i) => i.name).includes(T.g.bike.name); });
       await page.waitForTimeout(1500); await E(() => T.quadros(20));
       const f = await E(() => ({ g: T.g.bike.guardado, d: !!T.g.servicos.interiores.dentro, dirige: T.g.garage.driving === T.g.bike, y: T.g.bike.position.y, pai: T.g.bike.group.parent === T.g.scene }));
@@ -235,7 +236,7 @@ const { FOTOS, CELULAR, ESCALA } = process.env;
     async hotel() {
       const hoteis = (process.env.HOTEIS ?? '16,74').split(',').map(Number);
       for (const id of hoteis) {
-        const nome = await E((id) => { const { servicos, imoveis: im } = T.g; im.m.interiores.larga(); T.quadros(2); const s = servicos.lista.find((q) => q.id === id); T.g.city.prime(s.portas[0].x, s.portas[0].z); im.m.interiores.poe(s, s.portas[0]); T.g.hotel.atual = null; T.quadros(10); return s.nome; }, id);
+        const nome = await E((id) => { const { servicos, imoveis: im } = T.g; im.m.interiores.larga(); T.quadros(2); const s = servicos.lista.find((q) => q.id === id); T.g.city.prime(s.portas[0].x, s.portas[0].z); im.m.interiores.poe(s, s.portas[0]); T.g.hotel.atual = null; T.g.hotel.cafe = -1; T.quadros(10); return s.nome; }, id);
         if (process.env.SO !== 'usos') await comodos(`hotel${id}`, process.env.SALAS?.split(','));
         if (process.env.SO === 'fotos') continue;
         // recepção: três quartos e a chave
@@ -320,6 +321,7 @@ const { FOTOS, CELULAR, ESCALA } = process.env;
       await vai(153, 0, -4.2);
       await foto('lavajato', ...(await q([[5.6, 2.6, -0.8], [-1.6, 0.9, -5.4]])), 66);
       await foto('lavajato-2', ...(await q([[-5.8, 2.3, -1.0], [1, 0.9, -6]])), 66);
+      await page.waitForTimeout(2300);
       const lv = await E(() => { const pt = T.g.servicos.interiores.dentro.s.portas[0]; const v = T.g.bike; v.body.setTranslation({ x: pt.x + 1, y: pt.y + 0.6, z: pt.z + 6 }, true); T.quadros(4); const a = T.acao('Biu', 'Lavar'); return a; });
       await page.waitForTimeout(2300); await E(() => T.quadros(10));
       confere('lava o veículo parado na porta', !!lv && /capô|loja|passarinho/.test(await E(() => T.aviso())), [lv, await E(() => T.aviso())]);

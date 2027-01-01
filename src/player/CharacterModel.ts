@@ -326,6 +326,8 @@ export class CharacterModel {
   encorpa(massa: [number, number]): void {
     const { massa: m } = this.look;
     if (m?.[0] === massa[0] && m[1] === massa[1]) return;
+    // (com comida na mão, o corpo está sem a mão aberta: muda depois)
+    if (this.mesh.geometry.name === 'corpo sem mão') return;
     this.look.massa = massa;
     this.mesh.geometry = corpoSolto(formaDe({ ...this.look, outfit: this.outfit }), this.simples);
   }

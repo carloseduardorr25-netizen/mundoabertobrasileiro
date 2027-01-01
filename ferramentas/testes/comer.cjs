@@ -164,6 +164,7 @@ const { FOTOS, CELULAR, ESCALA } = process.env;
         await E(() => T.clica('.leave'));
       }
       for (const id of ['pao', 'refri_lata', 'prato_pf', 'agua', 'espetinho', 'suco', 'sorvete', 'prato_calabresa', 'banana', 'acai', 'coco'].slice(0, +(process.env.MAO ?? 99))) {
+        await E(() => (T.corpo = __game.player.look.mesh.geometry)); // (o corpo muda com a comida: compara com o de antes de comer)
         await E((id) => { T.prepara(); __game.wallet.addItem(id, 2); __game.bag.open((_i, m) => (T.fala = m)); }, id);
         // toque duplo: come um só
         const r = await E((id) => { const b = [...document.querySelectorAll('.panel:not(.hidden) .row')].find((q) => q.querySelector('button')).querySelector('button'); b.click(); b.click(); return { ...T.est(), n: __game.wallet.count(id) }; }, id);
