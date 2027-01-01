@@ -12,7 +12,7 @@ import { atende, quandoAbre } from '../world/servicos/dados';
 import { signTexture } from '../world/textures';
 import { ACADEMIA } from '../corpo/dados';
 import { LAR, RACAO } from '../pets/dados';
-import { BALADA } from '../noite/dados';
+import { BALADA, CINEMA } from '../noite/dados';
 import { letreiroDaLoja } from './fachada';
 import { BANCA, LAVAJATO, RAMOS, ramoDe } from './dados';
 import type { Negocios } from './Negocios';
@@ -172,6 +172,7 @@ export class NaRuaDosNegocios {
       ...letreiroDaLoja(l, ['LAVA-JATO ESPUMA', '#1f86b8', '#ffffff', 'LAVAGEM · CERA · POLIMENTO'], '#e8f4f8'),
       ...letreiroDaLoja(neg.m.lista.find((q) => q.id === ACADEMIA.servico)!, ['FERRO BRUTO', '#7d231b', '#f6e7b8', 'ACADEMIA DO MESTRE HAROLDO'], '#7d231b', { larg: 17.6, sai: 1.34, sobe: 0.9, desce: 0.46, lado: 3.6 }),
       ...letreiroDaLoja(neg.m.lista.find((q) => q.id === BALADA.servico)!, ['CLUBE LUA NOVA', '#1b1236', '#ff8ac8', 'SEXTA E SÁBADO · 18 ANOS OU MAIS'], '#2a1a5a', { larg: 13.2, sai: 1.34, sobe: 0.9, desce: 0.46 }),
+      ...letreiroDaLoja(neg.m.lista.find((q) => q.id === CINEMA.servico)!, ['CINE JANGADA', '#7a1420', '#ffe08a', 'AÇÃO · TERROR · COMÉDIA'], '#5a1018', { larg: 9.4, sai: 1.5, sobe: 1.86, desce: 0 }),
       ...([[LAR.servico, 'LAR DOS BICHOS', '#3f8a62', '#fff7df', 'ADOÇÃO DE CÃES E GATOS'], [RACAO.servico, 'RAÇÃO DO SERTÃO', '#a8552c', '#fff0c8', 'TUDO PARA O SEU BICHO']] as const).flatMap(([id, nome, fundo, letra, embaixo]) => {
         const s = neg.m.lista.find((q) => q.id === id)!;
         return letreiroDaLoja(s, [nome, fundo, letra, embaixo], fundo, { larg: (s.predio?.largura ?? 8) - 0.1, sai: 1.34, sobe: 0.9, desce: 0.46 });

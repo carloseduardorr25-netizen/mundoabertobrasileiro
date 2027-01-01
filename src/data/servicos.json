@@ -128,6 +128,10 @@
       "horarios": [{ "dias": [5, 6], "faixas": [[22, 28]] }],
       "falas": ["Com ou sem álcool? Os dois são gostosos.", "Quem dança não vê a hora passar.", "Bebeu? Deixa o carro e chama o Santino."]
     },
+    "cinema": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5], "faixas": [[14, 24]] }, { "dias": [0, 6], "faixas": [[13, 25]] }],
+      "falas": ["Filme bom é aquele que a gente sai andando diferente.", "Celular desligado, pé fora da poltrona e boca cheia de pipoca.", "Meu avô já projetava filme nesta parede."]
+    },
     "shows": {
       "horarios": [{ "dias": [5, 6], "faixas": [[20, 27]] }, { "dias": [0], "faixas": [[17, 24]] }],
       "falas": ["Hoje a banda é de primeira!", "Mulher bonita não paga... mas tu paga, macho.", "Respeita o salão que é forró de família."],

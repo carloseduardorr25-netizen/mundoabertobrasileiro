@@ -1092,14 +1092,14 @@ body:has(.esporte.jogo-danca) .stick { display: none; }
 body:not(.touch) .jogo-danca .esp-dica { left: 18px; transform: none; }
 body.touch .jogo-danca .esp-botoes { left: max(18px, env(safe-area-inset-left)); }
 body.touch .jogo-danca .esp-botoes button:nth-child(3) { margin-left: auto; }
-:is(.jogo-racha, .jogo-grau) .esp-sair { top: 104px; }
-:is(.jogo-racha, .jogo-grau) .esp-regua { bottom: 24%; }
-:is(.jogo-racha, .jogo-grau) .esp-botoes { bottom: 96px; }
-:is(.jogo-racha, .jogo-grau) .esp-grito { top: 24%; }
-body.touch :is(.jogo-racha, .jogo-grau) .esp-topo { top: calc(max(10px, env(safe-area-inset-top)) + 56px); }
-body.touch :is(.jogo-racha, .jogo-grau) .esp-sair { right: calc(max(18px, env(safe-area-inset-right)) + 108px); }
-body.touch :is(.jogo-racha, .jogo-grau) .esp-grito { top: 32%; }
-body.touch :is(.jogo-racha, .jogo-grau) .esp-regua { bottom: 22%; }
+:is(.jogo-racha, .jogo-grau, .jogo-festa) .esp-sair { top: 104px; }
+:is(.jogo-racha, .jogo-grau, .jogo-festa) .esp-regua { bottom: 24%; }
+:is(.jogo-racha, .jogo-grau, .jogo-festa) .esp-botoes { bottom: 96px; }
+:is(.jogo-racha, .jogo-grau, .jogo-festa) .esp-grito { top: 24%; }
+body.touch :is(.jogo-racha, .jogo-grau, .jogo-festa) .esp-topo { top: calc(max(10px, env(safe-area-inset-top)) + 56px); }
+body.touch :is(.jogo-racha, .jogo-grau, .jogo-festa) .esp-sair { right: calc(max(18px, env(safe-area-inset-right)) + 108px); }
+body.touch :is(.jogo-racha, .jogo-grau, .jogo-festa) .esp-grito { top: 32%; }
+body.touch :is(.jogo-racha, .jogo-grau, .jogo-festa) .esp-regua { bottom: 22%; }
 body.touch .jogo-grau .esp-sair { right: max(12px, env(safe-area-inset-right)); }
 .jogo-luta .esp-grito { right: 62%; top: 34%; font-size: clamp(30px, 5vw, 56px); }
 .cad-tarde { list-style: none; margin: 0; padding: 0; }
@@ -1542,3 +1542,20 @@ body.parado .baloes, body.no-cinema .baloes { visibility: hidden; }
   user-select: text;
   -webkit-user-select: text;
 }
+
+/* ---- Cine Jangada: a fala do filme embaixo, o cochicho em cima */
+body:has(.esporte.jogo-cinema) .stick { display: none; }
+.jogo-cinema .esp-dica { position: fixed; left: 50%; right: auto; top: auto; bottom: max(26px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: min(760px, 62vw); margin: 0; background: none; padding: 0 8px; text-align: center; font-size: 25px; line-height: 1.2; font-weight: 700; color: #fff6d8; text-shadow: 0 2px 3px #000, 0 0 8px #000, 1px 1px 0 #000, -1px -1px 0 #000; }
+.jogo-cinema .esp-dica:empty, .jogo-cinema .esp-topo em:empty { display: none; }
+.jogo-cinema .esp-topo em { max-width: 64vw; white-space: normal; font-size: 18px; line-height: 1.2; }
+@media (max-height: 480px) {
+  .jogo-cinema .esp-dica { font-size: 18px; max-width: 54vw; bottom: 12px; }
+  .jogo-cinema .esp-topo em { font-size: 14px; max-width: 56vw; }
+}
+/* ---- a festa em casa: as duas barras no alto, embaixo do tempo */
+.jogo-festa .esp-barras { left: 50%; right: auto; top: calc(max(10px, env(safe-area-inset-top)) + 32px); transform: translateX(-50%); grid-template-columns: 1fr 1fr; gap: 14px; width: min(340px, 42vw); }
+.jogo-festa .esp-barras div { font-size: 14px; text-align: center; }
+.jogo-festa .esp-barras i { height: 10px; }
+body.touch .jogo-festa .esp-barras { top: max(8px, env(safe-area-inset-top)); left: 54%; width: 30vw; gap: 10px; }
+body.touch .jogo-festa .esp-barras div { font-size: 12px; }
+body.touch .jogo-festa .esp-botoes { bottom: 106px; }

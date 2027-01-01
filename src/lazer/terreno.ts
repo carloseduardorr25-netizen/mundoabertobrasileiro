@@ -127,10 +127,13 @@ export function preparaLazer(data: CityData): void {
   data.waters.push({ nome: LAGOA.nome, level: nivel, polys: [[Float32Array.from(anel)]] });
 }
 
-/** Tira os coqueiros do lugar das barracas (as listas de árvores dos blocos). */
+/** A porta do cinema, no Centro: a árvore da calçada tapava os cartazes. */
+const FRENTE_DO_CINEMA = { x: 772, z: 13, giro: 0, meia: [5, 6.5] };
+
+/** Tira as árvores do lugar das barracas e da frente do cinema (as listas de árvores dos blocos). */
 export function abreEspaco(data: CityData): void {
   const B = data.blockSize;
-  for (const b of BARRACAS) {
+  for (const b of [...BARRACAS.map((q) => ({ ...q, meia: [21, 14] })), FRENTE_DO_CINEMA]) {
     const [c, s] = [Math.cos(b.giro), Math.sin(b.giro)];
     for (let bx = Math.floor((b.x - 30 + data.ox) / B); bx <= Math.floor((b.x + 30 + data.ox) / B); bx++) {
       for (let bz = Math.floor((b.z - 30 + data.oz) / B); bz <= Math.floor((b.z + 30 + data.oz) / B); bz++) {
@@ -140,7 +143,7 @@ export function abreEspaco(data: CityData): void {
         const novo: number[] = [];
         for (let i = 0; i < p.arvores.length; i += 4) {
           const [dx, dz] = [x0 + p.arvores[i] / 10 - b.x, z0 + p.arvores[i + 1] / 10 - b.z];
-          if (Math.abs(c * dx - s * dz) < 21 && Math.abs(s * dx + c * dz) < 14) continue;
+          if (Math.abs(c * dx - s * dz) < b.meia[0] && Math.abs(s * dx + c * dz) < b.meia[1]) continue;
           novo.push(...p.arvores.slice(i, i + 4));
         }
         p.arvores = novo;

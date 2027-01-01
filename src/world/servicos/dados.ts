@@ -148,6 +148,7 @@ export function servicosDaCidade(data: CityData): Servico[] {
   novos.push([ACADEMIA.servico, 'academia', ACADEMIA.nome, 'vilanova', 0, 0, ACADEMIA.bloco, ACADEMIA.indice]);
   novos.push([LAR.servico, 'lar_bichos', LAR.nome, 'vilanova', 0, 0, LAR.bloco, LAR.indice], [RACAO.servico, 'racao', RACAO.nome, 'vilanova', 0, 0, RACAO.bloco, RACAO.indice]);
   novos.push([BALADA.servico, 'balada', BALADA.nome, 'centro', 0, 0, BALADA.bloco, BALADA.indice]);
+  novos.push([CINEMA.servico, 'cinema', CINEMA.nome, 'centro', 0, 0, CINEMA.bloco, CINEMA.indice]);
   for (const c of CASAS) novos.push([c.servico, 'moradia', c.nome, c.regiao, 0, 0, c.bloco, c.indice]);
   return [...(casas as [number, string, string, string, number, number, string?, number?][]), ...novos].map(([id, tipo, nome, regiao, X0, Z0, bloco0, indice0]) => {
     // (a igreja do morro subiu para o alto: ver marcos/dados.ts)

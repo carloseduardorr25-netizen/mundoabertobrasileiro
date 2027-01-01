@@ -302,6 +302,14 @@ void main() {
     cam.snap();
   }
 
+  /** Baixa as luzes da sala em que o jogador está (cinema): 1 acesas, 0 apagadas. */
+  penumbra(k: number): void {
+    const p = this.dentro;
+    if (!p || p.predio) return;
+    p.sala.luz.acesa.value = k;
+    this.lampada.intensity = (8 + p.o.D * 1.1) * k;
+  }
+
   /** De volta à calçada, agora. */
   volta(): void {
     const { cam, player, camera } = this.c;
@@ -482,7 +490,9 @@ void main() {
     if (!p || !this.porta) return this.chega(dt);
     const { ctx } = this;
     // foi levado para outro lugar (desmaiou, voou pelo mapa, abriu outro jogo salvo)
-    const pe = this.c.player.position;
+    // (preso numa cena, o corpo fica guardado lá embaixo: vale o lugar da cena)
+    const preso = this.c.player.anchor;
+    const pe = preso?.locked ? preso.pos : this.c.player.position;
     if (pe.y > p.origem.y + p.o.H + 3 || pe.y < p.origem.y - 3) {
       this.larga();
       return;

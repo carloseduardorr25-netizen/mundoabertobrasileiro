@@ -16,6 +16,7 @@ export interface Mundo {
   rotas: Rotas;
   crime: Crime;
   camera: THREE.PerspectiveCamera;
+  renderer: THREE.WebGLRenderer;
   cam: ThirdPersonCamera;
   celular: boolean;
   mapas: { minimap: { rota: { x: number; z: number }[] | null }; bigMap: { rota: { x: number; z: number }[] | null } };

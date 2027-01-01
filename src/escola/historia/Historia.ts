@@ -725,7 +725,7 @@ export class Historia {
     }, () => ((this.fora = false), this.adia(ids)));
     vai();
   }
-  private magoa(id: Amor, v = 6): void {
+  magoa(id: Amor, v = 6): void {
     Object.assign(this.lacos[id], { estado: 'magoada', v, susp: 0, desde: this.ctx.clock.day });
   }
   private verdade(id: Amor): void {

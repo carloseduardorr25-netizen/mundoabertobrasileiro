@@ -118,6 +118,7 @@ import { Trofeus } from './trofeus/Trofeus';
 import { Noite } from './noite/Noite';
 import { luzesDoBaile } from './noite/baile/Baile';
 import { luzesDaBalada } from './noite/balada/Balada';
+import { luzesDoCinema } from './noite/cinema/Cinema';
 import { luzesDoGrau } from './noite/grau/Grau';
 import { luzesDoRacha } from './noite/racha/Racha';
 import { BOCA } from './crime/armas/dados';
@@ -246,7 +247,7 @@ async function start(): Promise<void> {
   const heliponto = new Heliponto(builder, city);
   const terraco = new Terraco(builder, city);
   const serra = new Serra(builder, city);
-  const outrasLuzes = [...lagoa.lampadas, ...heliponto.lampadas, ...terraco.lampadas, ...serra.lampadas, ...luzesDosMarcos(cityData), ...luzesDosPostos(cityData), ...luzesDasOficinas(cityData), ...luzesDasLojas(cityData), ...luzesDoLazer(cityData), ...luzesDoRacha(cityData), ...luzesDoGrau(cityData), ...luzesDoBaile(cityData), ...luzesDaBalada(cityData)];
+  const outrasLuzes = [...lagoa.lampadas, ...heliponto.lampadas, ...terraco.lampadas, ...serra.lampadas, ...luzesDosMarcos(cityData), ...luzesDosPostos(cityData), ...luzesDasOficinas(cityData), ...luzesDasLojas(cityData), ...luzesDoLazer(cityData), ...luzesDoRacha(cityData), ...luzesDoGrau(cityData), ...luzesDoBaile(cityData), ...luzesDaBalada(cityData), ...luzesDoCinema(cityData)];
   city.iluminar(outrasLuzes);
   const luzinhas = new Luzinhas(scene, cityData, outrasLuzes, serra.vermelhas);
   const longe = new Longe(scene, cityData);
@@ -1095,7 +1096,7 @@ async function start(): Promise<void> {
   (ctx as PropCtx).paqueras = paqueras;
   salvo.parte('paqueras', paqueras, { importante: true });
   const noite = new Noite({
-    ctx, city, garage, transito: traffic, rotas: entregas.rotas, crime: crime!, camera, cam, celular: touch, mapas: { minimap, bigMap }, marca: marcaNoMapa,
+    ctx, city, garage, transito: traffic, rotas: entregas.rotas, crime: crime!, camera, renderer, cam, celular: touch, mapas: { minimap, bigMap }, marca: marcaNoMapa,
     move: () => input.direcao(), apertou: (k) => input.apertou(k), sujo: () => house.roupas.suja, meu: (v) => minhas().includes(v) || crime!.roubados.has(v),
     livre: () => !testando && !anyPanel() && !escolhendo() && !ocupado() && !crime!.bonde.missao && !crime!.preso && !trabalhando(),
   });

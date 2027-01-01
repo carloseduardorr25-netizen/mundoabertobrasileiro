@@ -12,7 +12,7 @@ export type LoopKind = 'water' | 'shower' | 'fan' | 'static' | 'tv' | 'flame' | 
 /** Batida da música de festa (as luzinhas da carreta piscam junto). */
 export const FESTA_BPM = 130;
 /** Batidas por minuto das músicas de dançar. */
-export const BATIDAS: Partial<Record<LoopKind, number>> = { festa: FESTA_BPM, funk: 130, funk2: 130, balada: 126 };
+export const BATIDAS: Partial<Record<LoopKind, number>> = { festa: FESTA_BPM, funk: 130, funk2: 130, balada: 126, radio: 118, brega: 104, reggae: 152 };
 
 export class LoopSound {
   gain = 0;

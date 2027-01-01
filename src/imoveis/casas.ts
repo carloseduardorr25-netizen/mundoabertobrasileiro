@@ -615,6 +615,9 @@ export const moradia: Tipo = {
     M.casco();
     d.mobilia(M, im);
     if (!minha) new Corretor(p, im, id);
-    else im.visitas.monta(p, id);
+    else {
+      im.visitas.monta(p, id);
+      p.ctx.noite?.festa.monta(p, id, d.alas.sala.r, d.alas.sala.H, d.passagens, d.entrada === 'sala');
+    }
   },
 };

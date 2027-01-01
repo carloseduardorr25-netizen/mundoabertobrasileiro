@@ -206,8 +206,8 @@ const { FOTOS, CELULAR, ESCALA } = process.env;
     async visitas() {
       await entra('quintal', true);
       await E(() => { const { amizade } = T.g; T.dia(2, 15); amizade.lacos.socorro.v = 60; amizade.lacos.cadim.v = 60; amizade.conhece = () => true; });
-      const l = await E(() => T.g.imoveis.visitas.lista());
-      confere('amigos podem vir', l.includes('socorro') && l.includes('cadim'), l);
+      const l = await E(() => { T.g.imoveis.visitas.convida('quintal'); T.quadros(2); const q = document.querySelector('.panel:not(.hidden)'); const t = q?.textContent ?? ''; q?.querySelector('.panel-close')?.click(); T.quadros(2); return t; });
+      confere('amigos podem vir', l.includes('Socorro') && l.includes('Cadim'), l);
       await E(() => T.g.imoveis.visitas.chega('quintal', 'cadim')); await page.waitForTimeout(1500); await E(() => T.quadros(20));
       const v = await E(() => { T.acao('Cadim', 'Conversar'); T.quadros(2); return { a: T.g.imoveis.visitas.atual, t: T.aviso(), v: T.g.amizade.lacos.cadim.v }; });
       confere('Cadim está na sala e comenta', v.a?.quem === 'cadim' && v.v > 60, v);

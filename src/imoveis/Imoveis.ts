@@ -136,6 +136,7 @@ export class Imoveis implements Parte {
   saiu(): void {
     if (this.subindo) return;
     this.visitas.acabou();
+    this.ctx.noite?.festa.saiu();
     if (!this.visita) return;
     const c = casaDe(this.visita);
     this.visita = null;
@@ -254,6 +255,7 @@ export class Imoveis implements Parte {
     ctx.escolha.open(q.c.nome.toUpperCase(), deve.length ? deve.map((d) => d.texto.replace(`${q.c.nome}: `, '')).join(' · ') : 'Tudo em dia por aqui.', [
       { nome: 'Arrumar a casa', detalhe: 'Trocar móveis, quadros e a cor das paredes', cor: '#8a5f38', botao: 'Arrumar', faz: () => this.arruma(id, salas) },
       { nome: 'Chamar visita', detalhe: 'Amigos e namoradas', cor: '#c0506a', botao: 'Chamar', faz: () => this.visitas.convida(id) },
+      ...(ctx.noite ? [ctx.noite.festa.opcao(id)] : []),
       { nome: 'Onde morar', detalhe: this.moro === id ? 'Você mora aqui' : 'Você ainda não mora aqui', cor: '#2b8a3e', botao: 'Escolher', faz: () => this.escolheOndeMorar() },
       ...(q.divida ? [this.linhaDaParcela(q)] : []),
       { nome: 'Guardar o jogo', detalhe: 'Salva agora', cor: '#2c63b8', botao: 'Guardar', faz: () => { this.m.salvaAgora(); ctx.hud.toast('Jogo guardado.', 3); } },

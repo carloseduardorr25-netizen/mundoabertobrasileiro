@@ -34,6 +34,7 @@ import { hotel } from '../../hotel/hotel';
 import { moradia } from '../../imoveis/casas';
 import { academia } from '../../corpo/academia';
 import { balada } from '../../noite/balada/salao';
+import { cinema } from '../../noite/cinema/sala';
 import { lar_bichos, racao } from '../../pets/lojas';
 import { lavajato } from '../../negocios/lavajato';
 import { corretora } from '../../imoveis/corretora';
@@ -1277,7 +1278,7 @@ const casa_farinha: Tipo = {
 
 export const PLANTAS: Record<string, Tipo> = {
   bodega, supermercado, padaria, bar, salao, farmacia, restaurante, pizzaria, lanhouse, hotel, roupas, calcados, variedades, papelaria, eletronicos, loterica, sorveteria, acougue, material, locadora, shows,
-  hospital: saude(true), ubs: saude(false), delegacia, bombeiros, escola, igreja, evangelica, borracharia, oficina, deposito, fabrica, casa_farinha, corretora, moradia, lavajato, academia, lar_bichos, racao, balada,
+  hospital: saude(true), ubs: saude(false), delegacia, bombeiros, escola, igreja, evangelica, borracharia, oficina, deposito, fabrica, casa_farinha, corretora, moradia, lavajato, academia, lar_bichos, racao, balada, cinema,
 };
 
 /** A planta de um serviço (o Liceu tem a dele, que é um prédio inteiro). */
