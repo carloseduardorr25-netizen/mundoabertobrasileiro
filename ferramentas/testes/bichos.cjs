@@ -134,7 +134,7 @@ const so = process.argv[2];
     diz('os carros não atravessam a carroça nem o cavalo', r.pior > 0.15 && r.perto > 10, JSON.stringify(r));
   });
 
-  await vez('peso', async () => {
+  if (so === 'peso') await vez('peso', async () => { // (só vale na tela do celular: rode com "peso")
     for (const [n, x, z] of [['bodega', 20, -2], ['pasto', -188, 560], ['lagoa', 740, 480], ['praça da Matriz', 634, 6], ['praia', 1700, -60]]) {
       const r = await p.evaluate(([x, z]) => { const g = __game; vai(x, z, 9); passo(40); let max = [0, 0]; for (let k = 0; k < 4; k++) { g.cam.yaw = k * 1.57; passo(3); g.renderer.render = (s, c) => { real(s, c); const i = g.renderer.info.render; max = [Math.max(max[0], i.calls), Math.max(max[1], i.triangles)]; }; passo(); g.renderer.render = () => {}; } return [...max, g.bichos.lista.length]; }, [x, z]);
       diz(`peso no celular: ${n}`, r[0] <= 150 && r[1] <= 300000, `${r[0]} desenhos, ${r[1]} triângulos, ${r[2]} bichos`);

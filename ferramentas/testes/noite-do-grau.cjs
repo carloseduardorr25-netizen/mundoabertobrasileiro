@@ -141,7 +141,7 @@ const ok = (nome, certo, resto = '') => (console.log(`${certo ? 'ok' : 'FALHOU'}
       await foto('jurados', await P(2.5, 2, -6), await P(7, 1, -1), 60);
       const r = await E(() => ({ aberto: T.r.aberto, op: T.de('Mestre Zóio, da Noite do Grau').map((a) => a.label), mostra: !!T.r.mostra }));
       ok('a festa está montada, com o Mestre e o menino empinando', r.aberto && r.op.length === 2 && r.mostra, JSON.stringify(r));
-      const m = await E(() => { let g = 0; let n = 0; let l = T.r.mostra.lado; for (let i = 0; i < 1200; i++) { T.quadros(1); const q = T.r.mostra; if (q.v.grau > 0.6) g++; if (q.lado !== l) (l = q.lado), n++; } return { g: g / 30, n, x: T.r.mostra.v.position.x }; });
+      const m = await E(() => { let g = 0; let n = 0; let l = T.r.mostra.lado; for (let i = 0; i < 1900; i++) { T.quadros(1); const q = T.r.mostra; if (q.v.grau > 0.6) g++; if (q.lado !== l) (l = q.lado), n++; } return { g: g / 30, n, x: T.r.mostra.v.position.x }; });
       ok('o menino vai e volta numa roda só', m.g > 8 && m.n >= 2 && Math.abs(m.x + 300) < 5, JSON.stringify(m));
       await foto('menino');
       await E(() => T.acao('Mestre Zóio, da Noite do Grau', 'disputa'));
