@@ -170,9 +170,10 @@ const ok = (nome, certo, resto = '') => (console.log(`${certo ? 'ok' : 'FALHOU'}
       await aperta('Valeu');
     }
     if (parte === 'queda') {
+      const tinha = await E(() => T.r.ganhou.moto);
       const l = await disputa('moto', true);
       ok('segurou demais: cai, perde metade e continua na próxima', l.filter((q) => q?.[1]?.pontos < 400).length === 3, JSON.stringify(l));
-      ok('perde, sem prêmio', await E(() => /5º LUGAR/.test(document.querySelector('.panel:not(.hidden)')?.textContent ?? '') && T.r.ganhou.moto === 0), await E(() => document.querySelector('.panel:not(.hidden)')?.textContent));
+      ok('perde, sem prêmio', await E((t) => /5º LUGAR/.test(document.querySelector('.panel:not(.hidden)')?.textContent ?? '') && T.r.ganhou.moto === t, tinha), await E(() => document.querySelector('.panel:not(.hidden)')?.textContent));
       await aperta('Valeu');
       ok('a emprestada voltou para o Mestre e a pessoa está de pé', await E(() => { T.quadros(30); return !T.g.garage.list.some((v) => v.id === 'do-mestre') && !T.g.player.anchor; }));
     }

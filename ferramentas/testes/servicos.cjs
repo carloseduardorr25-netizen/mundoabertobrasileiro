@@ -71,6 +71,9 @@ const { chromium } = require('playwright');
         let achou = false;
         for (let k = 0; k < 7 * 24 && !achou; k++) {
           g.clock.minutes = 1440 + 10 * 60 + k * 60;
+          // (na balada o segurança revista antes: entra como quem já pagou)
+          const b = g.noite?.balada;
+          if (b && b.servico === s) b.liberou = b.noite;
           P.entra(s, s.portas[0]);
           achou = !!P.dentro;
         }

@@ -148,6 +148,7 @@ const ok = (nome, certo, resto = '') => (console.log(`${certo ? 'ok' : 'FALHOU'}
       ok('dá para sair no meio', await E(() => !T.c.ativo && !T.g.player.anchor && !T.c.vistos.size && !T.c.bilhete));
     }
     if (parte === 'junto') {
+      await page.waitForTimeout(2700); // (a tela ainda clareia da sessão de antes)
       await E(() => { T.c.viu = true; T.c.bilheteria(); T.quadros(2); });
       await aperta('O Noivo Errou');
       await aperta('Com Cadim');

@@ -340,11 +340,12 @@ export class Balada {
     this.sente += (this.tonto - this.sente) * Math.min(1, dt * 0.8);
     if (this.salao) this.salao.humor = Math.max(0, this.salao.humor - dt);
     if (!this.dentro) {
-      if (!this.interiores.dentro) this.salao = null;
       this.dentroT = 0;
       this.confusao = -1;
       return;
     }
+    // (o salão fica guardado entre uma visita e outra: a corda é que muda com a noite)
+    if (!this.dentroT) this.salao?.corda?.(this.noCamarote);
     if (ocupado() || this.danca.ativa || !this.w.livre()) return;
     this.dentroT += dt;
     if (this.tonto >= 0.97) {
