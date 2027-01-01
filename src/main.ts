@@ -115,6 +115,9 @@ import { Pesca } from './pesca/Pesca';
 import { Lazer } from './lazer/Lazer';
 import { luzesDoLazer } from './lazer/terreno';
 import { Trofeus } from './trofeus/Trofeus';
+import { Noite } from './noite/Noite';
+import { luzesDoGrau } from './noite/grau/Grau';
+import { luzesDoRacha } from './noite/racha/Racha';
 import { BOCA } from './crime/armas/dados';
 import { Bichos } from './world/bichos/Bichos';
 import { Moradores } from './world/moradores/Moradores';
@@ -241,7 +244,7 @@ async function start(): Promise<void> {
   const heliponto = new Heliponto(builder, city);
   const terraco = new Terraco(builder, city);
   const serra = new Serra(builder, city);
-  const outrasLuzes = [...lagoa.lampadas, ...heliponto.lampadas, ...terraco.lampadas, ...serra.lampadas, ...luzesDosMarcos(cityData), ...luzesDosPostos(cityData), ...luzesDasOficinas(cityData), ...luzesDasLojas(cityData), ...luzesDoLazer(cityData)];
+  const outrasLuzes = [...lagoa.lampadas, ...heliponto.lampadas, ...terraco.lampadas, ...serra.lampadas, ...luzesDosMarcos(cityData), ...luzesDosPostos(cityData), ...luzesDasOficinas(cityData), ...luzesDasLojas(cityData), ...luzesDoLazer(cityData), ...luzesDoRacha(cityData), ...luzesDoGrau(cityData)];
   city.iluminar(outrasLuzes);
   const luzinhas = new Luzinhas(scene, cityData, outrasLuzes, serra.vermelhas);
   const longe = new Longe(scene, cityData);
@@ -1088,6 +1091,15 @@ async function start(): Promise<void> {
   const paqueras = new Paqueras(() => ctx, amizade, escola.historia, lazer.barracas.lista[0]);
   (ctx as PropCtx).paqueras = paqueras;
   salvo.parte('paqueras', paqueras, { importante: true });
+  const noite = new Noite({
+    ctx, city, garage, transito: traffic, rotas: entregas.rotas, crime: crime!, camera, cam, celular: touch, mapas: { minimap, bigMap }, marca: marcaNoMapa,
+    move: () => input.direcao(), apertou: (k) => input.apertou(k), meu: (v) => minhas().includes(v) || crime!.roubados.has(v),
+    livre: () => !testando && !anyPanel() && !escolhendo() && !ocupado() && !crime!.bonde.missao && !crime!.preso && !trabalhando(),
+  });
+  (ctx as PropCtx).noite = noite;
+  salvo.parte('noite', noite, { importante: true });
+  bigMap.servicos.push(...noite.noMapa);
+  noMapaSemCasas.push(...noite.noMapa);
   const corpo = new Corpo({ player: () => player, needs, clock });
   const treino = new Treino(() => ctx, corpo, touch);
   Object.assign(ctx as PropCtx, { corpo, treino });
@@ -1622,7 +1634,7 @@ async function start(): Promise<void> {
     if (escola.camera(camera, dt)) cam.snap();
     if (palco.camera(dt)) cam.snap();
     if (treino.camera(camera, dt)) cam.snap();
-    if (pesca.camera(camera, dt) || lazer.pelada.camera(camera, dt)) cam.snap();
+    if (pesca.camera(camera, dt) || lazer.pelada.camera(camera, dt) || noite.camera(camera)) cam.snap();
     if (crime!.arsenal.tremor > 0 && !crime!.filmando) {
       const f = crime!.arsenal.tremor ** 2 * 0.16;
       camera.position.x += (Math.random() - 0.5) * f;
@@ -1717,6 +1729,7 @@ async function start(): Promise<void> {
       lazer.pelada.update(anyPanel() ? 0 : dt);
       trofeus.update();
     });
+    tenta('noite', () => noite.update(anyPanel() ? 0 : dt));
     tenta('oficinas', () => oficinas.update(anyPanel() ? 0 : dt, input, dayNight.daylight));
     tenta('lojas', () => lojasDeVeiculos.update(anyPanel() ? 0 : dt));
     moradores.filmando = !!escola.historia.cena;
@@ -1876,7 +1889,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { paqueras, lazer, pesca, trofeus, pets, corpo, treino, negocios, hotel, imoveis, promocao, ambulantes, carroDeSom, acontecimentos, amizade, radio, radioDoCarro, baloes, celular, aparelho, recados, naMao, ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, bichos, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
+  (window as unknown as { __game: unknown }).__game = { noite, paqueras, lazer, pesca, trofeus, pets, corpo, treino, negocios, hotel, imoveis, promocao, ambulantes, carroDeSom, acontecimentos, amizade, radio, radioDoCarro, baloes, celular, aparelho, recados, naMao, ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, bichos, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
 }
 
 start().catch((err) => {

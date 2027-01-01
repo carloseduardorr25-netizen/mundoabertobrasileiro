@@ -4,10 +4,12 @@ import type { Interactable } from '../interaction/Interaction';
 import type { Moradia } from '../imoveis/dados';
 import type { CtxServico } from '../world/servicos/Planta';
 
-export type IdTrofeu = 'pesca' | 'pelada';
+export type IdTrofeu = 'pesca' | 'pelada' | 'racha' | 'grau';
 export const TROFEU: Record<IdTrofeu, { nome: string; conta: string }> = {
   pesca: { nome: 'Troféu do Campeonato de Pesca', conta: 'O peixe dourado da Lagoa da Messejana.' },
   pelada: { nome: 'Taça do Campeonato de Pelada', conta: 'A taça do campinho. Ainda tem terra dentro.' },
+  racha: { nome: 'Coroa do Rei do Racha', conta: 'Um pistão de motor com uma coroa em cima. Cheira a gasolina.' },
+  grau: { nome: 'Troféu da Noite do Grau', conta: 'A rodinha empinada do Mestre. Nunca cai da prateleira.' },
 };
 /** Onde vai a prateleira em cada casa: meio, encostada na parede, e para onde olha. */
 const PRATELEIRA: Record<Moradia, [number, number, number, number]> = {
@@ -35,6 +37,32 @@ export function trofeu(id: IdTrofeu): THREE.Group {
     p.position.y = 0.23;
     p.rotation.z = 0.75;
     g.add(p);
+  } else if (id === 'racha') {
+    // pistão em pé, a biela e a coroa
+    g.add(torno([[0, 0.07], [0.028, 0.07], [0.02, 0.085], [0.014, 0.1], [0.014, 0.155], [0, 0.155]]));
+    g.add(torno([[0, 0.15], [0.05, 0.15], [0.05, 0.19], [0.044, 0.193], [0.044, 0.199], [0.05, 0.202], [0.05, 0.208], [0.044, 0.211], [0.044, 0.217], [0.05, 0.22], [0.05, 0.235], [0, 0.235]]));
+    g.add(torno([[0.046, 0.24], [0.052, 0.24], [0.052, 0.262], [0.046, 0.262]]));
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      const p = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.05, 4).translate(Math.cos(a) * 0.049, 0.284, Math.sin(a) * 0.049), OURO);
+      g.add(p, new THREE.Mesh(new THREE.IcosahedronGeometry(0.008, 1).translate(Math.cos(a) * 0.049, 0.312, Math.sin(a) * 0.049), OURO));
+    }
+  } else if (id === 'grau') {
+    // a bicicletinha empinada
+    g.add(torno([[0, 0.07], [0.04, 0.07], [0.016, 0.085], [0, 0.09]]));
+    const b = new THREE.Group();
+    const roda = (x: number, y: number) => {
+      b.add(new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.006, 6, 20).translate(x, y, 0), OURO));
+      for (let i = 0; i < 3; i++) b.add(new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, 0.09, 4).rotateZ((i * Math.PI) / 3).translate(x, y, 0), OURO));
+    };
+    const cano = (x: number, y: number, X: number, Y: number) => b.add(new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, Math.hypot(X - x, Y - y), 6).rotateZ(Math.atan2(x - X, Y - y)).translate((x + X) / 2, (y + Y) / 2, 0), OURO));
+    roda(0, 0);
+    roda(0.13, 0);
+    for (const l of [[0, 0, 0.045, 0.075], [0.045, 0.075, 0.1, 0.075], [0.1, 0.075, 0.13, 0], [0.055, 0, 0.1, 0.075], [0, 0, 0.055, 0], [0.055, 0, 0.04, 0.09], [0.1, 0.075, 0.095, 0.105]] as [number, number, number, number][]) cano(...l);
+    b.add(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.008, 0.02).translate(0.035, 0.093, 0), OURO), new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.008, 0.06).translate(0.095, 0.107, 0), OURO));
+    b.position.set(-0.03, 0.135, 0);
+    b.rotation.z = 0.85;
+    g.add(b);
   } else {
     g.add(torno([[0, 0.07], [0.045, 0.07], [0.014, 0.1], [0.014, 0.14], [0.05, 0.17], [0.072, 0.24], [0.078, 0.3], [0.07, 0.3], [0.062, 0.24], [0.03, 0.19], [0, 0.18]]));
     for (const l of [1, -1]) g.add(new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.007, 6, 12, Math.PI).rotateZ(-l * Math.PI / 2).translate(l * 0.07, 0.235, 0), OURO));
@@ -80,11 +108,14 @@ export class Trofeus {
     const g = new THREE.Group();
     g.position.set(x, y, z).add(onde);
     g.rotation.y = ry;
-    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.03, 0.18).translate(0, -0.015, 0.09), TABUA));
-    for (const l of [-0.22, 0.22]) g.add(new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.12, 0.13).translate(l, -0.09, 0.065), TABUA));
+    const n = this.ganhos.size;
+    const passo = n > 2 ? 0.205 : 0.3;
+    const larga = Math.max(0.62, n * 0.205 + 0.04);
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(larga, 0.03, 0.18).translate(0, -0.015, 0.09), TABUA));
+    for (const l of [0.09 - larga / 2, larga / 2 - 0.09]) g.add(new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.12, 0.13).translate(l, -0.09, 0.065), TABUA));
     [...this.ganhos.keys()].forEach((id, i) => {
       const t = trofeu(id);
-      t.position.set(this.ganhos.size > 1 ? i * 0.3 - 0.15 : 0, 0, 0.09);
+      t.position.set((i - (n - 1) / 2) * passo, 0, 0.09);
       g.add(t);
     });
     this.raiz.add(g);

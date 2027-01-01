@@ -170,6 +170,10 @@ export class Vehicle {
   /** Parado no posto, no meio do abastecimento: não obedece. */
   preso = false;
   protected empurrao: Empurrao | null = null;
+  /** Correndo no racha: quanto o motor puxa e chega a mais (1 = o normal). Enquanto isso não dá para descer. */
+  racha: { forca: number; topo: number } | null = null;
+  /** O ronco pedido de fora (0 a 1), esperando a largada. */
+  ronco: number | null = null;
   /** Avisado quando o jogador entra ou sai. */
   onDrive: ((v: Vehicle, driving: boolean) => void) | null = null;
 
@@ -303,6 +307,7 @@ export class Vehicle {
   /** O que dá para fazer dirigindo (`sai` = palavras do botão de sair). */
   protected acoesDirigindo(sai: string): Action[] {
     if (this.preso) return [];
+    if (this.racha) return [{ label: 'Buzinar', run: () => this.horn() }];
     const mais = this.extra?.(this);
     if (this.empurrao) return [{ label: 'Parar de empurrar', run: () => this.paraDeEmpurrar() }, ...(mais ? [mais] : [])];
     if (mais) return [{ label: sai, run: () => this.sai() }, mais];
@@ -363,7 +368,7 @@ export class Vehicle {
   }
   /** O motor está ligado? */
   get ligado(): boolean {
-    return this.testando || !!this.piloto || (this.driven && !this.cena && !this.empurrao && !this.preso && !this.parou);
+    return this.testando || !!this.piloto || this.ronco !== null || (this.driven && !this.cena && !this.empurrao && !this.preso && !this.parou);
   }
 
   /** Pinta a lataria. */
@@ -921,6 +926,14 @@ export class Vehicle {
     return -this.steer * Math.min(1, Math.abs(this.speed) / 4) * 0.45;
   }
 
+  /** Caiu do grau e ainda está no chão. */
+  get caiu(): boolean {
+    return this.caido > 0;
+  }
+  /** O ângulo de equilíbrio e o de cair (rad). */
+  get pontoDoGrau(): { ponto: number; cai: number } {
+    return GRAU[this.modeloId] ?? { ponto: 1, cai: 2 };
+  }
   /** Este sabe dar grau? */
   get empina(): boolean {
     return !!GRAU[this.modeloId] && !this.cena && !this.empurrao;
@@ -1034,8 +1047,8 @@ export class Vehicle {
     steerIn *= 1 - 0.6 * Math.min(1, this.grau * 2);
     // velocidade ao longo da frente
     // a moto sofre na areia e no calçamento como a bicicleta, mas não cansa
-    const top = empurrao ? EMPURRANDO : sp.max * (this.kind === 'car' ? t.car : t.bike) * (this.pedala ? strength : 1) * (this.kind === 'bike' && this.parou ? 0.4 : this.vigor);
-    const forca = empurrao ? 1.6 : sp.accel * this.vigor;
+    const top = empurrao ? EMPURRANDO : sp.max * (this.kind === 'car' ? t.car : t.bike) * (this.pedala ? strength : 1) * (this.kind === 'bike' && this.parou ? 0.4 : this.vigor) * (this.racha?.topo ?? 1);
+    const forca = empurrao ? 1.6 : sp.accel * this.vigor * (this.racha?.forca ?? 1);
     const re = empurrao ? 0.5 : sp.reverse;
     this.braking = false;
     if (throttle > 0.05) {
@@ -1319,7 +1332,7 @@ export class Vehicle {
 
   /** Faróis e lanternas (só de quem está dirigindo). */
   luzes(l: LuzesDosVeiculos): void {
-    if (!this.driven) return;
+    if (!this.driven && !this.piloto) return;
     const on = this.noite();
     this.group.updateMatrixWorld();
     l.acende(this.group.matrixWorld, this.feito.luzes, on ? '#fff1c4' : null, this.braking ? '#ff3a24' : on ? '#8a1408' : null, this.feito.pecas);
@@ -1426,6 +1439,7 @@ export class Vehicle {
 
   /** Rotação do motor, de 0 a 1: quatro marchas, ela sobe e cai a cada troca. */
   protected rotacao(): number {
+    if (this.ronco !== null) return this.ronco;
     const g = (Math.abs(this.speed) / this.spec.max) * 4;
     // motor ruim falha
     if (this.dano > FUMACA && Math.sin(performance.now() / 90) + Math.sin(performance.now() / 37) > 1.1) return 0;

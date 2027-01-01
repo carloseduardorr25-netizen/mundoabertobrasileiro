@@ -43,7 +43,7 @@ export class RadioDoCarro {
       this.carro = v;
       this.toca();
       this.falta = 4;
-      if (v && !this.ensinou) {
+      if (v && !this.ensinou && !v.racha) {
         this.ensinou = true;
         this.o.hud.toast(touch ? 'Este carro tem rádio: é o botão com a nota de música.' : 'Este carro tem rádio: aperte B para ligar e trocar de estação.', 5);
       }

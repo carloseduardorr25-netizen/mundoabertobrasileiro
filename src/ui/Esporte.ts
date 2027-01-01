@@ -45,7 +45,7 @@ export class TelaDoEsporte {
     addEventListener('blur', () => { for (const id of [...this.aperta]) this.toca(id, false); });
   }
 
-  abre(o: { modo: string; times: [string, string] | null; cores?: [string, string]; botoes: BotaoDoJogo[]; sair: () => void }): void {
+  abre(o: { modo: string; times: [string, string] | null; cores?: [string, string]; botoes: BotaoDoJogo[]; sair: () => void; solta?: boolean }): void {
     this.aberta = true;
     this.onSair = o.sair;
     this.botoes = o.botoes;
@@ -85,7 +85,8 @@ export class TelaDoEsporte {
       return q;
     }));
     this.regua(null);
-    document.body.classList.add('no-jogo');
+    // (`solta`: por cima do jogo de sempre, com os botões dele)
+    if (!o.solta) document.body.classList.add('no-jogo');
   }
   fecha(): void {
     this.aberta = false;

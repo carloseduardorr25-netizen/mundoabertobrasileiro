@@ -278,6 +278,20 @@ export class AudioManager {
     o.stop(t + dura + 0.02);
   }
 
+  /** A plateia: grita e bate palma, ou vaia. */
+  multidao(pos: THREE.Vector3, bom: boolean): void {
+    if (!this.ctx) return;
+    const a = this.attenuation(pos, 110);
+    if (a <= 0) return;
+    const t = this.ctx.currentTime;
+    if (!bom) {
+      for (let i = 0; i < 9; i++) this.voz(t + Math.random() * 0.35, [150 + i * 17, 165 + i * 17, 118 + i * 13], 1.5 + Math.random() * 0.5, 0.05 * a, 'sawtooth', 520, 1.2);
+      return;
+    }
+    for (let i = 0; i < 9; i++) this.voz(t + Math.random() * 0.3, [300 + i * 34, 430 + i * 38, 350 + i * 30], 0.9 + Math.random() * 0.7, 0.04 * a, 'sawtooth', 1100, 1);
+    for (let i = 0; i < 46; i++) this.chiado(t + 0.15 + Math.random() * 2.1, 0.03, 0.07 * a, 'bandpass', 1300 + Math.random() * 900, 900, 1.1);
+  }
+
   /** O tiro de cada arma. De longe chega abafado e um pouco depois. */
   tiro(arma: NomeDeTiro, pos: THREE.Vector3): void {
     if (!this.ctx) return;

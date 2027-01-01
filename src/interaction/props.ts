@@ -92,6 +92,8 @@ export interface PropCtx {
   trofeus?: Trofeus;
   /** As barracas da praia, a lagoa da floresta e a pelada. */
   lazer?: Lazer;
+  /** Racha, noite do grau, baile, balada, cinema e festa em casa. */
+  noite?: import('../noite/Noite').Noite;
 }
 
 /** Tem energia elétrica aqui? Se não, avisa. */

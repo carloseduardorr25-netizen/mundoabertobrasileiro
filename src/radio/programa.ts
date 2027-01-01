@@ -55,9 +55,12 @@ export const NOTICIAS = [
   'Prefeitura promete tapar buraco. O buraco agradece a atenção.', 'Pescador garante que viu peixe do tamanho de uma Kombosa. A Kombosa não comentou.',
 ];
 
-export type Feito = 'assalto' | 'roubo' | 'fuga' | 'prisao' | 'atropelou' | 'ajudou' | 'batida' | 'tiro' | 'diploma' | 'tarefa' | 'carteira' | 'conserto' | 'briga' | 'casa' | 'negocio';
+export type Feito = 'assalto' | 'roubo' | 'fuga' | 'prisao' | 'atropelou' | 'ajudou' | 'batida' | 'tiro' | 'diploma' | 'tarefa' | 'carteira' | 'conserto' | 'briga' | 'casa' | 'negocio' | 'racha' | 'grau' | 'baile';
 /** `{q}` = "um rapaz de camisa verde"; `{o}` = o lugar; `{e}` = um detalhe (o nome da loja). */
 export const MANCHETE: Record<Feito, { bom: boolean; vira: string[]; povo: string[] }> = {
+  racha: { bom: true, vira: ['Dizem por aí que a Zona Industrial tem rei novo no volante: {q}. A Rádio não viu nada, e recomenda o sinal verde.', 'Barulho de motor {o} até de madrugada. O nome da vez é {q}. Motorista, corrida é no autódromo!'], povo: ['É verdade que tu passou o Zeca Trovoada? Me dá um autógrafo!', 'Meu primo viu tua corrida. Diz que foi só poeira!'] },
+  grau: { bom: true, vira: ['A plateia foi ao delírio na Noite do Grau: {q} levou o troféu numa roda só!', 'Uma roda no chão e a outra na lua: {q} venceu a Noite do Grau.'], povo: ['Tu que é o campeão do grau? Ensina meu menino, mas de capacete!', 'Andar numa roda só! Nem pagando eu faço isso.'] },
+  baile: { bom: true, vira: ['O baile do sábado teve dono: {q} mandou na roda e o DJ pediu bis!', 'Quem dançou, dançou. Quem viu {q} dançando, aplaudiu.'], povo: ['Te vi no baile! Que passinho foi aquele?', 'Me ensina aquele passo do sábado?'] },
   casa: { bom: true, vira: ['Tem morador novo {o}: {q} comprou {e}! A Rádio manda um pano de prato de presente.', 'Vendida! {e} tem dono novo: {q}. Diz que chorou quando pegou a chave.'], povo: ['Soube que tu comprou casa! Quando é o almoço?', 'Olha o dono de casa própria passando!'] },
   negocio: { bom: true, vira: ['Novidade no comércio: {e} tem dono novo, {q}. Boa sorte e bons troco!', 'De empregado a patrão: {q} comprou {e} e já pegou no batente.'], povo: ['Agora é patrão, é? Faz um desconto pra mim!', 'Vi que tu comprou um negócio. Tá de parabéns!'] },
   assalto: { bom: false, vira: ['Assalto n{e}! Segundo a testemunha, foi {q}. O dono passa bem, o caixa nem tanto.', 'Levaram o dinheiro d{e}. A polícia procura {q}. Se você é ele, abaixe o rádio e se entregue.'], povo: ['Tu soube? Assaltaram {e}. Disseram que foi {q}...', 'Tô com medo de andar na rua depois daquele assalto.'] },

@@ -1081,6 +1081,15 @@ body.touch .jogo-ritmo .esp-botoes { left: max(18px, env(safe-area-inset-left));
 .jogo-ritmo .esp-regua, .jogo-treino .esp-regua { bottom: 15%; }
 .jogo-luta .esp-dica { max-width: 34vw; left: max(18px, env(safe-area-inset-left)); transform: none; }
 .jogo-natacao .esp-regua { bottom: auto; top: calc(max(10px, env(safe-area-inset-top)) + 40px); }
+:is(.jogo-racha, .jogo-grau) .esp-sair { top: 104px; }
+:is(.jogo-racha, .jogo-grau) .esp-regua { bottom: 24%; }
+:is(.jogo-racha, .jogo-grau) .esp-botoes { bottom: 96px; }
+:is(.jogo-racha, .jogo-grau) .esp-grito { top: 24%; }
+body.touch :is(.jogo-racha, .jogo-grau) .esp-topo { top: calc(max(10px, env(safe-area-inset-top)) + 56px); }
+body.touch :is(.jogo-racha, .jogo-grau) .esp-sair { right: calc(max(18px, env(safe-area-inset-right)) + 108px); }
+body.touch :is(.jogo-racha, .jogo-grau) .esp-grito { top: 32%; }
+body.touch :is(.jogo-racha, .jogo-grau) .esp-regua { bottom: 22%; }
+body.touch .jogo-grau .esp-sair { right: max(12px, env(safe-area-inset-right)); }
 .jogo-luta .esp-grito { right: 62%; top: 34%; font-size: clamp(30px, 5vw, 56px); }
 .cad-tarde { list-style: none; margin: 0; padding: 0; }
 @media (orientation: portrait) {

@@ -437,4 +437,4 @@ Cada etapa termina com algo **jogável e testável no navegador**.
 - [x] Parte 4 (cidade que reage): celular de 2004; amizade com seis pessoas e encontros marcados; rádio que dá notícia do que você fez; povo que comenta conforme a fama; feira com 14 barracas e pechincha; vendedores ambulantes; carro de som com promoção que vale na loja; cinco surpresas de rua
 - [x] Parte 5 (casas e hotéis): corretora com visita, à vista ou em parcelas; cinco casas mobiliadas, duas com garagem; móveis, pintura e visitas; hotel com elevador, corredor e três quartos; quatro negócios (banca, lava-jato, sorveteria e pousada) com caixa, mercadoria, problemas e fama
 - [x] Parte 6 (corpo, bichos, pesca e lazer de dia): academia com corpo que muda e fôlego; adoção, ração e bichos de rua; pesca com 12 peixes e campeonato; duas barracas, Lagoa da Floresta e campeonato de pelada; Jade e Renata, com história, presentes e três encontros cada
-- [ ] Parte 7 (noite): festa em casa, cinema, balada e racha
+- [ ] Parte 7 (noite): racha de carro e moto na Rua dos Silos (feito), Noite do Grau na Rua da Oficina (feito), baile funk, balada, cinema, festa em casa e a história da Yara
