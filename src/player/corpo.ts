@@ -324,6 +324,25 @@ export function corpo(f: Forma, leve: 0 | 1 | 2 | 3 = 0): THREE.BufferGeometry {
   return g;
 }
 
+const semMarca = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
+/** O mesmo corpo para quem tem esqueleto próprio: sem a marca da boca e da pálpebra, que só a multidão entende (no esqueleto ela puxaria o ponto em dobro). */
+export function corpoSolto(f: Forma, leve: 0 | 1 | 2): THREE.BufferGeometry {
+  const g = corpo(f, leve);
+  if (leve !== 1 || f.fino) return g;
+  let s = semMarca.get(g);
+  if (!s) {
+    s = new THREE.BufferGeometry();
+    for (const [nome, a] of Object.entries(g.attributes)) s.setAttribute(nome, a);
+    s.setIndex(g.index);
+    const [si, sw] = [g.getAttribute('skinIndex').clone(), g.getAttribute('skinWeight').clone()];
+    for (let i = 0; i < sw.count; i++) si.setW(i, 0), sw.setW(i, 0);
+    s.setAttribute('skinIndex', si);
+    s.setAttribute('skinWeight', sw);
+    semMarca.set(g, s);
+  }
+  return s;
+}
+
 /** Boné, chapéu de pano, touca ou coque. */
 export function chapeu(m: Malha, cabeca: Forma['cabeca']): void {
   const O = OSSO;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { formaDe, pinturaDe } from './aparencia';
-import { IMAGEM, JUNTA as J, PESCOCO_FINO, corpo, type Cabelo, type Corte, type Barba, type Porte } from './corpo';
+import { IMAGEM, JUNTA as J, PESCOCO_FINO, corpoSolto, type Cabelo, type Corte, type Barba, type Porte } from './corpo';
 import { pinta, type Estampa } from './roupa';
 import { Esqueleto } from './esqueleto';
 import { Vida } from './vida';
@@ -272,7 +272,7 @@ export class CharacterModel {
   setOutfit(o: Outfit): void {
     this.outfit = o;
     const look = { ...this.look, outfit: o };
-    this.mesh.geometry = corpo(formaDe(look), this.simples);
+    this.mesh.geometry = corpoSolto(formaDe(look), this.simples);
     const c = this.tela.getContext('2d')!;
     c.setTransform(this.nitidez, 0, 0, this.nitidez, 0, 0);
     pinta(c, pinturaDe(look));
@@ -285,7 +285,7 @@ export class CharacterModel {
   detalhe(n: 0 | 1 | 2): void {
     if (n === this.simples) return;
     this.simples = n;
-    this.mesh.geometry = corpo(formaDe({ ...this.look, outfit: this.outfit }), n);
+    this.mesh.geometry = corpoSolto(formaDe({ ...this.look, outfit: this.outfit }), n);
   }
 
   /** Liga ou desliga a sombra desta pessoa. */
@@ -327,7 +327,7 @@ export class CharacterModel {
     const { massa: m } = this.look;
     if (m?.[0] === massa[0] && m[1] === massa[1]) return;
     this.look.massa = massa;
-    this.mesh.geometry = corpo(formaDe({ ...this.look, outfit: this.outfit }), this.simples);
+    this.mesh.geometry = corpoSolto(formaDe({ ...this.look, outfit: this.outfit }), this.simples);
   }
 
   /** Mexe a boca por alguns segundos, como quem fala. */

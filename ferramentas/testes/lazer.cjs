@@ -112,6 +112,8 @@ const partes = (process.argv[2] ?? 'barracas,lagoa,copa,jogo,salva').split(',');
     const g = await E(() => ({ at: L.ativo, n: P.jogo.gente.length, corpos: P.corpos.length, aberta: P.tela.aberta, racha: T.g.moradores.racha.campo?.nome ?? null, c: T.g.renderer.info.render.calls }));
     await tela('c-jogo');
     diz('cinco contra cinco em campo, e o racha sai', g.at && g.n === 10 && g.corpos === 9 && g.aberta && g.racha !== 'Campinho da Vila', g);
+    const alto = await E(() => { let m = 0; for (const { m: q } of P.corpos) for (const n of [0, 1, 2]) { q.detalhe(n); q.mesh.updateMatrixWorld(true); const g = q.mesh.geometry.attributes.position; const v = q.mesh.position.clone(); for (let i = 0; i < g.count; i++) { q.mesh.applyBoneTransform(i, v.fromBufferAttribute(g, i)); m = Math.max(m, v.y); } } return m; });
+    diz('de perto e de longe, ninguém estica', alto < 2.3, alto.toFixed(2));
     // empate no fim: gol de ouro
     const o = await E(() => { P.jogo.gols = [1, 1]; P.jogo.resta = 0.01; T.quadros(30); return { ouro: P.jogo.ouro, fim: !!P.jogo.fim }; });
     diz('empatou: gol de ouro', o.ouro && !o.fim, o);
