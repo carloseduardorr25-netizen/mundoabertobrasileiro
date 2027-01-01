@@ -177,6 +177,7 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
 - **Bichos de casa**: adote no Lar dos Bichos ou ganhe a confiança de um bicho de rua. Ração, água, banho, carinho, passeio na coleira. Nenhum bicho se machuca nem morre.
 - **Pesca** com o Seu Raimundo: lagoa, píer e barco, 12 peixes, troféu em casa e campeonato de domingo.
 - **Lazer de dia**: duas barracas na praia, a Lagoa da Floresta e o campeonato de pelada no campinho.
+- **Noite**: racha de carro e moto na Rua dos Silos (toda noite, menos quarta e domingo), Noite do Grau, Baile do Treme-Terra aos sábados, balada no Centro às sextas e sábados, Cine Jangada com três filmes curtos e festa em casa com convidados, som e vizinho que reclama. Armas não entram no baile, na balada nem no cinema.
 - **Jade, Renata e Yara**, paqueras de fora da escola: a Jade atende na barraca Caju de Ouro, a Renata treina na academia e a Yara organiza o racha (ela confere tudo: mentira aparece no outro dia, e palavra dada é para cumprir). Três conversas (uma por dia), telefone, presentes e três encontros da história com cada uma. O ciúme vale para todo mundo.
 - **Moradores** na cidade inteira, com a rotina de cada região e hora. Dá para conversar e pedir informação, que fica marcada no mapa.
 - **Dinheiro**: começa com R$ 37,50; fica sempre na tela, e o fiado aparece na pausa e na sacola.
@@ -200,6 +201,7 @@ src/pets             bichos de casa: adoção, lojas, cuidados e passeio
 src/pesca            vara, peixes, píer, barco e campeonato
 src/lazer            barracas da praia, Lagoa da Floresta e campeonato de pelada
 src/trofeus          a estante de troféus de casa
+src/noite            racha, grau, baile, balada, cinema e festa em casa
 src/amizade          amigos, encontros marcados e as paqueras de fora da escola
 src/negocios         banca, lava-jato e a administração dos quatro negócios
 src/world/bichos    os bichos: formas e movimentos, onde cada um vive, carinho e cavalo de montar
