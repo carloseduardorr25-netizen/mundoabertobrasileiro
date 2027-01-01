@@ -71,6 +71,7 @@ export function pinturaDe(look: Look): Pintura {
     baixo: o.shorts,
     estampa: o.shirtless ? 'pele' : (o.estampa ?? 'faixa'),
     numero: o.numero ?? '',
+    peito: o.peito ?? 'REAL',
     manga: !o.shirtless && o.estampa !== 'regata',
     saia: !!o.saia,
     comprida: !!look.idosa,

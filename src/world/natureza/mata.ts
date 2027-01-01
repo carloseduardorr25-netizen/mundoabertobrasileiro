@@ -1,3 +1,4 @@
+import { limpoDoLazer } from '../../lazer/terreno';
 import type { CityData } from '../city/CityData';
 import { ruido3 } from './pedra';
 
@@ -129,7 +130,7 @@ export function plantaMata(data: CityData): MataPosta {
     conta.pedras++;
   };
   const inclina = (x: number, z: number) => Math.hypot(data.heightAt(x + 2.5, z) - data.heightAt(x - 2.5, z), data.heightAt(x, z + 2.5) - data.heightAt(x, z - 2.5)) / 5;
-  const limpo = (x: number, z: number) => LIMPOS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r);
+  const limpo = (x: number, z: number) => limpoDoLazer(x, z) || LIMPOS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r);
   const rios = data.rivers.map((r) => ({ r, lim: r.largura / 2 + 2.2 }));
   /** Perto de água corrente, do poço ou do paredão de uma cachoeira não nasce árvore. */
   const molhado = (x: number, z: number, folga: number): boolean => {

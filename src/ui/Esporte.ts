@@ -45,7 +45,7 @@ export class TelaDoEsporte {
     addEventListener('blur', () => { for (const id of [...this.aperta]) this.toca(id, false); });
   }
 
-  abre(o: { modo: string; times: [string, string] | null; botoes: BotaoDoJogo[]; sair: () => void }): void {
+  abre(o: { modo: string; times: [string, string] | null; cores?: [string, string]; botoes: BotaoDoJogo[]; sair: () => void }): void {
     this.aberta = true;
     this.onSair = o.sair;
     this.botoes = o.botoes;
@@ -63,6 +63,11 @@ export class TelaDoEsporte {
     if (o.times) {
       this.root.querySelector('.casa')!.textContent = o.times[0];
       this.root.querySelector('.fora')!.textContent = o.times[1];
+      o.cores?.forEach((cor, i) => {
+        const q = this.root.querySelector<HTMLElement>(i ? '.fora' : '.casa')!;
+        q.style.background = cor;
+        q.style.color = cor === '#f2c12e' ? '#1d2a4a' : '#fff';
+      });
     }
     this.root.querySelector('.esp-sair')!.addEventListener('click', () => this.onSair?.());
     this.root.querySelector('.esp-botoes')!.append(...o.botoes.map((b) => {

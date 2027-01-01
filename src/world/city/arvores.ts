@@ -119,7 +119,7 @@ function fronda(lf: LF, p: V3, a: number, comp: number, e0: number, e1: number, 
  * Copa: `n` galhos recortados em volta do centro, os de cima deitados e os de baixo caídos. Se tiver
  * `outra` cor, uma `parte` dos galhos sai com ela (folhas secas da castanhola).
  */
-function copa(lf: LF, cx: number, cy: number, cz: number, rx: number, ry: number, col: THREE.Color, rnd: () => number, n: number, outra?: THREE.Color, parte = 0): void {
+export function copa(lf: LF, cx: number, cy: number, cz: number, rx: number, ry: number, col: THREE.Color, rnd: () => number, n: number, outra?: THREE.Color, parte = 0): void {
   const cen: V3 = [cx, cy - ry * 0.4, cz];
   const verde = col.clone().multiplyScalar(1.9);
   const seca = outra ? outra.clone().multiplyScalar(1.9) : verde;

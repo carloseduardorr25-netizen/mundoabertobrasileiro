@@ -6,6 +6,7 @@ import { aplicaMarcos } from '../marcos/dados';
 import { aplicaLojas } from '../lojas/dados';
 import { aplicaOficinas } from '../oficinas/dados';
 import { aplicaPostos } from '../postos/dados';
+import { abreEspaco, preparaLazer } from '../../lazer/terreno';
 import { encurtaTrilhas, esculpe, type Cachoeira } from '../natureza/relevo';
 
 /**
@@ -433,6 +434,7 @@ export class CityData {
     }
     for (const v of raw.vias) this.vias.push(this.resample(v));
     for (const v of this.vias) abreCalcada(v);
+    preparaLazer(this);
     for (const p of raw.pontes ?? []) {
       const via = this.vias[p.v];
       const b: Bridge = {
@@ -463,6 +465,7 @@ export class CityData {
     this.icols = Math.ceil(this.width / CELL) + 1;
     this.buildIndex();
     poeCalcadas(this);
+    abreEspaco(this);
     plantaMata(this);
   }
 

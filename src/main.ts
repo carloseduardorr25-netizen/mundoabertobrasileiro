@@ -111,6 +111,8 @@ import { Corpo } from './corpo/Corpo';
 import { Pets } from './pets/Pets';
 import { Treino } from './corpo/Treino';
 import { Pesca } from './pesca/Pesca';
+import { Lazer } from './lazer/Lazer';
+import { luzesDoLazer } from './lazer/terreno';
 import { Trofeus } from './trofeus/Trofeus';
 import { BOCA } from './crime/armas/dados';
 import { Bichos } from './world/bichos/Bichos';
@@ -238,7 +240,7 @@ async function start(): Promise<void> {
   const heliponto = new Heliponto(builder, city);
   const terraco = new Terraco(builder, city);
   const serra = new Serra(builder, city);
-  const outrasLuzes = [...lagoa.lampadas, ...heliponto.lampadas, ...terraco.lampadas, ...serra.lampadas, ...luzesDosMarcos(cityData), ...luzesDosPostos(cityData), ...luzesDasOficinas(cityData), ...luzesDasLojas(cityData)];
+  const outrasLuzes = [...lagoa.lampadas, ...heliponto.lampadas, ...terraco.lampadas, ...serra.lampadas, ...luzesDosMarcos(cityData), ...luzesDosPostos(cityData), ...luzesDasOficinas(cityData), ...luzesDasLojas(cityData), ...luzesDoLazer(cityData)];
   city.iluminar(outrasLuzes);
   const luzinhas = new Luzinhas(scene, cityData, outrasLuzes, serra.vermelhas);
   const longe = new Longe(scene, cityData);
@@ -650,9 +652,14 @@ async function start(): Promise<void> {
   const trofeus = new Trofeus(() => ctx);
   const pesca = new Pesca(() => ctx, { data: cityData, garage, camera }, touch);
   Object.assign(ctx as PropCtx, { pesca, trofeus });
+  const lazer = new Lazer(() => ctx, { data: cityData, city, camera }, touch);
+  Object.assign(ctx as PropCtx, { lazer });
+  lazer.pelada.cuida(aoAr.campos);
+  lazer.pelada.move = () => input.direcao();
   salvo.parte('pesca', pesca, { importante: true });
   salvo.parte('trofeus', trofeus, { importante: true });
-  bigMap.servicos = [...noMapaGrande(servicos.lista, clock), ...marcos.noMapa, ...pesca.noMapa];
+  salvo.parte('lazer', lazer, { importante: true });
+  bigMap.servicos = [...noMapaGrande(servicos.lista, clock), ...marcos.noMapa, ...pesca.noMapa, ...lazer.noMapa];
   const noMapaSemCasas = [...bigMap.servicos];
   casas.mudou = meusNegocios.mudou = () => {
     casas.naRua!.refaz();
@@ -894,7 +901,7 @@ async function start(): Promise<void> {
     },
   });
   salvo.parte('historia', abertura, { importante: true });
-  pesca.marca = marcaNoMapa;
+  pesca.marca = lazer.pelada.marca = marcaNoMapa;
   const anota: MundoDoCaderno = {
     ctx, lista: servicos.lista, casa: household, job,
     padaria: { x: info.lojas.padaria, z: -7.5 }, taxi: { x: -82.9, z: 60 }, socorro: { x: socorro.pos.x, z: socorro.pos.z },
@@ -1364,7 +1371,7 @@ async function start(): Promise<void> {
     hud.toast('A imagem voltou. O jogo ficou pausado enquanto isso.', 4);
   });
   /** Numa tela em que se escolhe com o mouse solto (tinta, caixa do supermercado). */
-  const escolhendo = () => oficinas.escolhendo || mercado.escolhendo || entregas.escolhendo || cozinha.escolhendo || oficios.escolhendo || escola.escolhendo || crime!.escolhendo || palco.aberto || treino.ativo || pesca.ativo;
+  const escolhendo = () => oficinas.escolhendo || mercado.escolhendo || entregas.escolhendo || cozinha.escolhendo || oficios.escolhendo || escola.escolhendo || crime!.escolhendo || palco.aberto || treino.ativo || pesca.ativo || lazer.ativo;
   let wasLocked = false;
   document.addEventListener('pointerlockchange', () => {
     if (input.pointerLocked) {
@@ -1494,7 +1501,7 @@ async function start(): Promise<void> {
     } else if (now - pausouEm > 400 && (input.justPressed('Escape') || (input.justPressed('Enter') && document.activeElement === document.body))) menu.confirma();
     const dt = parado ? 0 : real;
     // (numa cena de cinema os botões e o andar não valem)
-    input.mudo = comer.filmando || visual.filmando || postos.filmando || oficinas.filmando || crime!.filmando || mercado.escolhendo || entregas.escolhendo || cozinha.escolhendo || oficios.escolhendo || escola.escolhendo || crime!.escolhendo || palco.aberto || treino.ativo || pesca.ativo;
+    input.mudo = comer.filmando || visual.filmando || postos.filmando || oficinas.filmando || crime!.filmando || mercado.escolhendo || entregas.escolhendo || cozinha.escolhendo || oficios.escolhendo || escola.escolhendo || crime!.escolhendo || palco.aberto || treino.ativo || pesca.ativo || lazer.ativo;
 
     // ações (E / R ou botões de toque)
     // (com o painel de compra aberto o jogo não anda)
@@ -1594,7 +1601,7 @@ async function start(): Promise<void> {
     if (escola.camera(camera, dt)) cam.snap();
     if (palco.camera(dt)) cam.snap();
     if (treino.camera(camera, dt)) cam.snap();
-    if (pesca.camera(camera, dt)) cam.snap();
+    if (pesca.camera(camera, dt) || lazer.pelada.camera(camera, dt)) cam.snap();
     if (crime!.arsenal.tremor > 0 && !crime!.filmando) {
       const f = crime!.arsenal.tremor ** 2 * 0.16;
       camera.position.x += (Math.random() - 0.5) * f;
@@ -1605,7 +1612,7 @@ async function start(): Promise<void> {
     city.mostra(alvo, !drv ? 1.3 : drv.kind === 'car' ? 2.4 : drv.kind === 'heli' ? 3 : 1.6);
     nivelaFeitos(camera.position, touch);
     // câmera colada no personagem (parede atrás): esconde o boneco para não tapar a visão
-    player.root.visible = treino.ativo || pesca.ativo || comer.filmando || visual.filmando || camera.position.distanceTo(player.cameraTarget()) > 0.9 && !crime!.arsenal.luneta;
+    player.root.visible = treino.ativo || pesca.ativo || lazer.ativo || comer.filmando || visual.filmando || camera.position.distanceTo(player.cameraTarget()) > 0.9 && !crime!.arsenal.luneta;
     audio.update(camera.position.clone().lerp(player.cameraTarget(), 0.6));
 
     const actions = ix.current ? ix.current.actions().slice(0, 2) : [];
@@ -1686,6 +1693,7 @@ async function start(): Promise<void> {
       hud.folego(corpo.barra, corpo.semAr);
       treino.update(anyPanel() ? 0 : dt);
       pesca.update(anyPanel() ? 0 : dt);
+      lazer.pelada.update(anyPanel() ? 0 : dt);
       trofeus.update();
     });
     tenta('oficinas', () => oficinas.update(anyPanel() ? 0 : dt, input, dayNight.daylight));
@@ -1845,7 +1853,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { pesca, trofeus, pets, corpo, treino, negocios, hotel, imoveis, promocao, ambulantes, carroDeSom, acontecimentos, amizade, radio, radioDoCarro, baloes, celular, aparelho, recados, naMao, ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, bichos, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
+  (window as unknown as { __game: unknown }).__game = { lazer, pesca, trofeus, pets, corpo, treino, negocios, hotel, imoveis, promocao, ambulantes, carroDeSom, acontecimentos, amizade, radio, radioDoCarro, baloes, celular, aparelho, recados, naMao, ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, bichos, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
 }
 
 start().catch((err) => {

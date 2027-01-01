@@ -1,6 +1,7 @@
 import { ESTACOES } from '../radio/programa';
 import type { Corpo } from '../corpo/Corpo';
 import type { Pesca } from '../pesca/Pesca';
+import type { Lazer } from '../lazer/Lazer';
 import type { Trofeus } from '../trofeus/Trofeus';
 import type { Pets } from '../pets/Pets';
 import type { Treino } from '../corpo/Treino';
@@ -88,6 +89,8 @@ export interface PropCtx {
   /** A pescaria e os troféus ganhos. */
   pesca?: Pesca;
   trofeus?: Trofeus;
+  /** As barracas da praia, a lagoa da floresta e a pelada. */
+  lazer?: Lazer;
 }
 
 /** Tem energia elétrica aqui? Se não, avisa. */

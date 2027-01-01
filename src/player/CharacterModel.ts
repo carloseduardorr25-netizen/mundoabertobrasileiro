@@ -22,6 +22,8 @@ export interface Outfit {
   estampa?: Estampa;
   /** Número nas costas (camisa de time). */
   numero?: string;
+  /** O que vai escrito no peito da camisa de time (sem isso, REAL). */
+  peito?: string;
   /** Touca de cozinha no lugar do boné. */
   touca?: boolean;
   /** Saia ou vestido no lugar da bermuda. */

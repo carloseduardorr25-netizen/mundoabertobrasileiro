@@ -8,7 +8,10 @@ const MEIO: [number, number] = [-22.5, -37.3];
 
 /** O que o futebol e o basquete têm em comum: a bola com dono, tomar, passar e correr atrás. */
 export abstract class ComBola extends Jogo {
-  readonly meio = MEIO;
+  readonly meio: [number, number] = MEIO;
+  /** Meia medida do lugar (m): comprido e largo. */
+  protected hx = HX;
+  protected hz = HZ;
   dono: Atleta | null = null;
   readonly b = { u: 0, y: 0.12, w: 0, vu: 0, vy: 0, vw: 0 };
   protected malha!: THREE.Mesh;
@@ -46,9 +49,9 @@ export abstract class ComBola extends Jogo {
     const d = Math.hypot(du, dw) || 1;
     this.solta((du / d) * v, sobe, (dw / d) * v);
   }
-  protected limites(a: Atleta, u0 = -HX - 0.3, u1 = HX + 0.3): void {
+  protected limites(a: Atleta, u0 = -this.hx - 0.3, u1 = this.hx + 0.3): void {
     a.u = limita(a.u, u0, u1);
-    a.w = limita(a.w, -HZ - 0.4, HZ + 0.6);
+    a.w = limita(a.w, -this.hz - 0.4, this.hz + 0.6);
   }
   /** Ninguém atravessa ninguém. */
   protected afasta(): void {
@@ -87,24 +90,64 @@ export class Futebol extends ComBola {
   private meus = 0;
   tomadas = 0;
 
+  /** Meia largura e altura do gol, pressa do jogo, gols que acabam a partida, tempo (s) e de que distância se arrisca. */
+  protected trave = 1.45;
+  protected travessao = 1.95;
+  protected vel = 1;
+  protected limite = 3;
+  protected duracao = 100;
+  protected arrisca = 5.6;
+  /** Até onde o goleiro alcança (m), e o pique dos adversários: o de sempre, e o que cada nível põe. */
+  protected alcance = 1.05;
+  /** Chance de eu tomar a bola, e de cada goleiro (o meu e o deles) segurar o chute. */
+  protected garra = 0.85;
+  protected luva: [number, number] = [0.72, 0.44];
+  protected pique: [number, number] = [3.05, 0.14];
+  protected get n(): number { return this.gente.length / 2; }
+  /** Para quem vai o meu passe, e quem está livre perto de `a`. */
+  protected paraQuem(): Atleta { return this.gente[1]; }
+  protected irmao(a: Atleta): Atleta { return this.quem(a.lado).find((q) => q !== a && !this.goleiro(q))!; }
+  /** Sem a bola: onde se abrir para receber, e onde marcar. */
+  protected abre(_a: Atleta, dir: number): [number, number] {
+    return [limita(this.b.u + dir * 2.6, -this.hx + 1.5, this.hx - 1.8), this.dono!.w > 0 ? -2.6 : 2.6];
+  }
+  protected marcando(a: Atleta, dir: number): [number, number] {
+    const rival = this.perto(this.quem(a.lado ? 0 : 1).filter((q) => !this.goleiro(q) && q !== this.dono), a) ?? a;
+    return [rival.u - dir * 1.4, rival.w * 0.85];
+  }
+  /** É ele quem vai atrás da bola? */
+  protected cacador(a: Atleta, time: Atleta[]): boolean {
+    return time.length < 2 || this.perto(time, this.b) === a || (a.lado === 0 && this.eu.longe(this.b) > 2.6);
+  }
+  /** O relógio zerou: acaba mesmo? */
+  protected termina(): boolean { return true; }
+
   monta(): void {
     this.entra(null, 'Você', 0);
-    for (const l of [0, 0, 1, 1, 1] as const) this.colega(this.gente.length - 1, l);
+    this.escala();
     this.malha = this.bola(0.12, '#f7f5ec', '#23272b');
     this.meu = this.anel(0.42, '#ffcf3a');
-    this.resta = 100;
+    this.resta = this.duracao;
     this.saida(0);
     this.c.tela.dica('Leve a bola até o gol da direita. Segure Chutar para bater mais forte.');
   }
-  private get golMeu(): Atleta { return this.gente[2]; }
-  private get golDeles(): Atleta { return this.gente[5]; }
-  private goleiro(a: Atleta): boolean { return a === this.golMeu || a === this.golDeles; }
+  protected escala(): void {
+    for (const l of [0, 0, 1, 1, 1] as const) this.colega(this.gente.length - 1, l);
+  }
+  private get golMeu(): Atleta { return this.gente[this.n - 1]; }
+  private get golDeles(): Atleta { return this.gente[2 * this.n - 1]; }
+  protected goleiro(a: Atleta): boolean { return a === this.golMeu || a === this.golDeles; }
 
-  private saida(lado: 0 | 1): void {
-    const L: [number, number][] = [[-0.7, 0], [-3.2, -2.2], [-HX + 0.4, 0], [1.6, 1.2], [4, -2], [HX - 0.4, 0]];
+  /** Onde cada um fica na saída de bola: o meu time e depois o deles, com o goleiro por último. */
+  protected formacao(lado: 0 | 1): [number, number][] {
+    const L: [number, number][] = [[-0.7, 0], [-3.2, -2.2], [-this.hx + 0.4, 0], [1.6, 1.2], [4, -2], [this.hx - 0.4, 0]];
     if (lado === 1) (L[0] = [-2, 1.4]), (L[3] = [0.6, 0]);
-    this.gente.forEach((a, i) => a.poe(L[i][0], L[i][1], i < 3 ? Math.PI / 2 : -Math.PI / 2));
-    this.pega(this.gente[lado ? 3 : 0]);
+    return L;
+  }
+  private saida(lado: 0 | 1): void {
+    const L = this.formacao(lado);
+    this.gente.forEach((a, i) => a.poe(L[i][0], L[i][1], i < this.n ? Math.PI / 2 : -Math.PI / 2));
+    this.pega(this.gente[lado ? this.n : 0]);
     this.para = 0.9;
     this.forca = -1;
   }
@@ -116,10 +159,10 @@ export class Futebol extends ComBola {
   }
 
   private bate(a: Atleta, alvoW: number, f: number): void {
-    const g = a.lado ? -HX : HX;
+    const g = a.lado ? -this.hx : this.hx;
     const [du, dw] = [g - this.b.u, alvoW - this.b.w];
     const d = Math.hypot(du, dw) || 1;
-    const v = 8 + 8 * f;
+    const v = (8 + 8 * f) * (0.4 + 0.6 * this.vel);
     a.faz('chuta');
     this.solta((du / d) * v, 0.8 + 3.1 * f * f, (dw / d) * v);
     this.chute = { de: a, visto: false };
@@ -132,20 +175,20 @@ export class Futebol extends ComBola {
     if (this.para > 0) {
       this.para -= dt;
       for (const a of this.gente) a.qu = a.qw = 0;
-      this.carrega(dt);
-      if (this.para <= 0 && (this.resta <= 0 || Math.max(...this.gols) >= 3)) this.acaba();
+      this.carrega(dt, false);
+      if (this.para <= 0 && ((this.resta <= 0 && this.termina()) || Math.max(...this.gols) >= this.limite)) this.acaba();
       return;
     }
     this.relogio(dt);
     this.soltouT -= dt;
     this.chutou -= dt;
-    this.anda(this.dono === this.eu ? 3.9 : 4.5);
+    this.anda((this.dono === this.eu ? 3.9 : 4.5) * this.vel);
     this.controla(dt);
     for (const a of this.gente) if (a.f) this.joga(a, dt);
     for (const a of this.gente) this.limites(a);
     this.afasta();
     this.carrega(dt);
-    if (this.resta <= 0) {
+    if (this.resta <= 0 && this.termina()) {
       som('bip');
       tela.grita('FIM DE JOGO');
       this.para = 1.2;
@@ -169,7 +212,7 @@ export class Futebol extends ComBola {
           const f = this.forca;
           this.forca = -1;
           tela.regua(null);
-          const canto = Math.abs(y) > 0.25 ? -Math.sign(y) * 1.2 : sorte(-0.8, 0.8);
+          const canto = Math.abs(y) > 0.25 ? -Math.sign(y) * (this.trave - 0.25) : sorte(-0.8, 0.8);
           // (chutar para trás é só tirar a bola dali)
           if (x < -0.5) (eu.faz('chuta'), this.solta(x * 11, 2, -y * 11));
           // forte demais, a bola perde a direção
@@ -179,18 +222,17 @@ export class Futebol extends ComBola {
       }
       if (tela.apertou('b')) {
         eu.faz('chuta');
-        const q = this.gente[1];
-        this.passaPara(q, 9, 0.6);
+        this.passaPara(this.paraQuem(), 9 * this.vel, 0.6);
       }
       return;
     }
     if (this.forca >= 0) (this.forca = -1), tela.regua(null);
-    if (tela.apertou('b') && this.dono === this.gente[1]) this.gente[1].pensa = 9;
+    if (tela.apertou('b') && nossa) this.dono!.pensa = 9;
     if (tela.apertou('a') && eu.espera <= 0 && !nossa) {
       eu.espera = 0.7;
       eu.faz('carrinho');
       const d = Math.hypot(b.u - eu.u, b.w - eu.w);
-      if (d < 1.25 && this.dono && !this.goleiro(this.dono) && Math.random() < 0.85 - this.c.nivel * 0.04) {
+      if (d < 1.25 && this.dono && !this.goleiro(this.dono) && Math.random() < this.garra - this.c.nivel * 0.04) {
         this.dono.espera = 1;
         this.dono.faz('leva');
         this.pega(eu);
@@ -206,7 +248,7 @@ export class Futebol extends ComBola {
     const deles = a.lado === 1;
     const n = this.c.nivel;
     const dir = deles ? -1 : 1;
-    const v = deles ? 3.05 + n * 0.14 : 3.7;
+    const v = (deles ? this.pique[0] + n * this.pique[1] : 3.7) * this.vel;
     a.olha = Math.atan2(b.u - a.u, b.w - a.w);
     if (this.goleiro(a)) {
       if (dono === a) {
@@ -214,38 +256,38 @@ export class Futebol extends ComBola {
         if ((a.pensa += dt) > 0.9) {
           a.faz('chuta');
           const l = this.quem(a.lado).filter((q) => q !== a);
-          this.passaPara(l.sort((p, q) => this.livreDe(q) - this.livreDe(p))[0], 9, 2.2);
+          this.passaPara(l.sort((p, q) => this.livreDe(q) - this.livreDe(p))[0], 9 * this.vel, 2.2);
         }
         return;
       }
-      const g = -dir * (HX - 0.45);
+      const g = -dir * (this.hx - 0.45);
       const t = b.vu * dir < -2 ? Math.abs((g - b.u) / b.vu) : 0.25;
-      a.vai(g, limita((dono ? b.w : b.w + b.vw * Math.min(0.8, t)) * (dono ? 0.5 : 1), -1.25, 1.25), deles ? 1.9 + n * 0.22 : 2.6, 0.05);
+      a.vai(g, limita((dono ? b.w : b.w + b.vw * Math.min(0.8, t)) * (dono ? 0.5 : 1), -this.trave + 0.2, this.trave - 0.2), (deles ? 1.9 + n * 0.22 : 2.6) * this.vel, 0.05);
       return;
     }
     if (dono === a) {
       a.pensa += dt;
-      const g = dir * HX;
+      const g = dir * this.hx;
       const dg = Math.hypot(g - a.u, a.w);
       const outros = this.quem(a.lado ? 0 : 1).filter((q) => !this.goleiro(q));
       const aperto = Math.min(...outros.map((q) => q.longe(a)));
-      const irmao = this.quem(a.lado).find((q) => q !== a && !this.goleiro(q))!;
+      const irmao = this.irmao(a);
       const quer = irmao === this.eu && a.pensa > 8;
       if (quer || (a.pensa > 0.7 && aperto < 1.3 && dt * 2.2 > Math.random() && this.livreDe(irmao) > 1.4) || (irmao === this.eu && a.pensa > 1.6 && this.livreDe(irmao) > 1.6 && dt > Math.random())) {
         a.faz('chuta');
-        return this.passaPara(irmao, 8.5, 0.6);
+        return this.passaPara(irmao, 8.5 * this.vel, 0.6);
       }
-      if (dg < 5.6 && a.pensa > 0.5 && dt * (deles ? 1.1 + n * 0.25 : 1.2) > Math.random()) return this.bate(a, sorte(-1.35, 1.35), sorte(0.35, deles ? 0.45 + n * 0.09 : 0.75));
+      if (dg < this.arrisca && a.pensa > 0.5 && dt * (deles ? 1.1 + n * 0.25 : 1.2) > Math.random()) return this.bate(a, sorte(-this.trave + 0.1, this.trave - 0.1), sorte(0.35, deles ? 0.45 + n * 0.09 : 0.75));
       // foge de quem está na frente
       const f = this.perto(outros, a);
       const desvia = f.longe(a) < 2.2 && (f.u - a.u) * dir > 0 ? (a.w >= f.w ? 1 : -1) * 2.4 : 0;
-      a.vai(a.u + dir * 3, limita(a.w * 0.75 + desvia, -HZ + 0.6, HZ - 0.6), v * 0.86);
+      a.vai(a.u + dir * 3, limita(a.w * 0.75 + desvia, -this.hz + 0.6, this.hz - 0.6), v * 0.86);
       return;
     }
     const time = this.quem(a.lado).filter((q) => !this.goleiro(q));
     const nossa = dono?.lado === a.lado;
     // atrás da bola vai um só; o outro abre ou volta para marcar
-    const vaiEm = !nossa && (time.length < 2 || this.perto(time, b) === a || (a.lado === 0 && this.eu.longe(b) > 2.6));
+    const vaiEm = !nossa && this.cacador(a, time);
     if (vaiEm) {
       const t = Math.min(0.5, a.longe(b) * 0.1);
       a.vai(b.u + b.vu * t, b.w + b.vw * t, v, 0.05);
@@ -259,11 +301,9 @@ export class Futebol extends ComBola {
         }
       }
     } else if (nossa) {
-      const w = dono!.w > 0 ? -2.6 : 2.6;
-      a.vai(limita(b.u + dir * 2.6, -HX + 1.5, HX - 1.8), w, v * 0.9, 0.4);
+      a.vai(...this.abre(a, dir), v * 0.9, 0.4);
     } else {
-      const rival = this.perto(this.quem(a.lado ? 0 : 1).filter((q) => !this.goleiro(q) && q !== dono), a) ?? a;
-      a.vai(rival.u - dir * 1.4, rival.w * 0.85, v * 0.9, 0.3);
+      a.vai(...this.marcando(a, dir), v * 0.9, 0.3);
     }
   }
   /** Espaço em volta de alguém (m). */
@@ -272,7 +312,7 @@ export class Futebol extends ComBola {
   }
 
   /** A bola: no pé do dono, ou rolando. */
-  private carrega(dt: number): void {
+  private carrega(dt: number, vale = true): void {
     const { b, dono } = this;
     if (dono) {
       const f = 0.36 + Math.max(0, Math.sin(dono.t * 9)) * 0.14 * Math.min(1, Math.hypot(dono.vu, dono.vw) / 2);
@@ -292,17 +332,22 @@ export class Futebol extends ComBola {
     b.w += b.vw * dt;
     b.y += b.vy * dt;
     if (b.y < 0.12) (b.y = 0.12), (b.vy = Math.abs(b.vy) > 1.2 ? -b.vy * 0.5 : 0);
-    if (this.para <= 0) {
-      if (Math.abs(b.w) > HZ + 0.4) (b.w = Math.sign(b.w) * (HZ + 0.4)), (b.vw *= -0.6);
+    if (vale) {
+      if (Math.abs(b.w) > this.hz + 0.4) (b.w = Math.sign(b.w) * (this.hz + 0.4)), (b.vw *= -0.6);
       this.noGol();
       if (this.para <= 0) this.recebe();
-    } else if (Math.abs(b.u) > HX + 0.85) (b.u = Math.sign(b.u) * (HX + 0.85)), (b.vu *= -0.2), (b.vw *= 0.5);
+    } else {
+      if (Math.abs(b.w) > this.hz + 0.4) (b.w = Math.sign(b.w) * (this.hz + 0.4)), (b.vw *= -0.6);
+      // a rede segura a bola, no fundo e dos lados
+      if (Math.abs(b.u) > this.hx + 0.85) (b.u = Math.sign(b.u) * (this.hx + 0.85)), (b.vu *= -0.2), (b.vw *= 0.5);
+      if (Math.abs(b.u) > this.hx && Math.abs(b.w) > this.trave - 0.12) (b.w = Math.sign(b.w) * (this.trave - 0.12)), (b.vw *= -0.3);
+    }
     this.poeBola(this.malha, b.u, b.y, b.w, Math.hypot(b.vu, b.vw) * dt * 5);
   }
   private noGol(): void {
     const { b } = this;
-    if (Math.abs(b.u) < HX) return;
-    if (Math.abs(b.w) < 1.45 && b.y < 1.95) {
+    if (Math.abs(b.u) < this.hx) return;
+    if (Math.abs(b.w) < this.trave && b.y < this.travessao) {
       const l = b.u > 0 ? 0 : 1;
       this.gols[l]++;
       if (!l && this.chute.de === this.eu) this.meus++;
@@ -315,7 +360,7 @@ export class Futebol extends ComBola {
       return;
     }
     // bateu na grade do fundo
-    b.u = Math.sign(b.u) * HX;
+    b.u = Math.sign(b.u) * this.hx;
     b.vu *= -0.55;
     this.chute.de = null;
     this.c.som('bump');
@@ -328,12 +373,12 @@ export class Futebol extends ComBola {
       if (a === this.soltou && this.soltouT > 0) continue;
       const d = a.longe(b);
       if (this.goleiro(a)) {
-        if (d > 1.05 || b.y > 2.1) continue;
+        if (d > this.alcance || b.y > 2.1) continue;
         if (this.chute.de && this.chute.de.lado !== a.lado && !this.chute.visto && v > 5) {
           this.chute.visto = true;
           a.faz('defende');
           const n = this.c.nivel;
-          const pega = (a.lado ? 0.44 + n * 0.07 : 0.72) - Math.max(0, v - 10) * 0.045 - Math.max(0, d - 0.4) * 0.55;
+          const pega = (a.lado ? this.luva[1] + n * 0.07 : this.luva[0]) - Math.max(0, v - 10) * 0.045 - Math.max(0, d - 0.4) * (0.58 / this.alcance);
           if (Math.random() > pega) continue;
           this.c.tela.grita('Defendeu!', a.lado ? '#ffb0a0' : '#9af0a0');
         } else if (this.chute.visto && v > 5) continue;
@@ -353,7 +398,7 @@ export class Futebol extends ComBola {
     if (this.depois !== null && this.para < 0.25) {
       const l = this.depois;
       this.depois = null;
-      if (Math.max(...this.gols) >= 3 || this.resta <= 0) this.para = 0.2;
+      if (Math.max(...this.gols) >= this.limite || (this.resta <= 0 && this.termina())) this.para = 0.2;
       else this.saida(l);
     }
   }

@@ -31,6 +31,7 @@ export interface Pintura {
   estampa: Estampa;
   /** Número nas costas (camisa de time). */
   numero: string;
+  peito: string;
   manga: boolean;
   saia: boolean;
   calca?: boolean;
@@ -354,7 +355,7 @@ function camisa(c: C2, p: Pintura): void {
         if (p.estampa === 'listras') c.strokeText(t, x, y);
         c.fillText(t, x, y);
       };
-      escreve('REAL', M, altT(1.18), 'bold 11px Arial, sans-serif');
+      escreve(p.peito, M, altT(1.18), 'bold 11px Arial, sans-serif');
       for (const x of [0, w]) escreve(p.numero, x, altT(1.2), 'bold 34px Arial, sans-serif');
     }
     if (p.estampa === 'surfe') {
