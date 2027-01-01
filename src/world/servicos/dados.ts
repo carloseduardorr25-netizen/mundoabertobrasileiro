@@ -1,4 +1,5 @@
 import { ACADEMIA } from '../../corpo/dados';
+import { LAR, RACAO } from '../../pets/dados';
 import { BANCA, LAVAJATO } from '../../negocios/dados';
 import { CASAS, CORRETORA, casaDoServico } from '../../imoveis/dados';
 import { LOJAS } from '../lojas/dados';
@@ -71,13 +72,13 @@ const T = textos as unknown as {
 const JEITO: Record<string, JeitoDeGente[]> = {
   bodega: ['senhor', 'senhora'], supermercado: ['moça'], padaria: ['senhora', 'moça'], bar: ['senhor', 'moço'], salao: ['moça', 'moço'], farmacia: ['moça', 'senhora'],
   restaurante: ['senhora'], pizzaria: ['moço'], lanhouse: ['moço'], hotel: ['moça'], roupas: ['moça'], calcados: ['moça', 'moço'], variedades: ['moça'], papelaria: ['senhora'],
-  eletronicos: ['moço'], corretora: ['senhor'], banca: ['senhor'], lavajato: ['moço'], academia: ['senhor'], loterica: ['moça'], sorveteria: ['moça'], acougue: ['senhor', 'moço'], material: ['senhor'], locadora: ['moço'], shows: ['moço'], hospital: ['moça'], ubs: ['moça', 'senhora'],
+  eletronicos: ['moço'], corretora: ['senhor'], banca: ['senhor'], lavajato: ['moço'], academia: ['senhor'], lar_bichos: ['senhora'], racao: ['senhor'], loterica: ['moça'], sorveteria: ['moça'], acougue: ['senhor', 'moço'], material: ['senhor'], locadora: ['moço'], shows: ['moço'], hospital: ['moça'], ubs: ['moça', 'senhora'],
   delegacia: ['senhor'], bombeiros: ['moço'], escola: ['senhora'], igreja: ['senhor'], evangelica: ['senhor'], borracharia: ['senhor', 'moço'], oficina: ['senhor'], posto: ['moço'],
   deposito: ['moço'], fabrica: ['senhor'], casa_farinha: ['senhor'], feira: ['senhora'],
 };
 /** Nome de quem atende onde o costume é chamar pelo cargo. */
 const CARGO: Record<string, string> = {
-  corretora: CORRETORA.corretor, banca: BANCA.dono, lavajato: 'Biu', academia: ACADEMIA.dono,
+  corretora: CORRETORA.corretor, banca: BANCA.dono, lavajato: 'Biu', academia: ACADEMIA.dono, lar_bichos: LAR.dona, racao: RACAO.dono,
   hospital: 'Recepcionista', ubs: 'Enfermeira', delegacia: 'Plantonista', bombeiros: 'Sargento Lima', escola: 'Professora Graça', igreja: 'Padre Alberto', evangelica: 'Pastor Elias', shows: 'Porteiro', fabrica: 'Encarregado', posto: 'Frentista',
 };
 
@@ -144,6 +145,7 @@ export function servicosDaCidade(data: CityData): Servico[] {
   novos.push([CORRETORA.servico, 'corretora', CORRETORA.nome, 'centro', 0, 0, CORRETORA.bloco, CORRETORA.indice]);
   novos.push([LAVAJATO.servico, 'lavajato', LAVAJATO.nome, 'vilanova', 0, 0, LAVAJATO.bloco, LAVAJATO.indice], [BANCA.servico, 'banca', BANCA.nome, 'centro', BANCA.x + data.ox, BANCA.z + data.oz]);
   novos.push([ACADEMIA.servico, 'academia', ACADEMIA.nome, 'vilanova', 0, 0, ACADEMIA.bloco, ACADEMIA.indice]);
+  novos.push([LAR.servico, 'lar_bichos', LAR.nome, 'vilanova', 0, 0, LAR.bloco, LAR.indice], [RACAO.servico, 'racao', RACAO.nome, 'vilanova', 0, 0, RACAO.bloco, RACAO.indice]);
   for (const c of CASAS) novos.push([c.servico, 'moradia', c.nome, c.regiao, 0, 0, c.bloco, c.indice]);
   return [...(casas as [number, string, string, string, number, number, string?, number?][]), ...novos].map(([id, tipo, nome, regiao, X0, Z0, bloco0, indice0]) => {
     // (a igreja do morro subiu para o alto: ver marcos/dados.ts)
@@ -162,7 +164,7 @@ export function servicosDaCidade(data: CityData): Servico[] {
       predio = { largura: w, fundo: d, andares: Math.max(1, cs[k + 15]) };
       const [c, s] = [Math.cos(ang), Math.sin(ang)];
       const minha = casaDoServico(id)?.porta;
-      for (const [v, largura, altura, vao] of minha ? [[minha.v, minha.largura, minha.altura, 'folha'] as [number, number, number, 'folha']] : vaos(cs, k, na?.placas ?? [], !!na?.vira, tipo === 'academia')) {
+      for (const [v, largura, altura, vao] of minha ? [[minha.v, minha.largura, minha.altura, 'folha'] as [number, number, number, 'folha']] : vaos(cs, k, na?.placas ?? [], !!na?.vira, ['academia', 'lar_bichos', 'racao'].includes(tipo))) {
         // (a entrada de vidro do shopping sai para a frente do prédio)
         const f = d / 2 + (tipo === 'shopping' ? SAI_DA_ENTRADA : 0);
         portas.push({ x: x + c * f - s * v, y: cs[k + 5] / 100 - data.y0, z: z + s * f + c * v, ang, largura, altura, vao });

@@ -108,6 +108,7 @@ import { Mar } from './world/natureza/Mar';
 import { Praia } from './world/natureza/Praia';
 import { Crime } from './crime/Crime';
 import { Corpo } from './corpo/Corpo';
+import { Pets } from './pets/Pets';
 import { Treino } from './corpo/Treino';
 import { BOCA } from './crime/armas/dados';
 import { Bichos } from './world/bichos/Bichos';
@@ -665,6 +666,9 @@ async function start(): Promise<void> {
   };
   const moradores = new Moradores(ctx, mundoDosMoradores);
   const bichos = new Bichos(ctx, { ...mundoDosMoradores, moradores });
+  const pets = new Pets(() => ctx, { bando: bichos.bando, data: cityData, interiores, garage, camera });
+  Object.assign(ctx as PropCtx, { pets });
+  salvo.parte('bichos-de-casa', pets, { importante: true });
 
   crime = new Crime(ctx, {
     city, garage, transito: traffic, rotas: entregas.rotas, cinema: mundoDaRua.cinema, camera, celular: touch, moradores, bichos, servicos: servicos.lista, lojas: places.lojas, interiores, cam, input, minimap, bigMap, tela: renderer.domElement,
@@ -1677,6 +1681,7 @@ async function start(): Promise<void> {
     tenta('lojas', () => lojasDeVeiculos.update(anyPanel() ? 0 : dt));
     tenta('moradores', () => moradores.update(anyPanel() ? 0 : dt, !interiores.dentro));
     tenta('bichos', () => bichos.update(anyPanel() ? 0 : dt, !interiores.dentro));
+    tenta('bichos de casa', () => pets.update(anyPanel() ? 0 : dt, hours));
     tenta('crime', () => crime!.update(anyPanel() ? 0 : dt));
     olhaTeste();
     tenta('história', () => {
@@ -1716,7 +1721,7 @@ async function start(): Promise<void> {
     hud.setClock(clock.timeText(), clock.speed > 1);
     job.update(clock);
     const turno = job.turnoPerto(clock);
-    hud.setAvisos([...(turno ? [turno] : []), ...amizade.avisos(), ...escola.avisos(), ...household.avisos(clock), ...casas.avisos(clock), ...meusNegocios.avisos()]);
+    hud.setAvisos([...(turno ? [turno] : []), ...amizade.avisos(), ...escola.avisos(), ...household.avisos(clock), ...casas.avisos(clock), ...meusNegocios.avisos(), ...pets.avisos()]);
 
     // onde estou: lugar com nome no começo do jogo, ou a rua e o bairro da cidade
     zoneT -= real;
@@ -1829,7 +1834,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // acesso para testes automatizados e depuração no console
-  (window as unknown as { __game: unknown }).__game = { corpo, treino, negocios, hotel, imoveis, promocao, ambulantes, carroDeSom, acontecimentos, amizade, radio, radioDoCarro, baloes, celular, aparelho, recados, naMao, ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, bichos, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
+  (window as unknown as { __game: unknown }).__game = { pets, corpo, treino, negocios, hotel, imoveis, promocao, ambulantes, carroDeSom, acontecimentos, amizade, radio, radioDoCarro, baloes, celular, aparelho, recados, naMao, ajustes, tarefas, socorro, meus, lojasDeVeiculos, palco, abertura, caderno, ajusta, crime, comer, visual, player, cam, physics, scene, renderer, ix, input, hud, clock, dayNight, wallet, panel, bag, job, places, bodega, padaria, needs, meter, household, house, garage, bike, traffic, onibus, escolha, city, cityData, minimap, baked, detail, bigMap, beacon, salvo, cofre, menu, medidor, fita, salas: builder.salas, servicos, mercado, entregas, cozinha, oficios, escola, escolar, postos, oficinas, moradores, bichos, cachoeiras, serra, praia, mar, poeMira: ligaMira, dev, colisoes, pega: (id: string) => pegaParaTeste(ctx, garage, cityData, { pos: heliponto.vaga, rumo: heliponto.rumo }, id) };
 }
 
 start().catch((err) => {

@@ -19,6 +19,8 @@ import { CARROCA } from './outros';
 
 /** O chão é desenhado um pouco acima do relevo. */
 const PISO = 0.05;
+/** Quantos bichos de casa, da loja e de rua podem aparecer ao mesmo tempo. */
+const PETS = 12;
 const TAU = Math.PI * 2;
 /** Assento da sela, no cavalo (altura e quanto fica à frente do meio dele). */
 const SELA = { y: 1.31, z: 0.12 };
@@ -126,7 +128,7 @@ export class Bichos {
     private m: MundoDosBichos,
   ) {
     this.longe = m.celular ? 68 : 100;
-    this.bando = new Bando(ctx.b.scene, m.celular ? 30 : 56);
+    this.bando = new Bando(ctx.b.scene, (m.celular ? 30 : 56) + PETS, PETS);
     const { physics } = ctx.b;
     for (let i = 0; i < 6; i++) {
       const corpo = physics.world.createRigidBody(physics.R.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -300 - i * 5, 0));

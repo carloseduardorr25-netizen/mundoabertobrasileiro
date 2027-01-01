@@ -33,6 +33,7 @@ import { LICEU, type MedidaDaPlanta, type Planta } from './Planta';
 import { hotel } from '../../hotel/hotel';
 import { moradia } from '../../imoveis/casas';
 import { academia } from '../../corpo/academia';
+import { lar_bichos, racao } from '../../pets/lojas';
 import { lavajato } from '../../negocios/lavajato';
 import { corretora } from '../../imoveis/corretora';
 import { liceu } from '../../escola/liceu';
@@ -1275,7 +1276,7 @@ const casa_farinha: Tipo = {
 
 export const PLANTAS: Record<string, Tipo> = {
   bodega, supermercado, padaria, bar, salao, farmacia, restaurante, pizzaria, lanhouse, hotel, roupas, calcados, variedades, papelaria, eletronicos, loterica, sorveteria, acougue, material, locadora, shows,
-  hospital: saude(true), ubs: saude(false), delegacia, bombeiros, escola, igreja, evangelica, borracharia, oficina, deposito, fabrica, casa_farinha, corretora, moradia, lavajato, academia,
+  hospital: saude(true), ubs: saude(false), delegacia, bombeiros, escola, igreja, evangelica, borracharia, oficina, deposito, fabrica, casa_farinha, corretora, moradia, lavajato, academia, lar_bichos, racao,
 };
 
 /** A planta de um serviço (o Liceu tem a dele, que é um prédio inteiro). */

@@ -1504,3 +1504,20 @@ body.parado .radio-faixa, body.no-cinema .radio-faixa, body.no-jogo .radio-faixa
 .baloes span::after { content: ''; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: rgba(255,253,244,.94); }
 body.touch .baloes span { font-size: 12.5px; max-width: 170px; }
 body.parado .baloes, body.no-cinema .baloes { visibility: hidden; }
+
+/* escrever um nome (o do bicho) */
+.panel .campo {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 8px;
+  padding: 12px 14px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font: 700 20px/1.2 inherit;
+  font-size: 20px;
+  text-align: center;
+  user-select: text;
+  -webkit-user-select: text;
+}

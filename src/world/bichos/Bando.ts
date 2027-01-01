@@ -144,7 +144,8 @@ export class Bando {
   private vagas: Vaga[] = [];
   private livres: number[] = [];
 
-  constructor(scene: THREE.Scene, readonly max: number) {
+  /** Lugares guardados para os bichos de casa e das lojas (`pets/`). */
+  constructor(scene: THREE.Scene, readonly max: number, private reserva = 0) {
     const cru = new Uint16Array(LARG * 4 * linhas);
     for (const e of TODAS) {
       const f = FICHAS[e];
@@ -255,15 +256,19 @@ export class Bando {
     if (falta) this.malhas(...falta);
   }
 
-  pega(especie: Especie, variante: number): number | null {
+  /** `daReserva`: usa um lugar guardado (quem pega assim solta assim). */
+  pega(especie: Especie, variante: number, daReserva = false): number | null {
+    if (!daReserva && this.sobra <= 0) return null;
     const i = this.livres.shift();
     if (i === undefined) return null;
+    if (daReserva) this.reserva--;
     this.vagas[i] = { especie, variante, nivel: -1, gesto: null, linha: 0, antes: 0, troca: 0 };
     this.sombras.setGeometryIdAt(i, this.malhas(especie, variante)[2]);
     return i;
   }
 
-  solta(i: number): void {
+  solta(i: number, daReserva = false): void {
+    if (daReserva) this.reserva++;
     this.corpos.setVisibleAt(i, false);
     this.sombras.setVisibleAt(i, false);
     this.vagas[i].nivel = -1;
@@ -271,14 +276,15 @@ export class Bando {
   }
 
   get sobra(): number {
-    return this.livres.length;
+    return this.livres.length - this.reserva;
   }
 
   /** Põe o bicho no lugar. `nivel`: 0 perto, 1 longe, -1 fora da vista. */
-  poe(i: number, o: { x: number; y: number; z: number; rumo: number; inclina?: number; tomba?: number; tam: number }, gesto: Gesto, fase: number, nivel: number, sombra: boolean, dt: number): void {
+  poe(i: number, o: { x: number; y: number; z: number; rumo: number; inclina?: number; tomba?: number; tam: number; magro?: number }, gesto: Gesto, fase: number, nivel: number, sombra: boolean, dt: number): void {
     const v = this.vagas[i];
     const f = FICHAS[v.especie];
     M.compose(P.set(o.x, o.y, o.z), Q.setFromEuler(G.set(o.inclina ?? 0, o.rumo, o.tomba ?? 0)), S.setScalar(f.tam * o.tam));
+    if (o.magro) M.scale(P.set(1 - 0.24 * o.magro, 1, 1));
     this.corpos.setMatrixAt(i, M);
     if (nivel !== v.nivel) {
       if (nivel >= 0) this.corpos.setGeometryIdAt(i, this.malhas(v.especie, v.variante)[nivel]);

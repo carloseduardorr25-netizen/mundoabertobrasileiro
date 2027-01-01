@@ -11,6 +11,7 @@ import { conversa, ocupado, sorteia } from '../world/comercio/util';
 import { atende, quandoAbre } from '../world/servicos/dados';
 import { signTexture } from '../world/textures';
 import { ACADEMIA } from '../corpo/dados';
+import { LAR, RACAO } from '../pets/dados';
 import { letreiroDaLoja } from './fachada';
 import { BANCA, LAVAJATO, RAMOS, ramoDe } from './dados';
 import type { Negocios } from './Negocios';
@@ -164,11 +165,15 @@ export class NaRuaDosNegocios {
       ctx.hud.toast(neg.tem(s.id) ? 'Geladinho, por conta da casa.' : 'Geladinho, na sacola.', 3);
     } }]) });
 
-    // os letreiros do lava-jato e da academia
+    // os letreiros do lava-jato, da academia e das lojas de bicho
     const l = neg.m.lista.find((q) => q.id === LAVAJATO.servico)!;
     for (const f of [
       ...letreiroDaLoja(l, ['LAVA-JATO ESPUMA', '#1f86b8', '#ffffff', 'LAVAGEM · CERA · POLIMENTO'], '#e8f4f8'),
       ...letreiroDaLoja(neg.m.lista.find((q) => q.id === ACADEMIA.servico)!, ['FERRO BRUTO', '#7d231b', '#f6e7b8', 'ACADEMIA DO MESTRE HAROLDO'], '#7d231b', { larg: 17.6, sai: 1.34, sobe: 0.9, desce: 0.46, lado: 3.6 }),
+      ...([[LAR.servico, 'LAR DOS BICHOS', '#3f8a62', '#fff7df', 'ADOÇÃO DE CÃES E GATOS'], [RACAO.servico, 'RAÇÃO DO SERTÃO', '#a8552c', '#fff0c8', 'TUDO PARA O SEU BICHO']] as const).flatMap(([id, nome, fundo, letra, embaixo]) => {
+        const s = neg.m.lista.find((q) => q.id === id)!;
+        return letreiroDaLoja(s, [nome, fundo, letra, embaixo], fundo, { larg: (s.predio?.largura ?? 8) - 0.1, sai: 1.34, sobe: 0.9, desce: 0.46 });
+      }),
     ]) {
       b.scene.add(f.o);
       this.fixos.push(f);

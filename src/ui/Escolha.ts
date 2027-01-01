@@ -28,7 +28,11 @@ export class Escolha {
     }
   }
 
-  open(titulo: string, recado: string, opcoes: Opcao[], desiste?: () => void): void {
+  /** O que foi escrito no campo (nome do bicho). */
+  texto = '';
+
+  /** `campo`: um lugar para escrever, já com este texto. */
+  open(titulo: string, recado: string, opcoes: Opcao[], desiste?: () => void, campo?: { valor: string; max: number; rotulo: string }): void {
     this.isOpen = true;
     this.desiste = desiste;
     this.root.innerHTML = `
@@ -41,6 +45,16 @@ export class Escolha {
     this.root.querySelector('.panel-title')!.textContent = titulo;
     this.root.querySelector('.panel-msg')!.textContent = recado;
     const lista = this.root.querySelector('.panel-list')!;
+    if (campo) {
+      const c = document.createElement('input');
+      Object.assign(c, { type: 'text', maxLength: campo.max, value: campo.valor, className: 'campo', autocomplete: 'off', spellcheck: false });
+      c.setAttribute('aria-label', campo.rotulo);
+      this.texto = campo.valor;
+      c.addEventListener('input', () => (this.texto = c.value));
+      // (escrevendo, as letras não mexem no jogo)
+      for (const ev of ['keydown', 'keyup', 'keypress'] as const) c.addEventListener(ev, (e) => e.key !== 'Escape' && e.stopPropagation());
+      lista.append(c);
+    }
     for (const o of opcoes) {
       const linha = document.createElement('div');
       linha.className = 'row opcao';

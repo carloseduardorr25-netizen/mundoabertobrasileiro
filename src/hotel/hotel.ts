@@ -507,7 +507,7 @@ function suite(M: DoHotel, e: Estilo): void {
 }
 
 /** Aquário com peixinhos de verdade nadando. */
-function aquario(p: Planta, x: number, z: number): void {
+export function aquario(p: Planta, x: number, z: number): void {
   const { m } = p;
   p.movel(x, z, -PI / 2, [1.3, 1.45, 0.45], () => {
     m.mat('madeira', 0, { gira: true });

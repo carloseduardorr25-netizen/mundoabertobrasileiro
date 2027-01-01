@@ -81,6 +81,14 @@
       "falas": ["Jornal de ontem é papel de peixe!", "Gibi novo chega toda terça.", "Se só vai folhear, folheia com carinho."],
       "produtos": [["gibi", 250], ["cruzadinha", 180], ["livro", 990], ["cartao", 350], ["credito5", 500], ["credito10", 1000], ["biscoito", 120], ["refri_lata", 150]]
     },
+    "lar_bichos": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5, 6], "faixas": [[8, 18]] }, { "dias": [0], "faixas": [[9, 14]] }],
+      "falas": ["Bicho não se compra, meu bem. Se ganha!", "Já arrumei casa para duzentos e doze. Anoto todos.", "O medroso de hoje é o grude de amanhã.", "Ontem devolveram um chinelo todo roído. O cachorro ficou.", "Sábado é dia de banho. Venha de roupa velha!"]
+    },
+    "racao": {
+      "horarios": [{ "dias": [1, 2, 3, 4, 5], "faixas": [[7, 19]] }, { "dias": [6], "faixas": [[7, 17]] }, { "dias": [0], "faixas": [[7, 12]] }],
+      "falas": ["O gato é o gerente. Eu só trabalho aqui.", "Essa balança pesa desde 71 e nunca mentiu.", "Cachorro magro não é dieta, é falta de pote cheio.", "Gato come pouco e reclama muito, igual freguês.", "Tem ração, tem milho e tem conversa."]
+    },
     "academia": {
       "horarios": [{ "dias": [1, 2, 3, 4, 5], "faixas": [[6, 22]] }, { "dias": [6], "faixas": [[7, 18]] }, { "dias": [0], "faixas": [[8, 12]] }],
       "falas": ["Ferro não mente, meu filho!", "Quem fala muito treina pouco.", "Essas anilhas eu mesmo pintei, em 86.", "Ovo, feijão e sono. Não tem segredo.", "O ventilador é velho, mas o músculo é novo!"]

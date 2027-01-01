@@ -1,5 +1,6 @@
 import { ESTACOES } from '../radio/programa';
 import type { Corpo } from '../corpo/Corpo';
+import type { Pets } from '../pets/Pets';
 import type { Treino } from '../corpo/Treino';
 import type { Radio } from '../radio/Radio';
 import type { Baloes } from '../rua/Baloes';
@@ -80,6 +81,8 @@ export interface PropCtx {
   /** Músculo, gordura e fôlego de quem joga, e o treino na academia. */
   corpo?: Corpo;
   treino?: Treino;
+  /** Os bichos de casa, os de rua e as duas lojas deles. */
+  pets?: Pets;
 }
 
 /** Tem energia elétrica aqui? Se não, avisa. */
