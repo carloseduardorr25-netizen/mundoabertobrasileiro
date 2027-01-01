@@ -54,6 +54,6 @@ export const DE_ENCHER: Record<Classe, { modelo: NomeFeito; cor: string }[]> = {
 };
 
 DE_FORA.push(
-  { id: 'yara', nome: 'Yara', jeito: 'moça', turma: 0, look: { skin: '#9a6440', hair: '#17100c', mulher: true, solto: true, corpo: 'normal', rosto: 4 }, roupa: { shirt: '#1d1f24', stripe: '#e0443a', estampa: 'faixa', shorts: '#2f4f86', calca: true, cap: null, sandal: '#1d1d1d', tenis: true } },
+  { id: 'yara', nome: 'Yara', jeito: 'moça', turma: 0, look: { skin: '#9a6440', hair: '#2a130d', mulher: true, solto: true, cabelo: 'ondulado', corpo: 'normal', rosto: 4 }, roupa: { shirt: '#1d1f24', stripe: '#e0443a', estampa: 'faixa', shorts: '#2f4f86', calca: true, cap: null, sandal: '#1d1d1d', tenis: true } },
   { id: 'trovoada', nome: 'Zeca Trovoada', jeito: 'rapaz', turma: 0, look: { skin: '#6b4430', corpo: 'forte', rosto: 2, corte: 'raspado', barba: 'cavanhaque', mustache: true }, roupa: { shirt: '#15161a', stripe: '#e0ab2c', estampa: 'faixa', shorts: '#23272e', calca: true, cap: null, sandal: '#1d1d1d', tenis: true } },
 );

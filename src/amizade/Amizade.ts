@@ -16,6 +16,7 @@ import type { Vehicle } from '../vehicles/Vehicle';
 import { ocupa, ocupado, sorteia } from '../world/comercio/util';
 import type { CtxServico } from '../world/servicos/Planta';
 import { AMIGO, AMIGOS, FASES, LUGAR, NAO_DA, fase, type IdAmigo, type Lugar } from './amigos';
+import type { Rua } from './jadeRenata';
 import { enfeita } from './coisas';
 import { CUSTO, DO_CASAL, encontroFora, roupaDeSair, type LugarDoCasal } from './namoroFora';
 
@@ -430,7 +431,7 @@ export class Amizade {
         return hist.flagraFora([id, outra.id as Amor], chao);
       }
       const r = historia ? { ...historia.roteiro, monta: (c: Parameters<NonNullable<typeof historia.roteiro.monta>>[0]) => enfeita(e.lugar, (o, u, y, w, ry) => c.coisa(o, u, y, w, ry)) } : encontroFora(id, l, hist.lacos[id].estado === 'namoro', enfeita);
-      const faz = (c: Chao, depois: () => void) => hist.encontraFora(id, r, c, () => (historia && hist.rua!.saiu(id as 'jade'), acaba(l === 'moto' ? 80 : 55), depois()), () => (larga(), depois()));
+      const faz = (c: Chao, depois: () => void) => hist.encontraFora(id, r, c, () => (historia && hist.rua!.saiu(id as Rua), acaba(l === 'moto' ? 80 : 55), depois()), () => (larga(), depois()));
       if (l !== 'moto') return faz(chao, () => undefined);
       const moto = this.m.moto();
       if (!moto) return larga(), hud.toast('Cadê a moto? Ela precisa estar por perto.', 5);

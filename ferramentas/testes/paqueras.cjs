@@ -1,5 +1,5 @@
-// Jade (barraca Caju de Ouro) e Renata (Academia Ferro Bruto): conversas, gostos, encontros, ciúme, telefone e jogo salvo.
-// uso: node paqueras.cjs [conversa | jeito | encontros | ciume | salva]   (sem nada, tudo)
+// Jade (barraca Caju de Ouro), Renata (Academia Ferro Bruto) e Yara (racha): conversas, gostos, encontros, ciúme, telefone e jogo salvo.
+// uso: node paqueras.cjs [conversa | jeito | encontros | ciume | salva | yara | yara-encontros]   (sem nada, tudo)
 // FOTOS=pasta guarda fotos; CELULAR=1 usa a tela do celular deitado; ESCALA=2 para fotos nítidas
 const fs = require('fs');
 const path = require('path');
@@ -26,6 +26,7 @@ const so = process.argv[2]?.split(',');
     T.h = g.escola.historia;
     T.p = g.paqueras;
     T.noBar = () => { const q = g.lazer.barracas.lista[0].t.em(3.4, 0.12, 4.4); T.poe(q.x, q.y, q.z, 0); T.quadros(40); };
+    T.noRacha = () => { const q = g.noite.racha.chaoDaYara.meio; T.poe(q.x, q.y, q.z + 0.3, Math.PI); T.quadros(40); };
     T.naSala = () => { const s = g.servicos.lista.find((q) => q.id === 155); if (!g.servicos.interiores.dentro) g.servicos.interiores.poe(s, s.portas[0]); T.quadros(40); const q = T.p.sala.em(1.7, 0, -1.7); g.player.teleport(new T.V(q.x, q.y + 0.95, q.z)); T.quadros(20); };
     T.sai = () => { if (g.servicos.interiores.dentro) g.servicos.interiores.larga(); T.quadros(5); };
   });
@@ -42,7 +43,7 @@ const so = process.argv[2]?.split(',');
   };
   const lousa = async () => { for (let i = 0; i < 6 && (await E(() => T.g.escola.lousa.aberta)); i++) await E(() => { [...document.querySelectorAll('button')].filter((q) => q.offsetParent && /^Entendi/.test(q.textContent)).at(-1)?.click(); T.quadros(3); }); };
   const pronta = (...ids) => E((ids) => { for (const id of ids) { T.p.papo[id] = 3; Object.assign(T.h.lacos[id], { estado: 'amiga', v: 50 }); } T.p.viu = true; }, ids);
-  const fala = (id) => E((id) => { const n = { jade: 'Jade', renata: 'Renata' }[id]; const l = T.de(n).map((q) => q.label); T.de(n).at(-1)?.run(); T.quadros(3); return l; }, id);
+  const fala = (id) => E((id) => { const n = { jade: 'Jade', renata: 'Renata', yara: 'Yara, a dona do racha' }[id]; const l = T.de(n).map((q) => q.label); T.de(n).at(-1)?.run(); T.quadros(3); return l; }, id);
 
   const PARTES = {
     async conversa() {
@@ -74,7 +75,7 @@ const so = process.argv[2]?.split(',');
       confere('Renata conversa na academia', await cena(), await E(() => T.p.papo));
       confere('fora do horário ela não está', await E(() => { T.dia(6, 13); T.quadros(3); return !T.p.aqui('renata'); }));
       const pg = await E(() => T.p.linhas().map((q) => `${q.titulo}: ${q.detalhe}`));
-      confere('caderninho conta as duas', pg.length === 2 && pg[1].includes('1 de 3'), pg);
+      confere('caderninho conta as três', pg.length === 3 && pg[1].includes('1 de 3'), pg);
     },
     async jeito() {
       await pronta('jade', 'renata');
@@ -130,6 +131,8 @@ const so = process.argv[2]?.split(',');
       confere('a história lembra das respostas', marcas.every(Boolean), marcas);
     },
     async ciume() {
+      // (os encontros deixam a Jade viajando num dia lá na frente)
+      await E(() => T.p.volta({}));
       await pronta('jade', 'renata');
       await E(() => { T.h.lacos.jade.estado = T.h.lacos.renata.estado = T.h.lacos.livia.estado = 'namoro'; T.h.lacos.jade.susp = 65; T.dia(3, 10); T.noBar(); });
       await fala('jade');
@@ -164,6 +167,81 @@ const so = process.argv[2]?.split(',');
       confere('jogo antigo abre, e o novo volta inteiro', r[0].join() === '0,0,nada,nada' && r.slice(1).join() === '700,3,namoro,77,9,terminal', r);
       const velho = await E(() => { const d = JSON.parse(JSON.stringify(T.h.guarda())); delete d.lacos.jade; delete d.lacos.renata; delete d.sabe; d.lacos.livia.estado = 'namoro'; T.h.volta(d); return [T.h.lacos.livia.estado, T.h.lacos.jade.estado, T.h.ficha.amores.length]; });
       confere('namoro da escola continua igual', velho.join() === 'namoro,nada,3', velho);
+    },
+    async yara() {
+      // (dia 4 = sexta; quarta e domingo não tem racha)
+      await E(() => { T.dia(4, 21); T.noRacha(); });
+      const l = await fala('yara');
+      confere('Yara na mesa do racha: correr ou conversar, com explicação', l.join() === 'Correr no racha,Conversar' && (await E(() => T.g.escola.lousa.aberta)), l);
+      await foto('yara-explicacao');
+      await lousa();
+      await E(() => T.quadros(20)); await foto('yara-conversa');
+      // conversa 1: mente (última opção)
+      confere('primeira conversa, com mentira', (await cena(2)) && (await E(() => T.p.mentira?.oque)) === 'carteira', await E(() => [T.p.mentira, T.h.lacos.yara]));
+      const mesmo = await E(() => T.p.papo.yara);
+      await E(() => { T.dia(5, 21); T.noRacha(); });
+      const v0 = await E(() => T.h.lacos.yara.v);
+      await fala('yara');
+      const f = await E(() => T.h.cena?.r.linhas?.[0]?.[1] ?? '');
+      await E(() => T.quadros(20)); await foto('yara-cobra');
+      await cena(0);
+      const r = await E(() => [T.p.mentira, T.h.lacos.yara.v, T.p.papo.yara]);
+      confere('no outro dia ela descobriu e cobra; assumir vale', f.includes('Perguntei na rua inteira') && r[0] === null && r[1] === v0 + 6 && r[2] === mesmo, [f, r]);
+      for (const d of [5, 7]) { await E((d) => { T.dia(d, 21.5); T.noRacha(); }, d); await fala('yara'); await escolhe('Conversar'); await cena(0); }
+      confere('três conversas: telefone', await E(() => T.p.papo.yara === 3 && T.h.podeLigar('yara')), await E(() => T.p.papo));
+      // a palavra da noite
+      await E(() => { T.dia(8, 21); T.noRacha(); });
+      await fala('yara');
+      const o = await opcoes();
+      await foto('yara-menu');
+      await escolhe('palavra'); await foto('yara-palavra'); await escolhe('ganho uma corrida');
+      const w = await E(() => { const g = T.h.lacos.yara; const v = g.v; const r = T.g.noite.racha; r.aoCorrer(false); const nada = g.v === v && !!T.p.palavra; r.aoCorrer(true); return [nada, g.v - v, T.p.cumpridas, T.p.palavra]; });
+      confere('palavra dada: só vale se cumprir', o.some((q) => q.includes('palavra')) && w[0] && w[1] === 8 && w[2] === 1 && w[3] === null, [o, w]);
+      await fala('yara');
+      confere('uma palavra por noite', !(await opcoes()).some((q) => q.includes('palavra')));
+      await fecha();
+      const q = await E(() => { T.p.palavra = { noite: 8, qual: 'correr' }; const v = T.h.lacos.yara.v; T.dia(9, 12); T.quadros(5); return [T.h.lacos.yara.v - v, T.p.palavra]; });
+      confere('quem não cumpre perde a confiança', q[0] === -9 && !q[1], q);
+      confere('de dia, quarta e domingo ela não está', await E(() => { const r = [!T.p.aqui('yara')]; for (const d of [9, 13]) { T.dia(d, 21); T.quadros(5); r.push(!T.p.aqui('yara')); } return r.every(Boolean); }));
+      // mentir sobre outra namorada: no dia seguinte, flagrante
+      await pronta('jade', 'yara');
+      await E(() => { T.h.lacos.jade.estado = T.h.lacos.yara.estado = 'namoro'; T.h.lacos.yara.susp = 65; T.dia(11, 21); T.noRacha(); });
+      await fala('yara'); await cena(0);
+      const m = await E(() => [T.p.mentira?.oque, T.h.lacos.yara.susp]);
+      await E(() => { T.dia(12, 21); T.noRacha(); });
+      await fala('yara');
+      const t = await E(() => [T.h.cena?.r.titulo, T.h.cena?.corpos.length]);
+      await E(() => T.quadros(30)); await foto('yara-flagra');
+      const ok = await cena(0);
+      const e = await E(() => ['jade', 'yara'].map((q) => T.h.lacos[q].estado));
+      confere('mentiu sobre outra: ela confere e dá flagrante', m[0] === 'outra' && t[0] === 'Flagrante!' && ok && e.filter((q) => q === 'namoro').length <= 1 && e.includes('magoada'), [m, t, e]);
+      const s = await E(() => { T.p.mentiu('pai'); T.p.palavra = { noite: 12, qual: 'correr' }; const d = JSON.parse(JSON.stringify(T.p.guarda())); T.p.volta({ papo: { jade: 2 } }); const l = [T.p.papo.yara, T.p.mentira, T.p.palavra, T.p.cumpridas]; T.p.volta(d); return [l, T.p.papo.yara, T.p.mentira.oque, T.p.palavra.qual, T.p.cumpridas]; });
+      confere('salva mentira e palavra; jogo antigo abre', JSON.stringify(s[0]) === '[0,null,null,0]' && s.slice(1).join() === '3,pai,correr,1', s);
+    },
+    async 'yara-encontros'() {
+      await pronta('yara');
+      let dia = 3;
+      for (const [l, h] of [['oficina', 16], ['silos', 16.5], ['mirante', 17.5]]) {
+        dia++;
+        const r = await E(([l, dia, h]) => {
+          const g = T.g;
+          T.dia(dia, 12);
+          const lugares = g.amizade.lugares('yara');
+          g.amizade.marca('yara', l);
+          const c = g.amizade.m.chao(l, 'yara', true).meio;
+          T.poe(c.x + 1.5, c.y, c.z + 1.5, 0);
+          T.dia(dia, h);
+          T.quadros(40);
+          g.ix.list.find((q) => (q.actions()[0]?.label || '').startsWith('Encontrar'))?.actions()[0].run();
+          T.quadros(20);
+          return [lugares[0], T.h.cena?.r.titulo];
+        }, [l, dia, h]);
+        await foto(`yara-${l}`);
+        const ok = await cena(l === 'silos' ? 1 : 0);
+        const q = await E(() => { T.quadros(40); const k = T.h.lacos.yara; return [k.enc, k.estado, k.v, T.g.noite.racha.chance]; });
+        confere(`encontro: ${r[1]}`, r[0] === l && ok && q[0] === dia - 3 && q[1] === 'namoro' && q[3] === (q[0] === 3 ? 0.08 : 0.24), q);
+      }
+      confere('a história lembra das respostas', await E(() => ['yara-davi', 'yara-pista', 'yara-caminhao'].every((q) => T.h.tem(q))));
     },
   };
   for (const [nome, faz] of Object.entries(PARTES)) if (!so || so.includes(nome)) await faz();

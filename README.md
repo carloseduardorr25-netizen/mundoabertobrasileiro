@@ -177,7 +177,7 @@ Abra o endereço que aparecer (normalmente http://localhost:5173) e clique em **
 - **Bichos de casa**: adote no Lar dos Bichos ou ganhe a confiança de um bicho de rua. Ração, água, banho, carinho, passeio na coleira. Nenhum bicho se machuca nem morre.
 - **Pesca** com o Seu Raimundo: lagoa, píer e barco, 12 peixes, troféu em casa e campeonato de domingo.
 - **Lazer de dia**: duas barracas na praia, a Lagoa da Floresta e o campeonato de pelada no campinho.
-- **Jade e Renata**, paqueras de fora da escola: a Jade atende na barraca Caju de Ouro e a Renata treina na academia. Três conversas (uma por dia), telefone, presentes e três encontros da história com cada uma. O ciúme vale para todo mundo.
+- **Jade, Renata e Yara**, paqueras de fora da escola: a Jade atende na barraca Caju de Ouro, a Renata treina na academia e a Yara organiza o racha (ela confere tudo: mentira aparece no outro dia, e palavra dada é para cumprir). Três conversas (uma por dia), telefone, presentes e três encontros da história com cada uma. O ciúme vale para todo mundo.
 - **Moradores** na cidade inteira, com a rotina de cada região e hora. Dá para conversar e pedir informação, que fica marcada no mapa.
 - **Dinheiro**: começa com R$ 37,50; fica sempre na tela, e o fiado aparece na pausa e na sacola.
 - Sons gerados no próprio código (água, ventilador, TV, rádio, descarga, portas).

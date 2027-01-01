@@ -13,6 +13,9 @@ import { ocupado, sorteia } from '../world/comercio/util';
 import type { CtxServico, Planta } from '../world/servicos/Planta';
 import type { Amizade } from './Amizade';
 import { COFRE_DIZ, COMO_DA_RUA, DA_RUA, ONDE, PAPOS, type Rua } from './jadeRenata';
+import type { Racha } from '../noite/racha/Racha';
+import { noiteDe } from '../noite/mundo';
+import { COBRA } from './yara';
 import { DO_CASAL } from './namoroFora';
 
 /** Quantos dias a Jade passa em Jericoacoara. */
@@ -20,10 +23,10 @@ const VIAGEM = 2;
 /** De quanto de acerto é feita a aposta da Renata. */
 const MARCA = 0.6;
 
-/** Jade e Renata no lugar delas: as primeiras conversas, a gorjeta, a aposta do dia e a viagem. */
+/** Jade, Renata e Yara no lugar delas: as primeiras conversas, a gorjeta, a aposta do dia, a viagem, a palavra e a mentira. */
 export class Paqueras {
-  papo: Record<Rua, number> = { jade: 0, renata: 0 };
-  private papoDia: Record<Rua, number> = { jade: -1, renata: -1 };
+  papo: Record<Rua, number> = { jade: 0, renata: 0, yara: 0 };
+  private papoDia: Record<Rua, number> = { jade: -1, renata: -1, yara: -1 };
   /** Gorjetas no caju de barro, em centavos. */
   cofre = 0;
   private gorjeta = -1;
@@ -35,6 +38,13 @@ export class Paqueras {
   private viu = false;
   private sala: Planta | null = null;
   private caju: Barraca;
+  private racha: Racha | null = null;
+  /** A mentira que a Yara ainda vai descobrir (ou já descobriu) e o dia em que foi dita. */
+  mentira: { oque: string; dia: number } | null = null;
+  /** A palavra dada na noite: ganhar uma corrida, ou só correr. */
+  palavra: { noite: number; qual: 'ganhar' | 'correr' } | null = null;
+  private deuPalavra = -1;
+  cumpridas = 0;
 
   constructor(private c: () => CtxServico, private am: Amizade, private h: Historia, barraca: Barraca) {
     this.caju = barraca;
@@ -44,6 +54,19 @@ export class Paqueras {
   }
 
   // ------------------------------------------------------------ onde elas estão
+
+  /** O racha abriu: a conversa da Yara na mesa das apostas passa a ser a da história. */
+  noRacha(r: Racha): void {
+    this.racha = r;
+    r.semYara = () => !this.livre('yara');
+    r.papo = () => this.acoes('yara');
+    r.aoCorrer = (ganhou) => this.correu(ganhou);
+  }
+  private livre(id: Rua): boolean {
+    const { clock } = this.c();
+    const e = this.am.marcado(id);
+    return !(e && e.dia === clock.day && clock.hour > e.hora - 0.6) && !this.h.cena?.de(id);
+  }
 
   /** A academia abriu: guarda o salão onde a Renata treina. */
   naAcademia(p: Planta): void {
@@ -56,15 +79,15 @@ export class Paqueras {
   /** Está no lugar de sempre agora? (quem marcou de sair já foi se arrumar) */
   aqui(id: Rua): boolean {
     const { clock } = this.c();
-    const e = this.am.marcado(id);
-    if (e && e.dia === clock.day && clock.hour > e.hora - 0.6) return false;
-    if (this.h.cena?.de(id)) return false;
+    if (!this.livre(id)) return false;
+    if (id === 'yara') return !!this.racha?.comYara;
     if (id === 'jade') return !this.viajando;
     const h = clock.hour;
     return (h >= 6 && h < 11) || (h >= 16 && h < 21);
   }
   /** O chão da conversa, no lugar dela. */
   chao(id: Rua): Chao {
+    if (id === 'yara' && this.racha) return this.racha.chaoDaYara;
     if (id === 'renata' && this.sala) return { meio: this.sala.em(1.7, 0, -3.1), ry: 0, raiz: this.sala.raiz, longe: 2.5 };
     const { t } = this.caju;
     return { meio: t.em(3.4, 0.13, 5.2), ry: t.giro, raiz: this.c().b.scene, longe: 3.1 };
@@ -91,6 +114,7 @@ export class Paqueras {
     });
   }
   private abre(id: Rua): void {
+    if (id === 'yara' && this.mentira && this.mentira.dia < this.c().clock.day && this.h.lacos.yara.estado !== 'magoada') return this.cobra();
     if (this.pronta(id)) return this.h.menu(id, null);
     const { clock, escolha } = this.c();
     const ja = this.papoDia[id] === clock.day;
@@ -106,7 +130,7 @@ export class Paqueras {
     const p = PAPOS[id][this.papo[id]];
     const antes = this.papoDia[id];
     this.papoDia[id] = clock.day;
-    this.h.papo(id, p.fala, p.opcoes.map((o) => ({ diz: o.diz, volta: o.volta, faz: () => this.h.vale(id, o.vale) })), () => {
+    this.h.papo(id, p.fala, p.opcoes.map((o) => ({ diz: o.diz, volta: o.volta, faz: () => (this.h.vale(id, o.vale), o.mente && this.mentiu(o.mente)) })), () => {
       this.papo[id]++;
       if (this.pronta(id)) {
         const l = this.h.lacos[id];
@@ -115,6 +139,37 @@ export class Paqueras {
         hud.toast(`${NOME[id]} anotou o número dela na sua mão. Agora dá para ligar e convidar para sair.`, 7);
       } else hud.toast(this.papo[id] === 1 ? `Você conheceu a ${NOME[id]}. Volte amanhã para conversar mais (1 de 3).` : `Conversas com a ${NOME[id]}: 2 de 3.`, 5);
     }, () => (this.papoDia[id] = antes));
+  }
+
+  // ------------------------------------------------------------ a Yara: mentira e palavra
+
+  mentiu(oque: string): void {
+    this.mentira = { oque, dia: this.c().clock.day };
+  }
+  /** Ela conferiu. Assumir vale mais do que nunca ter mentido; insistir custa caro. */
+  private cobra(): void {
+    const { oque } = this.mentira!;
+    const outras = this.h.namoradas.filter((q) => q !== 'yara');
+    // (mentiu sobre outra namorada, e ela continua: aí não é conversa, é flagrante)
+    if (oque === 'outra' && outras.length && this.h.lacos.yara.estado === 'namoro') {
+      this.mentira = null;
+      this.h.lacos.yara.susp = 100;
+      return this.h.menu('yara', null);
+    }
+    const acaba = () => (this.mentira = null);
+    this.h.papo('yara', COBRA[oque] ?? COBRA.medo, [
+      { diz: '"Menti. Queria que tu gostasse de mim. Desculpa."', volta: 'Eu ia gostar mais sem a mentira. ...Mas assumir, na cara, pouca gente faz. Passou.', faz: () => (acaba(), this.h.vale('yara', 6)) },
+      { diz: '"Foi brincadeira!"', volta: 'Brincadeira é quando os dois riem. Eu não ri.', faz: () => (acaba(), this.h.vale('yara', -8)) },
+      { diz: '"Não menti, não!"', volta: 'De novo? Na minha frente? Some da minha vista uns dias.', faz: () => (acaba(), this.pronta('yara') ? this.h.magoa('yara') : this.h.vale('yara', -15)) },
+    ]);
+  }
+  private correu(ganhou: boolean): void {
+    const p = this.palavra;
+    if (!p || p.noite !== noiteDe(this.c().clock).dia || (p.qual === 'ganhar' && !ganhou)) return;
+    this.palavra = null;
+    this.cumpridas++;
+    this.h.vale('yara', p.qual === 'ganhar' ? 8 : 4);
+    setTimeout(() => this.diz('yara', p.qual === 'ganhar' ? 'Disse que ganhava e ganhou. Palavra cumprida: é disso que eu gosto.' : 'Disse que corria e correu. Ganhar é detalhe. Cumprir, não.'), 5200);
   }
 
   // ------------------------------------------------------------ o jeito de cada uma
@@ -134,6 +189,19 @@ export class Paqueras {
           this.diz(id, c === 500 ? 'Cinco? CINCO?! Com isso eu já atravesso a ponte!' : sorteia(COFRE_DIZ));
         },
       }))) }];
+    }
+    if (id === 'yara') {
+      const noite = noiteDe(clock).dia;
+      if (this.deuPalavra === noite || !this.racha?.aberto) return [];
+      const da = (qual: 'ganhar' | 'correr', t: string) => () => {
+        this.palavra = { noite, qual };
+        this.deuPalavra = noite;
+        this.diz(id, t);
+      };
+      return [{ nome: 'Dar a sua palavra', detalhe: 'Prometa uma coisa para esta noite. E cumpra!', cor: '#8a2f4a', botao: 'Prometer', faz: () => escolha.open('A PALAVRA DA NOITE', 'Yara: "Só promete o que tu vai fazer." Se cumprir, ela confia mais em você. Se não cumprir, ela não esquece.', [
+        { nome: '"Hoje eu ganho uma corrida."', detalhe: 'Vale mais', cor: '#c62828', botao: 'Prometer', faz: da('ganhar', 'Anotado. Com caneta, não com lápis.') },
+        { nome: '"Hoje eu corro, ganhando ou perdendo."', detalhe: 'Vale menos, mas só depende de você', cor: '#2c63b8', botao: 'Prometer', faz: da('correr', 'Justo. Quem promete pouco e cumpre vale mais que quem promete a lua.') },
+      ]) }];
     }
     this.novaAposta();
     const a = APARELHOS[this.aposta.aparelho as Aparelho];
@@ -188,7 +256,22 @@ export class Paqueras {
 
   // ------------------------------------------------------------ cada quadro e caderninho
 
+  /** Depois da história dela, tem gente olhando em cada esquina: a polícia quase não pega mais ninguém. */
+  private olheiros(): void {
+    const tem = this.h.lacos.yara.enc >= 3;
+    if (!this.racha || tem === this.olham) return;
+    this.olham = tem;
+    this.racha.chance = tem ? 0.08 : 0.24;
+  }
+  private olham = false;
   update(): void {
+    this.olheiros();
+    const p = this.palavra;
+    if (p && noiteDe(this.c().clock).dia > p.noite) {
+      this.palavra = null;
+      this.h.vale('yara', -9);
+      this.diz('yara', 'A noite acabou, e a tua palavra ficou lá no meio da rua. Eu esperei.');
+    }
     const { clock, celular } = this.c() as CtxServico & { celular?: { recebe(id: string, nome: string, t: string, pede?: string): boolean } };
     if (this.avisou || clock.day < this.volta1 || clock.hour < 9) return;
     this.avisou = true;
@@ -197,19 +280,20 @@ export class Paqueras {
     this.h.vale('jade', 5);
   }
   linhas(): Anotacao[] {
+    const titulo: Record<Rua, string> = { jade: 'A garçonete da Caju de Ouro', renata: 'A aluna que não para quieta', yara: 'A organizadora do racha' };
     return DA_RUA.map((id) => {
       const l = this.h.lacos[id];
-      if (!this.papo[id]) return { titulo: id === 'jade' ? 'A garçonete da Caju de Ouro' : 'A aluna que não para quieta', trancado: true, detalhe: `Vocês ainda não se conhecem. Ela fica ${ONDE[id]}.` };
+      if (!this.papo[id]) return { titulo: titulo[id], trancado: true, detalhe: `Vocês ainda não se conhecem. Ela fica ${ONDE[id]}.` };
       const estado = { nada: 'Conhecida', amiga: 'Amiga', namoro: 'Namorada', magoada: 'Magoada' }[l.estado];
       const q = this.daVez(id);
       const agora = id === 'jade' && this.viajando ? 'Está viajando e volta logo.' : l.estado === 'magoada' ? 'Peça desculpa daqui a uns dias.' : !this.pronta(id) ? `Conversas: ${this.papo[id]} de 3, uma por dia.` : q ? `Próximo encontro: ${q.aonde}.` : l.enc < 3 ? 'Para continuar a história, só namorando.' : 'A história de vocês está completa.';
-      const dela = id === 'jade' ? ` Suas gorjetas no caju: ${brl(this.cofre)}.` : ` Apostas ganhas: ${this.ganhas}.`;
+      const dela = id === 'jade' ? ` Suas gorjetas no caju: ${brl(this.cofre)}.` : id === 'yara' ? `${this.palavra ? ` Você deu a sua palavra: ${this.palavra.qual === 'ganhar' ? 'ganhar uma corrida' : 'correr'} ainda esta noite.` : ''} Palavras cumpridas: ${this.cumpridas}.` : ` Apostas ganhas: ${this.ganhas}.`;
       return { titulo: `${NOME[id]} · ${estado} ${'♥'.repeat(Math.round(l.v / 20))}`, grave: l.estado === 'namoro' && l.susp >= 60, detalhe: `Fica ${ONDE[id]}. ${agora}${dela}${l.estado === 'namoro' && l.susp >= 40 ? ' Ela anda desconfiada...' : ''}` };
     });
   }
 
   guarda(): Dados {
-    return { papo: { ...this.papo }, papoDia: { ...this.papoDia }, cofre: this.cofre, gorjeta: this.gorjeta, aposta: { ...this.aposta }, ganhas: this.ganhas, volta: this.volta1, avisou: this.avisou, viu: this.viu };
+    return { papo: { ...this.papo }, papoDia: { ...this.papoDia }, cofre: this.cofre, gorjeta: this.gorjeta, aposta: { ...this.aposta }, ganhas: this.ganhas, volta: this.volta1, avisou: this.avisou, viu: this.viu, mentira: this.mentira && { ...this.mentira }, palavra: this.palavra && { ...this.palavra }, deuPalavra: this.deuPalavra, cumpridas: this.cumpridas };
   }
   volta(d: Dados): void {
     const [p, q, a] = [objetoDe(d.papo), objetoDe(d.papoDia), objetoDe(d.aposta)];
@@ -222,6 +306,11 @@ export class Paqueras {
     this.volta1 = inteiro(d.volta, -1, -1);
     this.avisou = d.avisou !== false;
     this.viu = d.viu === true;
+    const [m, w] = [objetoDe(d.mentira), objetoDe(d.palavra)];
+    this.mentira = typeof m.oque === 'string' && m.oque in COBRA ? { oque: m.oque, dia: inteiro(m.dia, 0, 0) } : null;
+    this.palavra = w.qual === 'ganhar' || w.qual === 'correr' ? { noite: inteiro(w.noite, 0, 0), qual: w.qual } : null;
+    this.deuPalavra = inteiro(d.deuPalavra, -1, -1);
+    this.cumpridas = inteiro(d.cumpridas, 0, 0, 9999);
   }
 }
 

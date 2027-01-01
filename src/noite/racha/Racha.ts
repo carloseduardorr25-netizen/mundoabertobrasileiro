@@ -122,6 +122,10 @@ export class Racha {
   private yara!: Pessoa;
   private densidade = 1;
   onResultado: ((f: Fim) => void) | null = null;
+  /** O mesmo, para a história da Yara. */
+  aoCorrer: ((ganhou: boolean) => void) | null = null;
+  /** A Yara está numa cena (ou saiu com quem joga): não fica na mesa também. */
+  semYara: () => boolean = () => false;
 
   constructor(private w: Mundo) {
     const { ctx, city } = w;
@@ -284,7 +288,7 @@ export class Racha {
     });
     // a Yara na mesa; na largada ela vai para o meio da rua com o lenço
     const Y = this.em(-1.3, 0, -7.1);
-    this.yara = new Pessoa(ctx, loja, { look: () => cara('yara'), pos: Y, yaw: 0, jeito: 'atende', quando: tem });
+    this.yara = new Pessoa(ctx, loja, { look: () => cara('yara'), pos: Y, yaw: 0, jeito: 'atende', quando: () => tem() && (!!this.corrida || !this.semYara()) });
     const meio = this.em(7.5, 0, 0);
     const lenco = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.42).translate(0, -0.21, 0), new THREE.MeshLambertMaterial({ color: '#e0443a', side: THREE.DoubleSide }));
     let t = 0;
@@ -315,7 +319,7 @@ export class Racha {
       if (d > 3) m.pega([0.12, 1.02, 0.3], null, 0.9);
     };
     const papo = conversa(ctx, 'Yara', ['Aqui só tem uma regra: palavra dada é palavra cumprida.', 'Rua vazia, noite fresca e motor quente. Quer mais o quê?', 'Quem bebe não larga. Nem discute.', 'Meu pai consertava caminhão ali na Rua da Oficina. Cresci no cheiro de graxa.', 'Se ouvir sirene, não pensa: some.']);
-    ctx.ix.add({ name: 'Yara, a dona do racha', pos: this.em(-1.3, 1.2, -6.6), radius: 2.2, actions: () => (!this.yara.aqui || this.corre > 0 || this.corrida || ocupado() || ctx.player.anchor || ctx.player.carregando ? [] : [{ label: 'Correr no racha', run: () => this.mesa() }, { label: 'Conversar', run: this.papo ?? papo }]) });
+    ctx.ix.add({ name: 'Yara, a dona do racha', pos: this.em(-1.3, 1.2, -6.6), radius: 2.2, actions: () => (!this.yara.aqui || this.corre > 0 || this.corrida || ocupado() || ctx.player.anchor || ctx.player.carregando ? [] : [{ label: 'Correr no racha', run: () => this.mesa() }, ...(this.papo?.() ?? [{ label: 'Conversar', run: papo }])]) });
     const rei = new Pessoa(ctx, loja, { look: () => cara('trovoada'), pos: this.em(6.2, 0, 7.2), yaw: Math.PI, jeito: 'atende', quando: () => tem() && !this.corrida?.rivais.some((r) => r.v.cor === '#15161a') });
     let tr = 0;
     rei.manda = (m, dt) => {
@@ -328,7 +332,14 @@ export class Racha {
     ctx.ix.add({ name: 'Zeca Trovoada, o Rei do racha', pos: this.em(6.2, 1.2, 6.7), radius: 1.9, actions: () => (!rei.aqui || this.corre > 0 || this.corrida || ctx.player.anchor ? [] : [{ label: 'Desafiar o Rei', run: () => this.desafia() }]) });
   }
   /** Conversa da história da Yara (posta pela paquera). */
-  papo: (() => void) | null = null;
+  papo: (() => { label: string; run: () => void }[]) | null = null;
+  get comYara(): boolean {
+    return this.aberto && !this.corrida;
+  }
+  /** O chão da conversa: na frente da mesa. */
+  get chaoDaYara(): { meio: THREE.Vector3; ry: number; raiz: THREE.Object3D; longe: number } {
+    return { meio: this.em(-1.3, 0, -5), ry: 0, raiz: this.w.ctx.b.scene, longe: 3.1 };
+  }
 
   private desafia(): void {
     const { hud } = this.w.ctx;
@@ -642,6 +653,7 @@ export class Racha {
       this.devolve();
       this.resultado(c, ganhou, lugar, recado);
       this.onResultado?.({ ganhou, lugar });
+      this.aoCorrer?.(ganhou);
     }, 900);
   }
 

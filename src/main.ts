@@ -120,6 +120,7 @@ import { luzesDoBaile } from './noite/baile/Baile';
 import { luzesDaBalada } from './noite/balada/Balada';
 import { luzesDoCinema } from './noite/cinema/Cinema';
 import { luzesDoGrau } from './noite/grau/Grau';
+import { LARGADA, RUA } from './noite/racha/pista';
 import { luzesDoRacha } from './noite/racha/Racha';
 import { BOCA } from './crime/armas/dados';
 import { Bichos } from './world/bichos/Bichos';
@@ -1063,6 +1064,13 @@ async function start(): Promise<void> {
         // (do lado de cá da placa de aviso)
         return em(p.x - Math.cos(ry) * 2.2 + Math.sin(ry), p.z + Math.sin(ry) * 2.2 + Math.cos(ry), null, ry);
       }
+      if (l === 'oficina') {
+        // (de lado para a porta, na calçada da oficina mais perto dos silos)
+        const q = servicos.lista.filter((s) => s.tipo === 'oficina' && s.portas.length).sort((a, b) => Math.hypot(a.x - LARGADA, a.z - RUA) - Math.hypot(b.x - LARGADA, b.z - RUA))[0].portas[0];
+        const [c, s] = [Math.cos(q.ang), Math.sin(q.ang)];
+        return em(q.x + c * 1.7 - s * 5, q.z + s * 1.7 + c * 5, null, Math.atan2(c, s));
+      }
+      if (l === 'silos') return em(LARGADA - 4, RUA - 6.6, null, 0);
       if (l === 'chegada') {
         const s = servicos.lista.find((q) => q.id === 12)!;
         return em(s.x + 3, s.z - 8.5, null, 0);
@@ -1102,6 +1110,7 @@ async function start(): Promise<void> {
   });
   (ctx as PropCtx).noite = noite;
   salvo.parte('noite', noite, { importante: true });
+  paqueras.noRacha(noite.racha);
   bigMap.servicos.push(...noite.noMapa);
   noMapaSemCasas.push(...noite.noMapa);
   const corpo = new Corpo({ player: () => player, needs, clock });

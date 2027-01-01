@@ -15,7 +15,7 @@ import type { Id } from '../planta';
 import type { Figura } from '../Turma';
 import { Cena, type Chao, type Linha } from './Cena';
 import { CAPITULOS, LIVRES, MOTIVOS, NAO_ASSINOU, NO_ONIBUS, PATIO, type Passo, type RoteiroH } from './capitulos';
-import { AGRADOS } from '../../amizade/jadeRenata';
+import { AGRADOS, type Rua } from '../../amizade/jadeRenata';
 import type { Paqueras } from '../../amizade/Paqueras';
 import { AMORES, BOLO, CANTINHO, COMO_NAMORAR, COR_DO_AMOR, DESCONFIA, DA_ESCOLA, DESCULPA, ENCONTROS, FLAGRA, JUNTINHOS, NOME, PRESENTES, TERMINO, daRua, de3, type Amor, type DaEscola, type LugarDeSair } from './namoro';
 
@@ -75,8 +75,8 @@ export class Historia {
   /** O próximo capítulo só começa depois deste minuto. */
   private depoisDe = 0;
   private onibus = { n: 0, dia: -1 };
-  lacos: Record<Amor, Laco> = { livia: novo(), beatriz: novo(), rita: novo(), jade: novo(), renata: novo() };
-  /** Quem cuida da Jade e da Renata, que não são da escola. */
+  lacos: Record<Amor, Laco> = { livia: novo(), beatriz: novo(), rita: novo(), jade: novo(), renata: novo(), yara: novo() };
+  /** Quem cuida da Jade, da Renata e da Yara, que não são da escola. */
   rua: Paqueras | null = null;
   /** Quais agrados cada uma já mostrou se gosta. */
   private sabe = new Set<string>();
@@ -268,9 +268,9 @@ export class Historia {
     for (const id of ids) if (this.lacos[id].estado === 'namoro') this.lacos[id].susp = 100;
     this.ctx.hud.toast('Você saiu sem responder. Essa conversa ainda vai voltar.', 5);
   }
-  /** O chão da Jade e da Renata: a barraca e a academia. */
+  /** O chão de quem não é da escola: a barraca, a academia e o racha. */
   private la(id: string): Chao | undefined {
-    return daRua(id as Amor) ? this.rua!.chao(id as 'jade' | 'renata') : undefined;
+    return daRua(id as Amor) ? this.rua!.chao(id as Rua) : undefined;
   }
   toca(s: 'estrela' | 'erro'): void {
     this.e.som(s);
@@ -756,7 +756,7 @@ export class Historia {
     const o = this.namoradas.filter((q) => q !== id)[0];
     const longe = l.mentiras > 0;
     this.conversa(id, [[id, DESCONFIA[id].replace('{o}', `a ${NOME[o]}`).replace('{de}', de3(o)), '=cruza'], { escolha: [
-      { diz: daRua(id) || daRua(o) ? '"A gente é só amigo."' : '"A gente só estuda junto."', detalhe: 'Mentir', faz: () => (l.mentiras++, (l.susp = longe ? 100 : 30)), linhas: [[id, longe ? 'Foi o que tu disse da outra vez. Igualzinho.' : 'Hum. Tá. Vou acreditar em ti.', longe ? '=cruza' : '=parado']] },
+      { diz: daRua(id) || daRua(o) ? '"A gente é só amigo."' : '"A gente só estuda junto."', detalhe: 'Mentir', faz: () => (l.mentiras++, (l.susp = longe ? 100 : 30), id === 'yara' && this.rua?.mentiu('outra')), linhas: [[id, longe ? 'Foi o que tu disse da outra vez. Igualzinho.' : 'Hum. Tá. Vou acreditar em ti.', longe ? '=cruza' : '=parado']] },
       { diz: '"É verdade. Eu devia ter te contado."', detalhe: 'O namoro acaba, a amizade fica', faz: () => (this.amigo(id), (l.v = 40)), linhas: [[id, TERMINO[id], '=cabisbaixo']] },
       { diz: '(Mudar de assunto)', detalhe: 'Ganha um tempo, mas ela percebe', faz: () => ((l.susp = 52), this.vale(id, -10)), linhas: [[id, 'Tu mudou de assunto. Eu reparei, viu?']] },
     ] }], undefined, () => this.adia());
