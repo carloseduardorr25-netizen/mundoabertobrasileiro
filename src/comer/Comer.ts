@@ -187,8 +187,12 @@ export class Comer {
     return !crime || !(crime.preso || crime.arsenal.sacada || crime.filmando || crime.escolhendo);
   }
 
+  /** Alguém quer saber o que foi para a boca (a balada conta os goles). */
+  aoBeber: ((id: string) => void) | null = null;
+
   /** Acabou de gastar isto: a mão leva à boca, e dá para continuar andando. Diz se mostrou. */
   mostra(id: string): boolean {
+    this.aoBeber?.(id);
     if (!temForma(id) || !this.podeNaMao()) return false;
     const c = novaComida(id, true);
     if (!c) return false;

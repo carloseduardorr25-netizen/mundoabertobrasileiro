@@ -148,6 +148,8 @@ export class Arsenal {
     if (player.montaria) return 'Montado não dá pra sacar arma.';
     if (player.carregando) return 'Com as mãos ocupadas não dá.';
     if (m.interiores.dentro) return '';
+    const festa = ctx.noite?.semArma;
+    if (festa) return festa;
     const s = this.sensivel();
     return s ? `Perto d${/^(Escola|Igreja|Delegacia|Capela)/.test(s) ? 'a' : 'e'} ${s} não se puxa arma. Ela continua com você.` : '';
   }

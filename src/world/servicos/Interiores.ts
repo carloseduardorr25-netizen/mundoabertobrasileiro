@@ -175,7 +175,7 @@ void main() {
       ctx.hud.toast(nao, 4);
       return;
     }
-    const trancada = ctx.imoveis?.tranca(s);
+    const trancada = ctx.imoveis?.tranca(s) || (atende(s, ctx.clock) && ctx.noite?.tranca(s));
     if (trancada) {
       ctx.audio.oneShot('door', new THREE.Vector3(porta.x, porta.y + 1, porta.z));
       ctx.hud.toast(trancada, 5);

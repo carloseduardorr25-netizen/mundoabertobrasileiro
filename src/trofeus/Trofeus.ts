@@ -4,11 +4,12 @@ import type { Interactable } from '../interaction/Interaction';
 import type { Moradia } from '../imoveis/dados';
 import type { CtxServico } from '../world/servicos/Planta';
 
-export type IdTrofeu = 'pesca' | 'pelada' | 'racha' | 'grau';
+export type IdTrofeu = 'pesca' | 'pelada' | 'racha' | 'grau' | 'baile';
 export const TROFEU: Record<IdTrofeu, { nome: string; conta: string }> = {
   pesca: { nome: 'Troféu do Campeonato de Pesca', conta: 'O peixe dourado da Lagoa da Messejana.' },
   pelada: { nome: 'Taça do Campeonato de Pelada', conta: 'A taça do campinho. Ainda tem terra dentro.' },
   racha: { nome: 'Coroa do Rei do Racha', conta: 'Um pistão de motor com uma coroa em cima. Cheira a gasolina.' },
+  baile: { nome: 'Caixa de Som de Ouro', conta: 'A miniatura do paredão Treme-Terra. Encoste o ouvido: parece que treme.' },
   grau: { nome: 'Troféu da Noite do Grau', conta: 'A rodinha empinada do Mestre. Nunca cai da prateleira.' },
 };
 /** Onde vai a prateleira em cada casa: meio, encostada na parede, e para onde olha. */
@@ -47,6 +48,22 @@ export function trofeu(id: IdTrofeu): THREE.Group {
       const p = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.05, 4).translate(Math.cos(a) * 0.049, 0.284, Math.sin(a) * 0.049), OURO);
       g.add(p, new THREE.Mesh(new THREE.IcosahedronGeometry(0.008, 1).translate(Math.cos(a) * 0.049, 0.312, Math.sin(a) * 0.049), OURO));
     }
+  } else if (id === 'baile') {
+    // três caixas empilhadas, com os alto-falantes, e uma estrela em cima
+    for (let i = 0; i < 3; i++) {
+      const [l, y] = [0.105 - i * 0.018, 0.07 + i * 0.066];
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(l, 0.062, 0.07).translate(0, y + 0.031, 0), i % 2 ? OURO : PRETO));
+      for (const x of i < 2 ? [-l / 4, l / 4] : [0]) {
+        const r = i < 2 ? 0.021 : 0.024;
+        g.add(new THREE.Mesh(new THREE.TorusGeometry(r, 0.004, 6, 16).translate(x, y + 0.031, 0.036), i % 2 ? PRETO : OURO), new THREE.Mesh(new THREE.SphereGeometry(r * 0.45, 8, 6).scale(1, 1, 0.5).translate(x, y + 0.031, 0.036), i % 2 ? PRETO : OURO));
+      }
+    }
+    const s = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const [a, r] = [(i / 10) * Math.PI * 2 + Math.PI / 2, i % 2 ? 0.013 : 0.031];
+      i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    g.add(new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.01, bevelEnabled: false }).translate(0, 0.295, -0.005), OURO));
   } else if (id === 'grau') {
     // a bicicletinha empinada
     g.add(torno([[0, 0.07], [0.04, 0.07], [0.016, 0.085], [0, 0.09]]));

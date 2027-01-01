@@ -26,6 +26,8 @@ export interface Mundo {
   livre: () => boolean;
   /** Este veículo é de quem joga (comprado, ganhado ou roubado)? */
   meu: (v: Vehicle) => boolean;
+  /** A roupa do corpo está suja? */
+  sujo: () => boolean;
   marca: (p: { x: number; z: number }, texto: string) => void;
 }
 

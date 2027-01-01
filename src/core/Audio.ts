@@ -7,10 +7,12 @@ import * as THREE from 'three';
  * Volume cai com a distância do jogador. O navegador só libera o som depois
  * de um toque ou clique, por isso `unlock()`.
  */
-export type LoopKind = 'water' | 'shower' | 'fan' | 'static' | 'tv' | 'flame' | 'radio' | 'brega' | 'reggae' | 'noticia' | 'crickets' | 'fliper' | 'festa' | 'helice' | 'cachoeira' | 'mar';
+export type LoopKind = 'water' | 'shower' | 'fan' | 'static' | 'tv' | 'flame' | 'radio' | 'brega' | 'reggae' | 'noticia' | 'crickets' | 'fliper' | 'festa' | 'helice' | 'cachoeira' | 'mar' | 'funk' | 'funk2' | 'balada';
 
 /** Batida da música de festa (as luzinhas da carreta piscam junto). */
 export const FESTA_BPM = 130;
+/** Batidas por minuto das músicas de dançar. */
+export const BATIDAS: Partial<Record<LoopKind, number>> = { festa: FESTA_BPM, funk: 130, funk2: 130, balada: 126 };
 
 export class LoopSound {
   gain = 0;
@@ -18,6 +20,8 @@ export class LoopSound {
   ritmo = 1;
   node: GainNode | null = null;
   fonte: AudioBufferSourceNode | null = null;
+  /** Em que hora do som a música começou (s). */
+  inicio = 0;
   constructor(
     public kind: LoopKind,
     public pos: THREE.Vector3,
@@ -241,6 +245,16 @@ export class AudioManager {
   setOn(l: LoopSound, on: boolean, volume?: number): void {
     if (volume !== undefined) l.volume = volume;
     l.gain = on ? 1 : 0;
+    if (on && !l.node && this.ctx) this.startLoop(l);
+  }
+  /** O DJ troca a música, sem parar a festa. */
+  trocaLoop(l: LoopSound, kind: LoopKind): void {
+    if (l.kind === kind) return;
+    l.fonte?.stop();
+    l.node?.disconnect();
+    l.fonte = l.node = null;
+    l.kind = kind;
+    if (this.ctx) this.startLoop(l);
   }
 
   /** Um chiado com filtro, que some em `dura` segundos. */
@@ -614,6 +628,8 @@ export class AudioManager {
   }
 
   private startLoop(l: LoopSound): void {
+    // (as músicas de pista só são feitas quando o lugar abre)
+    if (!l.gain && (l.kind === 'funk' || l.kind === 'funk2' || l.kind === 'balada')) return;
     const ctx = this.ctx!;
     const src = ctx.createBufferSource();
     src.buffer = this.buffer(l.kind);
@@ -636,13 +652,18 @@ export class AudioManager {
     if (l.kind === 'flame') filter('lowpass', 500);
     if (l.kind === 'cachoeira') filter('lowpass', 1500, 0.4);
     last.connect(g).connect(this.master);
-    src.start(ctx.currentTime + Math.random() * 0.1);
+    l.inicio = ctx.currentTime + Math.random() * 0.1;
+    src.start(l.inicio);
     l.node = g;
     l.fonte = src;
   }
+  /** Em que ponto a música está (s desde que começou a tocar), ou nada se o som está desligado. */
+  fase(l: LoopSound): number | null {
+    return this.ctx && l.fonte && this.ctx.state === 'running' ? this.ctx.currentTime - l.inicio : null;
+  }
 
   private buffer(kind: LoopKind): AudioBuffer {
-    const key: LoopKind = kind === 'radio' || kind === 'brega' || kind === 'reggae' || kind === 'noticia' || kind === 'fan' || kind === 'crickets' || kind === 'fliper' || kind === 'festa' || kind === 'helice' || kind === 'cachoeira' || kind === 'mar' ? kind : 'water';
+    const key: LoopKind = kind === 'radio' || kind === 'brega' || kind === 'reggae' || kind === 'noticia' || kind === 'fan' || kind === 'crickets' || kind === 'fliper' || kind === 'festa' || kind === 'helice' || kind === 'cachoeira' || kind === 'mar' || kind === 'funk' || kind === 'funk2' || kind === 'balada' ? kind : 'water';
     let b = this.buffers.get(key);
     if (b) return b;
     const ctx = this.ctx!;
@@ -655,6 +676,8 @@ export class AudioManager {
       b = this.locutor(ctx);
     } else if (key === 'festa') {
       b = this.festa(ctx);
+    } else if (key === 'funk' || key === 'funk2' || key === 'balada') {
+      b = this.pista(ctx, key);
     } else if (key === 'helice') {
       // "tchop-tchop": cada pá que passa empurra o ar, por cima do sopro
       const batidas = 14;
@@ -792,6 +815,66 @@ export class AudioManager {
       add(k * meio, meio * 1.5, (t) => ((f * t) % 1 < 0.5 ? 1 : -1) * Math.min(1, t * 120) * Math.exp(-t * 7) * 0.085 + (((f * 1.006 * t) % 1) * 2 - 1) * Math.exp(-t * 6) * 0.07);
     }
     for (let i = 0; i < len; i++) d[i] = Math.tanh(d[i] * 1.2);
+    return b;
+  }
+
+  /**
+   * As músicas de pista, feitas aqui nota por nota: dois funks (o pancadão seco e o mais cantado) e a
+   * eletrônica da balada. Oito compassos que se emendam.
+   */
+  private pista(ctx: AudioContext, qual: 'funk' | 'funk2' | 'balada'): AudioBuffer {
+    const rate = 22050;
+    const passo = 60 / BATIDAS[qual]! / 4;
+    const len = Math.floor(passo * 128 * rate);
+    const b = ctx.createBuffer(1, len, rate);
+    const d = b.getChannelData(0);
+    const poe = (ini: number, dur: number, fn: (t: number) => number) => {
+      const s0 = Math.floor(ini * passo * rate);
+      const n = Math.floor(dur * rate);
+      for (let i = 0; i < n; i++) d[(s0 + i) % len] += fn(i / rate);
+    };
+    const nota = (n: number) => 440 * 2 ** (n / 12);
+    const bumbo = (k: number, v: number) => poe(k, 0.3, (t) => Math.sin(2 * Math.PI * (45 * t + 6.4 * (1 - Math.exp(-t * 30)))) * Math.exp(-t * 9.5) * v);
+    const caixa = (k: number, v: number, f = 210) => poe(k, 0.13, (t) => ((Math.random() * 2 - 1) * 0.7 + Math.sin(2 * Math.PI * f * t) * 0.7) * Math.exp(-t * 30) * v);
+    const tambor = (k: number, f: number, v: number) => poe(k, 0.17, (t) => Math.sin(2 * Math.PI * f * (t + 0.012 * (1 - Math.exp(-t * 50)))) * Math.exp(-t * 22) * v);
+    const prato = (k: number, v: number, dura = 0.05) => poe(k, dura, (t) => (Math.random() * 2 - 1) * Math.exp((-t * 4) / dura) * v);
+    const serra = (k: number, dur: number, f: number, v: number, cai = 6) => poe(k, dur, (t) => (((f * t) % 1) * 2 - 1 + (((f * 1.007 * t) % 1) * 2 - 1)) * Math.min(1, t * 200) * Math.min(1, (dur - t) * 60) * Math.exp(-t * cai) * v);
+    const grave = (k: number, dur: number, n: number, v: number) => poe(k, dur, (t) => Math.tanh(2.2 * Math.sin(2 * Math.PI * nota(n) * t)) * Math.min(1, t * 150) * Math.min(1, (dur - t) * 50) * v);
+    if (qual === 'balada') {
+      // quatro bumbos, baixo no contratempo, acordes cortados e um arpejo que sobe
+      const acordes = [[-15, -12, -8], [-19, -15, -12], [-12, -8, -5], [-14, -10, -7]];
+      for (let c = 0; c < 8; c++) {
+        const a = acordes[c >> 1];
+        for (let k = 0; k < 16; k++) {
+          const t = c * 16 + k;
+          if (k % 4 === 0) bumbo(t, 0.8);
+          if (k % 8 === 4) caixa(t, 0.26, 190);
+          if (k % 4 === 2) (prato(t, 0.16, 0.11), grave(t, passo * 1.7, a[0] - 24, 0.27));
+          if (k % 2) prato(t, 0.05);
+          if ([0, 3, 6, 11, 14].includes(k)) for (const n of a) serra(t, passo * 1.1, nota(n + 12), 0.028, 9);
+          const arp = [...a, a[0] + 12, a[2], a[1], a[0] + 12, a[2]][(k + c * 3) % 8];
+          if (c >= 4 || k % 4 === 0) poe(t, 0.16, (q) => Math.sin(2 * Math.PI * nota(arp + 24) * q) * Math.exp(-q * 20) * 0.09);
+        }
+      }
+    } else {
+      const cantado = qual === 'funk2';
+      const baixo = cantado ? [-31, -31, -27, -29] : [-29, -29, -29, -32];
+      for (let c = 0; c < 8; c++) {
+        const t0 = c * 16;
+        for (const [k, v] of [[0, 1], [6, 0.7], [10, 0.9]] as const) bumbo(t0 + k, v * 0.85);
+        for (const k of [3, 7, 12]) caixa(t0 + k, 0.3);
+        // os tambores que respondem ao bumbo
+        for (const [k, f] of [[2, 310], [5, 240], [8, 310], [11, 240], [13, 200], [14, 260], [15, 330]] as const) if ((k + c) % 5) tambor(t0 + k, f, 0.24);
+        for (let k = 0; k < 16; k += 2) prato(t0 + k, 0.045);
+        for (const [k, n] of [[0, 0], [6, 0], [10, 3]] as const) grave(t0 + k, passo * 2.4, baixo[c >> 1] + n, 0.3);
+        // o toque de metal do pancadão, ou a melodia do mais cantado
+        const linha = cantado ? [[0, 5, 2], [3, 8, 2], [6, 12, 3], [10, 10, 2], [13, 8, 2]] : c % 2 ? [[2, 7, 1], [4, 7, 1], [10, 6, 1], [12, 3, 2]] : [[0, 7, 1], [3, 7, 1], [6, 10, 2]];
+        for (const [k, n, dura] of linha) serra(t0 + k, passo * dura, nota(n - (cantado ? [12, 12, 8, 10][c >> 1] : 12)), cantado ? 0.06 : 0.085, cantado ? 3 : 7);
+      }
+      // o "ê!" da galera no fim de cada frase
+      for (const c of [3, 7]) for (const f of [232, 262, 311]) poe(c * 16 + 12, 0.34, (t) => (((f * (1 - t * 0.16) * t) % 1 < 0.2 ? 1 : -0.25) * Math.sin(2 * Math.PI * 620 * t)) * Math.min(1, t * 40) * Math.exp(-t * 6) * 0.1);
+    }
+    for (let i = 0; i < len; i++) d[i] = Math.tanh(d[i] * 1.15) * 0.92;
     return b;
   }
 

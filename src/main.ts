@@ -116,6 +116,8 @@ import { Lazer } from './lazer/Lazer';
 import { luzesDoLazer } from './lazer/terreno';
 import { Trofeus } from './trofeus/Trofeus';
 import { Noite } from './noite/Noite';
+import { luzesDoBaile } from './noite/baile/Baile';
+import { luzesDaBalada } from './noite/balada/Balada';
 import { luzesDoGrau } from './noite/grau/Grau';
 import { luzesDoRacha } from './noite/racha/Racha';
 import { BOCA } from './crime/armas/dados';
@@ -244,7 +246,7 @@ async function start(): Promise<void> {
   const heliponto = new Heliponto(builder, city);
   const terraco = new Terraco(builder, city);
   const serra = new Serra(builder, city);
-  const outrasLuzes = [...lagoa.lampadas, ...heliponto.lampadas, ...terraco.lampadas, ...serra.lampadas, ...luzesDosMarcos(cityData), ...luzesDosPostos(cityData), ...luzesDasOficinas(cityData), ...luzesDasLojas(cityData), ...luzesDoLazer(cityData), ...luzesDoRacha(cityData), ...luzesDoGrau(cityData)];
+  const outrasLuzes = [...lagoa.lampadas, ...heliponto.lampadas, ...terraco.lampadas, ...serra.lampadas, ...luzesDosMarcos(cityData), ...luzesDosPostos(cityData), ...luzesDasOficinas(cityData), ...luzesDasLojas(cityData), ...luzesDoLazer(cityData), ...luzesDoRacha(cityData), ...luzesDoGrau(cityData), ...luzesDoBaile(cityData), ...luzesDaBalada(cityData)];
   city.iluminar(outrasLuzes);
   const luzinhas = new Luzinhas(scene, cityData, outrasLuzes, serra.vermelhas);
   const longe = new Longe(scene, cityData);
@@ -349,6 +351,7 @@ async function start(): Promise<void> {
   const comer: Comer = new Comer(() => ctx);
   const visual: Visual = new Visual(() => ctx);
   const caderno = new Caderno();
+  comer.aoBeber = (id) => id === 'cerveja' && (ctx as PropCtx).noite?.balada.bebe(0.17);
   bag.mostra = (id) => comer.mostra(id);
   bag.avisa = (t) => hud.toast(t);
   const ctx = {
@@ -1093,7 +1096,7 @@ async function start(): Promise<void> {
   salvo.parte('paqueras', paqueras, { importante: true });
   const noite = new Noite({
     ctx, city, garage, transito: traffic, rotas: entregas.rotas, crime: crime!, camera, cam, celular: touch, mapas: { minimap, bigMap }, marca: marcaNoMapa,
-    move: () => input.direcao(), apertou: (k) => input.apertou(k), meu: (v) => minhas().includes(v) || crime!.roubados.has(v),
+    move: () => input.direcao(), apertou: (k) => input.apertou(k), sujo: () => house.roupas.suja, meu: (v) => minhas().includes(v) || crime!.roubados.has(v),
     livre: () => !testando && !anyPanel() && !escolhendo() && !ocupado() && !crime!.bonde.missao && !crime!.preso && !trabalhando(),
   });
   (ctx as PropCtx).noite = noite;
@@ -1635,6 +1638,7 @@ async function start(): Promise<void> {
     if (palco.camera(dt)) cam.snap();
     if (treino.camera(camera, dt)) cam.snap();
     if (pesca.camera(camera, dt) || lazer.pelada.camera(camera, dt) || noite.camera(camera)) cam.snap();
+    else if (!crime!.filmando) noite.balada.balanca(camera, real);
     if (crime!.arsenal.tremor > 0 && !crime!.filmando) {
       const f = crime!.arsenal.tremor ** 2 * 0.16;
       camera.position.x += (Math.random() - 0.5) * f;

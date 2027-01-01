@@ -1081,6 +1081,17 @@ body.touch .jogo-ritmo .esp-botoes { left: max(18px, env(safe-area-inset-left));
 .jogo-ritmo .esp-regua, .jogo-treino .esp-regua { bottom: 15%; }
 .jogo-luta .esp-dica { max-width: 34vw; left: max(18px, env(safe-area-inset-left)); transform: none; }
 .jogo-natacao .esp-regua { bottom: auto; top: calc(max(10px, env(safe-area-inset-top)) + 40px); }
+.fita-danca { position: absolute; left: 50%; bottom: 27%; width: min(620px, 82vw); height: 66px; transform: translateX(-50%); border-radius: 33px; background: linear-gradient(90deg, rgba(12,14,16,.78), rgba(12,14,16,.42)); overflow: hidden; }
+.fita-danca .argola { position: absolute; left: 24px; top: 3px; width: 60px; height: 60px; box-sizing: border-box; border: 5px solid #fff; border-radius: 50%; }
+.fita-danca i { position: absolute; left: -25px; top: 8px; width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; font: 900 24px/1 var(--letra); color: #16171b; will-change: transform; }
+.fita-danca i.certo { box-shadow: 0 0 0 8px rgba(255,255,255,.75); opacity: 0; transition: opacity .25s, box-shadow .25s; }
+.fita-danca i.quase { opacity: 0; transition: opacity .25s; }
+.fita-danca i.errou { background: #5a5f66 !important; opacity: .2; transition: opacity .25s; }
+body:has(.esporte.jogo-danca) .stick { display: none; }
+.esporte.jogo-danca .esp-botoes button { font-size: 28px; }
+body:not(.touch) .jogo-danca .esp-dica { left: 18px; transform: none; }
+body.touch .jogo-danca .esp-botoes { left: max(18px, env(safe-area-inset-left)); }
+body.touch .jogo-danca .esp-botoes button:nth-child(3) { margin-left: auto; }
 :is(.jogo-racha, .jogo-grau) .esp-sair { top: 104px; }
 :is(.jogo-racha, .jogo-grau) .esp-regua { bottom: 24%; }
 :is(.jogo-racha, .jogo-grau) .esp-botoes { bottom: 96px; }
