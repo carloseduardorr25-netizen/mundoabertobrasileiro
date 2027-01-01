@@ -157,8 +157,9 @@ const { FOTOS, CELULAR, ESCALA } = process.env;
     async compra() {
       const r = await E(() => {
         const { imoveis: im, clock, wallet, household } = T.g; wallet.cents = 9e6;
+        const tinha = im.dividas().length; // (a parte da corretora já deixa uma em parcelas)
         im.compra(T.casa('morro'), true); im.compra(T.casa('luxo'), false); T.quadros(3);
-        const d0 = im.dividas().length; im.mora('luxo'); T.quadros(3);
+        const d0 = im.dividas().length - tinha; im.mora('luxo'); T.quadros(3);
         const pausa = household.pausado; const rent0 = household.rentDue;
         T.dia(clock.day + 8, 10); T.quadros(20);
         const deve = im.deve(clock).map((q) => q.texto);
@@ -180,9 +181,10 @@ const { FOTOS, CELULAR, ESCALA } = process.env;
       const o = await opcoes();
       confere('a lotérica recebe a parcela e as contas das casas', !!abriu && o.some((q) => /parcela/i.test(q)), [abriu, o]);
       await foto('loterica');
-      const n = await E(() => T.g.imoveis.minha('morro').divida.faltam);
+      const faltam = () => E(() => [...T.g.imoveis.minhas.values()].reduce((q, c) => q + (c.divida?.faltam ?? 0), 0));
+      const n = await faltam();
       await escolhe('arcela');
-      confere('parcela paga', (await E(() => T.g.imoveis.minha('morro').divida.faltam)) === n - 1, await E(() => T.aviso()));
+      confere('parcela paga', (await faltam()) === n - 1, await E(() => T.aviso()));
     },
     async moveis() {
       await entra('morro', true);
