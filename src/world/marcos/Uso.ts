@@ -7,6 +7,7 @@ import type { CityData } from '../city/CityData';
 import { freguesLook, Pessoa } from '../comercio/gente';
 import { conversa, ocupado, passaTempo, sorteia } from '../comercio/util';
 import { FARDA } from '../servicos/usos';
+import { FALAS } from '../../pesca/dados';
 import { FERRO_VELHO, IGREJA, MURO_DA_AVENIDA, NAVE, PIER, SHOPPING } from './dados';
 import { arcosDoEscadao, contaDegraus } from './escadao';
 import { PATIO as DO_FERRO } from './ferroVelho';
@@ -16,7 +17,7 @@ import { FRENTE, PATIO as DO_SHOPPING } from './shopping';
 
 /** Até que distância as placas dos marcos são desenhadas. */
 const LONGE = 240;
-/** Quantas vezes por dia o Biu paga a separação e o peixe ainda morde. */
+/** Quantas vezes por dia o Biu paga a separação. */
 const POR_DIA = 3;
 
 const T = { shopping: 0, tapume: 1, avenida: 2, portao: 3, pier: 4, papel: 5, precos: 6, peixe: 7, escada: 8 } as const;
@@ -226,31 +227,8 @@ export class Marcos {
     const olha = (a: number) => Math.atan2(Math.cos(a), Math.sin(a));
     for (const [u, s] of BANCOS) for (const l of [-0.42, 0.42]) seat(ctx, 'Banco do píer', em(u + l, s * (PIER.larg / 2 - 0.5), 0.47), olha(ang - s * (Math.PI / 2)), () => []);
     for (const [u, v] of BANCOS_DA_PONTA) for (const l of [-0.42, 0.42]) seat(ctx, 'Banco do píer', em(u, v + l, 0.47), olha(ang), () => []);
-    const cedo = () => ctx.clock.hour >= 5 && ctx.clock.hour < 20;
-    this.gente('Seu Tião', 'senhor', em(75.6, 0.9, 0), olha(ang + Math.PI) + 0.4, { shirt: '#d8cfae', estampa: 'botoes', shorts: '#4a5a6a', cap: '#c9a85a' }, cedo, [
-      'Peixe gosta de silêncio. Já mulher gosta de peixe.',
-      'De manhãzinha é que o robalo encosta.',
-      'Eu ajudei a bater essas estacas em oitenta e dois.',
-      'Quando a maré tá seca dá pra ver o casco de um barco velho ali.',
-      'Se pegar alguma coisa eu compro. Vendo assado na barraca.',
-      'Sentiu o cheiro? Isso é maresia. Enferruja até pensamento.',
-    ]);
-    this.ponto('Vara de pesca', em(PIER.comp - 0.6, -1.6, 1.05), 1.8, () => {
-      if (this.vezes('pesca') >= POR_DIA) return [{ label: 'O peixe parou de morder', run: () => ctx.hud.toast('A linha não dá nem um puxão. Amanhã tem mais.') }];
-      return [{
-        label: 'Pescar (40 minutos)',
-        run: () => void passaTempo(ctx, 'Esperando o peixe morder...', 40, 14, () => {
-          this.conta('pesca');
-          ctx.needs?.add('calor', cedo() ? 4 : -4);
-          const s = Math.random();
-          if (s < 0.4) return sorteia(['Nada. Só levou a isca.', 'Puxou forte... era um pneu.', 'O peixe olhou, pensou e foi embora.']);
-          const [peixe, vale] = s < 0.75 ? ['uma tainha', 250] : s < 0.95 ? ['um robalo bonito', 480] : ['uma cioba enorme', 900];
-          if (!cedo()) return `Pegou ${peixe}! Sem ninguém para comprar, devolveu para o mar.`;
-          ctx.wallet.earn(vale);
-          return `Pegou ${peixe}! O Seu Tião comprou por R$ ${(vale / 100).toFixed(2).replace('.', ',')}.`;
-        }),
-      }];
-    });
+    const cedo = () => ctx.clock.hour >= 5 && ctx.clock.hour < 22;
+    this.gente('Seu Tião', 'senhor', em(75.6, 0.9, 0), olha(ang + Math.PI) + 0.4, { shirt: '#d8cfae', estampa: 'botoes', shorts: '#4a5a6a', cap: '#c9a85a' }, cedo, FALAS.tiao, () => (ctx.pesca && !ctx.pesca.ativo && !ctx.player.anchor ? [{ label: 'Peixe, isca e vara', run: () => ctx.pesca!.tiao() }] : []));
     this.ponto('Ponta do píer', em(PIER.comp - 0.5, 2.0, 1.05), 1.6, () => [{
       label: 'Olhar o mar',
       run: () => void passaTempo(ctx, 'Olhando o mar...', 20, 16, () => sorteia(['Uma jangada passou lá longe, só a vela aparecendo.', 'As ondas batem nas estacas, uma atrás da outra.', 'Dá vontade de nunca mais voltar.', 'Um cardume passou bem embaixo do tablado.'])),

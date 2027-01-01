@@ -312,6 +312,8 @@ const PRATO_FEITO: Record<string, [itens: string[], usa: string | undefined, boc
   pf: [['arroz', 'feijao', 'salada'], 'bifeg', '#efe6d2'],
   baiao_carne: [['baiao', 'farofa', 'macaxeira'], 'carneg', '#d9b98a'],
   peixe: [['baiao', 'salada', 'limao'], 'peixeg', '#e8d2a0'],
+  peixe_frito: [['baiao', 'farofa', 'limao'], 'peixeg', '#e8d2a0'],
+  peixada: [['arroz', 'salada', 'limao', 'limao'], 'peixeg', '#f0dcb0'],
   galinha: [['arroz', 'macarrao', 'farofa'], 'frangog', '#ecd9ae'],
   frango: [['arroz', 'feijao', 'farofa'], 'frangog', '#ecd9ae'],
   camarao: [['arroz', 'salada', 'farofa', 'camarao', 'camarao', 'camarao'], undefined, '#f0a070'],

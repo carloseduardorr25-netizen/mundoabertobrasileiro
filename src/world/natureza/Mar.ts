@@ -108,7 +108,8 @@ export function marLiso(data: CityData, c: CostaDoMar): THREE.Vector2[] {
   const LONGE = 2600;
   const xf = data.width - data.ox + LONGE;
   const zi = -data.oz - LONGE;
-  const o = c.pontos.filter((_, i) => i % 4 === 0 || i === c.pontos.length - 1).map((p) => new THREE.Vector2(p.x + p.nx * FORA, p.z + p.nz * FORA));
+  // (os mesmos pontos da faixa das ondas: se pular algum, abre fresta entre as duas)
+  const o = c.pontos.map((p) => new THREE.Vector2(p.x + p.nx * FORA, p.z + p.nz * FORA));
   return [...o, new THREE.Vector2(xf, o[o.length - 1].y), new THREE.Vector2(xf, zi), new THREE.Vector2(o[0].x, zi)];
 }
 

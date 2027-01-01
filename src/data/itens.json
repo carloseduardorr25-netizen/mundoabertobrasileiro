@@ -704,9 +704,61 @@
       "nome": "Panela de barro",
       "tipo": "outro",
       "dica": "Bom presente para quem gosta de cozinhar."
+    },
+    "minhoca": {
+      "nome": "Minhoca",
+      "tipo": "outro",
+      "dica": "Isca para pescar na lagoa."
+    },
+    "camarao": {
+      "nome": "Camarão de isca",
+      "tipo": "outro",
+      "dica": "Isca para pescar no píer e no mar."
+    },
+    "peixe": {
+      "nome": "Peixe fresco",
+      "tipo": "ingrediente",
+      "dica": "No fogão de casa, ou venda para o Seu Raimundo e o Seu Tião."
+    },
+    "peixe_frito": {
+      "nome": "Peixe frito com baião",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Peixe que você mesmo pescou! Não tem gosto melhor.",
+      "efeito": {
+        "fome": 80,
+        "energia": 6,
+        "diversao": 8
+      }
+    },
+    "peixada": {
+      "nome": "Peixada com verdura",
+      "tipo": "comida",
+      "usar": "Comer",
+      "fala": "Peixada de panela! Dá até para chamar a vizinha.",
+      "efeito": {
+        "fome": 90,
+        "energia": 10,
+        "diversao": 10
+      }
     }
   },
   "receitas": [
+    {
+      "id": "peixe_frito",
+      "usa": [
+        "peixe"
+      ],
+      "minutos": 20
+    },
+    {
+      "id": "peixada",
+      "usa": [
+        "peixe",
+        "verdura"
+      ],
+      "minutos": 35
+    },
     {
       "id": "baiao",
       "usa": [

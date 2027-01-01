@@ -161,7 +161,7 @@ export class Pets {
     return this.c().imoveis?.moro ?? DE_ALUGUEL;
   }
   /** Dentro (ou na porta) da casa onde o jogador mora: devolve onde fica o zero da planta. */
-  private emCasa(): THREE.Vector3 | null {
+  emCasa(): THREE.Vector3 | null {
     const { player } = this.c();
     const p = this.m.interiores.dentro;
     if (this.moradia === DE_ALUGUEL) {

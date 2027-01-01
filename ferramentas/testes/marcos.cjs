@@ -157,9 +157,9 @@ const { chromium } = require('playwright');
     poe(...noP(72, 0), -12.1);
     const vt = trilha([noP(66, -4.6), noP(62, 0), noP(2, 0), noP(-5, 0)], 45);
     diz(!vt, 'píer: volta para a areia', vt);
-    let peixes = 0;
-    for (; peixes < 6; peixes++) if (!(await faz('Vara de pesca', 'Pescar', 2300))) break;
-    diz(peixes === 3, 'píer: pesca três vezes por dia', `pescou ${peixes}`);
+    // (a pescaria mesmo é testada em pesca.cjs)
+    const varas = g.ix.list.filter((q) => q.actions().some((a) => a.label === 'Pescar') && Math.hypot(q.pos.x - noP(72, 0)[0], q.pos.z - noP(72, 0)[1]) < 15).length;
+    diz(varas === 3, 'píer: três lugares de pescar', `${varas} lugares`);
     const banco = usa('Banco do píer');
     diz(banco.length === 12, 'píer: os bancos', `${banco.length} lugares`);
 

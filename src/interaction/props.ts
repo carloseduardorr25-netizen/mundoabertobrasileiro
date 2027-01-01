@@ -1,5 +1,7 @@
 import { ESTACOES } from '../radio/programa';
 import type { Corpo } from '../corpo/Corpo';
+import type { Pesca } from '../pesca/Pesca';
+import type { Trofeus } from '../trofeus/Trofeus';
 import type { Pets } from '../pets/Pets';
 import type { Treino } from '../corpo/Treino';
 import type { Radio } from '../radio/Radio';
@@ -83,6 +85,9 @@ export interface PropCtx {
   treino?: Treino;
   /** Os bichos de casa, os de rua e as duas lojas deles. */
   pets?: Pets;
+  /** A pescaria e os troféus ganhos. */
+  pesca?: Pesca;
+  trofeus?: Trofeus;
 }
 
 /** Tem energia elétrica aqui? Se não, avisa. */
