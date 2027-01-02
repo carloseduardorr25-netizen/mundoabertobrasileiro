@@ -310,7 +310,8 @@ function camisa(c: C2, p: Pintura): void {
       c.font = 'bold 8px Arial, sans-serif';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText('praia', M, altT(1.25));
+      if (p.numero) c.font = 'bold 6px Arial, sans-serif';
+      c.fillText(p.numero || 'praia', M, altT(1.25));
       c.fillRect(M - 11, altT(1.225), 22, 1.4);
     }
     if (p.estampa === 'banda') {

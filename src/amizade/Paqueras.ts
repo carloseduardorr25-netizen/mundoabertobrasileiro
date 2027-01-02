@@ -13,6 +13,8 @@ import { ocupado, sorteia } from '../world/comercio/util';
 import type { CtxServico, Planta } from '../world/servicos/Planta';
 import type { Amizade } from './Amizade';
 import { COFRE_DIZ, COMO_DA_RUA, DA_RUA, ONDE, PAPOS, type Rua } from './jadeRenata';
+import type { Policial } from '../policia/Policial';
+import { HELENA } from './helena';
 import type { Racha } from '../noite/racha/Racha';
 import { noiteDe } from '../noite/mundo';
 import { COBRA } from './yara';
@@ -23,10 +25,10 @@ const VIAGEM = 2;
 /** De quanto de acerto é feita a aposta da Renata. */
 const MARCA = 0.6;
 
-/** Jade, Renata e Yara no lugar delas: as primeiras conversas, a gorjeta, a aposta do dia, a viagem, a palavra e a mentira. */
+/** Jade, Renata, Yara e Helena no lugar delas: as primeiras conversas, a gorjeta, a aposta do dia, a viagem, a palavra, a mentira e a dupla. */
 export class Paqueras {
-  papo: Record<Rua, number> = { jade: 0, renata: 0, yara: 0 };
-  private papoDia: Record<Rua, number> = { jade: -1, renata: -1, yara: -1 };
+  papo: Record<Rua, number> = { jade: 0, renata: 0, yara: 0, helena: 0 };
+  private papoDia: Record<Rua, number> = { jade: -1, renata: -1, yara: -1, helena: -1 };
   /** Gorjetas no caju de barro, em centavos. */
   cofre = 0;
   private gorjeta = -1;
@@ -62,6 +64,64 @@ export class Paqueras {
     r.papo = () => this.acoes('yara');
     r.aoCorrer = (ganhou) => this.correu(ganhou);
   }
+  // ------------------------------------------------------------ a Helena: dupla na patrulha, e longe do crime
+
+  private policia: Policial | null = null;
+  /** Ela já rompeu por causa do crime, e o nome de quem joga ainda não está limpo. */
+  rompeu = false;
+  private falta = false;
+  /** Vai junto na viatura. */
+  dupla = false;
+  /** Patrulhas e blitz feitas com ela. */
+  juntas = 0;
+  /** O curso da polícia abriu: a Helena está no campo, e pode virar a parceira da viatura. */
+  noCurso(p: Policial): void {
+    this.policia = p;
+    p.temHelena = () => this.aqui('helena');
+    p.comHelena = () => this.acoes('helena');
+    p.aoPerder = () => {
+      this.dupla = false;
+      if (this.papo.helena && !this.rompeu && !p.sujo) (this.h.vale('helena', -12), this.recado('helena', HELENA.perdeu));
+    };
+    const quem = p.patrulha.quem;
+    p.patrulha.quem = () => (this.vaiJunto ? { nome: 'Helena', look: p.lookDaHelena(true) } : quem());
+    p.aoServir = (bem) => {
+      if (!this.vaiJunto) return;
+      this.juntas++;
+      this.h.vale('helena', bem ? 7 : 2);
+      setTimeout(() => this.diz('helena', bem ? sorteia(['Bom serviço. Anotei tudo, e não achei nada para reclamar.', 'Ninguém se machucou e a rua está dormindo. É isso.']) : 'Dava para fazer melhor. Amanhã a gente faz.'), 3500);
+    };
+  }
+  private get vaiJunto(): boolean {
+    const e = this.h.lacos.helena.estado;
+    return this.dupla && !this.rompeu && (e === 'amiga' || e === 'namoro');
+  }
+  /** Ela descobre que quem joga foi para o lado do crime: acaba na hora. */
+  private vigiaCrime(): void {
+    const p = this.policia;
+    if (!p || !this.papo.helena) return;
+    const { crime } = this.c();
+    if (!this.rompeu) {
+      if (!p.sujo) return;
+      this.rompeu = this.falta = true;
+      this.dupla = false;
+      this.am.desmarca('helena');
+      this.h.magoa('helena', 0);
+    } else if (this.falta) {
+      // (o recado espera a confusão passar)
+      if (crime?.nivel || crime?.filmando || crime?.bonde.missao || crime?.preso) return;
+      this.falta = false;
+      this.recado('helena', HELENA.crime);
+    } else if (!p.sujo && p.fase !== 'fora') {
+      this.rompeu = false;
+      this.recado('helena', 'Vi o teu nome na lista do concurso. Limpo. Passa no campo. Eu escuto.');
+    }
+  }
+  private recado(id: Rua, t: string): void {
+    const { celular, hud } = this.c() as CtxServico & { celular?: { recebe(id: string, nome: string, t: string): boolean } };
+    if (!celular?.recebe(id, NOME[id], t)) hud.toast(`Recado da ${NOME[id]}: "${t}"`, 9);
+  }
+
   private livre(id: Rua): boolean {
     const { clock } = this.c();
     const e = this.am.marcado(id);
@@ -82,12 +142,14 @@ export class Paqueras {
     if (!this.livre(id)) return false;
     if (id === 'yara') return !!this.racha?.comYara;
     if (id === 'jade') return !this.viajando;
+    if (id === 'helena') return !!this.policia?.aberto && (this.policia.fase !== 'fora' || this.papo.helena > 0) && !this.policia.plantao.ativo;
     const h = clock.hour;
     return (h >= 6 && h < 11) || (h >= 16 && h < 21);
   }
   /** O chão da conversa, no lugar dela. */
   chao(id: Rua): Chao {
     if (id === 'yara' && this.racha) return this.racha.chaoDaYara;
+    if (id === 'helena' && this.policia) return this.policia.chaoDaHelena;
     if (id === 'renata' && this.sala) return { meio: this.sala.em(1.7, 0, -3.1), ry: 0, raiz: this.sala.raiz, longe: 2.5 };
     const { t } = this.caju;
     return { meio: t.em(3.4, 0.13, 5.2), ry: t.giro, raiz: this.c().b.scene, longe: 3.1 };
@@ -114,6 +176,7 @@ export class Paqueras {
     });
   }
   private abre(id: Rua): void {
+    if (id === 'helena' && this.rompeu) return this.diz(id, HELENA.suja);
     if (id === 'yara' && this.mentira && this.mentira.dia < this.c().clock.day && this.h.lacos.yara.estado !== 'magoada') return this.cobra();
     if (this.pronta(id)) return this.h.menu(id, null);
     const { clock, escolha } = this.c();
@@ -189,6 +252,13 @@ export class Paqueras {
           this.diz(id, c === 500 ? 'Cinco? CINCO?! Com isso eu já atravesso a ponte!' : sorteia(COFRE_DIZ));
         },
       }))) }];
+    }
+    if (id === 'helena') {
+      if (!this.policia?.soldado || !this.pronta(id)) return [];
+      return [{ nome: this.dupla ? 'Desfazer a dupla na viatura' : 'Fazer dupla na viatura e na blitz', detalhe: this.dupla ? 'Ela volta para o campo' : 'Ela vira a sua parceira no serviço, e vocês se aproximam', cor: '#2f5f8a', botao: this.dupla ? 'Desfazer' : 'Bora', faz: () => {
+        this.dupla = !this.dupla;
+        this.diz(id, this.dupla ? 'Aceito. Tu dirige, eu anoto. E cinto, antes de ligar.' : 'Sem problema. Dupla boa também descansa.');
+      } }];
     }
     if (id === 'yara') {
       const noite = noiteDe(clock).dia;
@@ -266,6 +336,7 @@ export class Paqueras {
   private olham = false;
   update(): void {
     this.olheiros();
+    this.vigiaCrime();
     const p = this.palavra;
     if (p && noiteDe(this.c().clock).dia > p.noite) {
       this.palavra = null;
@@ -280,20 +351,20 @@ export class Paqueras {
     this.h.vale('jade', 5);
   }
   linhas(): Anotacao[] {
-    const titulo: Record<Rua, string> = { jade: 'A garçonete da Caju de Ouro', renata: 'A aluna que não para quieta', yara: 'A organizadora do racha' };
+    const titulo: Record<Rua, string> = { jade: 'A garçonete da Caju de Ouro', renata: 'A aluna que não para quieta', yara: 'A organizadora do racha', helena: 'A colega do curso da polícia' };
     return DA_RUA.map((id) => {
       const l = this.h.lacos[id];
       if (!this.papo[id]) return { titulo: titulo[id], trancado: true, detalhe: `Vocês ainda não se conhecem. Ela fica ${ONDE[id]}.` };
       const estado = { nada: 'Conhecida', amiga: 'Amiga', namoro: 'Namorada', magoada: 'Magoada' }[l.estado];
       const q = this.daVez(id);
       const agora = id === 'jade' && this.viajando ? 'Está viajando e volta logo.' : l.estado === 'magoada' ? 'Peça desculpa daqui a uns dias.' : !this.pronta(id) ? `Conversas: ${this.papo[id]} de 3, uma por dia.` : q ? `Próximo encontro: ${q.aonde}.` : l.enc < 3 ? 'Para continuar a história, só namorando.' : 'A história de vocês está completa.';
-      const dela = id === 'jade' ? ` Suas gorjetas no caju: ${brl(this.cofre)}.` : id === 'yara' ? `${this.palavra ? ` Você deu a sua palavra: ${this.palavra.qual === 'ganhar' ? 'ganhar uma corrida' : 'correr'} ainda esta noite.` : ''} Palavras cumpridas: ${this.cumpridas}.` : ` Apostas ganhas: ${this.ganhas}.`;
+      const dela = id === 'helena' ? `${this.rompeu ? ' Ela não fala com quem está do lado do crime: limpe a ficha e preste o concurso de novo.' : ''}${this.dupla ? ' Vocês são dupla na viatura.' : ''}${this.juntas ? ` Serviços juntos: ${this.juntas}.` : ''}` : id === 'jade' ? ` Suas gorjetas no caju: ${brl(this.cofre)}.` : id === 'yara' ? `${this.palavra ? ` Você deu a sua palavra: ${this.palavra.qual === 'ganhar' ? 'ganhar uma corrida' : 'correr'} ainda esta noite.` : ''} Palavras cumpridas: ${this.cumpridas}.` : ` Apostas ganhas: ${this.ganhas}.`;
       return { titulo: `${NOME[id]} · ${estado} ${'♥'.repeat(Math.round(l.v / 20))}`, grave: l.estado === 'namoro' && l.susp >= 60, detalhe: `Fica ${ONDE[id]}. ${agora}${dela}${l.estado === 'namoro' && l.susp >= 40 ? ' Ela anda desconfiada...' : ''}` };
     });
   }
 
   guarda(): Dados {
-    return { papo: { ...this.papo }, papoDia: { ...this.papoDia }, cofre: this.cofre, gorjeta: this.gorjeta, aposta: { ...this.aposta }, ganhas: this.ganhas, volta: this.volta1, avisou: this.avisou, viu: this.viu, mentira: this.mentira && { ...this.mentira }, palavra: this.palavra && { ...this.palavra }, deuPalavra: this.deuPalavra, cumpridas: this.cumpridas };
+    return { papo: { ...this.papo }, papoDia: { ...this.papoDia }, cofre: this.cofre, gorjeta: this.gorjeta, aposta: { ...this.aposta }, ganhas: this.ganhas, volta: this.volta1, avisou: this.avisou, viu: this.viu, mentira: this.mentira && { ...this.mentira }, palavra: this.palavra && { ...this.palavra }, deuPalavra: this.deuPalavra, cumpridas: this.cumpridas, rompeu: this.rompeu, dupla: this.dupla, juntas: this.juntas };
   }
   volta(d: Dados): void {
     const [p, q, a] = [objetoDe(d.papo), objetoDe(d.papoDia), objetoDe(d.aposta)];
@@ -311,6 +382,9 @@ export class Paqueras {
     this.palavra = w.qual === 'ganhar' || w.qual === 'correr' ? { noite: inteiro(w.noite, 0, 0), qual: w.qual } : null;
     this.deuPalavra = inteiro(d.deuPalavra, -1, -1);
     this.cumpridas = inteiro(d.cumpridas, 0, 0, 9999);
+    this.rompeu = d.rompeu === true;
+    this.dupla = d.dupla === true;
+    this.juntas = inteiro(d.juntas, 0, 0, 9999);
   }
 }
 

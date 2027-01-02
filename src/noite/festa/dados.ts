@@ -19,7 +19,7 @@ export const SONS: Record<IdSom, { nome: string; detalhe: string; kind: LoopKind
 /** O som preferido de cada um (fica mais animado com ele). */
 export const GOSTA: Record<Quem, IdSom[]> = {
   cadim: ['funk', 'forro'], corisco: ['brega'], catraca: ['funk'], tonhao: ['forro', 'funk'], socorro: ['forro', 'brega'], ze: ['brega', 'forro'],
-  livia: ['funk'], beatriz: ['reggae', 'brega'], rita: ['reggae'], jade: ['forro', 'brega'], renata: ['funk', 'forro'], yara: ['funk', 'brega'],
+  livia: ['funk'], beatriz: ['reggae', 'brega'], rita: ['reggae'], jade: ['forro', 'brega'], renata: ['funk', 'forro'], yara: ['funk', 'brega'], helena: ['brega', 'forro'],
 };
 /** Quanta gente cabe na sala de cada casa. */
 export const CABE: Record<IdCasa, number> = { quitinete: 4, morro: 5, quintal: 6, praia: 7, luxo: 8 };
@@ -36,6 +36,7 @@ export const PAPO: Record<Quem, [string, string]> = {
   beatriz: ['Achei um cantinho ótimo para conversar. Senta aqui um pouco?', 'Ninguém está lendo, mas a trilha sonora está boa.'],
   rita: ['Eu desenhei todo mundo dançando no guardanapo. Olha o Tonhão!', 'A luz da festa na parede... fica parada, não mexe!'],
   jade: ['Que delícia ser convidada, e não estar servindo! Quer dizer... cadê a bandeja?', 'Vem dançar comigo antes que o pé reclame.'],
+  helena: ['Vim à paisana. Se alguém perguntar, eu sou professora.', 'O volume está dentro da lei. Por dois pontinhos. Eu medi.'],
   yara: ['Contei as saídas: duas. E a caixa de som está a um metro do tapete. Tudo certo, pode dançar.', 'Festa sem regra é racha sem freio. Esta aqui está no ponto.'],
   renata: ['Dançar conta como aeróbico. Mais duas músicas!', 'Comi dois brigadeiros. Amanhã são quatro quilômetros.'],
 };

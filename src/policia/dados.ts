@@ -12,7 +12,7 @@ export const FECHA = 18;
 export const SARGENTO = 'Sargento Nunes';
 export const ESCRIVAO = 'Plantonista';
 
-export const FARDA_DE_ALUNO: Outfit = { name: 'Camisa do curso', shirt: '#f2f2ee', stripe: '#1d2b4a', shorts: '#232a38', cap: '#1d2b4a', estampa: 'lisa', sandal: '#141414', calca: true, tenis: true, pano: 'cargo' };
+export const FARDA_DE_ALUNO: Outfit = { name: 'Camisa do curso', shirt: '#f2f2ee', stripe: '#1d2b4a', shorts: '#232a38', cap: '#1d2b4a', estampa: 'lisa', numero: 'RECRUTA', sandal: '#141414', calca: true, tenis: true, pano: 'cargo' };
 export const FARDA_DA_PM: Outfit = { name: 'Farda da polícia', shirt: '#59677c', stripe: '#1d2430', shorts: '#232a38', cap: '#1d2430', estampa: 'botoes', sandal: '#141414', calca: true, pano: 'cargo', gola: true };
 
 export type NomeDoTreino = 'corrida' | 'tiro' | 'abordagem' | 'direcao';

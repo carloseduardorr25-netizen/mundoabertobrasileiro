@@ -4,20 +4,23 @@ import type { Posto } from '../escola/historia/Cena';
 import type { Encontro } from '../escola/historia/namoro';
 import { N, abraco, ela, eu, pedido } from '../escola/historia/falas';
 import { ENCONTROS_DA_YARA, PAPOS_DA_YARA, SAIR_DA_YARA, YARA } from './yara';
+import { ENCONTROS_DA_HELENA, HELENA, PAPOS_DA_HELENA, SAIR_DA_HELENA } from './helena';
 import { GIZ, escreve, seta } from '../escola/lousa';
 
-/** As três que não são da escola: Jade serve as mesas na Caju de Ouro; Renata treina na Ferro Bruto; Yara organiza o racha. */
-export type Rua = 'jade' | 'renata' | 'yara';
-export const DA_RUA: Rua[] = ['jade', 'renata', 'yara'];
+/** As que não são da escola: Jade serve as mesas na Caju de Ouro; Renata treina na Ferro Bruto; Yara organiza o racha; Helena faz o curso da polícia. */
+export type Rua = 'jade' | 'renata' | 'yara' | 'helena';
+export const DA_RUA: Rua[] = ['jade', 'renata', 'yara', 'helena'];
 
 export const GENTE_DA_RUA: Gente[] = [
+  { id: 'helena', nome: 'Helena', jeito: 'moça', turma: 0, look: { skin: '#7a4a2e', hair: '#17110e', mulher: true, semBone: true, solto: false, cabelo: 'rabo', corpo: 'normal', rosto: 4, belly: false }, roupa: { shirt: '#f2f2ee', stripe: '#1d2b4a', shorts: '#232a38', cap: null, estampa: 'lisa', numero: 'RECRUTA', sandal: '#141414', calca: true, tenis: true } },
   { id: 'jade', nome: 'Jade', jeito: 'moça', turma: 0, look: { skin: '#b07a52', hair: '#4a2614', solto: true, cabelo: 'ondulado', corpo: 'normal', rosto: 1, belly: false }, roupa: { shirt: '#f2c12e', stripe: '#2f8f5a', shorts: '#2f8f5a', estampa: 'avental', sandal: '#8a5a34' } },
   { id: 'renata', nome: 'Renata', jeito: 'moça', turma: 0, look: { skin: '#8a5a3b', hair: '#14100d', solto: false, cabelo: 'rabo', corpo: 'forte', rosto: 3, belly: false }, roupa: { shirt: '#d8402f', stripe: '#1d1d1f', shorts: '#1d1d1f', estampa: 'regata', tenis: true, sandal: '#f4f4f0' } },
   { id: 'rogerio', nome: 'Rogério', jeito: 'rapaz', turma: 0, look: { skin: '#8a5a3b', hair: '#14100d', corte: 'raspado', barba: 'cheia', rosto: 2, belly: false }, roupa: { shirt: '#3f6f8a', stripe: '#e8e2d2', shorts: '#4a4a44', estampa: 'faixa', calca: true, tenis: true, sandal: '#2a2a2a' } },
 ];
-export const ONDE: Record<Rua, string> = { jade: 'na barraca Caju de Ouro, na Praia do Sol, das 8h às 23h', renata: 'na Academia Ferro Bruto, das 6h às 11h e das 16h às 21h', yara: YARA.onde };
+export const ONDE: Record<Rua, string> = { jade: 'na barraca Caju de Ouro, na Praia do Sol, das 8h às 23h', renata: 'na Academia Ferro Bruto, das 6h às 11h e das 16h às 21h', yara: YARA.onde, helena: HELENA.onde };
 const SAIR: Record<Rua, Posto['roupa']> = {
   yara: SAIR_DA_YARA,
+  helena: SAIR_DA_HELENA,
   jade: { shirt: '#2f9aa0', stripe: '#f4efe2', shorts: '#2f9aa0', saia: true, estampa: 'flores', sandal: '#8a5a34' },
   renata: { shirt: '#f4f1e8', stripe: '#d8402f', shorts: '#3b5d8a', estampa: 'faixa', saia: false, tenis: true, sandal: '#f4f4f0' },
 };
@@ -31,6 +34,7 @@ export interface Papo {
 /** As três primeiras conversas: uma por dia. */
 export const PAPOS: Record<Rua, Papo[]> = {
   yara: PAPOS_DA_YARA,
+  helena: PAPOS_DA_HELENA,
   jade: [
     { fala: 'Tu sabe quantos passos tem daqui até a cozinha? Trinta e dois. Hoje eu já andei até outra cidade e nem saí do lugar.', opcoes: [
       { diz: '"E se fosse pra andar de verdade, tu ia pra onde?"', volta: 'Ih, essa pergunta tem lista. Primeiro Jericoacoara. Depois, o resto do mundo, em ordem.', vale: 8 },
@@ -69,6 +73,7 @@ export const PAPOS: Record<Rua, Papo[]> = {
 
 export const ENCONTROS_DA_RUA: Record<Rua, Encontro[]> = {
   yara: ENCONTROS_DA_YARA,
+  helena: ENCONTROS_DA_HELENA,
   jade: [
     {
       aonde: 'pisar na areia, depois do expediente', lugar: 'praia', hora: 17 * 60,
@@ -212,37 +217,44 @@ export const ENCONTROS_DA_RUA: Record<Rua, Encontro[]> = {
 
 export const JUNTINHOS_DA_RUA: Record<Rua, [string, string][]> = {
   yara: YARA.juntinhos,
+  helena: HELENA.juntinhos,
   jade: [['Cinco minutos, que a Dona Zenaide está de olho. ...Tá, dez.', 'Vocês dividiram uma água de coco, com dois canudos.'], ['Me conta um lugar aonde tu já foi. Qualquer um. Pode ser a casa da tua tia.', 'Ela ouviu tudo de olhos fechados, segurando a sua mão.'], ['Eu estou com cheiro de peixe. Tu me abraça mesmo assim?', 'Você abraçou. E valeu cada escama.']],
   renata: [['Deixa eu medir o teu pulso. ...Cento e dez? E tu nem treinou!', 'Ela não soltou a sua mão. Nem precisava mais contar.'], ['Queda de braço. Quem perder dá um beijo. ...Pode perder, vai.', 'Você perdeu com muita honra. Foi um beijo rápido, no rosto.'], ['Guardei os pesos. Agora me dá um abraço. Estou suada, e tu não vai reclamar.', 'Você não reclamou.']],
 };
 export const DESCONFIA_DA_RUA: Record<Rua, string> = {
   yara: YARA.desconfia,
+  helena: HELENA.desconfia,
   jade: 'Garçonete escuta tudo, sabia? Ouvi o teu nome e o {de} na mesma mesa. Tem coisa aí?',
   renata: 'Vou perguntar uma vez só, que eu não gosto de segunda chamada: o que é que tu tem com {o}?',
 };
 export const FLAGRA_DA_RUA: Record<Rua, { chega: string; briga: string; fica: string; sai: string; empurra?: boolean }> = {
   yara: YARA.flagra,
+  helena: HELENA.flagra,
   jade: { chega: 'Eu vim te mostrar um cartão-postal. E dou de cara com ISSO?', briga: 'Eu sirvo mesa, meu bem. Não sirvo de reserva!', fica: 'Eu fico. Mas a mala continua pronta, ouviu? Do lado da porta.', sai: 'Eu sempre soube que um dia ia embora. Só não sabia que era hoje.' },
   renata: { chega: 'Eu vim correndo te ver. Correndo! E corri à toa?', briga: 'Segundo lugar? Eu? De novo? NEM PENSAR!', fica: 'Tá. Mas daqui para a frente esta pista só tem uma raia. A minha.', sai: 'Perdi. E quer saber? Foi a melhor derrota da minha vida.', empurra: true },
 };
 export const TERMINO_DA_RUA: Record<Rua, string> = {
   yara: YARA.termino,
+  helena: HELENA.termino,
   jade: 'Tudo bem. Eu ia viajar leve mesmo. ...Mentira. Vai pesar um pouquinho.',
   renata: 'Tá. Doeu. Amanhã dói menos. É igual treino de perna.',
 };
 export const DESCULPA_DA_RUA: Record<Rua, { fala: string; volta: string }> = {
   yara: YARA.desculpa,
+  helena: HELENA.desculpa,
   jade: { fala: 'Tem dois fregueses na tua frente. Fala rápido.', volta: 'Essa eu aceito. Amigos. O resto tu junta de novo, moeda por moeda.' },
   renata: { fala: 'Dez segundos. E sem alongamento.', volta: 'Tá. Volta para a linha de largada. Sem queimar, hein?' },
 };
 export const BOLO_DA_RUA: Record<Rua, string> = {
   yara: YARA.bolo,
+  helena: HELENA.bolo,
   jade: 'Troquei de turno por ti. TROQUEI DE TURNO! E tu não apareceu.',
   renata: 'Esperei uma hora parada. PARADA! Tu sabe o que isso custa para mim?',
 };
 /** O que dá para dar de presente, além da coisa que é a cara dela. Ela nem sempre gosta. */
 export const AGRADOS: Record<Rua, { nome: string; preco: number; vale: number; fala: string }[]> = {
   yara: YARA.agrados,
+  helena: HELENA.agrados,
   jade: [
     { nome: 'Um cartão-postal antigo', preco: 150, vale: 7, fala: 'Salvador, 1987. "Saudades, Marta." Quem será a Marta? Vou pensar nisso a semana toda!' },
     { nome: 'Um chaveiro de avião', preco: 300, vale: 6, fala: 'Um avião só meu! Vai na chave da mala.' },
@@ -256,6 +268,7 @@ export const AGRADOS: Record<Rua, { nome: string; preco: number; vale: number; f
 };
 export const PRESENTES_DA_RUA: Record<Rua, { nome: string; preco: number; vale: number; fala: string }> = {
   yara: YARA.presente,
+  helena: HELENA.presente,
   jade: { nome: 'Um mapa do Brasil, do tamanho da parede', preco: 1400, vale: 12, fala: 'Vou furar ele todinho de alfinete! O primeiro é aqui, ó: a nossa praia.' },
   renata: { nome: 'Um cronômetro', preco: 1500, vale: 12, fala: 'Duas casas depois da vírgula! Agora eu vou saber quanto mede um "quase".' },
 };
@@ -264,6 +277,6 @@ export const COFRE_DIZ = ['Plim! Ouviu? É o barulho da estrada.', 'Mais uma! Es
 export const COMO_DA_RUA: Folha[] = [
   { texto: 'Gostou de alguém fora da escola? CONVERSE UMA VEZ POR DIA. Depois de três conversas, vocês trocam telefone, e dá para convidar para sair.', pinta: (g) => (escreve(g, '3 conversas', 130, 70, 30, GIZ.amarelo), escreve(g, '(uma por dia)', 130, 105, 22, GIZ.branco), seta(g, 235, 62, 320, 62, GIZ.branco), escreve(g, 'telefone', 410, 70, 30, GIZ.verde), seta(g, 410, 90, 410, 140, GIZ.branco), escreve(g, 'encontro marcado', 410, 175, 28, GIZ.rosa)) },
   { texto: 'O encontro tem LUGAR E HORA: aparece no mapa e no caderninho. Chegue na hora e fale com ela. Faltou? Ela fica magoada. Cada uma tem três encontros só dela.', pinta: (g) => (escreve(g, 'lugar + hora', 280, 60, 34, GIZ.amarelo), escreve(g, 'mapa e caderninho', 280, 115, 28, GIZ.branco), escreve(g, '1   2   3', 280, 180, 42, GIZ.rosa)) },
-  { texto: 'Cada uma tem o seu jeito. A JADE junta gorjeta para viajar. A RENATA faz uma APOSTA por dia nos aparelhos. A YARA não aceita MENTIRA: ela confere tudo. Preste atenção no que elas contam: o melhor presente está na conversa.', pinta: (g) => (escreve(g, 'Jade: gorjeta no caju', 280, 50, 30, GIZ.amarelo), escreve(g, 'Renata: aposta do dia', 280, 95, 30, GIZ.verde), escreve(g, 'Yara: só a verdade', 280, 140, 30, GIZ.branco), escreve(g, 'presente certo = mais carinho', 280, 185, 26, GIZ.rosa)) },
+  { texto: 'Cada uma tem o seu jeito. A JADE junta gorjeta para viajar. A RENATA faz uma APOSTA por dia nos aparelhos. A YARA não aceita MENTIRA. A HELENA, da polícia, não aceita CRIME. Preste atenção no que elas contam: o melhor presente está na conversa.', pinta: (g) => (escreve(g, 'Jade: gorjeta no caju', 280, 42, 28, GIZ.amarelo), escreve(g, 'Renata: aposta do dia', 280, 80, 28, GIZ.verde), escreve(g, 'Yara: só a verdade', 280, 118, 28, GIZ.branco), escreve(g, 'Helena: longe do crime', 280, 156, 28, GIZ.azul), escreve(g, 'presente certo = mais carinho', 280, 194, 25, GIZ.rosa)) },
   { texto: 'Namorar mais de uma, só ESCONDIDO. O povo comenta, a desconfiança sobe, e uma hora elas se encontram. Aí não tem conversa que salve.', pinta: (g) => (escreve(g, 'segredo', 280, 70, 36, GIZ.branco), escreve(g, 'o povo comenta...', 280, 125, 28, GIZ.rosa), escreve(g, 'duas no mesmo lugar = briga!', 280, 180, 30, GIZ.amarelo)) },
 ];

@@ -1120,6 +1120,7 @@ async function start(): Promise<void> {
   const policial = new Policial(mundoDaNoite);
   (ctx as PropCtx).policial = policial;
   salvo.parte('policia', policial, { importante: true });
+  paqueras.noCurso(policial);
   bigMap.servicos.push(policial.noMapa);
   noMapaSemCasas.push(policial.noMapa);
   const corpo = new Corpo({ player: () => player, needs, clock });

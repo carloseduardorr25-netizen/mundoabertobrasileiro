@@ -353,7 +353,7 @@ export class Amizade {
     if (id === 'corisco') ops.push(...de(this.favores(id, diz), () => disse));
     return { falas: [sorteia(AMIGO[id].alo)], opcoes: ops };
   }
-  private desmarca(id: Quem): void {
+  desmarca(id: Quem): void {
     this.encontros = this.encontros.filter((e) => e.id !== id);
   }
   /** Os jeitos de responder uma mensagem com convite. */

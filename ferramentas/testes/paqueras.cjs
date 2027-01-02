@@ -1,5 +1,5 @@
 // Jade (barraca Caju de Ouro), Renata (Academia Ferro Bruto) e Yara (racha): conversas, gostos, encontros, ciúme, telefone e jogo salvo.
-// uso: node paqueras.cjs [conversa | jeito | encontros | ciume | salva | yara | yara-encontros]   (sem nada, tudo)
+// uso: node paqueras.cjs [conversa | jeito | encontros | ciume | salva | yara | yara-encontros | helena | helena-encontros]   (sem nada, tudo)
 // FOTOS=pasta guarda fotos; CELULAR=1 usa a tela do celular deitado; ESCALA=2 para fotos nítidas
 const fs = require('fs');
 const path = require('path');
@@ -26,6 +26,7 @@ const so = process.argv[2]?.split(',');
     T.h = g.escola.historia;
     T.p = g.paqueras;
     T.noBar = () => { const q = g.lazer.barracas.lista[0].t.em(3.4, 0.12, 4.4); T.poe(q.x, q.y, q.z, 0); T.quadros(40); };
+    T.noCampo = () => { const q = g.policial.chaoDaHelena.meio; T.poe(q.x, q.y, q.z + 1, Math.PI); T.quadros(40); };
     T.noRacha = () => { const q = g.noite.racha.chaoDaYara.meio; T.poe(q.x, q.y, q.z + 0.3, Math.PI); T.quadros(40); };
     T.naSala = () => { const s = g.servicos.lista.find((q) => q.id === 155); if (!g.servicos.interiores.dentro) g.servicos.interiores.poe(s, s.portas[0]); T.quadros(40); const q = T.p.sala.em(1.7, 0, -1.7); g.player.teleport(new T.V(q.x, q.y + 0.95, q.z)); T.quadros(20); };
     T.sai = () => { if (g.servicos.interiores.dentro) g.servicos.interiores.larga(); T.quadros(5); };
@@ -43,7 +44,7 @@ const so = process.argv[2]?.split(',');
   };
   const lousa = async () => { for (let i = 0; i < 6 && (await E(() => T.g.escola.lousa.aberta)); i++) await E(() => { [...document.querySelectorAll('button')].filter((q) => q.offsetParent && /^Entendi/.test(q.textContent)).at(-1)?.click(); T.quadros(3); }); };
   const pronta = (...ids) => E((ids) => { for (const id of ids) { T.p.papo[id] = 3; Object.assign(T.h.lacos[id], { estado: 'amiga', v: 50 }); } T.p.viu = true; }, ids);
-  const fala = (id) => E((id) => { const n = { jade: 'Jade', renata: 'Renata', yara: 'Yara, a dona do racha' }[id]; const l = T.de(n).map((q) => q.label); T.de(n).at(-1)?.run(); T.quadros(3); return l; }, id);
+  const fala = (id) => E((id) => { const n = { jade: 'Jade', renata: 'Renata', yara: 'Yara, a dona do racha', helena: 'Helena' }[id]; const l = T.de(n).map((q) => q.label); T.de(n).at(-1)?.run(); T.quadros(3); return l; }, id);
 
   const PARTES = {
     async conversa() {
@@ -243,6 +244,77 @@ const so = process.argv[2]?.split(',');
       }
       confere('a história lembra das respostas', await E(() => ['yara-davi', 'yara-pista', 'yara-caminhao'].every((q) => T.h.tem(q))));
     },
+  };
+  // (a Helena: só existe para quem se inscreveu; vira dupla; rompe com quem vai para o crime)
+  PARTES.helena = async () => {
+    await E(() => { T.dia(3, 10); T.noCampo(); });
+    confere('sem inscrição, ela não conversa', await E(() => !T.p.aqui('helena') && !T.de('Helena').length));
+    await E(() => { T.g.policial.fase = 'inscrito'; T.p.viu = true; T.quadros(30); });
+    await foto('helena-campo');
+    for (const d of [3, 4, 5]) {
+      await E((d) => { T.dia(d, 10); T.noCampo(); }, d);
+      await fala('helena');
+      if (d > 3) await escolhe('Conversar');
+      if (d === 3) { await E(() => T.quadros(20)); await foto('helena-conversa'); }
+      await cena(0);
+    }
+    confere('três conversas: telefone', await E(() => T.p.papo.helena === 3 && T.h.podeLigar('helena')), await E(() => [T.p.papo, T.h.lacos.helena]));
+    confere('de noite ela não está', await E(() => { T.dia(5, 21); return !T.p.aqui('helena'); }));
+    // dupla na viatura
+    await E(() => { T.dia(6, 10); T.g.policial.fase = 'soldado'; T.g.policial.xp = 80; T.noCampo(); });
+    await fala('helena');
+    const o = await opcoes();
+    await foto('helena-menu');
+    await escolhe('Fazer dupla');
+    await fecha();
+    const q = await E(() => { const p = T.g.policial; const n = p.patrulha.quem(); const v = T.h.lacos.helena.v; p.aoServir(true); return [T.p.dupla, n.nome, n.look.outfit.name, T.h.lacos.helena.v - v, T.p.juntas]; });
+    confere('dupla: ela vai na viatura, de farda, e cada serviço aproxima', o.some((x) => x.includes('dupla')) && q.join() === 'true,Helena,Farda da polícia,7,1', [o, q]);
+    await E(() => { const p = T.g.policial; p.plantao.limpa(); T.dia(6, 10); T.poe(690, T.g.city.data.heightAt(690, 245), 245, 0); p.plantao.comeca('viatura'); p.plantao.espera = 99; T.quadros(40); });
+    confere('parceira de verdade na viatura', await E(() => !!T.g.policial.patrulha.parceiro), await E(() => T.g.policial.patrulha.parceiro?.nome));
+    confere('não está no campo enquanto trabalha com você', await E(() => !T.p.aqui('helena')));
+    await E(() => { const p = T.g.policial; p.plantao.limpa(); p.patrulha.blitz.quer = 'certo'; p.plantao.comeca('blitz'); T.quadros(40); const m = p.patrulha.parceiro; const o = { x: m.q.x, z: m.q.pos.z }; const r = p.patrulha.blitz.lugar.rumo + Math.PI; T.poe(o.x + Math.sin(r) * 2, T.g.city.data.pisoEm(o.x, o.z), o.z + Math.cos(r) * 2, r + Math.PI); T.g.cam.yaw = r + Math.PI + 0.9; T.g.cam.snap(); T.quadros(10); });
+    await foto('helena-blitz');
+    await E(() => T.g.policial.plantao.limpa());
+    // crime: ela descobre e rompe
+    await E(() => { T.h.lacos.helena.estado = 'namoro'; T.g.crime.ficha = 2; T.quadros(30); });
+    await foto('helena-rompe');
+    const r = await E(() => { [...document.querySelectorAll('button')].filter((b) => b.offsetParent && /Entendi/.test(b.textContent)).at(-1)?.click(); T.quadros(10); return [T.p.rompeu, T.h.lacos.helena.estado, T.p.dupla, T.g.policial.fase, T.g.policial.patrulha.quem().nome]; });
+    confere('ficha suja: perde a farda e a namorada', r.join() === 'true,magoada,false,fora,Soldado Jonas', r);
+    await E(() => { T.dia(9, 10); T.noCampo(); }); await fala('helena');
+    confere('não tem conversa enquanto a ficha não limpa', !(await naCena()) && (await E(() => T.aviso())).includes('Enquanto o teu nome'), await E(() => T.aviso()));
+    const s = await E(() => { const d = JSON.parse(JSON.stringify(T.p.guarda())); T.p.volta({ papo: { jade: 2 } }); const l = [T.p.papo.helena, T.p.rompeu, T.p.dupla]; T.p.volta(d); return [l.join(), T.p.papo.helena, T.p.rompeu, T.p.juntas].join(); });
+    confere('salva; jogo antigo abre', s === '0,false,false,3,true,1', s);
+    const l = await E(() => { T.g.crime.ficha = 0; T.g.policial.fase = 'inscrito'; T.quadros(10); return [T.p.rompeu, T.de('Helena').map((x) => x.label).join()]; });
+    confere('ficha limpa e inscrição nova: dá para pedir desculpa', l.join() === 'false,Pedir desculpa', l);
+    await fala('helena'); await cena(0);
+    const c = await E(() => { const e = T.h.lacos.helena.estado; T.g.crime.bonde.feitas++; T.quadros(5); [...document.querySelectorAll('button')].filter((b) => b.offsetParent && /Entendi/.test(b.textContent)).at(-1)?.click(); T.quadros(10); return [e, T.p.rompeu]; });
+    confere('fez as pazes; serviço do Bonde rompe de novo', c[0] === 'amiga' && c[1], c);
+  };
+  PARTES['helena-encontros'] = async () => {
+    await pronta('helena');
+    await E(() => { T.g.policial.fase = 'inscrito'; });
+    let dia = 3;
+    for (const [l, h] of [['praca', 17], ['pier', 17], ['mirante', 17.5]]) {
+      dia++;
+      const r = await E(([l, dia, h]) => {
+        const g = T.g;
+        T.dia(dia, 12);
+        const lugares = g.amizade.lugares('helena');
+        g.amizade.marca('helena', l);
+        const c = g.amizade.m.chao(l, 'helena', true).meio;
+        T.poe(c.x + 1.5, c.y, c.z + 1.5, 0);
+        T.dia(dia, h);
+        T.quadros(40);
+        g.ix.list.find((q) => (q.actions()[0]?.label || '').startsWith('Encontrar'))?.actions()[0].run();
+        T.quadros(20);
+        return [lugares[0], T.h.cena?.r.titulo];
+      }, [l, dia, h]);
+      await foto(`helena-${l}`);
+      const ok = await cena(0);
+      const q = await E(() => { T.quadros(40); const k = T.h.lacos.helena; return [k.enc, k.estado, k.v]; });
+      confere(`encontro: ${r[1]}`, r[0] === l && ok && q[0] === dia - 3 && q[1] === 'namoro', [r, q]);
+    }
+    confere('a história lembra da resposta', await E(() => T.h.tem('helena-minuto')));
   };
   for (const [nome, faz] of Object.entries(PARTES)) if (!so || so.includes(nome)) await faz();
   confere('sem erros na página', !erros.length, erros);

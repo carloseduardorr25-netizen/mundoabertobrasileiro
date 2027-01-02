@@ -75,7 +75,7 @@ export class Historia {
   /** O próximo capítulo só começa depois deste minuto. */
   private depoisDe = 0;
   private onibus = { n: 0, dia: -1 };
-  lacos: Record<Amor, Laco> = { livia: novo(), beatriz: novo(), rita: novo(), jade: novo(), renata: novo(), yara: novo() };
+  lacos: Record<Amor, Laco> = { livia: novo(), beatriz: novo(), rita: novo(), jade: novo(), renata: novo(), yara: novo(), helena: novo() };
   /** Quem cuida da Jade, da Renata e da Yara, que não são da escola. */
   rua: Paqueras | null = null;
   /** Quais agrados cada uma já mostrou se gosta. */

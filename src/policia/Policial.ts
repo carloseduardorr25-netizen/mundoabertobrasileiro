@@ -3,7 +3,8 @@ import { dados, inteiro, num, type Dados } from '../core/Salvo';
 import { brl } from '../economy/Wallet';
 import type { Action } from '../interaction/Interaction';
 import type { Mundo } from '../noite/mundo';
-import { ROUPAS } from '../player/CharacterModel';
+import { cara } from '../crime/faccao/Bonde';
+import { ROUPAS, type Look } from '../player/CharacterModel';
 import type { MapServico } from '../ui/BigMap';
 import type { Anotacao, PaginaDoCaderno } from '../ui/Caderno';
 import type { Opcao } from '../ui/Escolha';
@@ -47,6 +48,23 @@ export class Policial {
   private avisouTiro = 0;
   /** Quem quer saber que perdeu a farda (a colega do curso). */
   aoPerder: (() => void) | null = null;
+  /** Terminou um serviço inteiro (bem ou mal). */
+  aoServir: ((bem: boolean) => void) | null = null;
+  /** A Helena está no campo agora? E a conversa dela (posta pela paquera). */
+  temHelena: () => boolean = () => false;
+  comHelena: () => Action[] = () => [];
+  lookDaHelena(servico = this.soldado): Look {
+    const l = cara('helena');
+    return servico ? { ...l, outfit: FARDA_DA_PM } : l;
+  }
+  get chaoDaHelena(): { meio: THREE.Vector3; ry: number; raiz: THREE.Object3D; longe: number } {
+    return { meio: this.curso.campo.em(5.2, 0.03, -18.4), ry: Math.PI, raiz: this.w.ctx.b.scene, longe: 3.1 };
+  }
+  /** O nome de quem joga está ligado ao crime? */
+  get sujo(): boolean {
+    const { crime } = this.w;
+    return crime.ficha > 0 || !!crime.preso || crime.nivel >= 3 || !!crime.bonde.missao || crime.bonde.feitas > this.bonde0;
+  }
 
   constructor(private w: Mundo) {
     const { ctx } = w;
@@ -97,6 +115,10 @@ export class Policial {
     const pos = campo.em(1.6, 0.03, -20.5);
     new Pessoa(ctx, loja, { look: () => sargento, pos, yaw: Math.PI, jeito: 'atende', quando: la });
     ctx.ix.add({ name: SARGENTO, pos: pos.clone().setY(pos.y + 1.1), radius: 2.3, actions: () => this.comSargento() });
+    // a Helena, separada da fila, conferindo o caderninho
+    const h = campo.em(5.2, 0.03, -18.8);
+    new Pessoa(ctx, loja, { look: () => this.lookDaHelena(), pos: h, yaw: Math.PI, jeito: 'atende', quando: () => this.temHelena() });
+    ctx.ix.add({ name: 'Helena', pos: h.clone().setY(h.y + 1.1), radius: 2.2, actions: () => (!this.temHelena() || this.curso.ativo || ctx.player.anchor || ocupado() ? [] : this.comHelena()) });
     // os colegas em forma
     for (const [i, nome] of ['Recruta Davi', 'Recruta Jonas', 'Recruta Marli'].entries()) {
       const l = freguesLook({ nome, jeito: i === 2 ? 'moça' : 'rapaz' });
@@ -294,6 +316,7 @@ export class Policial {
     if (ganho) ctx.wallet.earn(ganho);
     const cheio = !r.motivo;
     if (cheio) this.feitos[r.modo]++;
+    if (cheio && r.modo !== 'ronda') this.aoServir?.(r.notas.reduce((a, b) => a + b, 0) / r.notas.length > 2.2);
     const n = ctx.needs;
     if (n) (n.add('energia', -14), n.add('sede', -12), n.add('fome', -10), n.add('higiene', -12));
     const antes = cargoDe(this.xp);

@@ -10,8 +10,8 @@ export type Amor = DaEscola | Rua;
 export const DA_ESCOLA: DaEscola[] = ['livia', 'beatriz', 'rita'];
 export const AMORES: Amor[] = [...DA_ESCOLA, ...DA_RUA];
 export const daRua = (id: Amor): id is Rua => (DA_RUA as Amor[]).includes(id);
-export const NOME: Record<Amor, string> = { livia: 'Lívia', beatriz: 'Beatriz', rita: 'Rita', jade: 'Jade', renata: 'Renata', yara: 'Yara' };
-export const COR_DO_AMOR: Record<Amor, string> = { livia: '#1f8f5a', beatriz: '#a0553a', rita: '#a0629a', jade: '#c9841a', renata: '#c23a34', yara: '#8a2f4a' };
+export const NOME: Record<Amor, string> = { livia: 'Lívia', beatriz: 'Beatriz', rita: 'Rita', jade: 'Jade', renata: 'Renata', yara: 'Yara', helena: 'Helena' };
+export const COR_DO_AMOR: Record<Amor, string> = { livia: '#1f8f5a', beatriz: '#a0553a', rita: '#a0629a', jade: '#c9841a', renata: '#c23a34', yara: '#8a2f4a', helena: '#2f5f8a' };
 /** Onde cada uma gosta de ficar, longe dos olhares. */
 export const CANTINHO: Record<DaEscola, { ala: 'quintal' | 'quadra' | 'biblioteca'; nome: string }> = {
   livia: { ala: 'quadra', nome: 'na quadra' }, beatriz: { ala: 'biblioteca', nome: 'na biblioteca' }, rita: { ala: 'quintal', nome: 'no pátio de trás' },
