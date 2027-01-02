@@ -2,7 +2,7 @@
 // Uso: URL_JOGO=http://localhost:4190/?sem-abertura node ferramentas/testes/policia.cjs [concurso exame corrida tiro abordagem direcao salvo peso] [CELULAR=1] [FOTOS=pasta]
 const { chromium } = require('playwright');
 const { FOTOS, CELULAR, ESCALA } = process.env;
-const partes = process.argv.slice(2).length ? process.argv.slice(2) : ['concurso', 'exame', 'corrida', 'tiro', 'abordagem', 'direcao', 'salvo', 'ronda', 'armado', 'papo', 'folga', 'regras', 'peso'];
+const partes = process.argv.slice(2).length ? process.argv.slice(2) : ['concurso', 'exame', 'corrida', 'tiro', 'abordagem', 'direcao', 'salvo', 'ronda', 'armado', 'papo', 'folga', 'regras', 'viatura', 'perseguicao', 'operacao', 'blitz', 'peso'];
 let falhas = 0;
 const ok = (nome, certo, resto = '') => (console.log(`${certo ? 'ok' : 'FALHOU'}  ${nome} ${resto}`), certo || falhas++);
 (async () => {
@@ -345,6 +345,62 @@ const ok = (nome, certo, resto = '') => (console.log(`${certo ? 'ok' : 'FALHOU'}
     const b = await E(() => { T.fecha(); const p = T.g.policial; p.fase = 'soldado'; p.bonde0 = 0; T.g.crime.nivel = 0; T.g.crime.bonde.feitas = 1; T.quadros(3); const a = p.fase; T.g.crime.bonde.feitas = 0; T.fecha(); p.fase = 'soldado'; T.g.crime.ficha = 1; T.quadros(3); const c = p.fase; T.g.crime.ficha = 0; T.fecha(); return [a, c]; });
     ok('serviço para o Bonde ou ficha suja expulsam', b.join() === 'fora,fora', b.join());
   });
+  await roda('viatura', async () => {
+    const r = await E(() => { T.servico('viatura', null); const d = T.g.policial.patrulha; const v = d.viatura, e = T.g.player.position; return { v: !!v, d: Math.hypot(v.position.x - e.x, v.position.z - e.z), p: d.parceiro.como, n: T.oc()?.nome }; });
+    ok('a viatura espera na rua com o parceiro dentro', r.v && r.d < 60 && r.p === 'carro' && !!r.n, JSON.stringify(r));
+    await foto('viatura', ...(await E(() => { const v = T.g.policial.patrulha.viatura; T.poe(v.position.x + v.left().x * 1.8, T.g.city.data.pisoEm(v.position.x, v.position.z), v.position.z + v.left().z * 1.8); T.quadros(10); const f = v.forward(), l = v.left(); return [[v.position.x + f.x * 5.4 + l.x * 3.4, v.position.y + 1.7, v.position.z + f.z * 5.4 + l.z * 3.4], [v.position.x, v.position.y + 0.8, v.position.z]]; })), 45);
+    const d = await E(() => { const v = T.g.policial.patrulha.viatura; T.quadros(8); v.entra(); T.ate(() => v.driven && !v.cena, 8); v.sirene = true; T.quadros(5); return { dirige: v.driven, sirene: !!T.g.traffic?.sirene || !!T.g.policial.w.transito.sirene, acoes: v.acoesDirigindo('Sair').map((q) => q.label) }; });
+    ok('dirige, com a sirene abrindo caminho', d.dirige && d.sirene && /sirene/.test(d.acoes[1]), JSON.stringify(d));
+    const s = await E(() => { const t = T.g.policial.w.transito, v = T.g.policial.patrulha.viatura; let tot = 0; for (let k = 0; k < 60 && !tot; k++) { const c = t.cars.find((q) => !q.peca(q.d).curva && q.porte === 'carro' && !q.desvios.length && q.v > 3); if (c) { const g = c.group.position; const ant = t.sirene; for (let i = 0; i < 25; i++) { t.daPassagem(c, { x: g.x - c.hx * 12, z: g.z - c.hz * 12, rumo: Math.atan2(c.hx, c.hz) }); } tot = c.desvios.length; } T.quadros(5); } return tot; });
+    ok('carro da frente encosta para a sirene passar', s > 0, String(s));
+    const f = await E(() => { const p = T.g.policial; const v = p.patrulha.viatura; v.sai(); T.ate(() => !v.driven, 6); T.quadros(30); const como = p.patrulha.parceiro.como; p.plantao.acaba('x'); T.fecha(); const d = T.g.garage.list.includes(v); T.poe(300, T.g.city.data.heightAt(300, 300), 300); T.quadros(10); return { como, d, depois: T.g.garage.list.includes(v) }; });
+    ok('o parceiro desce junto, e no fim a viatura é recolhida', f.como !== 'carro' && !f.depois, JSON.stringify(f));
+  });
+  await roda('perseguicao', async () => {
+    const r = await E(() => { const p = T.g.policial; p.plantao.limpa(); p.patrulha.quer = 'perseguicao'; const n = T.servico('viatura', null); T.quadros(5); return { n, rua: T.oc().radio, falta: T.oc().g?.falta }; });
+    ok('chamado de carro roubado', r.n === 'Carro em fuga' && r.falta > 200, JSON.stringify(r));
+    const s = await E(() => { const o = T.oc(), me = T.g.policial.patrulha.viatura, a = o.v; const f = () => a.forward(); const por = (d) => { const q = o.g.em(Math.max(0, o.g.cam.l[o.g.i] - d)); me.place(a.position.clone().setX(q.x).setZ(q.z).setY(T.g.city.data.pisoEm(q.x, q.z) + 0.05), q.rumo); }; T.poe(a.position.x - f().x * 20, a.position.y, a.position.z - f().z * 20); me.place(a.position.clone().addScaledVector(f(), -14), a.heading); T.poe(me.position.x + me.left().x * 1.6, T.g.city.data.pisoEm(me.position.x, me.position.z), me.position.z + me.left().z * 1.6); me.entra(); T.ate(() => me.driven && !me.cena, 8); me.sirene = true; T.quadros(20); return { fase: o.fase, d: me.position.distanceTo(a.position), dirige: me.driven }; });
+    ok('ele arranca quando você chega', s.fase === 'foge', JSON.stringify(s));
+    const k = await E(() => { const o = T.oc(), me = T.g.policial.patrulha.viatura, a = o.v; const ini = a.position.clone(); let n = 0; for (; n < 420 && o.fase === 'foge'; n++) { if (n % 8 === 0 && me.position.distanceTo(a.position) > 11) me.place(a.position.clone().addScaledVector(a.forward(), -8.5), a.heading); T.quadros(1); } return { n, fase: o.fase, andou: ini.distanceTo(a.position), cerco: o.cerco }; });
+    ok('colado nele, ele desiste', k.fase !== 'foge' && k.andou > 20, JSON.stringify(k));
+    await foto('perseguicao', ...(await E(() => { const a = T.oc().v; const f = a.forward(), l = a.left(); return [[a.position.x + f.x * 5 + l.x * 4, a.position.y + 1.8, a.position.z + f.z * 5 + l.z * 4], [a.position.x - f.x * 4, a.position.y + 0.6, a.position.z - f.z * 4]]; })), 55);
+    const e = await E(() => { const o = T.oc(), b = o.bandidos[0]; const d = Math.random; Math.random = () => 0.9; T.ate(() => o.fase === 'pe', 9); Math.random = d; const me = T.g.policial.patrulha.viatura; me.sai(); T.ate(() => !me.driven, 6); T.poe(b.x + 1, T.g.city.data.pisoEm(b.x, b.z), b.z, -1.57); T.quadros(8); const x = T.de('Suspeito').find((q) => q.label === 'Algemar'); x?.run(); T.quadros(5); return { fase: o.fase, x: !!x, notas: T.g.policial.plantao.notas.slice(), t: T.toast() }; });
+    ok('desce, algema e recupera o carro', e.x && e.notas[0] >= 2, JSON.stringify(e));
+    await foto('recuperado');
+  });
+  await roda('operacao', async () => {
+    const r = await E(() => { const p = T.g.policial; p.plantao.limpa(); p.xp = 200; p.patrulha.quer = 'bando'; const n = T.servico('viatura', null); const o = T.oc(); T.chega(20); T.quadros(4); const m = p.patrulha.parceiro; m.como === 'carro' && m.desce(0); m.q.a.poe(T.g.player.position.x + 1.5, T.g.player.position.z, 0); T.chega(7); m.q.a.poe(T.g.player.position.x + 1.5, T.g.player.position.z, 0); const d = Math.random; Math.random = () => 0.5; T.quadros(3); Math.random = d; T.quadros(25); return { n, q: o.bandidos.length, lutam: o.bandidos.filter((b) => b.m.como === 'luta').length, ele: m.como }; });
+    ok('sargento recebe operação com três armados, e o parceiro atira junto', r.n === 'Operação' && r.q === 3 && r.lutam > 0 && r.ele === 'luta', JSON.stringify(r));
+    await foto('operacao', ...(await E(() => T.foco())), 55);
+    const s = await E(() => { const o = T.oc(), g = T.g; for (const b of o.bandidos) for (let k = 0; k < 4 && b.armado; k++) { b.corpo.leva(26, g.player.position, g.player.position); T.quadros(2); } for (const b of o.bandidos) if (b.rendido) b.algema(); T.quadros(5); return { notas: g.policial.plantao.notas.slice(), adv: g.policial.advertencias, t: T.toast() }; });
+    ok('bando vencido', s.notas[0] === 3 && !s.adv, JSON.stringify(s));
+  });
+  await roda('blitz', async () => {
+    const um = (caso) => E((c) => { const p = T.g.policial; if (p.plantao.modo !== 'blitz') { p.plantao.limpa(); p.xp = 80; p.advertencias = 0; p.patrulha.blitz.quer = c; T.servico('blitz', null); } else { p.patrulha.blitz.quer = c; p.plantao.espera = 0; T.quadros(3); } const o = T.oc(); const parou = T.ate(() => o.fase !== 'vem', 40); const j = o.v && o.janela(); if (j) { T.poe(j.x + o.v.left().x * 0.5, T.g.city.data.pisoEm(j.x, j.z), j.z + o.v.left().z * 0.5, Math.atan2(-o.v.left().x, -o.v.left().z)); T.quadros(8); } return { parou, fase: o.fase, c: o.caso, v: o.v?.speed, t: o.t }; }, caso);
+    const r = await um('certo');
+    ok('o veículo encosta na blitz', r.fase === 'parado', JSON.stringify(r));
+    await foto('blitz', ...(await E(() => { const l = T.g.policial.patrulha.blitz.lugar; const a = l.beira(-7, 1.6), b = l.beira(8, -2); const y = T.g.city.data.pisoEm(a.x, a.z); return [[a.x, y + 2.3, a.z], [b.x, y + 0.7, b.z]]; })), 62);
+    await E(() => { const o = T.oc(); T.de(o.gente[0])[0].run(); });
+    await page.click('.blitz .olhar');
+    await foto('documentos');
+    await page.click('.blitz-botoes .liberar');
+    const a = await E(() => { T.quadros(5); return { n: T.g.policial.plantao.notas.slice(), t: T.toast() }; });
+    ok('documento certo: liberar', a.n[0] === 3, JSON.stringify(a));
+    await um('placa');
+    await E(() => { T.de(T.oc().gente[0])[0].run(); });
+    await page.click('.blitz .olhar');
+    await foto('placa');
+    const b = await E(() => { const d = Math.random; Math.random = () => 0.9; document.querySelector('.blitz-botoes .prender').click(); Math.random = d; const o = T.oc(), q = o.bandidos[0]; T.poe(q.x + 0.9, T.g.city.data.pisoEm(q.x, q.z), q.z, -1.57); T.quadros(8); const x = T.de(o.gente[0]).find((z) => z.label === 'Algemar'); x?.run(); T.quadros(5); return { x: !!x, n: T.g.policial.plantao.notas.slice(), colega: !!o.colega, adv: T.g.policial.advertencias }; });
+    ok('placa errada: prender, e um colega leva o carro', b.x && b.n[1] === 3 && b.colega && !b.adv, JSON.stringify(b));
+    await foto('colega');
+    await um('suborno');
+    await E(() => { T.de(T.oc().gente[0])[0].run(); });
+    await foto('suborno');
+    const c = await E(() => { const d = T.g.wallet.cents; document.querySelector('.blitz-botoes .aceitar').click(); T.quadros(5); return { n: T.g.policial.plantao.notas.slice(), adv: T.g.policial.advertencias, g: T.g.wallet.cents - d }; });
+    ok('aceitar dinheiro dá advertência', c.n[2] === 1 && c.adv === 1 && c.g === 2000, JSON.stringify(c));
+    const f = await E(() => { const p = T.g.policial; T.poe(300, T.g.city.data.heightAt(300, 300), 300); T.quadros(5); const a = p.plantao.ativo; T.fecha(); T.quadros(110); return { a, sobra: p.patrulha.blitz.velhas.length, carros: T.g.garage.list.filter((v) => v.avulso).length }; });
+    ok('largar a blitz encerra e recolhe tudo', !f.a && !f.sobra && !f.carros, JSON.stringify(f));
+  });
   await roda('peso', async () => {
     const l = [];
     for (const [nome, u, w, olha, h] of [['portao', -2, -40, 0, 9], ['dentro', 0, -24, 0, 9], ['fundo', -10, 28, Math.PI, 9], ['noite', 0, -40, 0, 20]]) {
@@ -359,6 +415,9 @@ const ok = (nome, certo, resto = '') => (console.log(`${certo ? 'ok' : 'FALHOU'}
       l.push(await E((n) => { let [c, t] = [0, 0]; for (let k = 0; k < 5; k++) { T.g.cam.yaw = (k * Math.PI) / 2; T.g.cam.snap(); T.quadros(1); const r = T.quadro(); c = Math.max(c, r.calls); t = Math.max(t, r.tri); } return `${n} ${c}/${Math.round(t / 1000)}k`; }, `ronda-${quer}`));
       await foto(`peso-${quer}`);
     }
+    await E(() => { const p = T.g.policial; p.plantao.limpa(); p.xp = 80; T.servico('blitz', null); T.quadros(60); });
+    for (let i = 0; i < 6; i++) { await page.waitForTimeout(200); await E(() => T.quadros(4)); }
+    l.push(await E(() => { let [c, t] = [0, 0]; for (let k = 0; k < 5; k++) { T.g.cam.yaw = (k * Math.PI) / 2; T.g.cam.snap(); T.quadros(1); const r = T.quadro(); c = Math.max(c, r.calls); t = Math.max(t, r.tri); } return `blitz ${c}/${Math.round(t / 1000)}k`; }));
     console.log('  ', l.join(' · '));
     ok('cabe no celular (150 chamadas, 300 mil)', l.every((q) => { const [a, b] = q.split(' ')[1].split('/'); return +a > 5 && +a <= 150 && parseInt(b) <= 300; }), l.join());
   });

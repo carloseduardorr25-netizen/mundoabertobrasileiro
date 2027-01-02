@@ -1607,3 +1607,20 @@ body.touch .jogo-policia:has(.esp-botoes button) .esp-dica { bottom: calc(max(14
 body:has(.jogo-policia:not(.hidden)) .hud-folego { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 48px); }
 
 .sem-nome { visibility: hidden; }
+.blitz .prova-folha { width: min(820px, 100%); gap: 10px; }
+.blitz-fala { margin: 0; font-size: 18px; font-style: italic; }
+.blitz-docs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.blitz-docs section { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 6px; border: 1.5px solid #b9b5a5; background: #e9f1e4; }
+.blitz-docs .crlv { background: #e4ecf5; }
+.blitz-docs .olho { background: #f5efdc; }
+.blitz-docs h4 { margin: 0; font-size: 16px; }
+.blitz-docs dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 16px; line-height: 1.25; }
+.blitz-docs dt { color: #5d6066; }
+.blitz-docs dd { margin: 0; font-weight: 700; text-align: right; }
+.blitz-docs .olhar { margin: auto 0; min-height: 48px; border: 0; border-radius: 6px; background: #1d2b4a; color: #fff; font-size: 17px; font-weight: 700; }
+.blitz-botoes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.blitz-botoes button { min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; border-radius: 6px; background: #2f7a45; color: #fff; font-size: 18px; }
+.blitz-botoes small { font-size: 12px; line-height: 1.15; opacity: .92; text-align: center; }
+.blitz-botoes .multar { background: #a8610c; } .blitz-botoes .guinchar { background: #24508f; } .blitz-botoes .prender { background: #a3241c; } .blitz-botoes .aceitar { background: #5d6066; }
+@media (max-height: 460px) { .blitz-docs dl, .blitz-fala { font-size: 14px; } .blitz-docs section { padding: 6px 9px; gap: 3px; } .blitz-botoes button { min-height: 46px; font-size: 16px; } .blitz-botoes small { font-size: 11px; } }
+@media (max-width: 560px) { .blitz-docs { grid-template-columns: 1fr; } .blitz-botoes { grid-auto-flow: row; grid-template-columns: 1fr 1fr; } }

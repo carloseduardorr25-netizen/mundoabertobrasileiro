@@ -11,6 +11,7 @@ import { TelaDaProva } from '../ui/Prova';
 import { freguesLook, Pessoa } from '../world/comercio/gente';
 import { ocupado } from '../world/comercio/util';
 import { Curso } from './Curso';
+import { Patrulha } from './Viatura';
 import { Plantao, type Rendeu } from './Plantao';
 import { ABRE, ADVERTENCIAS, APOSTILA, cargoDe, CARGOS, ESPERA, EXAME, MODOS, type Modo, FARDA_DA_PM, FARDA_DE_ALUNO, FECHA, INSCRICAO, ORDEM_DOS_TREINOS, PROVA, QUESTOES, SARGENTO, TREINOS, type NomeDoTreino } from './dados';
 import { CAMPO } from './lugar';
@@ -33,6 +34,7 @@ export class Policial {
   readonly prova = new TelaDaProva();
   readonly noMapa: MapServico;
   readonly plantao: Plantao;
+  readonly patrulha: Patrulha;
   /** Experiência na carreira, advertências, serviços feitos de cada tipo e o dia do último. */
   xp = 0;
   advertencias = 0;
@@ -61,6 +63,8 @@ export class Policial {
         this.ganhaXp(nota * 3);
       },
     });
+    this.patrulha = new Patrulha(w, this.plantao);
+    this.plantao.dupla = this.patrulha;
     w.crime.naLei = (que) => this.naLei(que);
   }
   get aberto(): boolean {
@@ -75,7 +79,7 @@ export class Policial {
   }
   /** Um papel na tela: o jogo espera. */
   get lendo(): boolean {
-    return this.prova.isOpen;
+    return this.prova.isOpen || this.patrulha.blitz.tela.isOpen;
   }
   get soldado(): boolean {
     return this.fase === 'soldado';
@@ -270,7 +274,7 @@ export class Policial {
       abertos.map((m) => ({ nome: MODOS[m].nome, detalhe: falta[m] || (this.feitos[m] ? `Feita ${this.feitos[m]} ${this.feitos[m] > 1 ? 'vezes' : 'vez'}` : 'Novidade!'), cor: falta[m] ? '#8a8f94' : { ronda: '#2c63b8', viatura: '#b3261e', blitz: '#c8501e' }[m], apagada: !!falta[m], botao: falta[m] ? 'Fechada' : 'Ir', faz: () => (falta[m] ? ctx.hud.toast(`Plantonista: "${falta[m]}."`, 4) : this.assume(m)) })));
   }
   /** Os serviços que já existem. */
-  readonly modos: Modo[] = ['ronda'];
+  readonly modos: Modo[] = ['ronda', 'viatura', 'blitz'];
   private assume(m: Modo): void {
     const { crime, ctx } = this.w;
     const q = MODOS[m];

@@ -22,10 +22,13 @@ export interface Comando {
 export type Fim = 'ok' | 'ruim';
 const NOMES_DELA = ['Dona Zefinha', 'Dona Marluce', 'Seu Abelardo', 'Dona Creusa', 'Seu Ribamar', 'Dona Lourdes'];
 
+/** Onde está quem joga (a pé ou na direção). */
+export const ondeEstou = (w: Mundo): THREE.Vector3 => w.garage.driving?.position ?? w.ctx.player.position;
+
 /** Um lugar na calçada entre `de` e `ate` metros, longe de escola, igreja e hospital. */
 export function achaLugar(w: Mundo, de: number, ate: number): P2 | null {
   const { data } = w.city;
-  const e = w.ctx.player.position;
+  const e = ondeEstou(w);
   const ruins = w.crime.m.servicos.filter((s) => SENSIVEIS.has(s.tipo));
   for (let n = 0; n < 400; n++) {
     const a = Math.random() * Math.PI * 2;
@@ -72,7 +75,7 @@ export abstract class Ocorrencia {
   protected aparece = 62;
 
   protected longe(p: P2 = this.onde): number {
-    const e = this.w.ctx.player.position;
+    const e = ondeEstou(this.w);
     return Math.hypot(p.x - e.x, p.z - e.z);
   }
   protected livre(p: P2, ate = 7): P2 {
@@ -109,7 +112,7 @@ export abstract class Ocorrencia {
     });
   }
   corpos(): Corpo[] {
-    const l = this.bandidos.filter((b) => !b.fora && !b.caiu && !b.preso).map((b) => b.corpo);
+    const l = this.bandidos.filter((b) => !b.fora && !b.caiu && !b.preso && b.m.como !== 'carro').map((b) => b.corpo);
     const v = this.vitima;
     if (v && !v.caiu) l.push({ ...v.corpo, leva: (n, de, _p, mao) => {
       this.c.adverte(mao ? 'Bateu em quem devia proteger.' : 'Atirou na vítima!');
@@ -141,8 +144,15 @@ export abstract class Ocorrencia {
     }
     if (!this.fim) this.passo(dt);
   }
+  /** Barra que aparece no painel do serviço. */
+  get barra(): number | null {
+    return null;
+  }
   /** Já pode desfazer tudo sem ninguém ver? */
   get sumiu(): boolean {
+    return this.sumiuAPe(this.w);
+  }
+  protected sumiuAPe(_w: Mundo): boolean {
     return this.bandidos.every((b) => b.fora) && (!this.vitima || this.longe(this.vitima.q) > 45);
   }
   protected acaba(f: Fim, nota: number, final: string): void {

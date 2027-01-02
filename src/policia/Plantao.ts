@@ -144,7 +144,7 @@ export class Plantao implements Comando {
     this.atual = q;
     ctx.audio.oneShot('bip', ctx.player.position);
     ctx.hud.toast(`Rádio: "${q.radio}"`, 7);
-    this.trilha.vai(ctx.player.position, q.onde);
+    this.trilha.vai(this.w.garage.driving?.position ?? ctx.player.position, q.onde);
     this.lugarEm = 2;
   }
 
@@ -155,7 +155,8 @@ export class Plantao implements Comando {
     if (crime.arsenal.vida.caiu) this.caiu = true;
     else if (this.caiu && !crime.filmando && !crime.lendo) return this.acaba('Você se feriu em serviço. Descanse e volte quando estiver bem.');
     this.dupla?.update(dt);
-    if (!this.modo) return;
+    const fim = this.dupla?.parou();
+    if (fim) return this.acaba(fim);
     let q = this.atual;
     if (q?.fim) {
       this.notas.push(q.nota);
@@ -165,7 +166,7 @@ export class Plantao implements Comando {
       this.velhas.push(q);
       this.atual = q = null;
       this.trilha.some();
-      this.espera = this.notas.length >= total ? 4.5 : 7;
+      this.espera = this.notas.length >= total ? 4.5 : modo === 'blitz' ? 3 : 7;
     }
     if (!q) {
       this.espera -= dt;
@@ -196,7 +197,7 @@ export class Plantao implements Comando {
     this.painel.mostra({
       f: notas.length / total, resta: `${notas.length} de ${total}`, nota: notas.length ? (notas.reduce((a, b) => a + b, 0) / notas.length / 3) * 5 : null, fila: 0,
       feitas: CARGOS[this.cargo].nome, ganho: brl(Math.round((CARGOS[this.cargo].diaria * notas.length) / total) + notas.filter((n) => n > 1).length * POR_OCORRENCIA),
-      tarefa: q ? `${q.nome}: ${q.nasceu ? q.texto : `vá até o local (${Math.round(d)} m)`}` : notas.length >= total ? 'Serviço cumprido!' : modo === 'blitz' ? 'Aguarde o próximo veículo' : 'Em ronda. Aguarde o rádio', icone: q ? 'falar' : 'olhar', urgente: !!q?.urgente, barra: null,
+      tarefa: q ? `${q.nome}: ${q.nasceu ? q.texto : `vá até o local (${Math.round(d)} m)`}` : notas.length >= total ? 'Serviço cumprido!' : modo === 'blitz' ? 'Aguarde o próximo veículo' : 'Em ronda. Aguarde o rádio', icone: q ? 'falar' : 'olhar', urgente: !!q?.urgente, barra: q?.barra ?? null,
     });
   }
 
@@ -244,6 +245,7 @@ export class Plantao implements Comando {
     for (const q of this.todas()) q.update(dt);
     this.calor = antes ? 4 : Math.max(0, this.calor - dt);
     for (const q of [...this.velhas]) if (q.sumiu) (q.larga(), this.velhas.splice(this.velhas.indexOf(q), 1));
+    this.dupla?.passaSobras(dt);
     if (this.modo) this.passoDoServico(dt);
     else this.passoDaFolga(dt);
   }

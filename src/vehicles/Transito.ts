@@ -407,6 +407,8 @@ export class Transito {
   onibus: { antes(dt: number): void; depois(dt: number): void } | null = null;
   /** Mais ou menos carros (testes e desempenho). */
   densidade = 1;
+  /** Uma sirene atrás: quem está na frente encosta para ela passar. */
+  sirene: { x: number; z: number; rumo: number } | null = null;
   /** Avanços de sinal vermelho do jogador (para a polícia, mais tarde). */
   redRuns = 0;
   /** Vezes que o jogador parou no vermelho e esperou abrir. */
@@ -974,6 +976,7 @@ export class Transito {
     if (c.ignora === this.garage.driving && this.garage.driving && Math.abs(this.garage.driving.speed) > 0.8) c.ignora = null;
     // colado nele não dá para virar: antes de contornar, dá uma ré
     if (atravanca && c.preso > 4 && o.gap < 4.2 && this.atrasLivre(c)) c.d -= 0.9 * dt;
+    if (this.sirene) this.daPassagem(c, this.sirene);
     this.desviar(c, o);
     this.voltaParaAFaixa(c);
     c.atras = o.b?.dono instanceof Carro ? o.b.dono : null;
@@ -998,6 +1001,22 @@ export class Transito {
     for (const p of c.pecas) {
       if (p.curva && p.livre && p.ini + p.comp < c.d - c.tras + 1) this.reservas.get(p.curva.no)?.delete(c);
     }
+  }
+
+  /** Ouviu a sirene atrás: vai para a beirada e espera passar. */
+  private daPassagem(c: Carro, s: { x: number; z: number; rumo: number }): void {
+    const [dx, dz] = [c.group.position.x - s.x, c.group.position.z - s.z];
+    const [sx, sz] = [Math.sin(s.rumo), Math.cos(s.rumo)];
+    const f = dx * sx + dz * sz;
+    if (f < 3 || f > 42 || Math.abs(dx * sz - dz * sx) > 7 || c.hx * sx + c.hz * sz < 0.7) return;
+    c.v = Math.max(Math.min(c.v, 2.2), c.v - 0.12);
+    const p = c.peca(c.d);
+    if (p.curva || c.desvios.some((q) => q.fim > c.d)) return;
+    const meia = this.rede.trechos[p.q >> 1].via.pista / 2;
+    const alvo = Math.min(1.9, meia - 0.15 - c.meia - this.rede.lado(p.q, p.k, c.d - p.ini));
+    if (alvo < 0.3) return;
+    c.desvia(c.d, c.d + 5, alvo);
+    c.desvia(c.d + 14, c.d + 22, 0);
   }
 
   /** Passa ao lado do que está parado (carro estacionado, ônibus no ponto), se não vier ninguém. */
@@ -1346,7 +1365,7 @@ export class Transito {
     const sig = this.rede.sinal(b.sinal, b.grupo);
     // (um pulo grande não é direção: o carro foi rebocado ou o jogo voltou de onde parou)
     if (eraFalta > 0 && falta <= 0 && eraFalta - falta < 5) {
-      if (sig === 'vermelho') {
+      if (sig === 'vermelho' && !this.sirene) {
         this.redRuns++;
         this.ctx.hud.toast(`Avançou o sinal vermelho! (${this.redRuns}ª vez) Quando tiver guarda na rua, isso dá multa.`, 4);
       } else if (sig === 'amarelo') this.ctx.hud.toast('Passou no amarelo... na marra.', 2.5);
