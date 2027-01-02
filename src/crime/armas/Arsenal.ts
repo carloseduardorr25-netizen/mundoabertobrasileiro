@@ -130,6 +130,23 @@ export class Arsenal {
       if (q.jeito === 'joga' && !t.pente && t.guarda) [t.pente, t.guarda] = [1, t.guarda - 1];
     }
   }
+  /** Arma que não é de quem joga (a do treino e a de serviço): o que havia antes volta na devolução. */
+  private emprestada: { n: NomeArma; antes: { pente: number; guarda: number } | null; atual: NomeArma | null } | null = null;
+  empresta(n: NomeArma, guarda: number): void {
+    this.semEmprestada();
+    this.emprestada = { n, antes: this.tem.get(n) ?? null, atual: this.atual };
+    this.tem.set(n, { pente: ARMA[n].pente, guarda });
+    this.atual = n;
+  }
+  semEmprestada(): void {
+    const e = this.emprestada;
+    if (!e) return;
+    if (this.sacada && this.atual === e.n) this.guardaNaCintura();
+    this.emprestada = null;
+    if (e.antes) this.tem.set(e.n, e.antes);
+    else this.tem.delete(e.n);
+    this.atual = e.atual && this.tem.has(e.atual) ? e.atual : ([...this.tem.keys()][0] ?? null);
+  }
   balas(n: NomeArma): number {
     const t = this.tem.get(n);
     return t ? t.pente + t.guarda : 0;
@@ -840,10 +857,13 @@ export class Arsenal {
   }
 
   guarda(): Dados {
-    return { tem: Object.fromEntries([...this.tem].map(([n, t]) => [n, [t.pente, t.guarda]])), atual: this.atual, acertos: this.acertos, leu: this.leu, treinou: this.treinou, vida: Math.round(this.vida.agora) };
+    const e = this.emprestada;
+    const tem = [...this.tem].flatMap(([n, t]) => (e?.n !== n ? [[n, [t.pente, t.guarda]]] : e.antes ? [[n, [e.antes.pente, e.antes.guarda]]] : []));
+    return { tem: Object.fromEntries(tem), atual: e ? e.atual : this.atual, acertos: this.acertos, leu: this.leu, treinou: this.treinou, vida: Math.round(this.vida.agora) };
   }
   volta(d: Dados | undefined): void {
     this.limpa();
+    this.emprestada = null;
     this.tem.clear();
     const l = (d?.tem ?? {}) as Record<string, unknown>;
     for (const n of ORDEM) {

@@ -94,6 +94,8 @@ export interface PropCtx {
   lazer?: Lazer;
   /** Racha, noite do grau, baile, balada, cinema e festa em casa. */
   noite?: import('../noite/Noite').Noite;
+  /** A carreira na polícia. */
+  policial?: import('../policia/Policial').Policial;
 }
 
 /** Tem energia elétrica aqui? Se não, avisa. */

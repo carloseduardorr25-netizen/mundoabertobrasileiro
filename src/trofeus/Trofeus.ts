@@ -4,12 +4,13 @@ import type { Interactable } from '../interaction/Interaction';
 import type { Moradia } from '../imoveis/dados';
 import type { CtxServico } from '../world/servicos/Planta';
 
-export type IdTrofeu = 'pesca' | 'pelada' | 'racha' | 'grau' | 'baile';
+export type IdTrofeu = 'pesca' | 'pelada' | 'racha' | 'grau' | 'baile' | 'curso';
 export const TROFEU: Record<IdTrofeu, { nome: string; conta: string }> = {
   pesca: { nome: 'Troféu do Campeonato de Pesca', conta: 'O peixe dourado da Lagoa da Messejana.' },
   pelada: { nome: 'Taça do Campeonato de Pelada', conta: 'A taça do campinho. Ainda tem terra dentro.' },
   racha: { nome: 'Coroa do Rei do Racha', conta: 'Um pistão de motor com uma coroa em cima. Cheira a gasolina.' },
   baile: { nome: 'Caixa de Som de Ouro', conta: 'A miniatura do paredão Treme-Terra. Encoste o ouvido: parece que treme.' },
+  curso: { nome: 'Distintivo de Formatura', conta: 'Você ganhou no dia em que virou Soldado. Brilha mais que a farda.' },
   grau: { nome: 'Troféu da Noite do Grau', conta: 'A rodinha empinada do Mestre. Nunca cai da prateleira.' },
 };
 /** Onde vai a prateleira em cada casa: meio, encostada na parede, e para onde olha. */
@@ -48,6 +49,16 @@ export function trofeu(id: IdTrofeu): THREE.Group {
       const p = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.05, 4).translate(Math.cos(a) * 0.049, 0.284, Math.sin(a) * 0.049), OURO);
       g.add(p, new THREE.Mesh(new THREE.IcosahedronGeometry(0.008, 1).translate(Math.cos(a) * 0.049, 0.312, Math.sin(a) * 0.049), OURO));
     }
+  } else if (id === 'curso') {
+    // um escudo com uma estrela, no suporte
+    const e = new THREE.Shape().moveTo(0, -0.1).quadraticCurveTo(0.085, -0.04, 0.078, 0.07).quadraticCurveTo(0.04, 0.065, 0, 0.095).quadraticCurveTo(-0.04, 0.065, -0.078, 0.07).quadraticCurveTo(-0.085, -0.04, 0, -0.1);
+    g.add(new THREE.Mesh(new THREE.ExtrudeGeometry(e, { depth: 0.014, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2, curveSegments: 8 }).translate(0, 0.19, -0.01), OURO));
+    const s = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const [a, r] = [(i / 10) * Math.PI * 2 + Math.PI / 2, i % 2 ? 0.02 : 0.046];
+      i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    g.add(new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.008, bevelEnabled: false }).translate(0, 0.19, 0.01), PRETO));
   } else if (id === 'baile') {
     // três caixas empilhadas, com os alto-falantes, e uma estrela em cima
     for (let i = 0; i < 3; i++) {

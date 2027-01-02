@@ -161,6 +161,7 @@ export function paginas(m: MundoDoCaderno): PaginaDoCaderno[] {
     ...(ctx.pesca ? [ctx.pesca.pagina()] : []),
     ...(ctx.lazer ? [ctx.lazer.pelada.pagina()] : []),
     ...(ctx.noite ? [ctx.noite.pagina()] : []),
+    ...(ctx.policial ? [ctx.policial.pagina()] : []),
     { nome: 'Amigos', recado: 'Converse, dê presente e saia junto. Quem é amigo ajuda.', linhas: m.amigos() },
     {
       nome: 'Veículos', recado: 'Comprado fica onde você deixou. Roubado some se você for para longe.',

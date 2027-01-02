@@ -7,6 +7,7 @@ import { aplicaLojas } from '../lojas/dados';
 import { aplicaOficinas } from '../oficinas/dados';
 import { aplicaPostos } from '../postos/dados';
 import { abreEspaco, preparaLazer } from '../../lazer/terreno';
+import { preparaCampo } from '../../policia/lugar';
 import { encurtaTrilhas, esculpe, type Cachoeira } from '../natureza/relevo';
 
 /**
@@ -435,6 +436,7 @@ export class CityData {
     for (const v of raw.vias) this.vias.push(this.resample(v));
     for (const v of this.vias) abreCalcada(v);
     preparaLazer(this);
+    preparaCampo(this);
     for (const p of raw.pontes ?? []) {
       const via = this.vias[p.v];
       const b: Bridge = {
