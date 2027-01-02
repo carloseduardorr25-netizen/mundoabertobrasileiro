@@ -438,3 +438,7 @@ Cada etapa termina com algo **jogável e testável no navegador**.
 - [x] Parte 5 (casas e hotéis): corretora com visita, à vista ou em parcelas; cinco casas mobiliadas, duas com garagem; móveis, pintura e visitas; hotel com elevador, corredor e três quartos; quatro negócios (banca, lava-jato, sorveteria e pousada) com caixa, mercadoria, problemas e fama
 - [x] Parte 6 (corpo, bichos, pesca e lazer de dia): academia com corpo que muda e fôlego; adoção, ração e bichos de rua; pesca com 12 peixes e campeonato; duas barracas, Lagoa da Floresta e campeonato de pelada; Jade e Renata, com história, presentes e três encontros cada
 - [x] Parte 7 (noite): racha de carro e moto na Rua dos Silos, Noite do Grau na Rua da Oficina, baile funk na quadra, balada no Centro, Cine Jangada com três filmes curtos, festa em casa e a história da Yara, que organiza o racha
+- [x] Parte 8 (polícia): concurso na delegacia (ficha limpa, prova escrita, exame físico), curso com quatro treinos no Centro de Treinamento,
+  ronda a pé, viatura com parceiro (rádio, sirene, perseguição, operação), blitz com documentos, farda, salário, quatro cargos e advertências;
+  ligação com o crime tira a farda. Helena, colega do curso: conversas, presentes, três encontros, dupla na viatura, e rompe com quem vai para o crime.
+  Testes: `policia.cjs` e `paqueras.cjs helena,helena-encontros`.
