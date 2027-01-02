@@ -350,7 +350,7 @@ export class Membro {
     } else if (this.como === 'corre') {
       const p = c.ctx.player.position;
       q.a.base = 'parado';
-      q.corre(Math.atan2(q.x - p.x, q.z - p.z), 5);
+      q.corre(Math.atan2(q.x - p.x, q.z - p.z), this.veloz);
     } else {
       // no ponto: olha para quem chega
       if (this.arma) this.arma.mira = false;
@@ -364,6 +364,8 @@ export class Membro {
     this.arma?.update(dt, alto);
   }
   ocupadoEmCena = false;
+  /** Quanto corre quando foge (m/s). */
+  veloz = 5;
 
   /** Briga só de soco com quem joga. */
   private naMao(dt: number, eu: THREE.Vector3): void {

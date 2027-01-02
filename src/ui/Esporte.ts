@@ -140,6 +140,7 @@ export class TelaDoEsporte {
     const b = this.root.querySelector(`[data-id="${id}"]`);
     if (!b) return;
     b.querySelector('span')!.textContent = nome;
+    b.classList.toggle('sem-nome', !nome);
     b.classList.toggle('apagado', !vale);
   }
   /** Faz um botão piscar: é a vez dele. */

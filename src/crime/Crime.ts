@@ -90,6 +90,8 @@ export class Crime {
   readonly atropela: Atropelamento;
   /** Guerra entre facções: por enquanto ninguém chama a polícia. */
   calmo = false;
+  /** Quem joga é da polícia e isto foi trabalho: não é crime. */
+  naLei: ((que: Feito, onde: THREE.Vector3) => boolean) | null = null;
   /** Operação: as estrelas não saem deste número (0 = normal). */
   fixo = 0;
   visto = false;
@@ -210,6 +212,7 @@ export class Crime {
   /** Fez uma coisa errada. `barulho`: 1 = todo mundo por perto nota; perto de 0 = só quem está do lado. */
   fez(que: Feito, onde: THREE.Vector3, barulho: number): void {
     const { hud } = this.ctx;
+    if (this.naLei?.(que, onde)) return void this.m.moradores?.assusta(onde.x, onde.z, 5 + 17 * barulho);
     this.m.moradores?.assusta(onde.x, onde.z, 5 + 17 * barulho);
     this.m.bichos?.assusta(onde.x, onde.z, 4 + 40 * barulho);
     if (this.calmo) return;

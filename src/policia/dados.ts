@@ -97,3 +97,55 @@ export const QUESTOES: Questao[] = [
   { p: 'Qual frase está escrita do jeito certo?', r: ['Os suspeitos fugiram.', 'Os suspeito fugiu.', 'Os suspeitos fugiu.', 'O suspeitos fugiram.'], porque: 'Tudo no plural: os suspeitos fugiram.' },
   { p: 'Um bandido DESARMADO parte para cima de você. O certo é...', r: ['Dominar na mão', 'Atirar', 'Jogar a viatura nele', 'Chamar a imprensa'], porque: 'Contra quem está desarmado não se usa arma.' },
 ];
+
+/** Os cargos: experiência que pede, salário de cada serviço (centavos) e o que abre. */
+export const CARGOS = [
+  { nome: 'Soldado', xp: 0, diaria: 2200, novidade: 'Ronda a pé e viatura.' },
+  { nome: 'Cabo', xp: 70, diaria: 2900, novidade: 'Agora você comanda blitz. E bandido armado se entrega mais fácil.' },
+  { nome: 'Sargento', xp: 180, diaria: 3800, novidade: 'O rádio passa a te chamar para as operações grandes.' },
+  { nome: 'Tenente', xp: 360, diaria: 5000, novidade: 'O maior cargo do batalhão. Todo mundo bate continência.' },
+] as const;
+export const cargoDe = (xp: number): number => CARGOS.reduce((n, q, i) => (xp >= q.xp ? i : n), 0);
+/** Ganho por ocorrência resolvida, experiência por estrela e quantas ocorrências tem cada serviço. */
+export const POR_OCORRENCIA = 500;
+export const XP_POR_ESTRELA = 6;
+export const QUANTAS = { ronda: 4, viatura: 4, blitz: 6 };
+/** Advertências até perder a farda, e dias de espera para prestar concurso de novo. */
+export const ADVERTENCIAS = 3;
+export const ESPERA = 7;
+/** Chance de um bandido armado se entregar quando ouve a voz de prisão, por cargo. */
+export const SE_ENTREGA = [0.25, 0.4, 0.5, 0.6];
+
+export type Modo = keyof typeof QUANTAS;
+export const MODOS: Record<Modo, { nome: string; fala: string; linhas: [string, string][] }> = {
+  ronda: {
+    nome: 'Ronda a pé', fala: '"Ande pelas ruas e fique de olho. O rádio avisa onde está o problema."',
+    linhas: [
+      ['Siga a seta', 'O rádio marca a ocorrência no mapa'],
+      ['Sem arma', 'Corra atrás e vença na mão. NUNCA atire: dá advertência'],
+      ['Armado', 'Ele pode se entregar ou atirar. Se ameaçar, você pode atirar'],
+      ['Rendido', 'Chegue perto e aperte Algemar'],
+      ['Advertência', `${ADVERTENCIAS} advertências e você perde a farda`],
+    ],
+  },
+  viatura: {
+    nome: 'Patrulha de viatura', fala: '"A chave está no contato. Sirene ligada abre caminho, mas não abre parede."',
+    linhas: [
+      ['Rádio', 'Cada chamado aparece no mapa. Chegue rápido'],
+      ['Sirene', 'Liga e desliga no botão da viatura. Os carros saem da frente'],
+      ['Perseguição', 'Fique colado no carro em fuga até ele parar. Encostar ajuda'],
+      ['Operação', 'Às vezes é bando armado. Seu parceiro vai com você'],
+      ['Cuidado', 'Atropelar ou bater de propósito é crime, até de farda'],
+    ],
+  },
+  blitz: {
+    nome: 'Blitz', fala: '"Educação, olho vivo e papel na mão. Quem está certo segue viagem."',
+    linhas: [
+      ['Parar', 'O veículo encosta no cone. Vá até a janela e peça os documentos'],
+      ['Conferir', 'Veja se a placa e a validade batem, e dê uma olhada no veículo'],
+      ['Decidir', 'Liberar, multar, guinchar ou prender'],
+      ['Suborno', 'Oferecer dinheiro a policial é crime. Aceitar também'],
+      ['Nota', 'Cada decisão certa é uma estrela'],
+    ],
+  },
+};

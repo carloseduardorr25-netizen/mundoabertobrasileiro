@@ -875,7 +875,7 @@ async function start(): Promise<void> {
   scene.add(caminho.malha);
   let guiado: MapMark | null = null;
   const guia = (dt: number): void => {
-    const livre = !trabalhando() && !crime!.bonde.missao && !servicos.bicos.atual && !player.flying && !interiores.dentro && garage.driving?.kind !== 'barco' && garage.driving?.kind !== 'heli';
+    const livre = !trabalhando() && !(ctx as PropCtx).policial?.ativo && !crime!.bonde.missao && !servicos.bicos.atual && !player.flying && !interiores.dentro && garage.driving?.kind !== 'barco' && garage.driving?.kind !== 'heli';
     const v = garage.driving;
     const p = v ? v.position : player.position;
     const olha = v ? { x: Math.sin(v.heading), z: Math.cos(v.heading) } : null;
@@ -1084,7 +1084,7 @@ async function start(): Promise<void> {
       return c;
     },
     marca: marcaNoMapa,
-    livre: () => !testando && !anyPanel() && !escolhendo() && !ocupado() && !crime!.bonde.missao && !crime!.preso && !trabalhando(),
+    livre: () => !testando && !anyPanel() && !escolhendo() && !ocupado() && !crime!.bonde.missao && !crime!.preso && !trabalhando() && !(ctx as PropCtx).policial?.ativo,
     moto: () => minhas().find((v) => v.kind === 'moto') ?? null,
     traz: () => minhas().filter((v) => !v.driven).map((v) => ({ nome: v.name, detalhe: lugarDe(v.position.x, v.position.z), cor: '#d8a21b', botao: 'Traz esse', faz: () => {
       const alvo = naRua(player.position);
@@ -1109,7 +1109,7 @@ async function start(): Promise<void> {
   const mundoDaNoite: Mundo = {
     ctx, city, garage, transito: traffic, rotas: entregas.rotas, crime: crime!, camera, renderer, cam, celular: touch, mapas: { minimap, bigMap }, marca: marcaNoMapa,
     move: () => input.direcao(), apertou: (k) => input.apertou(k), sujo: () => house.roupas.suja, meu: (v) => minhas().includes(v) || crime!.roubados.has(v),
-    livre: () => !testando && !anyPanel() && !escolhendo() && !ocupado() && !crime!.bonde.missao && !crime!.preso && !trabalhando(),
+    livre: () => !testando && !anyPanel() && !escolhendo() && !ocupado() && !crime!.bonde.missao && !crime!.preso && !trabalhando() && !(ctx as PropCtx).policial?.ativo,
   };
   const noite = new Noite(mundoDaNoite);
   (ctx as PropCtx).noite = noite;
@@ -1141,7 +1141,7 @@ async function start(): Promise<void> {
   radio.promo = () => promocao.anuncio();
   const aRua = {
     ctx, city, transito: traffic, camera, marca: marcaNoMapa,
-    livre: () => !testando && !anyPanel() && !escolhendo() && !ocupado() && !crime!.bonde.missao && !crime!.preso && !trabalhando(),
+    livre: () => !testando && !anyPanel() && !escolhendo() && !ocupado() && !crime!.bonde.missao && !crime!.preso && !trabalhando() && !(ctx as PropCtx).policial?.ativo,
   };
   const ambulantes = new Ambulantes(aRua);
   const carroDeSom = new CarroDeSom(aRua, promocao);
@@ -1258,7 +1258,7 @@ async function start(): Promise<void> {
   /** O jogo de verdade, guardado enquanto o teste corre (nada do teste vai para o jogo salvo). */
   let testando: { foto: JogoSalvo; qual: string; fim: [boolean, string] | null } | null = null;
   const jogaTeste = (qual: string): string | void => {
-    if (trabalhando()) return 'Termine o turno antes de testar uma missão.';
+    if (trabalhando() || policial.ativo) return 'Termine o turno antes de testar uma missão.';
     if (crime!.preso || crime!.filmando || escola.escolhendo || interiores.dentro || player.flying || ocupado()) return 'Agora não dá. Fique em pé na rua e tente de novo.';
     const foto = testando?.foto ?? salvo.foto();
     if (testando) continuaDe(foto);

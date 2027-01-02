@@ -1605,3 +1605,5 @@ body.touch .jogo-policia .esp-barras div { font-size: 13px; }
 body.touch .jogo-policia .esp-barras i { height: 9px; }
 body.touch .jogo-policia:has(.esp-botoes button) .esp-dica { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 82px); }
 body:has(.jogo-policia:not(.hidden)) .hud-folego { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 48px); }
+
+.sem-nome { visibility: hidden; }
