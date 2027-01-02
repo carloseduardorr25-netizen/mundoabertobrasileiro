@@ -147,7 +147,7 @@ const { FOTOS, CELULAR, ESCALA } = process.env;
       const c = await E(() => { T.g.crime.bonde.ouviu = true; T.quadros(10); T.acao('Cadim', 'Conversar'); T.quadros(2); return T.g.amizade.conhece('cadim'); });
       confere('Cadim vira amigo depois da primeira conversa', c && (await opcoes()).length >= 3, await opcoes()); await fecha();
       const pg = await E(() => T.g.amizade.linhas().map((q) => q.titulo + (q.trancado ? ' (trancado)' : '')));
-      confere('caderninho lista os seis e as três de fora da escola', pg.length === 9, pg);
+      confere('caderninho lista os seis e as quatro de fora da escola', pg.length === 10, pg);
     },
     async favores() {
       await zera();

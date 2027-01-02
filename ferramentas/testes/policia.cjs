@@ -86,6 +86,7 @@ const ok = (nome, certo, resto = '') => (console.log(`${certo ? 'ok' : 'FALHOU'}
   const roda = async (nome, f) => {
     if (!partes.includes(nome)) return;
     console.log(`\n== ${nome}`);
+    await E(() => { const p = T.g.policial; p.plantao.limpa(); p.advertencias = 0; }).catch(() => undefined);
     try { await f(); } catch (e) { ok(nome, false, String(e).slice(0, 400)); }
   };
   await E(() => {

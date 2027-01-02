@@ -76,7 +76,7 @@ const so = process.argv[2]?.split(',');
       confere('Renata conversa na academia', await cena(), await E(() => T.p.papo));
       confere('fora do horário ela não está', await E(() => { T.dia(6, 13); T.quadros(3); return !T.p.aqui('renata'); }));
       const pg = await E(() => T.p.linhas().map((q) => `${q.titulo}: ${q.detalhe}`));
-      confere('caderninho conta as três', pg.length === 3 && pg[1].includes('1 de 3'), pg);
+      confere('caderninho conta as quatro', pg.length === 4 && pg[1].includes('1 de 3'), pg);
     },
     async jeito() {
       await pronta('jade', 'renata');
@@ -292,7 +292,7 @@ const so = process.argv[2]?.split(',');
   };
   PARTES['helena-encontros'] = async () => {
     await pronta('helena');
-    await E(() => { T.g.policial.fase = 'inscrito'; });
+    await E(() => { T.g.policial.fase = 'inscrito'; T.g.policial.bonde0 = T.g.crime.bonde.feitas; T.g.crime.ficha = 0; T.p.rompeu = false; });
     let dia = 3;
     for (const [l, h] of [['praca', 17], ['pier', 17], ['mirante', 17.5]]) {
       dia++;

@@ -150,7 +150,7 @@ const { chromium } = require('playwright');
   };
   const antes = await onde('.tbtn-tiro');
   await arrasta('.tbtn-tiro', -90, -60);
-  await p.tap('[data-faz=mais]'); await p.tap('[data-faz=mais]');
+  await p.tap('[data-faz=mais]'); await p.waitForTimeout(400); await p.tap('[data-faz=mais]');
   await arrasta('.stick', 60, -10);
   await arrasta('.tbtn-jump', 300, 300);
   await foto('ajeitar-2');
